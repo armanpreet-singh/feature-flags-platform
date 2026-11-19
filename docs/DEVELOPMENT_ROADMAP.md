@@ -1,7 +1,7 @@
 # Development Roadmap
 
 Last updated: 2026-11-19  
-Status: Sequenced plan; foundation and AUTH-001 through AUTH-008 are implemented. The Better Auth schema migration, live account/JWT flow, first protected NestJS/Fastify API route and cookie-session profile/sign-out lifecycle are verified in CI; local developers must run the pinned migration commands against their own database. Organization/tenant authorization and product modules remain incomplete.
+Status: Sequenced plan; foundation, AUTH-001 through AUTH-008, and ORG-001 are implemented. CI verifies the Better Auth Organization schema, explicit membership-integrity constraints and live membership boundary against disposable PostgreSQL; local developers must apply both the generated schema and the custom constraint migration against their own database. Project/environment lifecycle, RBAC, tenant authorization and product modules remain incomplete.
 
 ## Delivery rules
 
@@ -25,7 +25,7 @@ Status: Sequenced plan; foundation and AUTH-001 through AUTH-008 are implemented
 | FOUND-006 | Add baseline CI workflow | Complete: persistent workflow runs on pushes to `main` and pull requests; pinned Node/pnpm versions, frozen install, `pnpm typecheck` and Compose config validation pass in [CI run](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44528500376) |
 | FOUND-007 | Scaffold the minimal web and API applications | Complete: Next.js 16.4.6 / React 19.3.1 web shell and NestJS 12.5.1 + Fastify API shell; app typechecks, both production builds and HTTP smoke checks pass in persistent PR CI [#44530956619](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530956619) |
 
-FOUND-001 through FOUND-007 and AUTH-001 through AUTH-008 are complete. AUTH-001 assessed Clerk and Better Auth; AUTH-002 selected Better Auth; AUTH-003 added the shared provider-neutral principal and cookie-session resolver; AUTH-004 added the API JWT verifier; AUTH-005 added email/password entry pages; AUTH-006 added pinned schema migration/check and verified the real account/session/JWT flow against disposable PostgreSQL 18.7; AUTH-007 added the NestJS/Fastify bearer guard and protected GET `/auth/me`; AUTH-008 added a protected web profile page and current-session sign-out with persisted session revocation tests. The persistent local database needs explicit migration; email delivery, organization authorization and tenant isolation remain unimplemented.
+FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, and ORG-001 are complete. AUTH-001 assessed Clerk and Better Auth; AUTH-002 selected Better Auth; AUTH-003 added the shared provider-neutral principal and cookie-session resolver; AUTH-004 added the API JWT verifier; AUTH-005 added email/password entry pages; AUTH-006 added pinned schema migration/check and verified the real account/session/JWT flow against disposable PostgreSQL 18.7; AUTH-007 added the NestJS/Fastify bearer guard and protected GET `/auth/me`; AUTH-008 added a protected web profile page and current-session sign-out with persisted session revocation tests. The persistent local database needs explicit migration; email delivery, organization management flows, RBAC and tenant isolation remain unimplemented.
 
 ## Phase 2 — Authentication (AUTH)
 
