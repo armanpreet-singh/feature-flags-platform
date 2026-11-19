@@ -7,7 +7,7 @@
  */
 export interface ApplicationPrincipal {
   readonly subject: string;
-  readonly email: string;
-  readonly displayName: string;
-  readonly emailVerified: boolean;
+  readonly email?: string;
+  readonly displayName?: string;
+  readonly emailVerified?: boolean;
 }
