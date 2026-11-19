@@ -122,7 +122,7 @@ The API implementation uses Zod in `apps/api/src/config/environment.ts` to valid
 5. Keep `BETTER_AUTH_URL` aligned with the exact externally visible web origin and set the stable `AUTH_JWT_AUDIENCE` value.
 6. Copy `apps/api/.env.example` to `apps/api/.env`. Set `AUTH_JWT_ISSUER` to the same origin as `BETTER_AUTH_URL`, `AUTH_JWKS_URL` to `<origin>/api/auth/jwks`, and `AUTH_JWT_AUDIENCE` to exactly the same audience configured in the web environment. The API parser enforces the expected JWKS path, shared origin and HTTPS for production.
 
-This provides server configuration only. Better Auth's `auth` schema and tables have not yet been migrated, so sign-up/sign-in flows are not ready to use. Never commit the populated `.env.local` file.
+The Better Auth server and the `/sign-in` and `/sign-up` entry pages are configured, but Better Auth's `auth` schema and tables have not yet been migrated. Registration and sign-in requests therefore cannot complete until AUTH-006 applies and verifies the schema. No live account operation has been tested against PostgreSQL in this chunk. Never commit the populated `.env.local` file.
 
 ## Adding a variable in a future chunk
 
