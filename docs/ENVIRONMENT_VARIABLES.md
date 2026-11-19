@@ -4,9 +4,9 @@ Last updated: 2026-11-19
 
 ## Current state
 
-The repository has a minimal Next.js web app and NestJS/Fastify API with Better Auth configured through Kysely/pg in the dedicated `auth` schema. The pinned Better Auth core/JWT/Organization schema migrations, custom membership-integrity migration and live account/session/JWT/profile/sign-out/organization-membership lifecycle integration are verified in CI against isolated PostgreSQL 18.7. The developer-managed Compose database is not automatically migrated: run the checked-in `auth:migrate`, `auth:apply-organization-constraints` and `auth:check-schema` scripts before local account/organization use. There is still no Prisma client or API database connection.
+The repository has a Next.js web app and NestJS/Fastify API. Better Auth owns identity/organization records in the dedicated `auth` schema through Kysely/pg; the API uses Prisma ORM 7.10.1 with PostgreSQL driver adapter for product-domain records in `public`. ORG-002 creates `public.project` with a cross-schema FK to `auth.organization.id`. CI verifies Better Auth and project schema migrations plus account/project lifecycle against disposable PostgreSQL 18.7. The developer-managed Compose database is not automatically migrated: local operators must apply the auth schema and membership constraints, then the Prisma project migration.
 
-The root [`.env.example`](../.env.example) is the safe local development template used by [`docker-compose.yml`](../docker-compose.yml). Copy it to a Git-ignored root `.env` file and replace the development-only password placeholder before starting PostgreSQL. The API has a separate safe template at [`apps/api/.env.example`](../apps/api/.env.example); copy it to `apps/api/.env` only when you need a local API port override. Neither template contains credentials.
+The root [`.env.example`](../.env.example) is the safe local development template used by [`docker-compose.yml`](../docker-compose.yml). Copy it to a Git-ignored root `.env` file and replace the development-only password placeholder before starting PostgreSQL. The API has a separate safe template at [`apps/api/.env.example`](../apps/api/.env.example); copy it to `apps/api/.env` when running the API locally, and set `DATABASE_URL` for the `public` schema. Neither template contains credentials.
 
 ## Naming and ownership
 
@@ -24,7 +24,7 @@ The root [`.env.example`](../.env.example) is the safe local development templat
 | `POSTGRES_USER` | Local Docker Compose / PostgreSQL initialization | Active for local database setup | Non-secret | Initial database role; default `feature_flags`. |
 | `POSTGRES_PASSWORD` | Local Docker Compose / PostgreSQL initialization | Active for local database setup | Secret | Local-only password; replace the example placeholder. It initializes a new data directory and does not rotate an already-initialized database role password. |
 | `POSTGRES_PORT` | Local Docker Compose | Optional; defaults to `5432` | Non-secret | Host loopback port mapped to container port `5432`. Update `DATABASE_URL` when changing it. |
-| `DATABASE_URL` | Future API / Prisma | Planned; not read by code today | Secret-bearing: a real value can contain database credentials | PostgreSQL connection URI for an API running on the host. Use `postgres` as hostname only for a future API container on the same Compose network. Percent-encode reserved characters in URI credentials. |
+| `DATABASE_URL` | API / Prisma 7 | Required by API startup and Prisma CLI | Secret-bearing: contains database credentials | PostgreSQL connection URI for `public` product-domain tables. For a host-running API use `127.0.0.1` (or `localhost`), database `feature_flags` and `?schema=public`. Use `postgres` as hostname only for an API container on the same Compose network. Percent-encode reserved characters in URI credentials. |
 | `BETTER_AUTH_SECRET` | Web / Better Auth | Required by auth server configuration | Secret | Generate a unique value with `openssl rand -base64 32`; minimum 32 characters; no insecure fallback. Never expose to browser code. |
 | `BETTER_AUTH_URL` | Web / Better Auth | Required by auth server configuration | Non-secret | Absolute origin (`http` or `https`); production requires HTTPS. Must match the externally visible auth origin used by the API/JWKS verifier. |
 | `AUTH_DATABASE_URL` | Web / Better Auth | Required by auth server configuration | Secret-bearing | PostgreSQL connection URI for the Better Auth Kysely/pg pool. Local template uses the same PostgreSQL service as Compose but does not reuse the API's planned `DATABASE_URL` variable. |
@@ -33,7 +33,7 @@ The root [`.env.example`](../.env.example) is the safe local development templat
 | `AUTH_JWKS_URL` | API / Better Auth JWT verifier | Required by API startup | Non-secret | Absolute URL to the same-origin `/api/auth/jwks` endpoint; production requires HTTPS. |
 | `PORT` | API application | Optional; defaults to `4000` | Non-secret | Integer from `1` through `65535`; parsed at API startup by Zod. API listens on `127.0.0.1`. |
 
-The Compose service requires `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`; `POSTGRES_PORT` has a safe local default of `5432`. `DATABASE_URL` remains reserved for future API/domain persistence. The web auth module consumes `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AUTH_DATABASE_URL` and `AUTH_JWT_AUDIENCE`. The API consumes `PORT`, `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL`; the AUTH-004 verifier is wired through `BearerAuthGuard` to GET `/auth/me`. The web `/profile` route resolves the Better Auth cookie session. AUTH-008 adds no new environment variables.
+The Compose service requires `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`; `POSTGRES_PORT` has a safe local default of `5432`. The API consumes `DATABASE_URL` for Prisma-owned `public` domain tables. The web auth module consumes `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AUTH_DATABASE_URL` and `AUTH_JWT_AUDIENCE`. The API consumes `DATABASE_URL`, `PORT`, `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL`; the AUTH-004 verifier is wired through `BearerAuthGuard` to GET `/auth/me`. The web `/profile` route resolves the Better Auth cookie session. AUTH-008 adds no new environment variables.
 
 ## Local PostgreSQL lifecycle
 
@@ -111,7 +111,7 @@ Implement runtime validation inside each application when its entry point is int
 6. Keep secret values on the server. Only deliberately public, non-sensitive values may cross into browser bundles using the framework's explicit public-variable mechanism.
 7. Do not log the full environment, configuration objects containing secrets, or secret values in exceptions.
 
-The API implementation uses Zod in `apps/api/src/config/environment.ts` to validate `PORT`, `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL` once before Nest starts listening. The API verifier consumes the configured JWKS URL and validates EdDSA signature, issuer, audience, expiration and required subject/time claims. The web app's `apps/web/lib/auth-environment.ts` validates the four Better Auth variables without echoing supplied values; it requires HTTPS for a production auth origin and a 32-character minimum secret. The auth module imports `server-only`, so the secret and database connection remain on the server. The API does not yet consume `DATABASE_URL`.
+The API implementation uses Zod in `apps/api/src/config/environment.ts` to validate `DATABASE_URL`, `PORT`, `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL` once before Nest starts listening. The API verifier consumes the configured JWKS URL and validates EdDSA signature, issuer, audience, expiration and required subject/time claims. The web app's `apps/web/lib/auth-environment.ts` validates the four Better Auth variables without echoing supplied values; it requires HTTPS for a production auth origin and a 32-character minimum secret. The auth module imports `server-only`, so the secret and database connection remain on the server. The API `PrismaService` consumes the validated `DATABASE_URL` through `PrismaPg`; Prisma CLI commands load it from `apps/api/.env` through `prisma.config.ts`.
 
 ## Local Better Auth configuration
 
@@ -120,9 +120,21 @@ The API implementation uses Zod in `apps/api/src/config/environment.ts` to valid
 3. Replace the Better Auth secret placeholder with a fresh value from `openssl rand -base64 32`.
 4. Set the password in `AUTH_DATABASE_URL` to match the local PostgreSQL password, percent-encoding URI-reserved characters.
 5. Keep `BETTER_AUTH_URL` aligned with the exact externally visible web origin and set the stable `AUTH_JWT_AUDIENCE` value.
-6. Copy `apps/api/.env.example` to `apps/api/.env`. Set `AUTH_JWT_ISSUER` to the same origin as `BETTER_AUTH_URL`, `AUTH_JWKS_URL` to `<origin>/api/auth/jwks`, and `AUTH_JWT_AUDIENCE` to exactly the same audience configured in the web environment. The API parser enforces the expected JWKS path, shared origin and HTTPS for production.
+6. Copy `apps/api/.env.example` to `apps/api/.env`. Set `DATABASE_URL` to the Compose PostgreSQL host URL with `?schema=public`. Set `AUTH_JWT_ISSUER` to the same origin as `BETTER_AUTH_URL`, `AUTH_JWKS_URL` to `<origin>/api/auth/jwks`, and `AUTH_JWT_AUDIENCE` to exactly the same audience configured in the web environment. The API parser enforces the expected JWKS path, shared origin and HTTPS for production.
 
-The Better Auth server, `/sign-in`, `/sign-up` and cookie-session-protected `/profile` are configured. AUTH-006 adds the pinned CLI migration and read-only schema check; AUTH-008 extends CI through profile rendering, sign-out and session revocation against disposable PostgreSQL 18.7. The developer-managed Compose database remains separate and must be migrated explicitly with the commands below before local account operations can complete. Never commit the populated `.env.local` file.
+The Better Auth server, `/sign-in`, `/sign-up` and cookie-session-protected `/profile` are configured. AUTH-006 adds the pinned CLI migration and read-only schema check; AUTH-008 extends CI through profile rendering, sign-out and session revocation against disposable PostgreSQL 18.7. The developer-managed Compose database remains separate and must be migrated explicitly with the Better Auth and Prisma commands below before local account/project operations can complete. Never commit the populated `.env.local` file.
+
+
+## Local project schema migration
+
+After the Better Auth migration and membership-constraint migration above, create or update `apps/api/.env` from `apps/api/.env.example` and set `DATABASE_URL` to the same local PostgreSQL instance with `?schema=public`. Then run:
+
+```sh
+pnpm --filter @feature-flags/api db:generate
+pnpm --filter @feature-flags/api db:migrate:deploy
+```
+
+Prisma 7 manages only `public.project`; its checked-in migration creates the FK to the Better Auth-owned `auth.organization.id`. Do not run this migration before Better Auth has created the `auth.organization` table. CI applies both migration sets only to its disposable PostgreSQL service. A project requires a valid organization ID, slugs are unique within each organization, and organization deletion is restricted while projects exist.
 
 ## Local Better Auth schema migration
 
@@ -132,10 +144,13 @@ After starting PostgreSQL and populating `apps/web/.env.local`, expose the four 
 
 ```sh
 pnpm --filter @feature-flags/web auth:migrate
+pnpm --filter @feature-flags/web auth:apply-organization-constraints
 pnpm --filter @feature-flags/web auth:check-schema
+pnpm --filter @feature-flags/api db:generate
+pnpm --filter @feature-flags/api db:migrate:deploy
 ```
 
-`AUTH_DATABASE_URL` must identify the intended database and a role allowed to create schema `auth` and its tables. The migration command uses `database.schemaName` to target only `auth`, creating that schema if necessary; it does not target the application’s future `public` domain schema. The schema-check command reads the configured live PostgreSQL schema and does not modify it. Never point the migration at production without an independently reviewed deployment/backup procedure. The CI migration runs only against a disposable service container and does not modify a developer or production database.
+`AUTH_DATABASE_URL` must identify the intended database and a role allowed to create schema `auth` and its tables. The migration command uses `database.schemaName` to target only `auth`, creating that schema if necessary; it does not target the application’s future `public` domain schema. The schema-check command reads the configured Better Auth schema and does not modify it. The Prisma deploy command applies the checked-in `public.project` migration and expects Better Auth's `auth.organization` table to exist first. Never point either migration at production without an independently reviewed deployment/backup procedure. The CI migration runs only against a disposable service container and does not modify a developer or production database.
 ## Adding a variable in a future chunk
 
 When a service needs a new variable, update that service's example file and this register in the same change. The API-local safe template is `apps/api/.env.example`; copy it to the ignored `apps/api/.env` for local use. Record its owner, purpose, required/optional status, sensitivity, format, safe local placeholder and validation rule. Add an appropriate test for missing, malformed and valid values when runtime validation is implemented. Keep real developer and production values out of Git.

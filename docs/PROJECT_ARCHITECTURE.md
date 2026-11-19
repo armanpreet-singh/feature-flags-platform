@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-19  
-Status: FOUND-007, AUTH-001 through AUTH-008 and ORG-001 establish the Next.js/NestJS/Fastify shells, Better Auth configuration, shared principal, web session resolver, API JWT verifier, email/password entry pages, auth and Organization schema migrations, first protected API route, profile/session lifecycle, and canonical organization/membership model. Disposable PostgreSQL CI verifies account/session/JWT behavior, organization/member foreign keys and constraints, denied public organization creation, the NestJS/Fastify bearer guard, and the Next.js profile/sign-out flow. ORG-001 merged as PR #14 / `c91844788a75cb5a93854b2525cba2e479d008d0`; final PR CI [#44580513369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44580513369) and post-merge CI [#44581217975](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44581217975) passed. The developer-managed database is migrated explicitly by its operator. Project/environment lifecycle, RBAC and tenant authorization remain unimplemented.
+Status: FOUND-007, AUTH-001 through AUTH-008 and ORG-001 establish the Next.js/NestJS/Fastify shells, Better Auth configuration, shared principal, web session resolver, API JWT verifier, email/password entry pages, auth and Organization schema migrations, first protected API route, profile/session lifecycle, and canonical organization/membership model. Disposable PostgreSQL CI verifies account/session/JWT behavior, organization/member foreign keys and constraints, denied public organization creation, the NestJS/Fastify bearer guard, and the Next.js profile/sign-out flow. ORG-001 merged as PR #14 / `c91844788a75cb5a93854b2525cba2e479d008d0`; final PR CI [#44580513369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44580513369) and post-merge CI [#44581217975](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44581217975) passed. The developer-managed database is migrated explicitly by its operator. ORG-002 adds Prisma 7.10.1 with `@prisma/adapter-pg` and a `public.project` table referencing `auth.organization.id`. PR #15 implementation CI [#44587363814](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44587363814) passed migrations, typechecks, project lifecycle integration, builds and smoke/Compose validation. Environments, project HTTP controllers, RBAC and tenant authorization remain unimplemented.
 
 ## 1. Architectural goals
 
@@ -43,13 +43,16 @@ The main repository has the root workspace, local PostgreSQL Compose service, th
 │   │   ├── package.json
 │   │   └── tsconfig.json
 │   └── api/
+│       ├── prisma/{schema.prisma,prisma.config.ts,migrations/}
 │       ├── src/
 │       │   ├── auth/{auth-token-verifier.ts,bearer-auth.guard.ts}
 │       │   ├── config/environment.ts
+│       │   ├── prisma/prisma.service.ts
+│       │   ├── projects/project.service.ts
 │       │   ├── app.controller.ts
 │       │   ├── app.module.ts
 │       │   └── main.ts
-│       ├── tooling/{auth-environment.test.mjs,auth-token-verifier.test.mjs,auth-guard-http.test.mjs}
+│       ├── tooling/{auth-environment.test.mjs,auth-token-verifier.test.mjs,auth-guard-http.test.mjs,project-lifecycle.integration.mjs}
 │       ├── .env.example
 │       ├── nest-cli.json
 │       ├── package.json
@@ -95,10 +98,10 @@ The first complete application check exposed a working-directory error in the sm
 Environment naming, ownership and secret policies are documented in [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md).
 
 - The root .env.example is for Docker Compose PostgreSQL initialization.
-- apps/api/.env.example documents PORT=4000 plus required `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL`; copy it to apps/api/.env and keep the values aligned with the web Better Auth origin and audience. The API defaults PORT to 4000 but requires the JWT/JWKS values before startup.
+- apps/api/.env.example documents `DATABASE_URL` for Prisma-owned public product tables, PORT=4000 and required `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL`; copy it to apps/api/.env and keep auth values aligned with the web Better Auth origin and audience. The API requires database and JWT/JWKS values before startup.
 - apps/api/src/config/environment.ts uses Zod to parse PORT as an integer in the inclusive range 1–65535. Invalid values fail startup with a field-level error that does not echo the supplied value.
 - Better Auth in the web app consumes `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AUTH_DATABASE_URL` and `AUTH_JWT_AUDIENCE`. Its runtime and pinned CLI share `apps/web/lib/auth-config.ts`; `auth:migrate` applies the built-in Kysely schema to PostgreSQL schema `auth`, and `auth:check-schema` validates the configured schema without modifying it. See [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md) for safe local instructions.
-- The future API DATABASE_URL remains in the root example for intended product-domain persistence; no current API code reads it. Product tables will use the canonical Better Auth organization ID rather than copying organizations or members; any cross-schema FK and Prisma multi-schema details will be finalized with the future persistence setup.
+- The API consumes `DATABASE_URL` for Prisma 7.10.1 and `@prisma/adapter-pg`; `apps/api/prisma.config.ts` loads it for CLI operations. Prisma schema lists only `public` and manages `public.project`; it intentionally does not model or migrate Better Auth's externally owned `auth` schema. A checked-in SQL migration creates an FK from `public.project.organization_id` to `auth.organization.id`, with `ON DELETE RESTRICT` and `ON UPDATE CASCADE`. CI applies Better Auth schema and ORG-001 constraints first, then generates Prisma Client and applies the project migration against the same disposable PostgreSQL service.
 - Never expose secrets to browser bundles or log their values.
 
 The root docker-compose.yml pins postgres:18.7-bookworm, binds host port 5432 to loopback, checks readiness with pg_isready and persists to the named postgres_data volume at /var/lib/postgresql. Compose config, healthy startup, authenticated SQL and data persistence were previously verified in [run #7](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44527774502). The auth integration CI starts its own disposable PostgreSQL 18.7 service. It does not mount or mutate the persistent developer Compose volume; the Compose service is also validated separately.
@@ -111,7 +114,7 @@ Next.js 16.4.6 App Router with React/React DOM 19.3.1. The app contains a root l
 
 ### API — apps/api
 
-NestJS 12.5.1 using @nestjs/platform-fastify. The API listens on 127.0.0.1:4000 by default. GET `/health` is public and returns `{ status: "ok" }`; GET `/auth/me` is protected by `BearerAuthGuard` and returns the subject-only `ApplicationPrincipal` after bearer JWT verification. It loads apps/api/.env with dotenv when present. Zod configuration validation executes before the server listens.
+NestJS 12.5.1 using @nestjs/platform-fastify. The API listens on 127.0.0.1:4000 by default. GET `/health` is public and returns `{ status: "ok" }`; GET `/auth/me` is protected by `BearerAuthGuard` and returns the subject-only `ApplicationPrincipal` after bearer JWT verification. Prisma 7.10.1 uses the `@prisma/adapter-pg` driver adapter to connect to `DATABASE_URL`; `PrismaService` manages the client lifecycle. `ProjectService` provides validated create/list/get/update/soft-archive operations scoped by a trusted organization ID. There is intentionally no project HTTP controller yet: a future route must establish verified membership before calling this service. It loads apps/api/.env with dotenv when present. Zod configuration validation executes before the server listens.
 
 ### Workspace commands
 
@@ -177,7 +180,7 @@ Cross-cutting authorization and tenant-scope checks must be applied consistently
 
 ## 10. Data and tenancy principles
 
-ORG-001 establishes Better Auth's Organization plugin records in PostgreSQL schema `auth` as the canonical organization/membership model. The `auth.organization` table owns organizations; `auth.member` owns membership and has foreign keys to `auth.organization.id` and `auth.user.id`. The Better Auth user ID remains `ApplicationPrincipal.subject`. A custom SQL migration adds `UNIQUE ("organizationId", "userId")` and a user lookup index because the pinned plugin's default member schema does not declare the pair uniqueness. No duplicate public user, organization or membership tables are created. Projects, environments and flags remain future product-domain models.
+ORG-001 establishes Better Auth's Organization plugin records in PostgreSQL schema `auth` as the canonical organization/membership model. The `auth.organization` table owns organizations; `auth.member` owns membership and has foreign keys to `auth.organization.id` and `auth.user.id`. The Better Auth user ID remains `ApplicationPrincipal.subject`. A custom SQL migration adds `UNIQUE ("organizationId", "userId")` and a user lookup index because the pinned plugin's default member schema does not declare pair uniqueness. No duplicate public user, organization or membership tables are created. ORG-002 adds Prisma 7.10.1-managed `public.project`. Each project stores `organization_id TEXT` and has an FK to `auth.organization.id` with `ON DELETE RESTRICT`, preventing deletion of an organization with projects. Project slugs are unique within an organization; PostgreSQL checks name and slug shape. Projects are soft-archived with `archived_at`, and archived slugs remain reserved. ProjectService scopes create/list/get/update/archive by a trusted organization ID. It is not exposed by an HTTP controller in this chunk, so membership proof, RBAC and tenant request enforcement are not claimed. Environments remain future work.
 
 Principles:
 - Tenant-owned records must have explicit ownership/parent relationships.

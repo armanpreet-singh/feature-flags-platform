@@ -16,14 +16,14 @@ The web app has Better Auth 1.7.25 configured at `/api/auth/[...all]`, with Post
 
 ## Local application development
 
-For Better Auth, create `apps/web/.env.local` from `apps/web/.env.example`, generate a unique secret with `openssl rand -base64 32`, and align `AUTH_DATABASE_URL` with the local PostgreSQL credentials in the root `.env`. After exporting the four Better Auth variables from that file in your local shell, run `pnpm --filter @feature-flags/web auth:migrate`, then `pnpm --filter @feature-flags/web auth:apply-organization-constraints`, and finally `pnpm --filter @feature-flags/web auth:check-schema`. This migrates and verifies the local `auth` schema; CI migrations run only against disposable PostgreSQL and do not change your local data. For the API, create `apps/api/.env` from `apps/api/.env.example`; keep `AUTH_JWT_ISSUER` equal to `BETTER_AUTH_URL`, `AUTH_JWKS_URL` equal to `<BETTER_AUTH_URL>/api/auth/jwks`, and `AUTH_JWT_AUDIENCE` identical in both services.
+For Better Auth, create `apps/web/.env.local` from `apps/web/.env.example`, generate a unique secret with `openssl rand -base64 32`, and align `AUTH_DATABASE_URL` with the local PostgreSQL credentials in the root `.env`. After exporting the four Better Auth variables from that file in your local shell, run `pnpm --filter @feature-flags/web auth:migrate`, then `pnpm --filter @feature-flags/web auth:apply-organization-constraints`, and finally `pnpm --filter @feature-flags/web auth:check-schema`. This migrates and verifies the local `auth` schema; CI migrations run only against disposable PostgreSQL and do not change your local data. For the API, create `apps/api/.env` from `apps/api/.env.example`; set `DATABASE_URL` to the local PostgreSQL database with `?schema=public`, keep `AUTH_JWT_ISSUER` equal to `BETTER_AUTH_URL`, `AUTH_JWKS_URL` equal to `<BETTER_AUTH_URL>/api/auth/jwks`, and `AUTH_JWT_AUDIENCE` identical in both services. After the Better Auth schema/constraint commands above, run `pnpm --filter @feature-flags/api db:generate` and `pnpm --filter @feature-flags/api db:migrate:deploy` to apply the project migration. Prisma manages `public.project` only; it references Better Auth's canonical `auth.organization.id` and restricts organization deletion while projects exist.
 
 Prerequisites: Node.js 26.13.1, pnpm 12.21.0, and (for the local database) Docker Engine with the Docker Compose plugin.
 
 ~~~sh
 pnpm install --frozen-lockfile
 
-# Optional local API port setting. The safe example contains no credentials.
+# Configure the API database connection in the safe template before startup.
 cp apps/api/.env.example apps/api/.env
 
 # Run each application in its own terminal.
@@ -31,7 +31,7 @@ pnpm dev:web
 pnpm dev:api
 ~~~
 
-The web app listens on http://127.0.0.1:3000; the API listens on http://127.0.0.1:4000 and exposes public GET /health plus protected GET /auth/me (send `Authorization: Bearer <JWT>` to the latter). The API defaults to port 4000 when no PORT is set, but now requires `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL` before startup. A populated local `apps/api/.env` is Git-ignored.
+The web app listens on http://127.0.0.1:3000; the API listens on http://127.0.0.1:4000 and exposes public GET /health plus protected GET /auth/me (send `Authorization: Bearer <JWT>` to the latter). The API defaults to port 4000 when no PORT is set, but requires `DATABASE_URL`, `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL` before startup. A populated local `apps/api/.env` is Git-ignored.
 
 ## Verification commands
 
@@ -79,4 +79,4 @@ Stop while preserving database data with docker compose -f docker-compose.yml do
 
 Work in one small, independently reviewable chunk at a time. Inspect the latest handoff before changing code, preserve existing work, run the relevant checks, record evidence and update the handoff. Prefer one focused Git commit per chunk. Stop after each chunk and wait for approval.
 
-ORG-001 merged in [PR #14](https://github.com/armanpreet-singh/feature-flags-platform/pull/14) as `c91844788a75cb5a93854b2525cba2e479d008d0`; final PR CI [#44580513369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44580513369) and post-merge `main` CI [#44581217975](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44581217975) passed. The next planned task is **ORG-002 — Add project ownership and lifecycle** (pending explicit approval). ORG-001 establishes Better Auth's organization and membership tables as canonical in the `auth` schema; no custom organization-management UI/service or tenant enforcement is included; the built-in Better Auth endpoints are not a substitute for product authorization. Transactional email and mandatory verification also remain outstanding.
+ORG-001 merged in [PR #14](https://github.com/armanpreet-singh/feature-flags-platform/pull/14) as `c91844788a75cb5a93854b2525cba2e479d008d0`; final PR CI [#44580513369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44580513369) and post-merge `main` CI [#44581217975](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44581217975) passed. ORG-002 is implemented in [PR #15](https://github.com/armanpreet-singh/feature-flags-platform/pull/15); its initial complete CI run [#44587363814](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44587363814) passed on the code head. Final docs PR CI and merge verification are pending. The next planned task is **ORG-003 — Add environments under projects** (pending explicit approval). ORG-001 establishes Better Auth's organization and membership tables as canonical in the `auth` schema; ORG-002 adds `public.project` with an FK to `auth.organization.id`. Project service methods are organization-scoped, but no HTTP controller or membership authorization is exposed in this chunk. Transactional email and mandatory verification also remain outstanding.
