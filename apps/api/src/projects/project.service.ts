@@ -128,6 +128,12 @@ export class ProjectService {
     );
     const id = parseInput(projectIdSchema, projectId);
     const changes: UpdateProjectInput = parseInput(updateProjectSchema, input);
+    const data = {
+      ...(changes.name !== undefined ? { name: changes.name } : {}),
+      ...(changes.description !== undefined
+        ? { description: changes.description }
+        : {}),
+    };
 
     const result = await this.prisma.project.updateMany({
       where: {
@@ -135,7 +141,7 @@ export class ProjectService {
         organizationId: trustedOrganizationId,
         archivedAt: null,
       },
-      data: changes,
+      data,
     });
 
     if (result.count === 0) return null;
