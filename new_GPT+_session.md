@@ -40,7 +40,7 @@ FOUND-001 — Repository inspection and architecture assessment.
 
 Title: Establish the root workspace and package-manager baseline.
 
-Partial changes already committed:
+Partial changes already committed in `08225fe98070ed42666120699a0b19adb631a765`:
 - `package.json`: private root package, Node.js engine range and exact `pnpm@12.21.0` pin.
 - `pnpm-workspace.yaml`: `apps/*` and `packages/*` globs.
 - Project documentation and this continuation prompt updated to record the blocker.
