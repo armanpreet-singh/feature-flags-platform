@@ -1,22 +1,22 @@
 name: Temporary ORG-002 lockfile generation
 
 on:
-  push:
+  pull_request:
     branches:
-      - org-002-project-ownership
-    paths:
-      - ".github/workflows/org-002-lockfile.yml"
+      - main
 
 permissions:
   contents: write
 
 jobs:
   update-lockfile:
+    if: github.event.pull_request.head.ref == 'org-002-project-ownership'
     runs-on: ubuntu-latest
     steps:
-      - name: Check out feature branch
+      - name: Check out the feature branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.event.pull_request.head.ref }}
           fetch-depth: 0
 
       - name: Set up pinned Node.js
@@ -31,7 +31,7 @@ jobs:
       - name: Resolve and update the workspace lockfile
         run: pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts
 
-      - name: Commit generated lockfile
+      - name: Commit and push the generated lockfile
         shell: bash
         run: |
           set -euo pipefail
@@ -43,4 +43,4 @@ jobs:
             exit 0
           fi
           git commit -m "chore(deps): update lockfile for ORG-002"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_HEAD_REF}"
