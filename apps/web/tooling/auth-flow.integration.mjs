@@ -151,7 +151,11 @@ async function main() {
 
     const signout = await authFetch("sign-out", {
       method: "POST",
-      headers: { cookie: cookieHeader },
+      headers: {
+        cookie: cookieHeader,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({}),
     });
     const signoutData = await readJson(signout, "Sign-out");
     assert.equal(signoutData.success, true, "Better Auth did not confirm sign-out");
