@@ -100,7 +100,7 @@ jobs:
               --dbname "$POSTGRES_DB" \
               --no-psqlrc --tuples-only --no-align \
               --command "SELECT marker FROM found_005_volume_probe;"
-          ' | grep -Fx "persisted"
+          ' | grep -Fx "1"
 
       - name: Validate commit whitespace and report result
         shell: bash
