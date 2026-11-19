@@ -17,3 +17,13 @@ export function toApplicationPrincipal(user: BetterAuthUser): ApplicationPrincip
     emailVerified: user.emailVerified,
   };
 }
+
+/**
+ * Resolve an optional, already-validated Better Auth session into the
+ * provider-neutral principal. No session means no authenticated principal.
+ */
+export function sessionToApplicationPrincipal(
+  session: BetterAuthSession | null,
+): ApplicationPrincipal | null {
+  return session ? toApplicationPrincipal(session.user) : null;
+}

@@ -26,6 +26,11 @@ const authFetch = (path, options = {}) => {
   headers.set("origin", authOrigin.origin);
   return fetch(apiUrl(path), { ...options, headers });
 };
+const profileFetch = (cookieHeader) =>
+  fetch(new URL("/profile", baseUrl), {
+    ...(cookieHeader ? { headers: { cookie: cookieHeader } } : {}),
+    redirect: "manual",
+  });
 const email = `auth-flow-${randomUUID()}@example.test`;
 const password = "ci-only-strong-password-006";
 const name = "Auth Flow Test";
@@ -41,8 +46,19 @@ async function readJson(response, label) {
   return response.json();
 }
 
+async function assertProfileRedirectsToSignIn(cookieHeader, label) {
+  const response = await profileFetch(cookieHeader);
+  assert.ok(
+    [302, 303, 307, 308].includes(response.status),
+    `${label} profile request did not redirect; body intentionally omitted`,
+  );
+  assert.equal(response.headers.get("location"), "/sign-in");
+}
+
 async function main() {
   try {
+    // Auto sign-in is disabled. A new registration must not create an
+    // authenticated web session or expose the protected profile.
     const signup = await authFetch("sign-up/email", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -59,6 +75,13 @@ async function main() {
     assert.equal(user.name, name);
     assert.equal(user.email, email);
     assert.equal(typeof user.id, "string");
+
+    const anonymousSession = await readJson(
+      await authFetch("get-session"),
+      "Anonymous cookie session",
+    );
+    assert.equal(anonymousSession, null, "A signed-out request unexpectedly resolved a session");
+    await assertProfileRedirectsToSignIn(undefined, "Signed-out");
 
     const signin = await authFetch("sign-in/email", {
       method: "POST",
@@ -81,6 +104,19 @@ async function main() {
     });
     const sessionData = await readJson(sessionResponse, "Cookie session");
     assert.equal(sessionData.user?.id, user.id, "Cookie session resolved a different user");
+
+    const profileResponse = await profileFetch(cookieHeader);
+    assert.equal(
+      profileResponse.status,
+      200,
+      `Signed-in profile returned HTTP ${profileResponse.status}; response body intentionally omitted`,
+    );
+    const profileHtml = await profileResponse.text();
+    assert.ok(profileHtml.includes("Your profile"), "Profile page did not render its heading");
+    assert.ok(profileHtml.includes(name), "Profile page did not render the signed-in account name");
+    assert.ok(profileHtml.includes(email), "Profile page did not render the signed-in account email");
+    assert.ok(profileHtml.includes("Not verified"), "Profile page did not render the account verification state");
+    assert.ok(profileHtml.includes("Sign out"), "Profile page did not render the sign-out control");
 
     const sessionRows = await pool.query(
       'SELECT "id" FROM auth."session" WHERE "userId" = $1',
@@ -113,7 +149,30 @@ async function main() {
     const principal = await verifyToken(tokenData.token);
     assert.deepEqual(principal, { subject: user.id });
 
-    console.log("Better Auth registration, PostgreSQL persistence, sign-in cookie, session, JWT/JWKS issuance and API token verification passed.");
+    const signout = await authFetch("sign-out", {
+      method: "POST",
+      headers: { cookie: cookieHeader },
+    });
+    const signoutData = await readJson(signout, "Sign-out");
+    assert.equal(signoutData.success, true, "Better Auth did not confirm sign-out");
+
+    const sessionAfterSignOut = await readJson(
+      await authFetch("get-session", {
+        headers: { cookie: cookieHeader },
+      }),
+      "Session after sign-out",
+    );
+    assert.equal(sessionAfterSignOut, null, "The signed-out cookie still resolves a valid session");
+
+    const remainingSessions = await pool.query(
+      'SELECT "id" FROM auth."session" WHERE "userId" = $1',
+      [user.id],
+    );
+    assert.equal(remainingSessions.rowCount, 0, "Sign-out did not delete the persisted session");
+
+    await assertProfileRedirectsToSignIn(cookieHeader, "Signed-out after sign-out");
+
+    console.log("Better Auth registration, profile/session resolution, sign-out revocation, and API JWT/JWKS verification passed.");
   } finally {
     await pool.end();
   }
