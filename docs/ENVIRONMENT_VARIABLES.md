@@ -4,9 +4,9 @@ Last updated: 2026-11-19
 
 ## Current state
 
-The repository has no application runtime, Prisma client or authentication integration. A local PostgreSQL 18.7 container is configured in `docker-compose.yml` and verified with Docker Compose; this is development infrastructure, not an application database integration. This document defines the conventions for future application chunks and does not claim runtime environment validation is already implemented.
+The repository now has a minimal Next.js web app and NestJS/Fastify API scaffold, but no Prisma client or authentication integration. The API reads its local configuration through a Zod-backed typed boundary at startup. A local PostgreSQL 18.7 container is configured in `docker-compose.yml`; this is development infrastructure, not an application database integration.
 
-The root [`.env.example`](../.env.example) is the safe local development template used by [`docker-compose.yml`](../docker-compose.yml). It uses a clearly marked development-only password placeholder. Copy it to a Git-ignored `.env` file and replace the placeholder before starting PostgreSQL. Do not commit the populated file.
+The root [`.env.example`](../.env.example) is the safe local development template used by [`docker-compose.yml`](../docker-compose.yml). Copy it to a Git-ignored root `.env` file and replace the development-only password placeholder before starting PostgreSQL. The API has a separate safe template at [`apps/api/.env.example`](../apps/api/.env.example); copy it to `apps/api/.env` only when you need a local API port override. Neither template contains credentials.
 
 ## Naming and ownership
 
@@ -24,9 +24,10 @@ The root [`.env.example`](../.env.example) is the safe local development templat
 | `POSTGRES_USER` | Local Docker Compose / PostgreSQL initialization | Active for local database setup | Non-secret | Initial database role; default `feature_flags`. |
 | `POSTGRES_PASSWORD` | Local Docker Compose / PostgreSQL initialization | Active for local database setup | Secret | Local-only password; replace the example placeholder. It initializes a new data directory and does not rotate an already-initialized database role password. |
 | `POSTGRES_PORT` | Local Docker Compose | Optional; defaults to `5432` | Non-secret | Host loopback port mapped to container port `5432`. Update `DATABASE_URL` when changing it. |
-| `DATABASE_URL` | Future API / Prisma | Planned for API setup; not read by code today | Secret-bearing: a real value can contain database credentials | PostgreSQL connection URI for an API running on the host. Use `postgres` as hostname only for a future API container on the same Compose network. Percent-encode reserved characters in URI credentials. |
+| `DATABASE_URL` | Future API / Prisma | Planned; not read by code today | Secret-bearing: a real value can contain database credentials | PostgreSQL connection URI for an API running on the host. Use `postgres` as hostname only for a future API container on the same Compose network. Percent-encode reserved characters in URI credentials. |
+| `PORT` | API application | Optional; defaults to `4000` | Non-secret | Integer from `1` through `65535`; parsed at API startup by Zod. API listens on `127.0.0.1`. |
 
-The Compose service requires `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`; `POSTGRES_PORT` has a safe local default of `5432`. `DATABASE_URL` documents the host-side connection path for the API that will be introduced later. The current root tooling does not read it.
+The Compose service requires `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`; `POSTGRES_PORT` has a safe local default of `5432`. `DATABASE_URL` documents the planned host-side database connection but remains unread by the scaffold API. The API currently consumes only `PORT`.
 
 ## Local PostgreSQL lifecycle
 
@@ -86,7 +87,7 @@ The Compose file pins the PostgreSQL 18.7 Bookworm image and stores data in the 
 ## Local files and Git rules
 
 - Treat `.env`, `.env.local`, `.env.development`, `.env.production`, `.env.test` and other `.env.*` files as local-only and potentially sensitive.
-- The root `.gitignore` ignores `.env` and `.env.*`, while explicitly allowing the safe `.env.example` template.
+- The root `.gitignore` ignores `.env` and `.env.*`, while allowing the root `.env.example` and `apps/api/.env.example` safe templates.
 - Never place real credentials, tokens, passwords, private keys, customer data or production values in a checked-in example file. Use unmistakable placeholders such as `replace-with-local-password`.
 - Do not create or commit a populated local `.env` file. Copy the example only into a Git-ignored local file as shown above.
 - Git ignore rules prevent ordinary accidental additions; they are not a secret manager and do not protect a file that is already tracked or explicitly force-added. Review staged changes before every commit.
@@ -104,8 +105,8 @@ Implement runtime validation inside each application when its entry point is int
 6. Keep secret values on the server. Only deliberately public, non-sensitive values may cross into browser bundles using the framework's explicit public-variable mechanism.
 7. Do not log the full environment, configuration objects containing secrets, or secret values in exceptions.
 
-The specific validation library and framework integration are intentionally deferred until the Next.js and NestJS applications are scaffolded. Choose the smallest compatible schema/configuration approach in that chunk; do not add an unused root dependency now. The strategy is schema-based validation at the service boundary, with fail-fast startup behavior and typed parsed output.
+The API implementation uses Zod in `apps/api/src/config/environment.ts` to validate `PORT` once before Nest starts listening. It accepts integer values 1–65535 and defaults to 4000; an invalid value produces an error naming `PORT` without echoing the supplied value. The API loads `apps/api/.env` through dotenv when present. The web scaffold currently consumes no environment variables, so it has no runtime config parser. Add typed validation in the owning app whenever new variables are introduced; in particular, `DATABASE_URL` and provider-specific auth variables are not yet consumed.
 
 ## Adding a variable in a future chunk
 
-When a service needs a new variable, update that service's example file and this register in the same change. Record its owner, purpose, required/optional status, sensitivity, format, safe local placeholder and validation rule. Add an appropriate test for missing, malformed and valid values when runtime validation is implemented. Keep real developer and production values out of Git.
+When a service needs a new variable, update that service's example file and this register in the same change. The API-local safe template is `apps/api/.env.example`; copy it to the ignored `apps/api/.env` for local use. Record its owner, purpose, required/optional status, sensitivity, format, safe local placeholder and validation rule. Add an appropriate test for missing, malformed and valid values when runtime validation is implemented. Keep real developer and production values out of Git.
