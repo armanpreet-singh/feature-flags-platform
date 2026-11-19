@@ -17,16 +17,18 @@ This file records observed gaps and unresolved risks. A missing feature in this 
 | GAP-007 | Verification limitation | Known limitation | GitHub repository APIs expose committed state, not a local developer's uncommitted working tree. | Recheck the repository before each write; use a local Git status when a runtime/repository checkout is available. |
 | GAP-008 | Verification limitation | Known limitation | The original inspection shell used Node.js 22.16.0 and could not resolve external package hosts. This did not prevent verification after using a GitHub Actions runner with Node.js 26.13.1. | Use an authorized Node.js 26.x environment; the GitHub Actions verification run is recorded in the handoff. |
 | GAP-009 | FOUND-002 verification blocker | Resolved 2026-11-19 | The original inspection shell could not resolve `registry.npmjs.org` or `nodejs.org`; the lockfile had not been generated there. | Resolved by using a GitHub Actions runner with Node.js 26.13.1 and pnpm 12.21.0; lockfile generation, frozen install and workspace listing passed. See Actions run [#1](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44524403168). |
+| GAP-010 | Deferred application setup | Open | Environment-variable conventions and a safe example are documented, but no application exists to parse or validate runtime configuration. | Implement one typed, fail-fast environment configuration boundary per service when the web/API applications are scaffolded; test missing, malformed and valid values there. |
 
 ## Repository observations
 
 - The recursive `main` tree at the start of FOUND-002 contained the README, original specification, continuation prompt and five project documentation files; FOUND-002 then added the root `package.json` and `pnpm-workspace.yaml`.
 - No executable application code or app-level package/dependency manifests were found. A root manifest, workspace declaration and pinned pnpm lockfile now exist; no application dependencies were introduced.
 - No test files or test framework configuration were found.
-- No persistent `.github/workflows/` CI workflow remains. A one-time bootstrap workflow was created, run successfully and removed as part of the lockfile commit.
+- No persistent `.github/workflows/` CI workflow remains. One-time verification workflows for FOUND-002, FOUND-003 and FOUND-004 were removed after their recorded runs.
 - The initial local shell could not fetch pinned pnpm 12.21.0 from the npm registry. The lockfile was subsequently generated and verified on a GitHub Actions runner; it was not fabricated.
 - The only branch reported was `main`; branch protection was disabled.
-- GitHub Actions run [#1](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44524403168) completed successfully for the one-time workspace bootstrap. This does not establish persistent CI or application build/test coverage.
+- GitHub Actions run [#1](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44524403168) completed successfully for the one-time workspace bootstrap. FOUND-004 run [#4](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44526417953) verified environment-file ignore rules, the placeholder-only example, frozen installation and the existing TypeScript check. This does not establish persistent CI or application build/test coverage.
+- FOUND-004 added .gitignore, .env.example and docs/ENVIRONMENT_VARIABLES.md. No populated local environment file or real credential was committed. DATABASE_URL is documented as a future API variable and is not consumed yet.
 
 ## Known bugs
 

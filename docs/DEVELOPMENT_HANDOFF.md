@@ -15,11 +15,14 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch inspected | `main` |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
+| Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
+| FOUND-004 environment files + initial verification commit | `4ac67d9cdf9833539721aa22e1030d191876869f` |
+| FOUND-004 verification workflow correction commit | `1cff0c95535ae0300bf387bf5068f266b3657fe1`
 | Branch protection | Disabled on the inspected `main` branch |
 | Current phase | Module 1 — Project foundation |
-| Last completed chunk | FOUND-003 — Strict TypeScript baseline |
-| Current chunk | FOUND-004 — pending user approval; environment-variable conventions not started |
-| Overall status | FOUND-003 is complete: pinned workspace and strict TypeScript baseline are committed and verified on GitHub Actions; no application runtime exists |
+| Last completed chunk | FOUND-004 — Environment-variable conventions and safe example files |
+| Current chunk | FOUND-005 — Add local PostgreSQL development environment; pending user approval |
+| Overall status | FOUND-004 is complete: root environment-variable conventions, safe placeholder example and Git ignore protections are committed and verified; no application runtime or runtime config validator exists |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -47,10 +50,12 @@ Do not install the whole target stack at once. Introduce a dependency only in th
 
 ## C. Architecture and repository snapshot
 
-### Current committed tree after FOUND-003 completion
+### Current committed tree after FOUND-004 completion
 
 ```text
 .
+├── .env.example
+├── .gitignore
 ├── README.md
 ├── Starting_prompt.md
 ├── new_GPT+_session.md
@@ -65,11 +70,12 @@ Do not install the whole target stack at once. Introduce a dependency only in th
     ├── DECISIONS.md
     ├── DEVELOPMENT_HANDOFF.md
     ├── DEVELOPMENT_ROADMAP.md
+    ├── ENVIRONMENT_VARIABLES.md
     ├── KNOWN_ISSUES.md
     └── PROJECT_ARCHITECTURE.md
 ```
 
-The root manifest declares a private workspace, pins `pnpm@12.21.0`, requires Node.js `>=26.13.1 <27`, pins TypeScript `7.0.2` as a development dependency and exposes `pnpm typecheck`. The workspace file declares `apps/*` and `packages/*`; the generated `pnpm-lock.yaml` is committed. Shared strict compiler options are in `tsconfig.base.json`; the root `tsconfig.json` is a NodeNext/ES2022 compile-only smoke check. No app source directories, per-app TypeScript configs, database files, application tests, persistent CI workflows, Docker files or environment configuration paths are present.
+The root manifest declares a private workspace, pins `pnpm@12.21.0`, requires Node.js `>=26.13.1 <27`, pins TypeScript `7.0.2` as a development dependency and exposes `pnpm typecheck`. The workspace file declares `apps/*` and `packages/*`; the generated `pnpm-lock.yaml` is committed. Shared strict compiler options are in `tsconfig.base.json`; the root `tsconfig.json` is a NodeNext/ES2022 compile-only smoke check. No app source directories, per-app TypeScript configs, database files, application tests, persistent CI workflows or Docker files are present. Environment-file conventions are now documented, but no application environment reader or runtime validator exists.
 
 ### Current implementation facts
 
@@ -131,6 +137,7 @@ No application/runtime dependencies are declared. The root toolchain declaration
 | FOUND-001 | Repository inspection and architecture assessment | Establish a factual baseline and persistent project documentation before application work | `README.md`; the five files under `docs/` listed below | Documented repository state, proposed architecture, phased roadmap, decision log, known gaps and continuation state | GitHub repository metadata, branch list, recursive tree, README and existing prompt files inspected. No automated tests exist to run. No source code was changed. | Preserve the existing specification; modular monolith; defer auth provider and workspace implementation details |
 | FOUND-002 | Root workspace and package-manager baseline | Establish reproducible Node.js/pnpm workspace tooling without application functionality | `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`; README and project docs; temporary runner workflow added and removed during execution | Committed private pnpm workspace baseline and exact lockfile; no app code or application dependencies added | GitHub Actions run [#1](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44524403168) succeeded. Node `v26.13.1`, npm `11.20.0`, pnpm `12.21.0`. `pnpm install --lockfile-only` passed; `pnpm install --frozen-lockfile --ignore-scripts` passed (`Already up to date`); `pnpm -r list --depth -1` listed the private root package only; `package.json` and `pnpm-workspace.yaml` diff was clean. The temporary workflow was removed in the lockfile commit. | DEC-007 and DEC-011 confirmed; Node.js 26 + pnpm 12.21.0 baseline verified |
 | FOUND-003 | Strict TypeScript baseline | Establish shared strict compiler conventions and a reproducible type-check command without scaffolding applications | `package.json`, `pnpm-lock.yaml`, `tsconfig.base.json`, `tsconfig.json`, `tooling/typecheck-smoke.ts`; README and project docs; temporary runner workflow added and removed during verification | Added exact TypeScript `7.0.2` dev dependency, strict shared compiler options and `pnpm typecheck`; no app runtime or product functionality added | GitHub Actions run [#2](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44525529886) succeeded on Node `v26.13.1` / pnpm `12.21.0`. `tsc --version` → `7.0.2`; frozen install passed; `pnpm typecheck` passed; `tsc --showConfig` assertions verified `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noImplicitReturns` and `noEmit`; `git diff --check` passed. Temporary workflow removed. | DEC-012 accepted; shared strict baseline verified; app-specific module settings deferred |
+| FOUND-004 | Environment-variable conventions and safe example files | Establish safe environment-file handling and a documented typed validation strategy without scaffolding applications | `.gitignore`, `.env.example`, `docs/ENVIRONMENT_VARIABLES.md`; README, architecture, roadmap, decisions, known issues, handoff and continuation prompt; temporary runner workflow added and removed | Added `UPPER_SNAKE_CASE` and per-service ownership conventions, a future API `DATABASE_URL` placeholder, Git ignore protection and a fail-fast runtime validation strategy. No runtime parser, application code or dependency was added. | GitHub Actions run [#3](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44526281184) completed the frozen install, TypeScript check and ignore-rule checks but failed at the final diff step because the default shallow checkout did not contain `HEAD^`. The temporary workflow was corrected to fetch depth 2. Run [#4](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44526417953) then succeeded on Node `v26.13.1` / pnpm `12.21.0`: frozen install, `pnpm typecheck`, nested `.env` ignore assertions, `.env.example` allowlist assertion, placeholder-only content check and commit whitespace check all passed. The temporary workflow was removed after verification. | DEC-013 accepted; validation library selection and runtime schema deferred until app scaffolding |
 
 FOUND-001 documentation files:
 - `docs/DEVELOPMENT_HANDOFF.md`
@@ -144,66 +151,64 @@ The completed chunk is documented in Git history as one focused documentation co
 ## E. Current development state
 
 ### Last completed chunk
-FOUND-003 — Strict TypeScript baseline.
+FOUND-004 — Establish environment-variable conventions and safe example files.
 
 ### Current module and next chunk
 - Module: 1 — Project foundation.
-- Current planned chunk: FOUND-004 — environment-variable conventions and safe example files; not started and pending user approval.
-- Root workspace manifests, lockfile, shared strict TypeScript config, typecheck script and smoke fixture are committed.
-- Package-manager verification passed in GitHub Actions run [#1](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44524403168); strict TypeScript verification passed in run [#2](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44525529886).
+- Current planned chunk: FOUND-005 — Add local PostgreSQL development environment; not started and pending user approval.
+- The root workspace, lockfile, strict TypeScript baseline, environment-variable conventions, safe example and Git ignore rules are committed.
+- Workspace verification passed in GitHub Actions run [#1](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44524403168); TypeScript verification passed in run [#2](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44525529886); environment conventions and safety checks passed in run [#4](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44526417953).
 
 ### Implemented
-- The original product specification is preserved.
-- Repository reconnaissance and initial project documentation are committed.
-- Root `package.json` declares a private workspace, Node.js `>=26.13.1 <27`, and exact `pnpm@12.21.0` package-manager pin.
-- `pnpm-workspace.yaml` declares `apps/*` and `packages/*` workspace globs.
-- `pnpm-lock.yaml` was generated with pnpm 12.21.0 and committed.
-- TypeScript `7.0.2` is pinned as an exact dev dependency; the root `typecheck` script and shared strict config are committed.
-- The in-repository continuation prompt has been updated with the completed FOUND-003 state.
+- The original product specification remains preserved.
+- Root package.json, pnpm-workspace.yaml and pnpm-lock.yaml define the private Node.js 26 / pnpm 12 workspace.
+- TypeScript 7.0.2, the shared strict compiler baseline and pnpm typecheck are committed.
+- .gitignore protects local .env and .env.* files while allowing .env.example.
+- .env.example contains only a conspicuous placeholder for the planned API DATABASE_URL. It is not consumed by current tooling or an application.
+- docs/ENVIRONMENT_VARIABLES.md documents variable naming, service ownership, secret handling, a fail-fast typed runtime validation strategy and the decision to defer the validation library until app scaffolding.
+- The continuation prompt and all project documentation have been updated through FOUND-004.
 
 ### Not implemented
-FOUND-003 is complete. The frontend, backend, authentication, tenant model, database, APIs, flag management/evaluation, rollouts, targeting, SDK, SSE, analytics, experimentation, audit workflows, observability and deployment remain unimplemented. Per-app compiler configurations will be introduced with their respective application scaffolds.
+No frontend, backend, database, Prisma schema/migrations, auth provider, app package, app tests, runtime environment parser, persistent CI workflow, Docker configuration, deployment or product functionality exists. Per-service typed configuration validation must be added when each app is scaffolded. Provider-specific auth variable names remain undecided.
 
 ### Known bugs
-No application code exists, so no code-level bug has been established. Setup gaps and operational risks are tracked in `docs/KNOWN_ISSUES.md`.
+No application code exists, so no code-level bug has been established. Setup gaps and operational risks are tracked in docs/KNOWN_ISSUES.md.
 
 ### Unresolved decisions
-- None for the initial runtime/package-manager selection; DEC-007, DEC-010 and DEC-011 are confirmed.
 - Clerk versus Better Auth.
-- Exact domain module boundaries after the first API skeleton exists.
+- Which environment validation/configuration library best fits each app at scaffold time.
+- Exact domain module boundaries after the API skeleton exists.
 - Hosting/deployment target and production topology.
 - Whether/when Redis is justified by an actual workload.
 
 ## F. Next task — pending user approval
 
-### FOUND-004 — Establish environment-variable conventions and safe example files
+### FOUND-005 — Add local PostgreSQL development environment
 
 **Status: Not started. Await explicit user approval before beginning.**
 
-FOUND-003 acceptance evidence is complete:
-- [x] Added `tsconfig.base.json` with `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noFallthroughCasesInSwitch`, `noImplicitReturns`, `forceConsistentCasingInFileNames` and `skipLibCheck`.
-- [x] Added root `tsconfig.json` as a compile-only NodeNext/ES2022 smoke-check project with `noEmit`; frontend and API projects will add their own environment-specific configs when scaffolded.
-- [x] Added `tooling/typecheck-smoke.ts` with expected-error assertions for strict null checks, dynamic record access and implicit-any rejection.
-- [x] Pinned TypeScript `7.0.2` exactly as a root development dependency and added `pnpm typecheck`.
-- [x] Updated the lockfile using pinned pnpm `12.21.0`.
-- [x] Frozen install, compiler version verification, strict typecheck, effective-config assertions and `git diff --check` all passed in GitHub Actions run [#2](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44525529886).
-- [x] Removed the temporary verification workflow after the successful run.
+**Objective:** provide a reproducible local PostgreSQL service and prove that a developer can start it and establish a database connection. Do not scaffold the API, install Prisma or design application tables in this chunk.
 
-**Recorded runner output:**
-- Node.js: `v26.13.1`
-- pnpm: `12.21.0`
-- TypeScript: `Version 7.0.2`
-- Frozen install: lockfile up to date; install succeeded.
-- Typecheck: `pnpm typecheck` executed `tsc --project tsconfig.json` and exited successfully.
-- Effective compiler options were checked programmatically; all required strict options were enabled.
-- No application source, frontend/backend scaffolds or runtime dependencies were introduced.
+**Likely files:** `docker-compose.yml`, `.env.example`, `docs/ENVIRONMENT_VARIABLES.md`, `docs/DEVELOPMENT_HANDOFF.md`, `new_GPT+_session.md`; add a focused helper or verification note only if required.
 
-**Next chunk objective (only after approval):** establish environment-variable naming/validation conventions and safe example files, following the scope and exit evidence in `docs/DEVELOPMENT_ROADMAP.md`. Do not commit real secrets or real environment values.
+**Expected implementation:**
+- Define one local PostgreSQL service with an explicit supported image version, named persistent volume and health check.
+- Supply database name/user/password through local environment configuration with safe development-only placeholders. Keep populated local files ignored.
+- Keep the Compose configuration reproducible and document start, readiness/connection verification, stop and data-reset commands.
+- Align the documented DATABASE_URL template with the actual local service variables and connection path.
+- Do not add production credentials, application schema, Prisma dependency, migration or API code.
 
-No application tests, builds, linting, persistent CI or deployment configuration has been established. The root smoke fixture validates compiler strictness only.
+**Acceptance criteria:**
+- [ ] docker compose config validates the committed Compose configuration.
+- [ ] The PostgreSQL container starts and reports healthy/ready.
+- [ ] A real connection check succeeds against the local database (for example, pg_isready followed by SELECT 1).
+- [ ] The named volume and lifecycle/reset behavior are documented.
+- [ ] .env.example matches the Compose settings and contains placeholders only; populated .env* files remain ignored.
+- [ ] No real secrets are committed and the verification evidence is recorded.
 
-Stop here and wait for user approval before starting FOUND-004.
+Do not begin FOUND-005 or any later chunk until the user explicitly approves it.
 
+No application tests, builds, linting, persistent CI or deployment configuration has been established. The root smoke fixture validates compiler strictness only; FOUND-004 added documentation and secret-safe Git rules, not runtime environment validation.
 ## G. Important continuation context
 
 - Repository: `armanpreet-singh/feature-flags-platform`.
