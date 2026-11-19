@@ -17,7 +17,21 @@ jobs:
   verify:
     name: Verify workspace and local infrastructure config
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18.7-bookworm
+        env:
+          POSTGRES_DB: feature_flags
+          POSTGRES_USER: feature_flags
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready --username=feature_flags --dbname=feature_flags"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
 
     steps:
       - name: Check out repository
@@ -44,6 +58,22 @@ jobs:
       - name: Install dependencies from the committed lockfile
         run: pnpm install --frozen-lockfile --ignore-scripts
 
+      - name: Apply the pinned Better Auth schema to isolated PostgreSQL
+        env:
+          BETTER_AUTH_SECRET: "ci-only-secret-not-used-outside-build-and-smoke-tests-0001"
+          BETTER_AUTH_URL: "https://auth.example.test"
+          AUTH_DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags"
+          AUTH_JWT_AUDIENCE: "feature-flags-api"
+        run: pnpm --filter @feature-flags/web auth:migrate
+
+      - name: Verify Better Auth core and JWT plugin schema
+        env:
+          BETTER_AUTH_SECRET: "ci-only-secret-not-used-outside-build-and-smoke-tests-0001"
+          BETTER_AUTH_URL: "https://auth.example.test"
+          AUTH_DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags"
+          AUTH_JWT_AUDIENCE: "feature-flags-api"
+        run: pnpm --filter @feature-flags/web auth:check-schema
+
       - name: Run strict TypeScript check
         run: pnpm typecheck
 
@@ -68,6 +98,8 @@ jobs:
           BETTER_AUTH_URL: "https://auth.example.test"
           AUTH_DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags"
           AUTH_JWT_AUDIENCE: "feature-flags-api"
+          AUTH_FLOW_INTEGRATION: "true"
+          AUTH_TEST_BASE_URL: "http://127.0.0.1:4317"
         run: pnpm smoke
 
       - name: Validate local Docker Compose configuration
