@@ -22,7 +22,7 @@ test("requires all provider configuration and never echoes values", () => {
   assert.throws(
     () =>
       loadBetterAuthEnvironment({
-        BETTER_AUTH_SECRET: "short-secret-value-that-must-not-be-echoed",
+        BETTER_AUTH_SECRET: "too-short",
       }),
     (error) => {
       assert.match(error.message, /BETTER_AUTH_SECRET/);
@@ -30,7 +30,7 @@ test("requires all provider configuration and never echoes values", () => {
       assert.match(error.message, /AUTH_DATABASE_URL/);
       assert.match(error.message, /AUTH_JWT_AUDIENCE/);
       assert.equal(
-        error.message.includes("short-secret-value-that-must-not-be-echoed"),
+        error.message.includes("too-short"),
         false,
       );
       return true;
