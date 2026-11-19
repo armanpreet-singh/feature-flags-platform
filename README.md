@@ -4,15 +4,15 @@ A full-stack feature flag management and experimentation platform inspired by La
 
 ## Project status
 
-**FOUND-001 through FOUND-007 and AUTH-001 through AUTH-006 complete.** The Node.js/pnpm workspace, shared strict TypeScript baseline, local PostgreSQL development service, Next.js web app with Better Auth email/password entry pages, NestJS/Fastify API scaffold and persistent application CI are committed.
+**FOUND-001 through FOUND-007 and AUTH-001 through AUTH-007 complete.** The Node.js/pnpm workspace, shared strict TypeScript baseline, local PostgreSQL development service, Next.js web app with Better Auth email/password entry pages, NestJS/Fastify API scaffold and persistent application CI are committed.
 
 The workspace pins Node.js 26.13.1 and pnpm 12.21.0. The root strictness smoke project continues to use TypeScript 7.0.2; each app uses the compatibility alias @typescript/typescript6@6.0.2 and its tsc6 executable. Both app compiler configs extend the shared strict base but use framework-specific module settings.
 
 - **Web:** Next.js 16.4.6 App Router with React 19.3.1; Better Auth email/password entry pages are available at `/sign-in` and `/sign-up`.
-- **API:** NestJS 12.5.1 with the Fastify adapter, GET /health, typed auth environment validation, and a reusable `jose` verifier for Better Auth EdDSA JWTs through JWKS.
-- **CI:** .github/workflows/ci.yml verifies the pinned toolchain, frozen install, Better Auth schema migration and schema check against disposable PostgreSQL 18.7, live registration/sign-in/session/JWT/JWKS behavior through the API verifier, root and app typechecks, focused auth tests, both production builds, HTTP smoke checks, and Docker Compose configuration.
+- **API:** NestJS 12.5.1 with the Fastify adapter; public GET `/health`; protected GET `/auth/me` using a bearer guard wired to the existing Better Auth EdDSA/JWKS verifier; typed auth environment validation.
+- **CI:** .github/workflows/ci.yml verifies the pinned toolchain, frozen install, Better Auth schema migration/check against disposable PostgreSQL 18.7, live registration/sign-in/session/JWT/JWKS behavior, root and app typechecks, focused web/API auth tests (including real NestJS/Fastify bearer-guard HTTP tests), both production builds, app smoke checks, and Docker Compose configuration.
 
-The web app has Better Auth 1.7.25 configured at `/api/auth/[...all]`, with PostgreSQL auth storage targeting a separate `auth` schema. AUTH-003 adds the shared `ApplicationPrincipal` contract and web cookie-session resolver; AUTH-004 adds the API EdDSA/JWKS verifier; AUTH-005 adds email/password registration and sign-in pages; AUTH-006 adds a pinned migration CLI, schema-check command, and CI integration verifying registration, persistence, sign-in cookie/session, JWT/JWKS issuance and API token verification against disposable PostgreSQL 18.7. The developer-managed Compose database is not automatically migrated: run the two documented commands against its `AUTH_DATABASE_URL` before using local account operations. The verifier is not wired into a NestJS guard, so no application API route is protected yet. Email verification is currently disabled because no transactional email sender is configured; revisit this before production. Organization flows and tenant authorization remain outstanding. `DATABASE_URL` remains the planned API/Prisma connection and is not read by the API. Do not interpret this setup or green CI as production readiness.
+The web app has Better Auth 1.7.25 configured at `/api/auth/[...all]`, with PostgreSQL auth storage targeting a separate `auth` schema. AUTH-003 adds the shared `ApplicationPrincipal` contract and web cookie-session resolver; AUTH-004 adds the API EdDSA/JWKS verifier; AUTH-005 adds email/password registration and sign-in pages; AUTH-006 adds a pinned migration CLI, schema-check command, and CI integration verifying registration, persistence, sign-in cookie/session, JWT/JWKS issuance and API token verification against disposable PostgreSQL 18.7. The developer-managed Compose database is not automatically migrated: run the two documented commands against its `AUTH_DATABASE_URL` before using local account operations. AUTH-007 wires the verifier into `BearerAuthGuard`: a valid bearer JWT establishes a subject-only `ApplicationPrincipal` for protected GET `/auth/me`; missing or invalid credentials receive HTTP 401, while GET `/health` remains public. This establishes identity only, not organization membership, roles or tenant authorization. Email verification is currently disabled because no transactional email sender is configured; revisit this before production. Organization flows and tenant authorization remain outstanding. `DATABASE_URL` remains the planned API/Prisma connection and is not read by the API. Do not interpret this setup or green CI as production readiness.
 
 ## Local application development
 
@@ -31,7 +31,7 @@ pnpm dev:web
 pnpm dev:api
 ~~~
 
-The web app listens on http://127.0.0.1:3000; the API listens on http://127.0.0.1:4000 and exposes GET /health. The API defaults to port 4000 when no PORT is set, but now requires `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL` before startup. A populated local `apps/api/.env` is Git-ignored.
+The web app listens on http://127.0.0.1:3000; the API listens on http://127.0.0.1:4000 and exposes public GET /health plus protected GET /auth/me (send `Authorization: Bearer <JWT>` to the latter). The API defaults to port 4000 when no PORT is set, but now requires `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL` before startup. A populated local `apps/api/.env` is Git-ignored.
 
 ## Verification commands
 
@@ -41,7 +41,7 @@ pnpm build
 pnpm smoke
 ~~~
 
-Run pnpm build before pnpm smoke. The smoke command checks API port/auth configuration parsing and starts both built applications to verify the API health response and web homepage. The API JWT verifier has additional focused tests run by CI. It is a scaffold smoke check, not a replacement for future unit, integration or browser tests.
+Run pnpm build before pnpm smoke. The smoke command checks API port/auth configuration parsing and starts both built applications to verify the API health response and web homepage. The API auth suite compiles the Nest app and runs verifier tests plus HTTP-level tests against a real NestJS/Fastify app and a deterministic EdDSA JWKS fixture. It verifies public health, 401 responses for missing/malformed/invalid credentials, and the subject-only principal for a valid bearer token. The app smoke script remains a scaffold check, not a replacement for broader domain, tenancy or browser tests.
 
 ## Local development database
 
@@ -79,4 +79,4 @@ Stop while preserving database data with docker compose -f docker-compose.yml do
 
 Work in one small, independently reviewable chunk at a time. Inspect the latest handoff before changing code, preserve existing work, run the relevant checks, record evidence and update the handoff. Prefer one focused Git commit per chunk. Stop after each chunk and wait for approval.
 
-The next planned task is **AUTH-007 — Protect the first NestJS/Fastify API route using the existing JWT verifier** (pending explicit approval). The shared principal, web cookie-session resolver, Better Auth migration and live account/JWT flow are verified; transactional email and mandatory verification, API guards/protected routes, organization flows and tenant authorization remain incomplete.
+The next planned task is **AUTH-008 — Add profile/session handling and focused integration tests** (pending explicit approval). AUTH-007 now protects GET `/auth/me` with verified bearer JWT identity. The Better Auth database migration and live account/JWT flow are verified in disposable CI; transactional email/mandatory verification, organization flows and tenant authorization remain incomplete.

@@ -11,7 +11,7 @@
     "build": "nest build",
     "start": "node dist/main.js",
     "typecheck": "tsc6 --project tsconfig.json --noEmit",
-    "test:auth": "node --test ./tooling/auth-environment.test.mjs ./tooling/auth-token-verifier.test.mjs"
+    "test:auth": "nest build && node --test ./tooling/auth-environment.test.mjs ./tooling/auth-token-verifier.test.mjs ./tooling/auth-guard-http.test.mjs"
   },
   "dependencies": {
     "@feature-flags/contracts": "workspace:*",

@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main`; AUTH-006 PR #10 squash-merged at `509412c651b3d63caa6af5806e08c121ce637158` |
+| Branch inspected | AUTH-007 feature branch `auth-007-api-bearer-guard`; base `main` at `4238bd7e5c1412fef5eee2e74ca1027da85275c2`; PR #12 code head `06b74d7edb3d709c41380e210de7c31fd710f461`; CI [#44566585069](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44566585069) passed; documentation update is being verified before merge |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -54,9 +54,9 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | AUTH-006 — Migrate the Better Auth schema and verify account flows |
-| Current chunk | AUTH-007 — Protect the first NestJS/Fastify API route using the verified JWT principal; pending explicit user approval |
-| Overall status | FOUND-001 through FOUND-007 and AUTH-001 through AUTH-006 are complete. Better Auth is selected; its Next.js handler, dedicated PostgreSQL/Kysely schema migration, read-only schema check, shared principal, web session resolver, API EdDSA/JWKS verifier and email/password entry pages are present. An isolated PostgreSQL 18.7 CI service proves registration, user/session persistence, sign-in cookie/session retrieval, JWT/JWKS issuance and API token verification. The persistent developer Compose database is not migrated automatically and requires explicit local migration. Transactional email/mandatory verification, API guard/protected routes, organizations and tenant authorization remain incomplete |
+| Last completed chunk | AUTH-007 — Connect the verified Better Auth JWT verifier to a NestJS/Fastify guard and protect GET /auth/me |
+| Current chunk | AUTH-007 implementation complete on PR #12; documentation and final CI are being completed before merge |
+| Overall status | FOUND-001 through FOUND-007 and AUTH-001 through AUTH-007 are implemented. Better Auth is selected; its Next.js handler, dedicated PostgreSQL/Kysely schema migration, read-only schema check, shared principal, web session resolver, API EdDSA/JWKS verifier, email/password entry pages and first protected NestJS/Fastify route are present. Isolated PostgreSQL 18.7 CI verifies registration, user/session persistence, sign-in cookie/session retrieval, JWT/JWKS issuance and API token verification. The API guard protects GET `/auth/me` with a verified subject-only principal; GET `/health` remains public. The persistent developer Compose database still requires explicit local migration. Transactional email/mandatory verification, organizations and tenant authorization remain incomplete |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -70,9 +70,9 @@ The root Node.js/pnpm baseline is declared in `package.json` and `pnpm-lock.yaml
 | Package manager | pnpm 12.21.0 | Exact version pinned and verified on GitHub Actions (`pnpm --version` → `12.21.0`) |
 | TypeScript compiler | TypeScript 7.0.2 root baseline; TypeScript 6.0.2 app compiler alias | Root smoke check and both app typechecks pass; apps use tsc6 for current framework compiler-API compatibility |
 | Frontend | Next.js App Router, React, TypeScript | Next.js 16.4.6, React/React DOM 19.3.1; minimal App Router home page and layout; Tailwind/shadcn/form library not added |
-| Backend | NestJS with Fastify adapter, TypeScript, REST APIs | NestJS 12.5.1 + Fastify adapter; GET /health; Zod validation for PORT and JWT/JWKS config; reusable EdDSA/JWKS JWT verifier; no guards, domain modules or database access |
+| Backend | NestJS with Fastify adapter, TypeScript, REST APIs | NestJS 12.5.1 + Fastify adapter; public GET /health and bearer-protected GET /auth/me; Zod validation for PORT and JWT/JWKS config; EdDSA/JWKS JWT verifier wired through `BearerAuthGuard`; no domain modules or database access |
 | Database | PostgreSQL, Prisma ORM and migrations | Local PostgreSQL 18.7 service via Compose; no Prisma schema/client or migrations |
-| Authentication | Better Auth | Web handler, PostgreSQL/Kysely adapter, EdDSA JWT/JWKS plugin, web session-to-principal resolver, API JWT verifier and email/password sign-in/register pages implemented; auth migration, transactional email, API guard and complete account flow remain pending |
+| Authentication | Better Auth | Web handler, PostgreSQL/Kysely adapter, EdDSA JWT/JWKS plugin, web session-to-principal resolver, API JWT verifier, email/password entry pages and bearer-protected GET /auth/me implemented; transactional email, organization authorization and tenant isolation remain pending |
 | Infrastructure | Docker, Docker Compose, GitHub Actions | Local PostgreSQL Compose service; persistent CI covers frozen install, typechecks, builds, API config, live app smoke checks and Compose config; no deployment setup |
 | Background work | Redis and BullMQ when a concrete asynchronous workload is introduced | None |
 | Real time | Server-Sent Events first; WebSockets only if justified | None |
@@ -84,7 +84,7 @@ Do not install the whole target stack at once. Introduce a dependency only in th
 
 ## C. Architecture and repository snapshot
 
-### Current committed tree after AUTH-006 implementation
+### Current committed tree after AUTH-007 implementation
 
 ~~~text
 .
@@ -114,9 +114,9 @@ Do not install the whole target stack at once. Introduce a dependency only in th
 │   │   └── tsconfig.json
 │   └── api/
 │       ├── src/{app.controller.ts,app.module.ts,main.ts}
-│       ├── src/auth/auth-token-verifier.ts
+│       ├── src/auth/{auth-token-verifier.ts,bearer-auth.guard.ts}
 │       ├── src/config/environment.ts
-│       ├── tooling/{auth-environment.test.mjs,auth-token-verifier.test.mjs}
+│       ├── tooling/{auth-environment.test.mjs,auth-token-verifier.test.mjs,auth-guard-http.test.mjs}
 │       ├── .env.example
 │       ├── nest-cli.json
 │       ├── package.json
@@ -144,7 +144,7 @@ The root manifest remains private and pins Node.js >=26.13.1 <27, pnpm 12.21.0 a
 ### Current implementation facts
 
 - apps/web is a minimal Next.js 16.4.6 App Router application using React 19.3.1. It has a root layout, account links on the homepage, `/sign-in` and `/sign-up` routes, and a shared client form using the Better Auth React client. There is no dashboard or product UI.
-- apps/api is a minimal NestJS 12.5.1 application using the Fastify adapter. It exposes only GET /health and binds to loopback. AUTH-004 adds a reusable Better Auth JWT verifier using `jose@6.2.17`, a configured remote JWKS endpoint, EdDSA-only validation, and a subject-only shared principal mapping. No guard or protected application route is wired yet; there are no domain modules, database client, Prisma schema or migrations.
+- apps/api is a minimal NestJS 12.5.1 application using the Fastify adapter. It binds to loopback, exposes public GET `/health` and protects GET `/auth/me` with `BearerAuthGuard`. AUTH-004's reusable Better Auth JWT verifier (`jose@6.2.17`, EdDSA/remote JWKS) is injected through `AUTH_TOKEN_VERIFIER`; AUTH-007 attaches only the verified subject-only `ApplicationPrincipal` after successful validation. Invalid or missing bearer credentials receive generic HTTP 401 responses. There are still no domain modules, database client, Prisma schema or migrations.
 - API startup loads apps/api/.env when present and validates PORT (integer 1–65535, default 4000), AUTH_JWT_ISSUER, AUTH_JWT_AUDIENCE and AUTH_JWKS_URL with Zod and explicit URL/origin/path checks. Production issuer/JWKS URLs must use HTTPS. Validation errors name fields but do not echo values.
 - Root scripts pnpm dev:web, pnpm dev:api, pnpm typecheck, pnpm build and pnpm smoke provide workspace entry points. Build and smoke commands expect dependencies installed; smoke expects the apps to have been built.
 - .gitignore ignores dependency folders, build output and local environment files. apps/api/.env.example documents non-secret PORT, issuer, audience and JWKS endpoint values; no populated environment file is committed.
@@ -214,7 +214,8 @@ The web/API runtime packages are pinned in their app-local manifests and the com
 | AUTH-004 | Implement the API session/token verification boundary | Verify Better Auth bearer JWTs through JWKS and map only the verified identity subject to the shared application principal | `apps/api/src/auth/auth-token-verifier.ts`, API auth/environment tests, API config and `.env.example`, direct `jose@6.2.17` + shared contracts dependencies, Better Auth EdDSA config, lockfile, CI/smoke changes and auth documentation | Added a reusable `jose` remote-JWKS verifier restricted to EdDSA and non-empty `kid`; validates signature, exact issuer/audience, expiry, `iat` and `sub`; creates `{ subject: verifiedSub }` only. JWKS cache is ten minutes with five-second timeout and 30-second unknown-key refresh cooldown. API startup validates issuer, audience and the exact same-origin `/api/auth/jwks` URL; production requires HTTPS. No guard or route protection. | Initial PR run [#44545542352](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44545542352) exposed a missing-subject test-fixture defaulting issue; the fixture was corrected. Final PR CI [#44545651227](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44545651227) passed all steps. PR #5 squash-merged as `caca4a45f70ea34203c111072ac20e351e114608`; post-merge main CI [#44546402624](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44546402624) passed all steps. | DEC-020 principal contract; DEC-021 EdDSA/JWKS verifier policy; PR #5 merged |
 
 | AUTH-005 | Add Better Auth email/password sign-in and registration entry points | Provide the initial account entry UX using the selected provider without assuming the auth database schema has been migrated | `apps/web/app/{sign-in,sign-up}/page.tsx`, `apps/web/components/auth-form.tsx`, `apps/web/lib/{auth-client.ts,auth-form-validation.ts,auth-methods.ts,auth.ts}`, homepage/CSS, web auth tests and auth docs | Enabled Better Auth email/password sign-in and registration; set a 12–128 character password policy; disabled automatic sign-in for generic duplicate-email response behavior; left email verification disabled because no transactional sender exists. Added a shared accessible form, client-side validation, generic error responses, and homepage account links. The UI calls Better Auth's standard client methods through the existing Next.js route. **No PostgreSQL migration was run; auth tables remain absent/unverified, so live registration/sign-in is not yet available.** | PR #8 squash-merged as `a503ed4d3070b661f0da5e3f7f7f52547278f9b9`; final PR CI [#44550486689](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44550486689) and post-merge main CI [#44550716936](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44550716936) passed frozen install, root/web/API typechecks, 14 web auth/entry-point tests, 13 API auth/environment tests, builds, app smoke checks and Compose validation. | DEC-022 email/password policy; AUTH-006 is the planned schema migration and live account-flow check; PR #8 merged |
-| AUTH-006 | Migrate the Better Auth schema and verify account flows | Apply and validate the pinned Better Auth 1.7.25 schema in dedicated PostgreSQL schema `auth`, then prove actual email/password registration, session and JWT/JWKS behavior | `apps/web/lib/{auth-config.ts,auth.ts}`, pinned CLI scripts in `apps/web/package.json`, `apps/web/tooling/auth-flow.integration.mjs`, CI PostgreSQL service, `tooling/smoke-apps.sh`, auth/architecture/environment/handoff docs | Extracted the shared Better Auth configuration so the application runtime and CLI load identical settings. Added `auth:migrate` and read-only `auth:check-schema` commands pinned to `auth@1.7.25`, matching runtime `better-auth@1.7.25`; `database.schemaName: "auth"` scopes the built-in Kysely migration and runtime to the dedicated schema. CI applies and checks core plus JWT/JWKS schema in disposable PostgreSQL 18.7, then verifies signup, persisted user, signin cookie, persisted session, cookie-session lookup, JWT/JWKS endpoints, persisted signing key and cryptographic verification through the existing API verifier. No user-managed persistent database was changed. | PR #10 squash-merged as `509412c651b3d63caa6af5806e08c121ce637158`; final PR CI [#44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) passed all steps, including migration/check, root/web/API typechecks, auth tests, builds, live account/JWT integration smoke and Compose validation. | DEC-023 pinning and shared migration configuration; DEC-019 dedicated schema; AUTH-007 is the next route-protection task; PR #10 merged |
+| AUTH-006 | Migrate the Better Auth schema and verify account flows | Apply and validate the pinned Better Auth 1.7.25 schema in dedicated PostgreSQL schema `auth`, then prove actual email/password registration, session and JWT/JWKS behavior | `apps/web/lib/{auth-config.ts,auth.ts}`, pinned CLI scripts in `apps/web/package.json`, `apps/web/tooling/auth-flow.integration.mjs`, CI PostgreSQL service, `tooling/smoke-apps.sh`, auth/architecture/environment/handoff docs | Extracted the shared Better Auth configuration so the application runtime and CLI load identical settings. Added `auth:migrate` and read-only `auth:check-schema` commands pinned to `auth@1.7.25`, matching runtime `better-auth@1.7.25`; `database.schemaName: "auth"` scopes the built-in Kysely migration and runtime to the dedicated schema. CI applies and checks core plus JWT/JWKS schema in disposable PostgreSQL 18.7, then verifies signup, persisted user, signin cookie, persisted session, cookie-session lookup, JWT/JWKS endpoints, persisted signing key and cryptographic verification through the existing API verifier. No user-managed persistent database was changed. | PR #10 squash-merged as `509412c651b3d63caa6af5806e08c121ce637158`; final PR CI [#44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) passed all steps, including migration/check, root/web/API typechecks, auth tests, builds, live account/JWT integration smoke and Compose validation. | DEC-023 pinning and shared migration configuration; DEC-019 dedicated schema; AUTH-007 is completed in PR #12; see the AUTH-007 registry entry |
+| AUTH-007 | Connect verified JWT authentication to the first API route | Apply the existing EdDSA/JWKS verifier in NestJS/Fastify request handling; establish a trusted subject-only principal and protect one API route | `apps/api/src/auth/{auth-token-verifier.ts,bearer-auth.guard.ts}`, `apps/api/src/{app.module.ts,app.controller.ts}`, `apps/api/tooling/auth-guard-http.test.mjs`, API package script and auth/project docs | Added the verifier injection token and a `BearerAuthGuard`; accept one `Authorization: Bearer <JWT>` credential and attach the principal only after verifier success. Missing/malformed/invalid credentials return generic HTTP 401. Protected GET `/auth/me` returns only `{ subject }`; GET `/health` remains public. No organization/membership authorization, tenant scoping, profile/session UX, email delivery or database integration. | PR #12 CI [#44566585069](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44566585069) passed frozen install, Better Auth schema migration/check, root/web/API typechecks, focused auth tests including the real NestJS/Fastify HTTP guard suite, production builds, app smoke checks and Compose validation. | DEC-024; PR #12 |
 
 FOUND-001 documentation files:
 - `docs/DEVELOPMENT_HANDOFF.md`
@@ -228,17 +229,18 @@ The completed chunk is documented in Git history as one focused documentation co
 ## E. Current development state
 
 ### Last completed chunk
-AUTH-006 — Migrate the Better Auth schema and verify account flows.
+AUTH-007 — Connect the verified Better Auth JWT verifier to a NestJS/Fastify guard and protect GET `/auth/me`.
 
 ### Current module and next chunk
 - Module: 2 — Authentication.
-- FOUND-001 through FOUND-007 and AUTH-001 through AUTH-006 are complete.
+- FOUND-001 through FOUND-007 and AUTH-001 through AUTH-007 are complete.
 - AUTH-003 provides the provider-neutral `ApplicationPrincipal` contract and a server-only web cookie-session resolver. Its required `subject` is the stable Better Auth user ID; optional profile fields are not authorization inputs.
 - AUTH-004 provides the API-side EdDSA/JWKS verifier. It validates signature, configured issuer/audience, expiration, issued-at, subject and key ID, then maps only verified JWT `sub` into `ApplicationPrincipal.subject`.
 - AUTH-005 adds the Better Auth React client, email/password configuration, `/sign-in` and `/sign-up` pages, a shared accessible form, homepage account links, client-side validation and generic error handling.
 - AUTH-006 extracts the CLI-loadable Better Auth configuration and pins the `auth` CLI to `1.7.25`, matching the runtime. `auth:migrate` applies the built-in Kysely schema to PostgreSQL schema `auth`; `auth:check-schema` is a read-only structural check. CI applies and checks core plus JWT/JWKS schema in disposable PostgreSQL 18.7, then exercises real registration, persisted user/session, sign-in cookie/session retrieval, JWT/JWKS issuance and the existing API token verifier. PR #10 merged as `509412c651b3d63caa6af5806e08c121ce637158`, and final PR CI [#44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) passed all steps.
+- AUTH-007 adds the NestJS `BearerAuthGuard`, injects the existing JWT verifier through `AUTH_TOKEN_VERIFIER`, and protects GET `/auth/me`; a valid token returns only the verified subject while missing or rejected tokens return 401. The real HTTP integration test uses a local EdDSA JWKS fixture; existing verifier tests cover key rotation. PR #12 code CI [#44566585069](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44566585069) passed all workflow steps.
 - **Local database note:** the assistant/repository tools did not access or mutate a user's persistent Compose database. After configuring/exporting the four Better Auth variables in `apps/web/.env.local`, the local operator must run `pnpm --filter @feature-flags/web auth:migrate` then `pnpm --filter @feature-flags/web auth:check-schema`; the configured DB role needs CREATE permission on schema `auth`.
-- Next task: AUTH-007 — protect the first NestJS/Fastify API route using the AUTH-004 verifier and test authenticated/unauthenticated requests; pending explicit user approval.
+- Next task: AUTH-008 — add profile/session handling and focused integration tests; pending explicit user approval.
 - AUTH-002 PR #3 merged as `1d07023240cd1dc6fa5ad1ba1e7cf2baf2697914`; final PR CI [#44540538988](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44540538988) and post-merge main CI [#44540706762](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44540706762) passed.
 - AUTH-003 PR #4 merged as `647fd3d339f027a7cbf793b353279351ffeb76cf`; final PR CI [#44542611473](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44542611473) and post-merge main CI [#44543028089](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44543028089) passed.
 - AUTH-004 code PR #5 merged as `caca4a45f70ea34203c111072ac20e351e114608`; final PR CI [#44545651227](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44545651227) and post-merge main CI [#44546402624](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44546402624) passed. AUTH-004 docs PR #6 merged as `31c9eee0681ccc601164a5ea624cf45c048c0893`; its PR CI [#44547520868](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44547520868) and main CI [#44547755028](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44547755028) passed. PR #7 reconciled remaining API JWKS documentation.
@@ -251,7 +253,7 @@ AUTH-006 — Migrate the Better Auth schema and verify account flows.
 - apps/web uses Next.js 16.4.6 App Router and React 19.3.1. It provides Better Auth's server route, a server-only web session resolver, a browser auth client, `/sign-in` and `/sign-up` pages and home-page account links.
 - Email/password is the selected first sign-in method. Better Auth is configured with a 12-character minimum, 128-character maximum, `autoSignIn: false` and `requireEmailVerification: false`. The no-verification choice is temporary until transactional email is implemented; revisit it before any public/production launch.
 - Auth forms validate required fields, email length, registration name length and confirmation; generic errors do not expose raw Better Auth/provider/server internals.
-- apps/api remains a minimal NestJS 12.5.1 + Fastify API exposing GET /health. AUTH-004 has a reusable EdDSA/JWKS verifier, but no application route is guarded yet.
+- apps/api is a NestJS 12.5.1 + Fastify API with public GET `/health` and protected GET `/auth/me`. AUTH-007 wires the existing AUTH-004 EdDSA/JWKS verifier through `BearerAuthGuard` and attaches only the verified subject-only principal.
 - API startup validates PORT, AUTH_JWT_ISSUER, AUTH_JWT_AUDIENCE and AUTH_JWKS_URL. Production issuer/JWKS URLs require HTTPS and the same origin; JWKS path is /api/auth/jwks.
 - AUTH-003 defines `packages/contracts` with the provider-neutral `ApplicationPrincipal`; AUTH-004 maps verified JWT `sub` to `subject`.
 - The Better Auth `auth` schema and live account flow have been migrated/tested only in disposable CI PostgreSQL. The persistent developer Compose database requires the documented explicit migration. No production database was touched.
@@ -260,7 +262,7 @@ AUTH-006 — Migrate the Better Auth schema and verify account flows.
 - Temporary lockfile bootstrap workflows were removed; only `.github/workflows/ci.yml` remains.
 
 ### Not implemented
-No transactional email sender, mandatory email verification, password recovery, social login, MFA, sign-out/session management UI, NestJS guard, bearer-token extraction/request-principal injection, protected API route, Organization plugin/flows, tenant authorization, Prisma client/schema/migrations, API database connection, domain modules, feature-flag evaluation, SDK, analytics, experiments, lint configuration or deployment exists. Account flows are integration-tested against disposable PostgreSQL in CI; the developer-managed persistent DB must be explicitly migrated by its operator.
+No transactional email sender, mandatory email verification, password recovery, social login, MFA, sign-out/session management UI, Organization plugin/flows, organization membership/RBAC, tenant authorization, Prisma client/schema/migrations, API database connection, domain modules, feature-flag evaluation, SDK, analytics, experiments, lint configuration or deployment exists. AUTH-007 protects only GET `/auth/me`; the API does not yet enforce tenant or resource permissions. Account flows are integration-tested against disposable PostgreSQL in CI; the developer-managed persistent DB must be explicitly migrated by its operator.
 
 ### Known bugs and limitations
 No confirmed application defect remains after the AUTH-006 trusted-origin test fixture correction. CI exercises actual signup/sign-in/session/JWT/JWKS against disposable PostgreSQL, but does not prove email delivery or production database deployment. The local persistent Compose database was not migrated by this work. Email verification remains disabled until a transactional sender is configured. Branch protection remains disabled on main.
@@ -277,21 +279,22 @@ No confirmed application defect remains after the AUTH-006 trusted-origin test f
 
 ## F. Next task — pending user approval
 
-### AUTH-007 — Protect the first NestJS/Fastify API route using the verified JWT principal
+### AUTH-008 — Add profile/session handling and focused integration tests
 
 **Status: Not started. Await explicit user approval before beginning.**
 
 **Current provider:** Better Auth 1.7.25 is the selected provider. Do not add Clerk or a second authentication provider.
 
-**Objective:** wire the existing `apps/api/src/auth/auth-token-verifier.ts` into a small NestJS/Fastify authentication guard and protect one narrowly scoped route. Demonstrate unauthenticated requests are rejected, valid Better Auth bearer JWTs produce the provider-neutral `ApplicationPrincipal`, and malformed, expired, wrong-issuer, wrong-audience or unknown-key tokens cannot access the route.
+**Objective:** define the smallest useful signed-in profile/session experience consistent with the existing Better Auth cookie session and provider-neutral `ApplicationPrincipal`. Inspect the original specification and latest architecture before proposing the exact protected web/API behavior. Do not infer an organization or role model from identity alone.
 
-**Before coding:** re-read this handoff, architecture, roadmap, decisions, auth assessment, environment docs, and the continuation prompt; inspect the latest `main` head; keep this chunk limited to the guard, one test route/controller integration and focused tests. Do not build organizations/tenant authorization, profile/session UI, or email delivery in this chunk.
+**Before coding:** re-read this handoff, architecture, roadmap, decisions, authentication assessment, environment docs and continuation prompt; inspect the latest `main` head; keep the work limited to AUTH-008 acceptance criteria. Do not start organization membership, RBAC or tenant authorization without the relevant approved chunk.
 
-**Verification:** run real HTTP-level tests for missing and invalid bearer tokens and a valid JWT obtained from the Better Auth CI-compatible test flow or a deterministic signed/JWKS fixture. Keep issuer, audience and JWKS origin constraints. Preserve the existing subject-only principal boundary. Record the actual run evidence.
+**Verification:** add focused tests for session-present and session-absent behavior and ensure errors do not leak credentials or provider internals. Use the disposable CI database for end-to-end flows; do not access a developer/production database without separate authorization.
 
-Do not begin AUTH-007 or any later chunk until the user explicitly approves it.
+Do not begin AUTH-008 or any later chunk until the user explicitly approves it.
 
 AUTH-005's `requireEmailVerification: false` remains a temporary choice until a transactional email sender is configured. Revisit it before any public/production launch. AUTH-006's successful CI database is ephemeral; local operators still need the documented local migration commands.
+
 ## G. Important continuation context
 
 - Repository: `armanpreet-singh/feature-flags-platform`.
