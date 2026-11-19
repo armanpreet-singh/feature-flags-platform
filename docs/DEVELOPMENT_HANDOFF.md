@@ -46,7 +46,11 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-004 documentation PR | [PR #6](https://github.com/armanpreet-singh/feature-flags-platform/pull/6) — squash-merged |
 | AUTH-004 documentation merge commit | `31c9eee0681ccc601164a5ea624cf45c048c0893` |
 | AUTH-004 documentation PR CI | [Run #44547520868](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44547520868) — passed |
-| AUTH-004 documentation post-merge main CI | [Run #44547755028](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44547755028) — passed |\n| AUTH-005 code PR | [PR #8](https://github.com/armanpreet-singh/feature-flags-platform/pull/8) — squash-merged |\n| AUTH-005 code squash merge commit | `a503ed4d3070b661f0da5e3f7f7f52547278f9b9` |\n| AUTH-005 final PR CI | [Run #44550486689](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44550486689) — passed on final PR head |\n| AUTH-005 post-merge main CI | [Run #44550716936](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44550716936) — passed |
+| AUTH-004 documentation post-merge main CI | [Run #44547755028](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44547755028) — passed |
+| AUTH-005 code PR | [PR #8](https://github.com/armanpreet-singh/feature-flags-platform/pull/8) — squash-merged |
+| AUTH-005 code squash merge commit | `a503ed4d3070b661f0da5e3f7f7f52547278f9b9` |
+| AUTH-005 final PR CI | [Run #44550486689](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44550486689) — passed on final PR head |
+| AUTH-005 post-merge main CI | [Run #44550716936](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44550716936) — passed |
 | Last completed chunk | AUTH-005 — Add Better Auth email/password sign-in and registration entry points |
 | Current chunk | AUTH-006 — Migrate the Better Auth schema and verify account flows; pending explicit user approval |
 | Overall status | FOUND-001 through FOUND-007 and AUTH-001 through AUTH-005 are complete. Better Auth is selected; its Next.js handler, PostgreSQL/Kysely configuration, shared principal, web session resolver, API EdDSA/JWKS verifier and email/password entry pages are present. The PostgreSQL `auth` schema is not migrated, so live account operations are blocked. Transactional email, API guard/protected routes, organizations and tenant authorization remain incomplete |
@@ -96,8 +100,11 @@ Do not install the whole target stack at once. Introduce a dependency only in th
 │   ├── web/
 │   │   ├── app/api/auth/[...all]/route.ts
 │   │   ├── app/{globals.css,layout.tsx,page.tsx}
-│   │   ├── lib/{auth-environment.ts,auth.ts,current-principal.ts,principal-mapping.ts}
-│   │   ├── tooling/{auth-environment.test.mjs,principal-mapping.test.mjs}
+│   │   ├── app/sign-in/page.tsx
+│   │   ├── app/sign-up/page.tsx
+│   │   ├── components/auth-form.tsx
+│   │   ├── lib/{auth-client.ts,auth-environment.ts,auth-form-validation.ts,auth-methods.ts,auth.ts,current-principal.ts,principal-mapping.ts}
+│   │   ├── tooling/{auth-environment.test.mjs,auth-entry-points.test.mjs,principal-mapping.test.mjs}
 │   │   ├── .env.example
 │   │   ├── next-env.d.ts
 │   │   ├── package.json
