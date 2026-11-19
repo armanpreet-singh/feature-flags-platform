@@ -40,10 +40,14 @@ FOUND-001 — Repository inspection and architecture assessment.
 
 Title: Establish the root workspace and package-manager baseline.
 
-Partial changes already committed in `08225fe98070ed42666120699a0b19adb631a765`:
-- `package.json`: private root package, Node.js engine range and exact `pnpm@12.21.0` pin.
+Initial workspace baseline commit: `08225fe98070ed42666120699a0b19adb631a765`.
+A continuation-state documentation commit followed: `a6ecb1840865f3e48cbf04c89d6686b0ca4c051f`.
+Latest inspected branch head and FOUND-002 implementation/documentation commit: `79aa11784d293de64bd5674581e66793d8329344`.
+
+The current root files are:
+- `package.json`: private root package, Node.js `>=26.13.1 <27` engine range and exact `pnpm@12.21.0` pin.
 - `pnpm-workspace.yaml`: `apps/*` and `packages/*` globs.
-- Project documentation and this continuation prompt updated to record the blocker.
+- Project documentation and this continuation prompt record the remaining package-manager verification blocker.
 
 Verification blocker recorded:
 - Available shell: Node.js `v22.16.0`, npm `10.9.2`, Corepack `0.32.0`.
