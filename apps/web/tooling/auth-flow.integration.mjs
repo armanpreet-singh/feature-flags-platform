@@ -189,6 +189,27 @@ async function verifyOrganizationModel(userId, cookieHeader) {
     ["user-create-%"],
   );
   assert.equal(organizationCount.rows[0].count, 0, "A denied organization request persisted a row");
+
+  // The plugin is also configured to prevent removal until the product has a
+  // controlled lifecycle service. A valid owner session must not bypass it.
+  const deniedDelete = await authFetch("organization/delete", {
+    method: "POST",
+    headers: {
+      cookie: cookieHeader,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ organizationId: firstOrganizationId }),
+  });
+  assert.equal(
+    deniedDelete.status,
+    404,
+    "Organization deletion must remain disabled until lifecycle services are implemented",
+  );
+  const organizationAfterDeniedDelete = await pool.query(
+    'SELECT COUNT(*)::integer AS count FROM auth.organization WHERE "id" = $1',
+    [firstOrganizationId],
+  );
+  assert.equal(organizationAfterDeniedDelete.rows[0].count, 1, "A denied organization deletion removed a row");
 }
 
 async function main() {
