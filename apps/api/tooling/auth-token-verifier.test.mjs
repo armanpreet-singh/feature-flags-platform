@@ -73,7 +73,7 @@ async function signToken({
 
   if (issuer !== undefined) builder = builder.setIssuer(issuer);
   if (audience !== undefined) builder = builder.setAudience(audience);
-  if (subject !== undefined) builder = builder.setSubject(subject);
+  if (subject !== null) builder = builder.setSubject(subject);
 
   return builder
     .setIssuedAt()
@@ -144,7 +144,7 @@ test("rejects expired tokens and tokens without a subject", async () => {
     verifier(await signToken({ expiration: Math.floor(Date.now() / 1000) - 60 })),
   );
   await assert.rejects(async () =>
-    verifier(await signToken({ subject: undefined })),
+    verifier(await signToken({ subject: null })),
   );
 });
 
