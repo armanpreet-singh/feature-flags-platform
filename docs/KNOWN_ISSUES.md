@@ -2,38 +2,37 @@
 
 Last updated: 2026-11-19
 
-This file records observed gaps and unresolved risks. A missing feature in this initial repository is not necessarily a code defect. No executable application code was present during FOUND-001.
+This file records observed gaps and unresolved risks. The minimal application shells exist after FOUND-007, but they do not yet implement product behavior.
 
 ## Current blockers and setup gaps
 
 | ID | Severity | Status | Finding | Resolution path |
 |---|---|---|---|---|
-| GAP-001 | Blocking for application work | Open | No frontend, backend or application source-code scaffold exists; only the root workspace declaration is present. | Establish minimal app skeletons in approved FOUND chunks. |
-| GAP-002 | Blocking for dependency-aware work | Resolved 2026-11-19 | Root `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, shared strict TypeScript config and the root `typecheck` script are committed; TypeScript 7.0.2 and compiler checks passed in FOUND-003. | Add environment-specific configs when the web/API app packages are scaffolded. |
-| GAP-003 | Blocking for application persistence work | Partially resolved 2026-11-19 | Local PostgreSQL 18.7 startup, health, connection and named-volume persistence are configured and verified. No Prisma schema, ORM setup or migrations exist. | Add Prisma configuration, schema and migrations in the approved API/persistence chunks; keep database ownership and migration history explicit. |
-| GAP-004 | Blocking for auth work | Open | No authentication provider is selected or configured. | Assess Clerk vs Better Auth and record one choice before implementation. |
-| GAP-005 | Quality gate incomplete | Partially resolved 2026-11-19 | A persistent least-privilege CI workflow now verifies the pinned toolchain, frozen install, root strict TypeScript check and local Compose configuration. There are still no application unit/integration tests, lint scripts or application build. | Add application tests, linting and build checks alongside the application source and tooling in later approved chunks. |
-| GAP-006 | Operational risk | Open | The inspected `main` branch is not protected. | Consider branch protection and required checks after CI is established. |
-| GAP-007 | Verification limitation | Known limitation | GitHub repository APIs expose committed state, not a local developer's uncommitted working tree. | Recheck the repository before each write; use a local Git status when a runtime/repository checkout is available. |
-| GAP-008 | Verification limitation | Known limitation | The original inspection shell used Node.js 22.16.0 and could not resolve external package hosts. This did not prevent verification after using a GitHub Actions runner with Node.js 26.13.1. | Use an authorized Node.js 26.x environment; the GitHub Actions verification run is recorded in the handoff. |
-| GAP-009 | FOUND-002 verification blocker | Resolved 2026-11-19 | The original inspection shell could not resolve `registry.npmjs.org` or `nodejs.org`; the lockfile had not been generated there. | Resolved by using a GitHub Actions runner with Node.js 26.13.1 and pnpm 12.21.0; lockfile generation, frozen install and workspace listing passed. See Actions run [#1](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44524403168). |
-| GAP-010 | Deferred application setup | Open | Environment-variable conventions and a safe example are documented, but no application exists to parse or validate runtime configuration. | Implement one typed, fail-fast environment configuration boundary per service when the web/API applications are scaffolded; test missing, malformed and valid values there. |
+| GAP-001 | Resolved for foundation | Resolved 2026-11-19 | Minimal Next.js web and NestJS/Fastify API application shells, app-local manifests and app-specific TypeScript configs now exist. They are intentionally not product functionality. | Add business features only in their approved domain chunks. |
+| GAP-002 | Dependency/tooling baseline | Resolved 2026-11-19 | Root workspace, lockfile, shared strict TypeScript base and root compiler smoke check are committed; app configs now extend the base. | Preserve exact workspace/compiler pins and retest on upgrades. |
+| GAP-003 | Blocking for persistence work | Partially resolved 2026-11-19 | Local PostgreSQL 18.7 startup, health, connection and named-volume persistence are configured and verified. No Prisma client/schema/migrations or API database connection exists. | Add Prisma configuration, schema, migrations and a deliberate database integration in an approved persistence chunk. |
+| GAP-004 | Blocking for auth work | Open | No authentication provider is selected or configured; no session/token validation or authorization exists. | Complete AUTH-001 provider assessment, then seek approval for provider setup. |
+| GAP-005 | Quality gate incomplete | Partially resolved 2026-11-19 | Persistent CI verifies pinned toolchain, frozen install, root/web/API typechecks, both production builds, API environment parsing, live API/web smoke responses and Compose config. There is no dedicated unit/integration/browser test framework, lint configuration or security scan. | Introduce focused tests and linting alongside the relevant approved app/domain chunks. |
+| GAP-006 | Operational risk | Open | The inspected `main` branch is not protected. | Consider branch protection and required checks after the application CI check is stable. |
+| GAP-007 | Verification limitation | Known limitation | GitHub repository APIs expose committed state, not a local developer's uncommitted working tree. | Recheck the repository before each write; use local Git status when a runtime/repository checkout is available. |
+| GAP-008 | Verification limitation | Known limitation | The original inspection shell used Node.js 22.16.0 and could not resolve external package hosts. This did not prevent verification after using GitHub Actions with Node.js 26.13.1. | Use the authorized Node.js 26.x environment; recorded GitHub Actions runs verify the committed toolchain. |
+| GAP-009 | FOUND-002 verification blocker | Resolved 2026-11-19 | The initial inspection shell could not resolve package hosts; the lockfile had not been generated there. | Resolved using GitHub Actions with Node.js 26.13.1 and pnpm 12.21.0. |
+| GAP-010 | Deferred application setup | Partially resolved 2026-11-19 | API startup now validates optional `PORT` with Zod, default 4000 and range 1–65535. No `DATABASE_URL`, auth or other runtime configuration is consumed yet; the web app has no environment variables. | Add typed configuration as each service begins consuming new variables; test valid/invalid/missing behavior without exposing values. |
 
 ## Repository observations
 
-- The recursive `main` tree at the start of FOUND-002 contained the README, original specification, continuation prompt and five project documentation files; FOUND-002 then added the root `package.json` and `pnpm-workspace.yaml`.
-- No executable application code or app-level package/dependency manifests were found. A root manifest, workspace declaration and pinned pnpm lockfile now exist; no application dependencies were introduced.
-- No application test files or test framework configuration were found. FOUND-006 adds persistent CI for the existing workspace, typecheck and Compose configuration only; it does not add an application test framework or test coverage.
-- `.github/workflows/ci.yml` is the persistent baseline workflow for pushes to `main` and pull requests. One-time verification workflows for FOUND-002 through FOUND-005 have been removed after their recorded runs.
-- The initial local shell could not fetch pinned pnpm 12.21.0 from the npm registry. The lockfile was subsequently generated and verified on a GitHub Actions runner; it was not fabricated.
-- The only branch reported was `main`; branch protection was disabled.
-- GitHub Actions run [#1](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44524403168) completed successfully for the one-time workspace bootstrap. FOUND-004 run [#4](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44526417953) verified environment-file ignore rules, the placeholder-only example, frozen installation and the existing TypeScript check. The initial persistent CI run [here](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44528500376) passed toolchain, frozen install, typecheck and Compose config checks. This does not establish application build/test coverage.
-- FOUND-004 added `.gitignore`, `.env.example` and `docs/ENVIRONMENT_VARIABLES.md`; FOUND-005 added `docker-compose.yml` and local PostgreSQL lifecycle instructions; FOUND-006 added persistent CI in `.github/workflows/ci.yml`. No populated local environment file or real credential was committed. `DATABASE_URL` is documented for the future API and is not consumed by application code yet.
-- GitHub Actions run [#7](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44527774502) verified the PostgreSQL 18.7 container, health check, loopback-only port, authenticated SQL query and named-volume persistence after container recreation. This one-time run is not persistent CI.
+- The project uses a private pnpm workspace with `apps/*` and `packages/*`; only `apps/web` and `apps/api` are currently populated.
+- The root compiler remains TypeScript 7.0.2; both apps pin the TypeScript 6.0.2 compatibility alias. Both app TypeScript configs extend `tsconfig.base.json`.
+- The permanent `.github/workflows/ci.yml` runs on pushes to `main` and pull requests. It pins the checkout/Node setup actions, uses Node 26.13.1 and pnpm 12.21.0, performs frozen installation, runs all typechecks, both builds, the API configuration/live app smoke script and Compose configuration validation.
+- FOUND-007 PR CI [#44530956619](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530956619) passed the complete persistent job. The earlier PR run [#44530753656](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530753656) found a wrong working directory in the smoke script; that was fixed before the passing run.
+- `.env.example` is the root Compose template; `apps/api/.env.example` is a safe API-local template containing only optional `PORT=4000`. Populated local environment files are ignored and none is committed.
+- Local PostgreSQL 18.7 is infrastructure only. No API database connection, Prisma schema or migration exists.
+- No dedicated app unit/integration tests, browser tests or lint tooling are present. Smoke checks do not establish full behavioral or security coverage.
+- Branch protection remains disabled; CI is not yet configured as a required status check.
 
 ## Known bugs
 
-**None confirmed.** There was no application code to execute or inspect for code-level defects. Do not interpret this as evidence that future functionality is bug-free.
+No confirmed application bug remains after the FOUND-007 smoke-script working-directory correction. This is not evidence that future functionality is bug-free.
 
 ## Risks to manage during implementation
 
@@ -48,4 +47,4 @@ This file records observed gaps and unresolved risks. A missing feature in this 
 
 ## Closure policy
 
-Close an issue only when the relevant implementation exists and the acceptance evidence is recorded. Update this file and the development handoff in the same completed chunk where practical.
+Close an issue only when the relevant implementation exists and its acceptance evidence is recorded. Update this file and the development handoff in the same completed chunk where practical.

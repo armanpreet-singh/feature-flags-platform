@@ -103,7 +103,7 @@ This log distinguishes repository facts, requirements from the project specifica
 
 ## DEC-013 — Establish environment-variable and secret-handling conventions
 
-- **Status:** Accepted and documented in FOUND-004; runtime validation is deferred until applications exist.
+- **Status:** Policy accepted in FOUND-004; the API startup configuration boundary is implemented and verified in FOUND-007.
 - **Context:** The root tooling does not currently consume runtime environment variables. The future web and API services will need distinct configuration, and the authentication provider has not yet been selected.
 - **Decision:** Use UPPER_SNAKE_CASE names, give each variable an explicit owning service, and document purpose, required/optional status, sensitivity and format. Each application must parse its environment through one typed configuration boundary at startup, validate required values and fail fast without disclosing values. Defaults are limited to safe non-sensitive conveniences; secrets must not have fallback values. Only explicitly public, non-sensitive values may reach browser bundles.
 - **Secret handling:** Ignore .env and .env.* in Git; allow only the safe .env.example template. Production secrets must be injected through protected deployment environment/secret facilities. Git ignore rules are not a secrets manager.
@@ -122,4 +122,20 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Status:** Accepted and verified in FOUND-006.
 - **Context:** The root workspace and local PostgreSQL Compose configuration now have repeatable setup checks, but previous verification was performed only by one-time workflows that were removed after each chunk.
 - **Decision:** Keep `.github/workflows/ci.yml` as the persistent baseline workflow. Run it on pushes to `main` and all pull requests. Grant only `contents: read`, pin the checkout and Node setup actions to reviewed commit SHAs, and use the exact repository toolchain (Node.js `26.13.1`, pnpm `12.21.0`). Verify the committed lockfile with `pnpm install --frozen-lockfile --ignore-scripts`, run `pnpm typecheck`, and validate `docker-compose.yml` using a runner-local `.env` copied from `.env.example`. Do not start PostgreSQL in the baseline workflow.
-- **Consequences:** The first push-triggered CI run passed in GitHub Actions [run](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44528500376). The workflow is persistent and contains no write permissions, deployment steps, or claims of lint/unit/integration/build coverage. Add those checks only when the corresponding project tooling and source code exist.
+- **Consequences:** The initial root-only workflow passed in [run #44528500376](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44528500376). FOUND-007 extended the same least-privilege workflow to run root/web/API typechecks, build both apps, validate API environment parsing, smoke-test live web/API responses, and validate Compose config. The final PR run passed in [run #44530956619](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530956619). The workflow still has no write permissions, deployment steps, dedicated unit/integration/browser test framework, lint or security scan.
+
+
+## DEC-016 — Pin minimal Next.js and NestJS application scaffolds
+
+- **Status:** Accepted and verified in FOUND-007.
+- **Context:** The repository needed one buildable application shell per workspace while preserving the Node.js 26 / pnpm 12 baseline and avoiding product implementation.
+- **Decision:** Pin Next.js `16.4.6`, React/React DOM `19.3.1`, NestJS core/common/platform-fastify `12.5.1`, and the Nest CLI/schematics `12.0.13`. Use Next App Router and NestJS with the Fastify adapter. Keep the API listener on loopback for the local scaffold.
+- **Consequences:** `apps/web` contains a minimal page/layout; `apps/api` contains the `GET /health` endpoint and a Zod-backed startup `PORT` parser. Neither application implements product behavior, authentication or persistence. Exact versions, frozen install, app typechecks and production builds passed in FOUND-007 PR CI [#44530956619](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530956619).
+
+## DEC-017 — Isolate TypeScript 6 in framework app workspaces
+
+- **Status:** Accepted and verified in FOUND-007.
+- **Context:** The root TypeScript 7.0.2 smoke baseline should remain unchanged, but the current Next.js integration and NestJS 12 schematics require the TypeScript Compiler API exposed by the TypeScript 6 package line.
+- **Decision:** Keep exact root `typescript@7.0.2`. In `apps/web` and `apps/api`, alias `typescript` to `npm:@typescript/typescript6@6.0.2` and use its `tsc6` binary. Each app retains a distinct `tsconfig.json` extending `tsconfig.base.json`: bundler mode for Next.js and NodeNext/decorator settings for NestJS.
+- **Consequences:** The root compiler baseline remains stable while app-specific checks/builds use the compiler API supported by the selected framework integrations. Root and app typechecks and both production builds passed in CI. Reassess this split when the framework/toolchain versions are next upgraded.
+- **References:** [Next.js TypeScript compiler API discussion](https://github.com/vercel/next.js/discussions/95633); [NestJS migration guide](https://docs.nestjs.com/migration-guide); [TypeScript 6 package](https://www.npmjs.com/package/@typescript/typescript6).

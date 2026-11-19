@@ -1,4 +1,12 @@
-# Local environment files may contain credentials. Keep only the safe template in Git.
+# Local environment files may contain credentials. Keep only safe templates in Git.
 .env
 .env.*
 !.env.example
+
+# Dependency and generated build output.
+node_modules/
+.next/
+dist/
+out/
+coverage/
+*.tsbuildinfo

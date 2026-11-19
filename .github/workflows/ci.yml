@@ -47,6 +47,14 @@ jobs:
       - name: Run strict TypeScript check
         run: pnpm typecheck
 
+      - name: Build web and API applications
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: pnpm build
+
+      - name: Smoke test API configuration and application servers
+        run: pnpm smoke
+
       - name: Validate local Docker Compose configuration
         shell: bash
         run: |
