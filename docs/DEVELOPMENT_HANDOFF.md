@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main`; AUTH-002 PR #3 squash-merged at `1d07023240cd1dc6fa5ad1ba1e7cf2baf2697914` |
+| Branch inspected | `auth-003-application-principal`; AUTH-003 implementation in progress against `main` |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -36,8 +36,8 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-002 final PR CI | [Run #44540538988](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44540538988) — passed on final PR head |
 | AUTH-002 post-merge main CI | [Run #44540706762](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44540706762) — passed |
 | Last completed chunk | AUTH-002 — Select and configure Better Auth |
-| Current chunk | AUTH-003 — Implement the minimal user/principal integration; pending explicit user approval |
-| Overall status | FOUND-001 through FOUND-007 and AUTH-001 through AUTH-002 are complete. Better Auth is the sole selected provider with server-side Next.js handler, PostgreSQL/Kysely `auth` schema configuration, JWT/JWKS plugin, validated server environment and focused tests. Auth schema migration, sign-in UI, email, NestJS token verification and tenant authorization remain incomplete |
+| Current chunk | AUTH-003 — Implement the minimal user/principal integration; implementation branch under verification |
+| Overall status | FOUND-001 through FOUND-007 and AUTH-001 through AUTH-002 are complete. AUTH-003 adds the shared provider-neutral `ApplicationPrincipal` contract and a server-only Better Auth cookie-session resolver. Auth schema migration, sign-in UI, email, NestJS JWT/JWKS verification, protected routes and tenant authorization remain incomplete |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -57,7 +57,7 @@ The root Node.js/pnpm baseline is declared in `package.json` and `pnpm-lock.yaml
 | Infrastructure | Docker, Docker Compose, GitHub Actions | Local PostgreSQL Compose service; persistent CI covers frozen install, typechecks, builds, API config, live app smoke checks and Compose config; no deployment setup |
 | Background work | Redis and BullMQ when a concrete asynchronous workload is introduced | None |
 | Real time | Server-Sent Events first; WebSockets only if justified | None |
-| Testing | Jest or Vitest, React Testing Library, Supertest, Playwright | No broader app test framework yet; CI runs five Node.js `node:test` Better Auth config tests and built-app HTTP smoke checks |
+| Testing | Jest or Vitest, React Testing Library, Supertest, Playwright | No broader app test framework yet; CI runs seven Node.js `node:test` Better Auth configuration and principal-mapping tests plus built-app HTTP smoke checks |
 | Monitoring | Structured logging, OpenTelemetry; Grafana where justified | None |
 | Deployment | Select after repository and hosting requirements are known | Not selected |
 
@@ -65,7 +65,7 @@ Do not install the whole target stack at once. Introduce a dependency only in th
 
 ## C. Architecture and repository snapshot
 
-### Current committed tree after FOUND-007 completion
+### Current committed tree after AUTH-003 implementation
 
 ~~~text
 .
@@ -84,8 +84,8 @@ Do not install the whole target stack at once. Introduce a dependency only in th
 │   ├── web/
 │   │   ├── app/api/auth/[...all]/route.ts
 │   │   ├── app/{globals.css,layout.tsx,page.tsx}
-│   │   ├── lib/{auth-environment.ts,auth.ts}
-│   │   ├── tooling/auth-environment.test.mjs
+│   │   ├── lib/{auth-environment.ts,auth.ts,current-principal.ts,principal-mapping.ts}
+│   │   ├── tooling/{auth-environment.test.mjs,principal-mapping.test.mjs}
 │   │   ├── .env.example
 │   │   ├── next-env.d.ts
 │   │   ├── package.json
@@ -98,6 +98,10 @@ Do not install the whole target stack at once. Introduce a dependency only in th
 │       ├── package.json
 │       ├── tsconfig.json
 │       └── tsconfig.build.json
+├── packages/
+│   └── contracts/
+│       ├── package.json
+│       └── src/auth/{application-principal.ts,index.ts}
 ├── tooling/
 │   ├── typecheck-smoke.ts
 │   └── smoke-apps.sh
@@ -181,6 +185,7 @@ The web/API runtime packages are pinned in their app-local manifests and the com
 | FOUND-007 | Scaffold the minimal web and API applications | Establish minimal runnable Next.js and NestJS/Fastify applications without product functionality | apps/web/**, apps/api/**, root package.json, pnpm-lock.yaml, .gitignore, tooling/smoke-apps.sh, .github/workflows/ci.yml, README and project docs/prompt | Added Next.js 16.4.6 + React 19.3.1 web scaffold; NestJS 12.5.1 + Fastify API scaffold with GET /health; Zod startup validation for API PORT; app-specific TypeScript configs extending the shared base; per-app TypeScript 6.0.2 aliases while preserving root TypeScript 7.0.2; workspace dev/typecheck/build/smoke scripts and persistent CI build + smoke coverage. No authentication, Prisma, database access, domain behavior or flag features. | One-time branch verification [#44530499278](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530499278) passed lockfile generation, frozen install, all typechecks, both builds, app HTTP smoke tests, Compose config and diff checks. First persistent PR CI [#44530753656](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530753656) exposed a smoke-script working-directory bug; after correction, persistent PR run [#44530956619](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530956619) passed every step. The merged main push also passed the same workflow in [run #44532240448](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44532240448). | DEC-016 framework pins; DEC-017 app compiler compatibility; DEC-015 CI extended to build/smoke |
 | AUTH-001 | Inspect current authentication requirements and integration options | Compare the two permitted identity providers against the actual Next.js App Router + NestJS/Fastify + PostgreSQL architecture before selecting or installing one | `docs/AUTHENTICATION_ASSESSMENT.md`, `docs/DECISIONS.md`, `docs/PROJECT_ARCHITECTURE.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/KNOWN_ISSUES.md`, `README.md`, `docs/DEVELOPMENT_HANDOFF.md`, `new_GPT+_session.md` | Completed official-doc comparison of Clerk and Better Auth. Better Auth is provisionally recommended for self-owned PostgreSQL identity/organization data, dynamic roles and the JWT/JWKS external API path. Clerk is the lower-effort managed alternative, with first-party Next.js and Fastify integration; production custom roles require its B2B Authentication add-on. No provider selected, installed or configured; no app behavior/dependencies changed. | Reviewed official provider docs on 2026-11-19, linked in `docs/AUTHENTICATION_ASSESSMENT.md`. No app tests were applicable because this chunk changed docs only. The full existing PR CI passed in [#44534147853](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44534147853), and post-merge `main` CI passed in [#44534309576](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44534309576). Documentation readback confirms AUTH-001 complete, AUTH-002 pending approval, and no provider installed. | PR #2 merged as `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3`; DEC-006 remains provisional/open; DEC-018 records the recommendation without selecting a provider |
 | AUTH-002 | Select and configure exactly one authentication provider | Configure only the user-approved provider in the web server, define the database boundary and add focused setup verification | `apps/web/package.json`, `apps/web/lib/auth.ts`, `apps/web/lib/auth-environment.ts`, `apps/web/app/api/auth/[...all]/route.ts`, `apps/web/.env.example`, CI, lockfile and auth documentation | Selected Better Auth 1.7.25; added PostgreSQL/Kysely adapter with the dedicated `auth` schema target, JWT/JWKS plugin (issuer/audience, 15-minute expiry, minimal user payload), Next.js GET/POST handler, server-only env validation, a safe example and five focused tests. Kept the pnpm release-age policy intact using `better-call` 1.4.5 override. No auth migration, UI, email, Nest guard, organization flows or tenant authorization. | Clean lockfile generation [#44538004810](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44538004810) passed. The final PR CI [#44540538988](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44540538988) passed on PR head `8f59ddc21e949eb14568e8087ae410e1597c2fb8`: frozen install, typechecks, five tests, web/API builds, app smoke checks and Compose validation. PR #3 squash-merged as `1d07023240cd1dc6fa5ad1ba1e7cf2baf2697914`; post-merge `main` CI [#44540706762](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44540706762) passed all the same checks. | DEC-006 selected Better Auth; DEC-019 isolates the `auth` schema; PR #3 opened against `main` |
+| AUTH-003 | Implement the minimal user/principal integration | Define the provider-neutral application identity contract and map a server-validated Better Auth web session to it without adding duplicate user/org tables or API token verification | `packages/contracts/**`, `apps/web/lib/{principal-mapping.ts,current-principal.ts}`, focused mapping tests, web package/lockfile, CI and auth documentation | Added type-only `@feature-flags/contracts/auth` with required `subject` (Better Auth user ID) and optional profile context. Added a typed allowlist mapper and server-only `getCurrentPrincipal()` which calls `auth.api.getSession` with current Next.js request headers; returns null when no valid session exists. Tests prove identity mapping and exclusion of role/organization/permission-like extensions. No database table/migration, sign-in UI, API JWT verification, guard, organization flow or tenant authorization. | Lockfile generation passed in [run #44541731095](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44541731095). Full AUTH-003 PR CI and post-merge evidence will be added after verification. | DEC-020 defines the shared provider-neutral principal; AUTH-004 will map verified JWT `sub` to `subject` |
 
 FOUND-001 documentation files:
 - `docs/DEVELOPMENT_HANDOFF.md`
@@ -198,10 +203,10 @@ AUTH-002 — Select and configure Better Auth.
 
 ### Current module and next chunk
 - Module: 2 — Authentication.
-- FOUND-001 through FOUND-007 and AUTH-001 through AUTH-002 are complete.
-- Next task: AUTH-003 — implement the minimal user/principal integration; pending explicit user approval.
-- AUTH-002 selected Better Auth as the only provider and added the documented PostgreSQL/Kysely, Next.js and JWT/JWKS setup. See `docs/AUTHENTICATION_ASSESSMENT.md` and `docs/PROJECT_ARCHITECTURE.md` for the strict implementation limits.
-- PR #3 was squash-merged to `main` as `1d07023240cd1dc6fa5ad1ba1e7cf2baf2697914`. Its final PR CI [#44540538988](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44540538988) and post-merge `main` CI [#44540706762](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44540706762) both passed all workflow steps.
+- FOUND-001 through FOUND-007 and AUTH-001 through AUTH-002 are complete; AUTH-003 is implemented on this feature branch and awaiting final PR CI.
+- AUTH-003 establishes one provider-neutral principal contract and maps a server-validated Better Auth cookie session into it. It does not create a user table, migrate auth tables, or verify API bearer JWTs.
+- The next task after AUTH-003 is AUTH-004 — implement the API session/token verification boundary; pending explicit user approval.
+- AUTH-002 PR #3 merged as `1d07023240cd1dc6fa5ad1ba1e7cf2baf2697914`; final PR CI [#44540538988](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44540538988) and post-merge `main` CI [#44540706762](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44540706762) both passed.
 
 ### Implemented
 - The original product specification remains preserved.
@@ -212,14 +217,15 @@ AUTH-002 — Select and configure Better Auth.
 - API PORT is parsed and validated at startup with Zod; default 4000, integer range 1–65535. The API reads a local apps/api/.env when present.
 - Root scripts expose pnpm dev:web, pnpm dev:api, pnpm typecheck, pnpm build and pnpm smoke.
 - Local PostgreSQL 18.7 Compose remains configured and verified; the API does not yet connect to PostgreSQL.
-- Persistent CI validates the root and both app types, production builds, API environment parsing, live API/web responses and Compose config.
+- Persistent CI validates the root and both app types, production builds, API environment parsing, seven auth/principal mapping tests, live API/web responses and Compose config.
 - AUTH-002 selects Better Auth 1.7.25 only; Clerk is not installed. The server config uses Kysely/PostgreSQL in schema `auth`, the JWT/JWKS plugin, explicit issuer/audience, 15-minute token expiry and a minimal JWT payload. The Next.js auth GET/POST handler is mounted at `/api/auth/[...all]`.
-- `apps/web/lib/auth-environment.ts` validates the four server-only Better Auth environment variables; `apps/web/.env.example` contains placeholders only. Focused tests are wired into permanent CI.
+- `apps/web/lib/auth-environment.ts` validates the four server-only Better Auth environment variables; `apps/web/.env.example` contains placeholders only.
+- AUTH-003 adds `packages/contracts` with the provider-neutral `ApplicationPrincipal` type. `subject` is the Better Auth user ID; optional profile fields are not authorization claims. The web-only `getCurrentPrincipal()` resolver validates the cookie-backed session through `auth.api.getSession`, then maps only the allowlisted fields. The mapper has focused tests in permanent CI.
 - The lockfile was regenerated from a clean dependency resolution while preserving pnpm's minimum-release-age policy; `better-call` is overridden to the mature compatible patch 1.4.5.
 - Temporary lockfile bootstrap workflows were removed; only `.github/workflows/ci.yml` is retained as permanent CI.
 
 ### Not implemented
-No Better Auth schema/tables have been migrated; no registration/login UI, client auth SDK, profile/recovery UI, email delivery, user/principal mapping, NestJS JWT/JWKS verifier or guard, protected routes, Organization plugin/flows, tenant authorization, Prisma client/schema/migrations, API database connection, domain modules, feature-flag evaluation, SDK, analytics, experiments, lint configuration or deployment exists. The API `DATABASE_URL` remains unused.
+No Better Auth schema/tables have been migrated; no registration/login UI, client auth SDK, profile/recovery UI, email delivery, NestJS JWT/JWKS verifier or guard, protected routes, Organization plugin/flows, tenant authorization, Prisma client/schema/migrations, API database connection, domain modules, feature-flag evaluation, SDK, analytics, experiments, lint configuration or deployment exists. The principal contract is type-only and the session resolver is web-only; the API still has no verified bearer-token boundary. The API `DATABASE_URL` remains unused.
 
 ### Known bugs and limitations
 No confirmed application defect remains after the FOUND-007 smoke-script working-directory correction. The smoke script is an executable check, not a full test suite. Branch protection remains disabled on main.
@@ -235,30 +241,32 @@ No confirmed application defect remains after the FOUND-007 smoke-script working
 
 ## F. Next task — pending user approval
 
-### AUTH-003 — Implement the minimal user/principal integration
+### AUTH-004 — Implement the API session/token verification boundary
 
 **Status: Not started. Await explicit user approval before beginning.**
 
-**Current provider:** Better Auth was selected in AUTH-002. Do not add Clerk or another authentication provider.
+**Current provider:** Better Auth is the only selected provider. Do not add Clerk or another authentication provider.
 
-**Objective:** define the minimal mapping between the verified Better Auth user identity and the platform's application principal/domain identity. Preserve the dedicated PostgreSQL `auth` schema for Better Auth-owned identity/session/JWKS records and avoid creating duplicate organizations or memberships.
+**Objective:** verify Better Auth bearer JWTs at the NestJS/Fastify API boundary and convert only verified identity claims into the shared `ApplicationPrincipal` contract. The required principal `subject` must come from the verified JWT `sub`.
 
 **Before coding:**
 - Re-read this handoff, [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md), [AUTHENTICATION_ASSESSMENT.md](AUTHENTICATION_ASSESSMENT.md) and [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md).
-- Confirm migration ownership and exact persisted identity data before creating schema/tables. The AUTH-002 Better Auth schema is configured but not migrated.
-- Keep the NestJS JWT/JWKS verification and protected-route boundary for its own approved AUTH chunk; never trust unverified token contents or a client-supplied tenant ID.
-- Add focused tests for the mapping/constraints and update the handoff and continuation prompt in the same chunk.
+- Verify the exact JWKS endpoint and claims for pinned Better Auth 1.7.25 before implementing the verifier.
+- Validate JWT signature, issuer, audience, expiry, algorithm and `kid`; refresh JWKS when an unknown key ID is encountered.
+- Add focused positive and negative verifier tests. Keep profile fields absent unless they are in a cryptographically verified token and explicitly allowlisted.
+- Do not protect application routes yet; route guards and authenticated/unauthenticated route tests are reserved for AUTH-006.
 
-Do not begin AUTH-003 or any later chunk until the user explicitly approves it.
+Do not begin AUTH-004 or any later chunk until the user explicitly approves it.
 
-AUTH-002 is initial provider configuration only. A mounted auth handler and CI-green config tests do not establish a usable login flow or production-ready authentication.
+AUTH-003 creates an identity contract and a server-side web session resolver only. It does not create a user table, migrate auth tables, verify bearer tokens, or authorize tenant access.
+
 ## G. Important continuation context
 
 - Repository: `armanpreet-singh/feature-flags-platform`.
 - Expected integration branch: `main`; inspect the latest head before every write.
 - Preserve `Starting_prompt.md` as the original specification. `new_GPT+_session.md` is the live continuation prompt; update it in the repository after each chunk rather than relying on a prompt pasted into chat.
 - The current application scaffold is intentionally minimal; do not mistake it for completed authentication, persistence or feature flag functionality.
-- GitHub API reads do not expose local uncommitted working-tree state or run package scripts. One-time GitHub Actions verification workflows were removed after use. The permanent CI workflow now also validates the Better Auth environment parser and runs with CI-only auth environment values for build/smoke. AUTH-002's temporary lockfile workflow was removed after lock generation; no real auth secret was committed.
+- GitHub API reads do not expose local uncommitted working-tree state or run package scripts. One-time GitHub Actions verification workflows were removed after use. The permanent CI workflow now validates the Better Auth environment parser and the shared principal mapping tests, and runs with CI-only auth environment values for build/smoke. AUTH-002 and AUTH-003 temporary lockfile workflows were removed after lock generation; no real auth secret was committed.
 - Do not claim tests, builds, linting, security scans or deployments ran unless an execution environment actually ran them.
 - One completed chunk should map to one focused commit where possible.
 - Stop after one approved chunk and wait for approval.

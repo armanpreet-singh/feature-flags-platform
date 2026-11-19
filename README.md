@@ -12,7 +12,7 @@ The workspace pins Node.js 26.13.1 and pnpm 12.21.0. The root strictness smoke p
 - **API:** NestJS 12.5.1 with the Fastify adapter, a minimal GET /health route and Zod-backed PORT validation at startup.
 - **CI:** .github/workflows/ci.yml verifies the pinned toolchain, frozen install, root and app typechecks, both production builds, API configuration and live HTTP smoke checks, and Docker Compose configuration.
 
-The web app now has an initial Better Auth server configuration and `/api/auth/[...all]` handler, with PostgreSQL auth storage configured for a separate `auth` schema. The provider's tables have not yet been created or migrated; no registration/login UI, email delivery, NestJS token verification/guard, organization flows or tenant authorization are implemented. `DATABASE_URL` remains the planned API/Prisma connection and is not read by the API. Do not interpret the setup or green CI as production readiness.
+The web app now has an initial Better Auth server configuration and `/api/auth/[...all]` handler, with PostgreSQL auth storage configured for a separate `auth` schema. AUTH-003 adds the shared `ApplicationPrincipal` contract and a server-only resolver that maps a validated Better Auth cookie session to that contract; `subject` is the Better Auth user ID. The auth tables have not yet been migrated; no registration/login UI, email delivery, NestJS token verification/guard, organization flows or tenant authorization are implemented. `DATABASE_URL` remains the planned API/Prisma connection and is not read by the API. Do not interpret the setup or green CI as production readiness.
 
 ## Local application development
 
@@ -79,4 +79,4 @@ Stop while preserving database data with docker compose -f docker-compose.yml do
 
 Work in one small, independently reviewable chunk at a time. Inspect the latest handoff before changing code, preserve existing work, run the relevant checks, record evidence and update the handoff. Prefer one focused Git commit per chunk. Stop after each chunk and wait for approval.
 
-The next planned task is **AUTH-003 — Implement the minimal user/principal integration** (pending explicit approval). Better Auth is selected and its server-side configuration is mounted; database migration, sign-in UI, email delivery, NestJS JWT/JWKS verification and tenant authorization remain incomplete.
+The next planned task is **AUTH-004 — Implement the API session/token verification boundary** (pending explicit approval). Better Auth is selected; the shared application-principal contract and web session resolver are in place, while database migration, sign-in UI, email delivery, NestJS JWT/JWKS verification, protected routes and tenant authorization remain incomplete.

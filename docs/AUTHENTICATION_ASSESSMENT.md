@@ -103,10 +103,18 @@ The choice prioritizes ownership of user/session/organization data in PostgreSQL
 - Added typed server-side validation for `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AUTH_DATABASE_URL` and `AUTH_JWT_AUDIENCE`; validation errors identify invalid variable names without printing supplied values. The production origin must use HTTPS.
 - Added `apps/web/.env.example` and CI-only test configuration. No real provider credentials or populated environment files were committed.
 
-**Deliberately deferred:** database schema generation/migration, sign-up/sign-in UI or client SDK, allowed login methods, mandatory email verification, transactional email provider, principal mapping, NestJS JWKS/token verification and guards, Organization plugin and tenant authorization. These require their own approved chunks and design decisions.
+**Deliberately deferred:** database schema generation/migration, sign-up/sign-in UI or client SDK, allowed login methods, mandatory email verification, transactional email provider, NestJS JWKS/token verification and guards, Organization plugin and tenant authorization. These require their own approved chunks and design decisions.
 
 The database boundary is explicit: Better Auth records belong in `auth`; future domain tables are expected to remain in `public` and continue to use the agreed Prisma persistence path unless a later evidence-based decision changes it. The application must not enable the Organization plugin until canonical ownership/mapping of organizations and memberships is decided.
-## 7. Security and tenancy rules whichever provider is selected
+## 7. AUTH-003 minimal application-principal integration
+
+- Added the type-only `@feature-flags/contracts` workspace package with the provider-neutral `ApplicationPrincipal` contract.
+- The required `subject` is the Better Auth user ID. Optional email, display name and email-verification state are profile context only and must not be used for authorization.
+- `apps/web/lib/principal-mapping.ts` maps only the allowlisted Better Auth user fields into the shared contract; plugin extensions, role-like data and organization IDs are not copied.
+- `apps/web/lib/current-principal.ts` is server-only. It obtains the current Next.js request headers, calls `auth.api.getSession` to validate the cookie-backed Better Auth session, and returns either the mapped principal or `null`.
+- This resolver is not an API bearer-token verifier. AUTH-004 must verify the Better Auth JWT through JWKS and derive the same `subject` from the verified `sub` claim. Because AUTH-002 deliberately excludes profile fields from API JWTs, the API may construct a principal with only `subject`.
+- No application user table, organization/membership record, Better Auth schema or migration was added. No sign-in UI, API guard or authorization behavior was added.
+## 8. Security and tenancy rules whichever provider is selected
 
 - Verify every API bearer token cryptographically and validate issuer, audience, expiry and key/algorithm expectations. Reject missing, malformed, expired and wrong-audience tokens.
 - Do not trust decoded-but-unverified JWT claims or a client-supplied organization ID.
@@ -118,7 +126,7 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 - Store provider keys only in server-side environment/secret facilities. Keep real credentials out of Git and browser bundles.
 - Define token rotation, JWKS cache refresh, session revocation, account deletion and organization lifecycle behavior in the implementation/design chunks.
 
-## 8. Questions to resolve before later authentication chunks
+## 9. Questions to resolve before later authentication chunks
 
 1. Which sign-in methods are required for the first milestone (email/password, social login, passkeys or MFA)?
 2. Must email verification be mandatory before an account can access the dashboard?
@@ -127,7 +135,7 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 5. Which roles/permissions are required initially (for example owner/admin/member) and which are project-specific application permissions?
 6. What are the required session lifetime, refresh, revocation and API token expiry semantics?
 7. Which production origin will host the auth/JWKS endpoint, and how will the API reach it securely?
-## 9. Official documentation reviewed
+## 10. Official documentation reviewed
 
 ### Clerk
 - [Next.js App Router quickstart](https://clerk.com/docs/nextjs/getting-started/quickstart)
