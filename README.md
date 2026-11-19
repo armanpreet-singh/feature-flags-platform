@@ -12,9 +12,11 @@ The workspace pins Node.js 26.13.1 and pnpm 12.21.0. The root strictness smoke p
 - **API:** NestJS 12.5.1 with the Fastify adapter, a minimal GET /health route and Zod-backed PORT validation at startup.
 - **CI:** .github/workflows/ci.yml verifies the pinned toolchain, frozen install, root and app typechecks, both production builds, API configuration and live HTTP smoke checks, and Docker Compose configuration.
 
-The scaffold contains no authentication, Prisma integration, database access, feature flag operations, SDK, analytics, experiment behavior, application unit/integration test framework, lint tooling or deployment configuration. AUTH-001 has completed the provider assessment; Better Auth is provisionally recommended but awaits explicit approval in AUTH-002. The API DATABASE_URL remains planned and is not read by code. Do not interpret the scaffold or green CI as production readiness.
+The web app now has an initial Better Auth server configuration and `/api/auth/[...all]` handler, with PostgreSQL auth storage configured for a separate `auth` schema. The provider's tables have not yet been created or migrated; no registration/login UI, email delivery, NestJS token verification/guard, organization flows or tenant authorization are implemented. `DATABASE_URL` remains the planned API/Prisma connection and is not read by the API. Do not interpret the setup or green CI as production readiness.
 
 ## Local application development
+
+For the initial Better Auth server configuration, create `apps/web/.env.local` from `apps/web/.env.example`, generate a unique secret with `openssl rand -base64 32`, and align `AUTH_DATABASE_URL` with the local PostgreSQL credentials in the root `.env`. The auth schema/tables still require the separate, planned database-migration step; this setup is not yet a usable sign-up flow.
 
 Prerequisites: Node.js 26.13.1, pnpm 12.21.0, and (for the local database) Docker Engine with the Docker Compose plugin.
 
