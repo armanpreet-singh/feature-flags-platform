@@ -26,9 +26,10 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19`
 | Branch protection | Disabled on the inspected `main` branch |
 | Current phase | Module 1 — Project foundation |
-| Last completed chunk | FOUND-006 — Add baseline CI workflow |
-| Current chunk | FOUND-007 — Scaffold the minimal web and API applications; pending user approval |
-| Overall status | FOUND-006 is complete: persistent baseline CI runs on pushes to `main` and pull requests and verifies pinned Node/pnpm, frozen install, root typecheck and local Compose config; application code and application-level tests remain absent |
+| FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1); implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
+| Last completed chunk | FOUND-007 — Scaffold the minimal web and API applications |
+| Current chunk | AUTH-001 — Inspect current authentication requirements and integration options; pending user approval |
+| Overall status | FOUND-007 is complete: minimal Next.js and NestJS/Fastify apps start and build; persistent CI verifies app typechecks, builds, API config parsing, live web/API smoke checks and Compose configuration. No product features, authentication or database integration are implemented |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -40,15 +41,15 @@ The root Node.js/pnpm baseline is declared in `package.json` and `pnpm-lock.yaml
 |---|---|---|
 | Runtime | Node.js 26.13.1 LTS (`>=26.13.1 <27`) | Declared in root `package.json`; Node.js `v26.13.1` verified on GitHub Actions |
 | Package manager | pnpm 12.21.0 | Exact version pinned and verified on GitHub Actions (`pnpm --version` → `12.21.0`) |
-| TypeScript compiler | TypeScript 7.0.2 | Exact development dependency; `pnpm typecheck` passes against strictness smoke fixture |
-| Frontend | Next.js App Router, React, TypeScript, Tailwind CSS, shadcn/ui, React Hook Form, Zod | None |
-| Backend | NestJS with Fastify adapter, TypeScript, REST APIs | None |
+| TypeScript compiler | TypeScript 7.0.2 root baseline; TypeScript 6.0.2 app compiler alias | Root smoke check and both app typechecks pass; apps use tsc6 for current framework compiler-API compatibility |
+| Frontend | Next.js App Router, React, TypeScript | Next.js 16.4.6, React/React DOM 19.3.1; minimal App Router home page and layout; Tailwind/shadcn/form library not added |
+| Backend | NestJS with Fastify adapter, TypeScript, REST APIs | NestJS 12.5.1 + Fastify adapter; GET /health; Zod validation for PORT; no domain modules or database access |
 | Database | PostgreSQL, Prisma ORM and migrations | Local PostgreSQL 18.7 service via Compose; no Prisma schema/client or migrations |
 | Authentication | Select exactly one: Clerk or Better Auth | Not selected |
-| Infrastructure | Docker, Docker Compose, GitHub Actions | Local PostgreSQL Compose service and persistent baseline CI; no deployment setup |
+| Infrastructure | Docker, Docker Compose, GitHub Actions | Local PostgreSQL Compose service; persistent CI covers frozen install, typechecks, builds, API config, live app smoke checks and Compose config; no deployment setup |
 | Background work | Redis and BullMQ when a concrete asynchronous workload is introduced | None |
 | Real time | Server-Sent Events first; WebSockets only if justified | None |
-| Testing | Jest or Vitest, React Testing Library, Supertest, Playwright | No test framework or tests |
+| Testing | Jest or Vitest, React Testing Library, Supertest, Playwright | No dedicated test framework yet; CI runs typed config assertions and built-app HTTP smoke checks |
 | Monitoring | Structured logging, OpenTelemetry; Grafana where justified | None |
 | Deployment | Select after repository and hosting requirements are known | Not selected |
 
@@ -56,9 +57,9 @@ Do not install the whole target stack at once. Introduce a dependency only in th
 
 ## C. Architecture and repository snapshot
 
-### Current committed tree after FOUND-006 completion
+### Current committed tree after FOUND-007 completion
 
-```text
+~~~text
 .
 ├── .env.example
 ├── .gitignore
@@ -71,11 +72,24 @@ Do not install the whole target stack at once. Introduce a dependency only in th
 ├── pnpm-lock.yaml
 ├── tsconfig.base.json
 ├── tsconfig.json
+├── apps/
+│   ├── web/
+│   │   ├── app/{globals.css,layout.tsx,page.tsx}
+│   │   ├── next-env.d.ts
+│   │   ├── package.json
+│   │   └── tsconfig.json
+│   └── api/
+│       ├── src/{app.controller.ts,app.module.ts,main.ts}
+│       ├── src/config/environment.ts
+│       ├── .env.example
+│       ├── nest-cli.json
+│       ├── package.json
+│       ├── tsconfig.json
+│       └── tsconfig.build.json
 ├── tooling/
-│   └── typecheck-smoke.ts
-├── .github/
-│   └── workflows/
-│       └── ci.yml
+│   ├── typecheck-smoke.ts
+│   └── smoke-apps.sh
+├── .github/workflows/ci.yml
 └── docs/
     ├── DECISIONS.md
     ├── DEVELOPMENT_HANDOFF.md
@@ -83,21 +97,23 @@ Do not install the whole target stack at once. Introduce a dependency only in th
     ├── ENVIRONMENT_VARIABLES.md
     ├── KNOWN_ISSUES.md
     └── PROJECT_ARCHITECTURE.md
-```
+~~~
 
-The root manifest declares a private workspace, pins `pnpm@12.21.0`, requires Node.js `>=26.13.1 <27`, pins TypeScript `7.0.2` as a development dependency and exposes `pnpm typecheck`. The workspace file declares `apps/*` and `packages/*`; the generated `pnpm-lock.yaml` is committed. Shared strict compiler options are in `tsconfig.base.json`; the root `tsconfig.json` is a NodeNext/ES2022 compile-only smoke check. No app source directories, per-app TypeScript configs, Prisma schema or migrations, application tests or application services are present. A local Postgres 18.7 container is configured in `docker-compose.yml`; `.github/workflows/ci.yml` is the persistent baseline CI workflow. No application environment reader or runtime validator exists.
+The root manifest remains private and pins Node.js >=26.13.1 <27, pnpm 12.21.0 and root TypeScript 7.0.2. The workspace globs remain apps/* and packages/*; the committed lockfile contains the app dependencies. Both apps extend tsconfig.base.json with environment-specific compiler settings. Each app uses @typescript/typescript6@6.0.2 through the tsc6 executable; the root compiler remains TypeScript 7.0.2.
 
 ### Current implementation facts
 
-- No frontend or backend framework is present.
-- A private root `package.json`, `pnpm-workspace.yaml` and generated `pnpm-lock.yaml` exist. The root package pins Node.js `>=26.13.1 <27` and `pnpm@12.21.0`; TypeScript `7.0.2` is an exact dev dependency. Shared strict compiler settings and a passing root smoke typecheck are committed. There is no app package manifest or app-specific TypeScript configuration yet.
-- `docker-compose.yml` defines PostgreSQL 18.7 with a loopback-only host port, health check and named persistent volume. No database schema, Prisma ORM configuration or migration history is present.
-- No authentication, API routes, flag evaluation, SDK, analytics or experiment functionality is implemented.
-- No application unit/integration tests or test-runner configuration are present. `tooling/typecheck-smoke.ts` is a compile-only fixture for validating strict compiler behavior.
-- A local PostgreSQL Docker Compose configuration and persistent baseline CI workflow are present and verified. No deployment configuration is present.
-- The project objective and operating rules are documented in `Starting_prompt.md`; `new_GPT+_session.md` provides generic continuation guidance.
+- apps/web is a minimal Next.js 16.4.6 App Router application using React 19.3.1. It has a root layout, a single informational homepage and CSS; no dashboard, auth flow, API client or product components exist.
+- apps/api is a minimal NestJS 12.5.1 application using the Fastify adapter. It exposes only GET /health and binds to loopback. It has no auth, domain modules, database client, Prisma schema or migrations.
+- API startup loads apps/api/.env when present and validates PORT with Zod (integer 1–65535, default 4000). The value is parsed once before the HTTP server starts; invalid-value messages name the field but do not echo its contents.
+- Root scripts pnpm dev:web, pnpm dev:api, pnpm typecheck, pnpm build and pnpm smoke provide workspace entry points. Build and smoke commands expect dependencies installed; smoke expects the apps to have been built.
+- .gitignore ignores dependency folders, build output and local environment files. apps/api/.env.example documents the non-secret optional PORT; no populated environment file is committed.
+- docker-compose.yml still defines PostgreSQL 18.7 with loopback-only host binding, health check and named persistent volume. The API does not connect to it; DATABASE_URL remains planned.
+- Persistent .github/workflows/ci.yml verifies the pinned toolchain, frozen install, root and app typechecks, both production builds, API environment parsing, live API and web HTTP responses, and Compose configuration.
+- No application unit/integration test framework, lint configuration, deployment configuration or product functionality has been added.
+- Starting_prompt.md remains the original specification; new_GPT+_session.md is the maintained continuation prompt.
 
-### Proposed architecture (not yet scaffolded)
+### Target architecture beyond the current scaffold
 
 Use a **modular monolith**: one cohesive NestJS API application with explicit domain modules and a Next.js web application as its client. Keep shared packages limited to genuinely shared contracts and the SDK when those boundaries are needed.
 
@@ -121,7 +137,7 @@ Proposed high-level layout:
 └── pnpm-workspace.yaml      # candidate workspace configuration; decision pending
 ```
 
-This is a proposal, not a claim about existing files. The final workspace/tooling details are the subject of FOUND-002.
+This is a target layout beyond the current scaffold. The web and API app directories now exist; domain modules, Prisma and shared packages remain future work.
 
 ### Intended request and data flow
 
@@ -150,6 +166,7 @@ No application/runtime packages are declared. The local database runs from the o
 | FOUND-004 | Environment-variable conventions and safe example files | Establish safe environment-file handling and a documented typed validation strategy without scaffolding applications | `.gitignore`, `.env.example`, `docs/ENVIRONMENT_VARIABLES.md`; README, architecture, roadmap, decisions, known issues, handoff and continuation prompt; temporary runner workflow added and removed | Added `UPPER_SNAKE_CASE` and per-service ownership conventions, a future API `DATABASE_URL` placeholder, Git ignore protection and a fail-fast runtime validation strategy. No runtime parser, application code or dependency was added. | GitHub Actions run [#3](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44526281184) completed the frozen install, TypeScript check and ignore-rule checks but failed at the final diff step because the default shallow checkout did not contain `HEAD^`. The temporary workflow was corrected to fetch depth 2. Run [#4](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44526417953) then succeeded on Node `v26.13.1` / pnpm `12.21.0`: frozen install, `pnpm typecheck`, nested `.env` ignore assertions, `.env.example` allowlist assertion, placeholder-only content check and commit whitespace check all passed. The temporary workflow was removed after verification. | DEC-013 accepted; validation library selection and runtime schema deferred until app scaffolding |
 | FOUND-005 | Add local PostgreSQL development environment | Provide a reproducible local database and prove startup, connection and persistence without introducing an ORM or application schema | `docker-compose.yml`, `.env.example`, `docs/ENVIRONMENT_VARIABLES.md`; README, architecture, roadmap, decisions, known issues, handoff and continuation prompt; temporary verification workflow added and removed | Pinned PostgreSQL 18.7 Bookworm image; host port 5432 is loopback-only by default; `pg_isready` health check; named `postgres_data` volume mounted at `/var/lib/postgresql`; documented setup, connection, stop and destructive reset commands. No Prisma dependency, schema, migration or API code was added. | Runs [#5](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44527461174) and [#6](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44527624425) reached a healthy database and passed authenticated `SELECT 1`, but failed on errors in the temporary persistence-test assertion (first a SQL quoting issue, then a stale grep expectation). After correcting the test harness, run [#7](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44527774502) succeeded: `docker compose config --quiet`, health status, loopback binding, `SELECT 1`, numeric probe-row survival after `docker compose down` and container recreation, frozen install, `pnpm typecheck` and `git diff HEAD^ HEAD --check` all passed. The runner removed its temporary database and volume. | DEC-014 accepted; image patch and PG18 volume path pinned; Prisma/schema deferred |
 | FOUND-006 | Add baseline CI workflow | Establish a persistent least-privilege workflow for repository checks that currently exist | `.github/workflows/ci.yml`; README, architecture, roadmap, decisions, known issues, handoff and continuation prompt | Added triggers for pushes to `main` and pull requests, read-only `contents` permission, commit-SHA-pinned checkout/setup-node actions, Node.js `26.13.1` and pnpm `12.21.0` verification, frozen dependency install, `pnpm typecheck` and local Compose config validation from a runner-local ignored `.env`. The workflow does not start PostgreSQL and does not claim tests, lint or build coverage. | The first push-triggered run [#1](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44528500376) succeeded. Checkout and setup-node actions ran from pinned SHAs; exact toolchain assertions, frozen install, TypeScript check and `docker compose -f docker-compose.yml config --quiet` all passed. | DEC-015 accepted; future test/lint/build steps deferred until their tooling and app source exist |
+| FOUND-007 | Scaffold the minimal web and API applications | Establish minimal runnable Next.js and NestJS/Fastify applications without product functionality | apps/web/**, apps/api/**, root package.json, pnpm-lock.yaml, .gitignore, tooling/smoke-apps.sh, .github/workflows/ci.yml, README and project docs/prompt | Added Next.js 16.4.6 + React 19.3.1 web scaffold; NestJS 12.5.1 + Fastify API scaffold with GET /health; Zod startup validation for API PORT; app-specific TypeScript configs extending the shared base; per-app TypeScript 6.0.2 aliases while preserving root TypeScript 7.0.2; workspace dev/typecheck/build/smoke scripts and persistent CI build + smoke coverage. No authentication, Prisma, database access, domain behavior or flag features. | One-time branch verification [#44530499278](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530499278) passed lockfile generation, frozen install, all typechecks, both builds, app HTTP smoke tests, Compose config and diff checks. First persistent PR CI [#44530753656](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530753656) exposed a smoke-script working-directory bug; after correction, persistent PR run [#44530956619](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530956619) passed every step. | DEC-016 framework pins; DEC-017 app compiler compatibility; DEC-015 CI extended to build/smoke |
 
 FOUND-001 documentation files:
 - `docs/DEVELOPMENT_HANDOFF.md`
@@ -163,61 +180,71 @@ The completed chunk is documented in Git history as one focused documentation co
 ## E. Current development state
 
 ### Last completed chunk
-FOUND-006 — Add baseline CI workflow.
+FOUND-007 — Scaffold the minimal web and API applications.
 
 ### Current module and next chunk
 - Module: 1 — Project foundation.
-- Current planned chunk: FOUND-007 — Scaffold the minimal web and API applications; not started and pending user approval.
-- Persistent CI is now committed in `.github/workflows/ci.yml` and runs on pushes to `main` and pull requests.
-- It verifies Node.js `26.13.1`, pnpm `12.21.0`, frozen lockfile installation, `pnpm typecheck` and local Compose configuration validation.
-- The first push-triggered workflow run passed: [CI run](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44528500376).
+- FOUND-001 through FOUND-007 are complete.
+- Next planned chunk: AUTH-001 — Inspect current authentication requirements and integration options; not started and pending explicit user approval.
+- Persistent CI runs on pushes to main and pull requests. It verifies Node.js 26.13.1, pnpm 12.21.0, frozen dependency installation, root/web/API strict typechecks, both production builds, API environment validation and live web/API smoke checks, and local Compose configuration.
 
 ### Implemented
 - The original product specification remains preserved.
-- Root `package.json`, `pnpm-workspace.yaml` and `pnpm-lock.yaml` define the private Node.js 26 / pnpm 12 workspace.
-- TypeScript `7.0.2`, the shared strict compiler baseline and `pnpm typecheck` are committed.
-- `.gitignore` protects local `.env` and `.env.*` files while allowing `.env.example`.
-- `.env.example` contains local PostgreSQL placeholders and the future API `DATABASE_URL`; no application reads `DATABASE_URL`.
-- `docker-compose.yml` defines `postgres:18.7-bookworm`, loopback-only host binding, a `pg_isready` health check and the named `postgres_data` volume.
-- `.github/workflows/ci.yml` persistently checks pushes to `main` and pull requests with read-only repository permissions and commit-pinned actions.
-- The CI job verifies the pinned toolchain, frozen dependency install, root typecheck and Compose config using a runner-local `.env` copied from the example. It does not start PostgreSQL.
-- The continuation prompt and project documentation have been updated through FOUND-006.
+- Root package.json, pnpm-workspace.yaml and pnpm-lock.yaml define the private Node.js 26 / pnpm 12 workspace.
+- Root TypeScript 7.0.2 remains the shared strictness smoke compiler; web and API packages use TypeScript 6.0.2 aliases and app-specific configs extending tsconfig.base.json.
+- apps/web contains the minimal Next.js App Router web application (Next 16.4.6, React 19.3.1).
+- apps/api contains the minimal NestJS 12.5.1 + Fastify API and GET /health.
+- API PORT is parsed and validated at startup with Zod; default 4000, integer range 1–65535. The API reads a local apps/api/.env when present.
+- Root scripts expose pnpm dev:web, pnpm dev:api, pnpm typecheck, pnpm build and pnpm smoke.
+- .gitignore excludes local .env* files, dependency folders and build output; safe root and API example files remain committed.
+- Local PostgreSQL 18.7 Compose remains configured and verified; the API does not yet connect to PostgreSQL.
+- Persistent CI validates the root and both app types, production builds, API environment parsing, live API/web responses and Compose config.
+- The continuation prompt and project documentation have been updated through FOUND-007.
 
 ### Not implemented
-No frontend, backend, Prisma client/schema/migrations, authentication provider, API, application tests, lint configuration, application build, runtime environment parser, deployment or product functionality exists. Provider-specific auth variables remain undecided.
+No authentication provider or session/token verification, Prisma client/schema/migrations, API database connection, domain modules, organization/project/flag functionality, evaluation engine, SDK, analytics, experiments, application unit/integration/browser test framework, lint configuration, deployment or product functionality exists. The API DATABASE_URL and provider-specific auth variables remain unused/undecided.
 
-### Known bugs
-No application code exists, so no code-level bug has been established. Setup gaps and operational risks are tracked in `docs/KNOWN_ISSUES.md`.
+### Known bugs and limitations
+No confirmed application defect remains after the FOUND-007 smoke-script working-directory correction. The first persistent PR run exposed that issue; it was corrected and the final PR run passed. The smoke script is an executable check, not a full test suite. Branch protection remains disabled on main.
 
 ### Unresolved decisions
-- Clerk versus Better Auth.
-- Which environment validation/configuration library best fits each app at scaffold time.
-- Exact domain module boundaries after the API skeleton exists.
+- Clerk versus Better Auth and the API token/session verification design.
+- Application unit/integration/browser test framework and lint configuration.
+- Database/Prisma setup, schema ownership and migration workflow.
 - Hosting/deployment target and production topology.
 - Whether/when Redis is justified by an actual workload.
 
 ## F. Next task — pending user approval
 
-### FOUND-007 — Scaffold the minimal web and API applications
+### AUTH-001 — Inspect current authentication requirements and integration options
 
 **Status: Not started. Await explicit user approval before beginning.**
 
-**Objective:** establish minimal runnable Next.js web and NestJS API applications without implementing product functionality.
+**Objective:** inspect the original authentication requirements and the actual Next.js/NestJS scaffold, then compare Clerk and Better Auth against server-side API credential verification, Next.js integration, NestJS integration, local development, authorization boundaries, secret handling, deployment assumptions and maintenance implications.
 
-**Roadmap exit evidence:** both applications start and build; no product feature is added.
+**Expected implementation:** research and document an evidence-based comparison in docs/DECISIONS.md and the handoff. This is an assessment chunk only: do not install an auth provider, add authentication routes/middleware, create secrets or implement token/session verification. A final provider decision and configuration belong to the later approved auth setup task.
 
-**Scope boundary:** choose framework-compatible package/app TypeScript configurations extending the shared strict base. Keep the local PostgreSQL service and persistent CI intact. Do not implement authentication, tenant models, Prisma schema, feature flags, evaluation, SDK behavior or other domain features unless a later approved chunk requires them.
+**Acceptance criteria:**
+- Read the authentication sections of Starting_prompt.md, the current scaffold, architecture and environment docs before making recommendations.
+- Compare only the two allowed candidates (Clerk and Better Auth) against the real web/API structure and the need for server-side API verification.
+- Cite current official provider/framework documentation and distinguish verified facts from project-specific trade-offs.
+- Record open questions and a recommended decision path without changing application behavior or adding dependencies.
+- Update the handoff and continuation prompt; run any documentation consistency checks available.
+- Stop after AUTH-001 and await approval before AUTH-002 or implementation.
 
-Do not begin FOUND-007 or any later chunk until the user explicitly approves it.
+Do not begin AUTH-001 or any later chunk until the user explicitly approves it.
 
-The persistent CI currently verifies only the root toolchain, dependency installation, root typecheck and Compose configuration. It does not establish application build/test/lint coverage, branch protection, deployment or production readiness.
+FOUND-007 leaves the project with two buildable application shells, not a functional feature-flags product. CI is a useful foundation check; it does not establish full application test coverage, branch protection, deployment or production readiness.
+
+
+
 ## G. Important continuation context
 
 - Repository: `armanpreet-singh/feature-flags-platform`.
 - Expected branch: `main`; inspect the latest head before every write.
 - Preserve `Starting_prompt.md` as the original specification. `new_GPT+_session.md` is the live continuation prompt; update it in the repository after each chunk rather than relying on a prompt pasted into chat.
-- Do not mistake the empty application skeleton for an empty Git repository.
-- GitHub API reads do not expose local uncommitted working-tree state or run package scripts. One-time GitHub Actions workflows verified FOUND-002 through FOUND-005 and were removed after success; the persistent FOUND-006 workflow now verifies available root checks on pushes and pull requests.
+- The current application scaffold is intentionally minimal; do not mistake it for completed authentication, persistence or feature flag functionality.
+- GitHub API reads do not expose local uncommitted working-tree state or run package scripts. One-time GitHub Actions verification workflows were removed after use. The permanent CI workflow now verifies the root and app typechecks, production builds, API configuration and live smoke paths in addition to the original workspace and Compose checks.
 - Do not claim tests, builds, linting, security scans or deployments ran unless an execution environment actually ran them.
 - One completed chunk should map to one focused commit where possible.
 - Stop after one approved chunk and wait for approval.
