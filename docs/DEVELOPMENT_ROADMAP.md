@@ -42,7 +42,7 @@ Exit evidence: a migrated auth schema, working registration/sign-in/session life
 
 ## Phase 3 — Organization and project management (ORG)
 
-- ORG-001: model organizations and membership.
+- ORG-001: **Complete** — Better Auth Organization plugin is the canonical organization/member model in `auth`; a PostgreSQL unique `(organizationId, userId)` constraint and user lookup index are applied separately; CI verifies foreign keys, uniqueness, multi-organization membership and disabled public organization creation.
 - ORG-002: add project ownership and lifecycle.
 - ORG-003: add environments under projects.
 - ORG-004: implement membership roles and authorization guards.

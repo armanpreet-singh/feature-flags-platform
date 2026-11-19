@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-11-19  
 Chunk: AUTH-001 — Inspect current authentication requirements and integration options  
-Status: AUTH-001 assessment and AUTH-002 selection complete; AUTH-003 through AUTH-008 are implemented. **Better Auth is the selected provider.** Clerk is not installed. Email delivery, account recovery, organization authorization and tenant isolation remain incomplete.
+Status: AUTH-001 assessment and AUTH-002 selection complete; AUTH-003 through AUTH-008 and ORG-001 are implemented. **Better Auth is the selected provider.** Clerk is not installed. Email delivery, account recovery, organization management and tenant authorization remain incomplete.
 
 ## 1. Scope and current application
 
@@ -160,7 +160,7 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 - Added a protected Next.js server-rendered `/profile` route. It calls the server-only `getCurrentPrincipal()`, redirects signed-out requests to `/sign-in`, and renders only allowlisted profile details; session tokens and provider-specific account records are not exposed.
 - Added a browser sign-out control using the Better Auth React client. It disables while pending, displays a generic error if sign-out fails, and navigates to sign-in after success. The homepage links to the profile route.
 - Final PR #13 CI [#44573729636](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44573729636) and post-merge `main` CI [#44574122347](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44574122347) passed. PR #13 was squash-merged as `f7d7e1a22122fb20b0af7e9050f739f5478013e4`. The disposable-PostgreSQL integration starts the real Next.js app and verifies anonymous profile redirection, authenticated profile HTML, sign-out, deletion of the persisted session row, and redirection when the old cookie is reused. Strict typechecks, focused web/API auth tests, production builds, HTTP smoke and Compose validation all passed.
-- This is the current browser session only. It does not add account editing, multi-device session management, password recovery, transactional email, mandatory email verification, organization membership, RBAC or tenant authorization.
+- This is the current browser session only. It does not add account editing, multi-device session management, password recovery, transactional email, mandatory email verification, organization-management UI/services, RBAC or tenant authorization.
 
 ## 13. ORG-001 canonical organization and membership ownership
 

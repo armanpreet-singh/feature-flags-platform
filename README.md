@@ -79,4 +79,4 @@ Stop while preserving database data with docker compose -f docker-compose.yml do
 
 Work in one small, independently reviewable chunk at a time. Inspect the latest handoff before changing code, preserve existing work, run the relevant checks, record evidence and update the handoff. Prefer one focused Git commit per chunk. Stop after each chunk and wait for approval.
 
-The next planned task is **ORG-002 — Add project ownership and lifecycle** (pending explicit approval). ORG-001 establishes Better Auth's organization and membership tables as canonical in the `auth` schema; no management UI/API, RBAC guards or tenant enforcement is included. Transactional email and mandatory verification also remain outstanding.
+The next planned task is **ORG-002 — Add project ownership and lifecycle** (pending explicit approval). ORG-001 establishes Better Auth's organization and membership tables as canonical in the `auth` schema; no custom organization-management UI/service or tenant enforcement is included; the built-in Better Auth endpoints are not a substitute for product authorization. Transactional email and mandatory verification also remain outstanding.
