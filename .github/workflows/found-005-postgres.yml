@@ -89,7 +89,7 @@ jobs:
               --username "$POSTGRES_USER" \
               --dbname "$POSTGRES_DB" \
               --no-psqlrc \
-              --command "CREATE TABLE found_005_volume_probe (marker text PRIMARY KEY); INSERT INTO found_005_volume_probe VALUES ('''persisted''');"
+              --command "CREATE TABLE found_005_volume_probe (marker integer PRIMARY KEY); INSERT INTO found_005_volume_probe VALUES (1);"
           '
           docker compose -f docker-compose.yml down
           docker compose -f docker-compose.yml up --detach --wait --wait-timeout 120
