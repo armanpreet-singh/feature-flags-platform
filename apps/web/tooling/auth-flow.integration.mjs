@@ -4,11 +4,13 @@ import { Pool } from "pg";
 
 import { createAuthTokenVerifier } from "../../api/dist/auth/auth-token-verifier.js";
 
-const baseUrl = new URL(process.env.BETTER_AUTH_URL ?? "");
+const authOrigin = new URL(process.env.BETTER_AUTH_URL ?? "");
+const baseUrl = new URL(process.env.AUTH_TEST_BASE_URL ?? authOrigin);
 const databaseUrl = process.env.AUTH_DATABASE_URL;
 const audience = process.env.AUTH_JWT_AUDIENCE;
 
-assert.ok(baseUrl.origin && ["http:", "https:"].includes(baseUrl.protocol), "BETTER_AUTH_URL must be an absolute HTTP(S) origin");
+assert.ok(authOrigin.origin && ["http:", "https:"].includes(authOrigin.protocol), "BETTER_AUTH_URL must be an absolute HTTP(S) origin");
+assert.ok(baseUrl.origin && ["http:", "https:"].includes(baseUrl.protocol), "AUTH_TEST_BASE_URL must be an absolute HTTP(S) origin");
 assert.ok(databaseUrl, "AUTH_DATABASE_URL must be set");
 assert.ok(audience, "AUTH_JWT_AUDIENCE must be set");
 
@@ -100,7 +102,7 @@ async function main() {
 
     const verifyToken = createAuthTokenVerifier({
       authJwksUrl: apiUrl("jwks").toString(),
-      authJwtIssuer: baseUrl.origin,
+      authJwtIssuer: authOrigin.origin,
       authJwtAudience: audience,
     });
     const principal = await verifyToken(tokenData.token);
