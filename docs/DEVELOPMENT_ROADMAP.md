@@ -1,7 +1,7 @@
 # Development Roadmap
 
 Last updated: 2026-11-19  
-Status: Sequenced plan; no application features have been implemented.
+Status: Sequenced plan; foundation and initial authentication plumbing are implemented. No end-user product modules or complete sign-in/API authorization flow are implemented.
 
 ## Delivery rules
 

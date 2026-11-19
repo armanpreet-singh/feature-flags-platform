@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-19  
-Status: FOUND-007 establishes minimal Next.js and NestJS/Fastify application shells, app-specific strict TypeScript configurations, API startup environment validation and persistent CI build/smoke checks. Domain functionality, authentication and database integration remain unimplemented.
+Status: FOUND-007 through AUTH-003 establish the minimal Next.js/NestJS/Fastify shells, Better Auth server configuration, a shared provider-neutral application principal and a web cookie-session resolver. Full sign-in, auth migrations, API bearer-token verification, authorization and product domain functionality remain unimplemented.
 
 ## 1. Architectural goals
 
