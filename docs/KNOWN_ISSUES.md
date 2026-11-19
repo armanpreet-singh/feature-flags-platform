@@ -15,8 +15,8 @@ This file records observed gaps and unresolved risks. A missing feature in this 
 | GAP-005 | Quality gate missing | Open | No tests, lint scripts, typecheck scripts or CI workflow exists. | Add baseline tooling and CI as source code becomes available. |
 | GAP-006 | Operational risk | Open | The inspected `main` branch is not protected. | Consider branch protection and required checks after CI is established. |
 | GAP-007 | Verification limitation | Known limitation | GitHub repository APIs expose committed state, not a local developer's uncommitted working tree. | Recheck the repository before each write; use a local Git status when a runtime/repository checkout is available. |
-| GAP-008 | Verification limitation | Open | The available shell is Node.js 22.16.0, below the declared Node.js 26.x range; no pnpm executable is installed. | Use Node.js 26.x and pnpm 12.21.0 in an authorized development environment and record actual command output. |
-| GAP-009 | Blocking for FOUND-002 completion | Open | `corepack prepare pnpm@12.21.0 --activate` failed while fetching the package from `registry.npmjs.org`; no lockfile was generated. | Restore registry access or use an environment where the exact pnpm 12.21.0 release is available; generate and validate the lockfile. |
+| GAP-008 | Verification limitation | Open | The available shell is Node.js 22.16.0, below the declared Node.js `>=26.13.1 <27` range; no pnpm executable is installed and DNS lookups for the Node.js/npm download hosts fail. | Use Node.js 26.x and pnpm 12.21.0 in an authorized development environment and record actual command output. |
+| GAP-009 | Blocking for FOUND-002 completion | Open | `corepack prepare pnpm@12.21.0 --activate` and `npm view pnpm@12.21.0 version` failed because `registry.npmjs.org` could not be resolved (`EAI_AGAIN`); `nodejs.org` also failed DNS resolution. No lockfile was generated. | Restore registry access or use an environment where the exact pnpm 12.21.0 release is available; generate and validate the lockfile. |
 
 ## Repository observations
 

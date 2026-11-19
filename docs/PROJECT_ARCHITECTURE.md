@@ -23,7 +23,7 @@ The `main` branch after the FOUND-002 partial setup contains the original specif
 └── docs/
 ```
 
-The root package is private, pins pnpm 12.21.0, and declares Node.js `>=26.13.0 <27`. The workspace globs are `apps/*` and `packages/*`. The lockfile has not yet been generated because pnpm could not be downloaded in the available environment.
+The root package is private, pins pnpm 12.21.0, and declares Node.js `>=26.13.1 <27`. The workspace globs are `apps/*` and `packages/*`. The lockfile has not yet been generated because pnpm could not be downloaded in the available environment.
 
 There is still no application source, frontend or backend framework, app-level package manifest, TypeScript config, database schema, migrations, tests, CI workflow, Docker configuration or deployment configuration. The repository remains a planning and tooling-baseline project, not a partially functioning feature flag service.
 

@@ -29,7 +29,7 @@ The root Node.js/pnpm baseline is declared in `package.json`. The pinned package
 
 | Area | Target | Current implementation |
 |---|---|---|
-| Runtime | Node.js 26.13.0 LTS (`>=26.13.0 <27`) | Declared in root `package.json`; unavailable in the inspection shell (Node 22.16.0) |
+| Runtime | Node.js 26.13.1 LTS (`>=26.13.1 <27`) | Declared in root `package.json`; unavailable in the inspection shell (Node 22.16.0) |
 | Package manager | pnpm 12.21.0 | Exact version pinned in root `package.json`; pnpm executable unavailable, Corepack download failed |
 | Frontend | Next.js App Router, React, TypeScript, Tailwind CSS, shadcn/ui, React Hook Form, Zod | None |
 | Backend | NestJS with Fastify adapter, TypeScript, REST APIs | None |
@@ -63,12 +63,12 @@ Do not install the whole target stack at once. Introduce a dependency only in th
     └── PROJECT_ARCHITECTURE.md
 ```
 
-The root manifest declares a private workspace, pins `pnpm@12.21.0`, requires Node.js `>=26.13.0 <27`, and the workspace file declares `apps/*` and `packages/*`. No `pnpm-lock.yaml` exists yet. No app source directories, TypeScript configuration, database files, tests, CI workflows, Docker files or environment configuration paths are present.
+The root manifest declares a private workspace, pins `pnpm@12.21.0`, requires Node.js `>=26.13.1 <27`, and the workspace file declares `apps/*` and `packages/*`. No `pnpm-lock.yaml` exists yet. No app source directories, TypeScript configuration, database files, tests, CI workflows, Docker files or environment configuration paths are present.
 
 ### Current implementation facts
 
 - No frontend or backend framework is present.
-- A private root `package.json` and `pnpm-workspace.yaml` exist. The root package pins Node.js `>=26.13.0 <27` and `pnpm@12.21.0`; there is no generated lockfile, app package manifest, TypeScript configuration or application dependency yet.
+- A private root `package.json` and `pnpm-workspace.yaml` exist. The root package pins Node.js `>=26.13.1 <27` and `pnpm@12.21.0`; there is no generated lockfile, app package manifest, TypeScript configuration or application dependency yet.
 - No database schema, ORM configuration or migration history is present.
 - No authentication, API routes, flag evaluation, SDK, analytics or experiment functionality is implemented.
 - No tests or test-runner configuration are present.
@@ -116,7 +116,7 @@ Clerk and Better Auth are alternatives, not complementary dependencies. Select o
 
 ### Important dependencies
 
-No application dependencies are installed. The root toolchain declaration is Node.js `>=26.13.0 <27` and pnpm `12.21.0`; pinned pnpm execution and lockfile generation remain unverified.
+No application dependencies are installed. The root toolchain declaration is Node.js `>=26.13.1 <27` and pnpm `12.21.0`; pinned pnpm execution and lockfile generation remain unverified.
 
 ## D. Completed development chunk registry
 
@@ -147,7 +147,7 @@ FOUND-001 — Repository inspection and architecture assessment.
 ### Implemented
 - The original product specification is preserved.
 - Repository reconnaissance and initial project documentation are committed.
-- Root `package.json` declares a private workspace, Node.js `>=26.13.0 <27`, and exact `pnpm@12.21.0` package-manager pin.
+- Root `package.json` declares a private workspace, Node.js `>=26.13.1 <27`, and exact `pnpm@12.21.0` package-manager pin.
 - `pnpm-workspace.yaml` declares `apps/*` and `packages/*` workspace globs.
 - The in-repository continuation prompt has been updated to resume the blocked portion of FOUND-002.
 
@@ -174,19 +174,21 @@ No application code exists, so no code-level bug has been established. Setup gap
 
 **Completed partial work:**
 - Added a private root `package.json` with `packageManager: "pnpm@12.21.0"`.
-- Declared Node.js `>=26.13.0 <27` and pnpm `>=12.21.0 <13` engine requirements.
+- Declared Node.js `>=26.13.1 <27` and pnpm `>=12.21.0 <13` engine requirements.
 - Added `pnpm-workspace.yaml` with `apps/*` and `packages/*` globs.
 - Updated repository documentation and this in-repository continuation prompt.
 
-**Verification blocker:**
+**Verification blocker (rechecked 2026-11-19):**
 - Available shell versions: Node.js `v22.16.0`, npm `10.9.2`, Corepack `0.32.0`; `pnpm` is not installed.
-- Attempted `corepack prepare pnpm@12.21.0 --activate`; Corepack could not fetch the pnpm tarball from `registry.npmjs.org` because network access failed.
+- `npm view pnpm@12.21.0 version` failed with DNS error `EAI_AGAIN` for `registry.npmjs.org`.
+- `curl` to `nodejs.org` failed with DNS resolution error. No Node.js 26 runtime or pnpm binary can be downloaded in the current execution environment.
+- The earlier `corepack prepare pnpm@12.21.0 --activate` attempt also failed because registry access was unavailable.
 - No `pnpm-lock.yaml` was created. No install, frozen-lockfile validation or workspace listing was run.
 - The available Node.js runtime is below the project's declared Node.js 26 requirement.
 
 **Next action to finish this same chunk:**
 1. Re-read the latest handoff and inspect the root manifest/workspace file on the current branch.
-2. In an environment with Node.js 26.13.0 (or a later 26.x release) and network access, activate pnpm 12.21.0 using Corepack or install that exact release.
+2. In an environment with Node.js 26.13.1 (or a later 26.x release) and network access, activate pnpm 12.21.0 using Corepack or install that exact release.
 3. Confirm `node --version` and `pnpm --version`.
 4. Run `pnpm install --lockfile-only` to generate `pnpm-lock.yaml`.
 5. Run `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm -r list --depth -1`.

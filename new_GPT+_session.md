@@ -22,7 +22,7 @@ Build a maintainable LaunchDarkly-inspired feature flags and experimentation pla
 - Backend target: NestJS + Fastify modular monolith.
 - Frontend target: Next.js App Router + React + TypeScript.
 - Persistence target: PostgreSQL + Prisma.
-- Runtime baseline declared in root `package.json`: Node.js `>=26.13.0 <27`.
+- Runtime baseline declared in root `package.json`: Node.js `>=26.13.1 <27`.
 - Package manager pinned in root `package.json`: `pnpm@12.21.0`.
 - Workspace globs in `pnpm-workspace.yaml`: `apps/*` and `packages/*`.
 - No application source, app manifests, dependencies, database, tests or CI workflow have been added yet.
@@ -48,7 +48,7 @@ Partial changes already committed in `08225fe98070ed42666120699a0b19adb631a765`:
 Verification blocker recorded:
 - Available shell: Node.js `v22.16.0`, npm `10.9.2`, Corepack `0.32.0`.
 - `pnpm` is not installed.
-- `corepack prepare pnpm@12.21.0 --activate` failed fetching the archive from `registry.npmjs.org`.
+- `corepack prepare pnpm@12.21.0 --activate` and `npm view pnpm@12.21.0 version` failed because `registry.npmjs.org` could not be resolved (`EAI_AGAIN`); DNS resolution for `nodejs.org` also failed.
 - No lockfile generation, frozen install or workspace-list command was completed.
 - Node.js 22.16.0 is below the declared Node.js 26.x project engine range.
 
@@ -57,7 +57,7 @@ Recheck this environment rather than assuming the same limitation persists.
 ## Exact next task — Finish FOUND-002
 
 1. Inspect the latest branch head and re-read the handoff before changing anything.
-2. Confirm Node.js 26.13.0 or a later supported 26.x patch is available.
+2. Confirm Node.js 26.13.1 or a later supported 26.x patch is available.
 3. Install/activate exactly pnpm 12.21.0 (use Corepack or an approved installation method).
 4. Run `pnpm --version` and verify the exact version.
 5. Run `pnpm install --lockfile-only` to generate `pnpm-lock.yaml`.

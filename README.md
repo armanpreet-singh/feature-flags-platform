@@ -6,7 +6,7 @@ A full-stack feature flag management and experimentation platform inspired by La
 
 **FOUND-001 complete. FOUND-002 is in progress: root workspace files are committed; pinned pnpm execution and lockfile generation remain blocked by tool availability. Application implementation has not started.**
 
-The repository now contains a private root `package.json` pinning Node.js 26 and pnpm 12, plus `pnpm-workspace.yaml` for `apps/*` and `packages/*`. The pnpm lockfile has not yet been generated because the pinned pnpm executable could not be downloaded in the available environment. There is still no executable frontend or backend, database schema, test suite, CI workflow or deployment configuration. Do not interpret the product objective as functionality that already exists.
+The repository now contains a private root `package.json` requiring Node.js 26.13.1+ and pinning pnpm 12.21.0, plus `pnpm-workspace.yaml` for `apps/*` and `packages/*`. The pnpm lockfile has not yet been generated because the pinned pnpm executable could not be downloaded in the available environment. There is still no executable frontend or backend, database schema, test suite, CI workflow or deployment configuration. Do not interpret the product objective as functionality that already exists.
 
 ## Development documentation
 

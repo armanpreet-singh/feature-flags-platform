@@ -80,7 +80,7 @@ This log distinguishes repository facts, requirements from the project specifica
 
 - **Status:** Accepted for the initial runtime baseline
 - **Context:** The project needs a supported Node.js runtime for its TypeScript tooling and future frontend/backend frameworks. On 2026-11-19, Node.js 26 had entered Active LTS; Node.js 27 was still Alpha.
-- **Decision:** Declare Node.js `>=26.13.0 <27` in the root package engine range. Recheck the latest 26.x patch before setting up local developer environments and CI.
+- **Decision:** Declare Node.js `>=26.13.1 <27` in the root package engine range. This floor includes the November 11, 2026 security update. Recheck the latest 26.x patch before setting up local developer environments and CI. Node.js 26.13.1 is the current patched 26.x release identified on 2026-11-19.
 - **Consequences:** The current execution shell (Node.js 22.16.0) does not meet this declared range and cannot verify project commands. This is an environment mismatch, not an application failure.
 - **Source:** [Node.js release schedule](https://nodejs.org/en/about/previous-releases).
 
