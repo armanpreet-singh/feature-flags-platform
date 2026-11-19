@@ -48,10 +48,10 @@ This log distinguishes repository facts, requirements from the project specifica
 
 ## DEC-007 — Use a pnpm workspace for the web app, API and future SDK
 
-- **Status:** Accepted for the repository baseline; install/lockfile verification pending
+- **Status:** Accepted and verified in FOUND-002
 - **Context:** The target product has distinct web, API and SDK surfaces, while the backend should remain a modular monolith.
 - **Decision:** Use pnpm workspaces with `apps/*` and `packages/*` globs. The root private package is named `feature-flags-platform` and pins `pnpm@12.21.0`. The intended app/package directories will be created only when their respective chunks begin.
-- **Consequences:** The package-manager pin is present in `package.json`; `pnpm-lock.yaml` must be generated and validated with that exact pnpm release before FOUND-002 can be marked complete. Do not add a task orchestrator without need.
+- **Consequences:** The package-manager pin and `pnpm-lock.yaml` are committed. GitHub Actions run [#1](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44524403168) verified Node.js 26.13.1, pnpm 12.21.0, lockfile generation, frozen installation and the workspace listing. Do not add a task orchestrator without need.
 
 ## DEC-008 — Introduce dependencies just in time
 
@@ -81,13 +81,13 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Status:** Accepted for the initial runtime baseline
 - **Context:** The project needs a supported Node.js runtime for its TypeScript tooling and future frontend/backend frameworks. On 2026-11-19, Node.js 26 had entered Active LTS; Node.js 27 was still Alpha.
 - **Decision:** Declare Node.js `>=26.13.1 <27` in the root package engine range. This floor includes the November 11, 2026 security update. Recheck the latest 26.x patch before setting up local developer environments and CI. Node.js 26.13.1 is the current patched 26.x release identified on 2026-11-19.
-- **Consequences:** The current execution shell (Node.js 22.16.0) does not meet this declared range and cannot verify project commands. This is an environment mismatch, not an application failure.
+- **Consequences:** The initial local inspection shell was Node.js 22.16.0 and could not verify the baseline. The declared runtime was subsequently verified on a GitHub Actions runner using Node.js 26.13.1.
 - **Source:** [Node.js release schedule](https://nodejs.org/en/about/previous-releases).
 
 ## DEC-011 — Pin pnpm 12.21.0 as the workspace package manager
 
-- **Status:** Accepted; executable/lockfile verification pending
+- **Status:** Accepted and verified in FOUND-002
 - **Context:** A single package manager and committed lockfile make installs repeatable. pnpm 12 is the current release line and its compatibility table lists Node.js 26 as supported.
 - **Decision:** Pin `pnpm@12.21.0` using the root `packageManager` field; declare a pnpm 12 engine range. Generate the lockfile with this exact version once it can be installed.
-- **Consequences:** The available shell does not currently have pnpm installed; Corepack's registry download failed. Do not use a different pnpm version to claim the pinned-toolchain acceptance criteria passed.
+- **Consequences:** The exact pnpm 12.21.0 executable and lockfile operations were verified on GitHub Actions with Node.js 26.13.1. The original inspection shell remains constrained by its own Node/DNS environment, but this no longer blocks the repository baseline.
 - **Sources:** [pnpm installation and compatibility](https://pnpm.io/installation); [pnpm npm release tags](https://www.npmjs.com/package/pnpm).

@@ -14,23 +14,23 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
 | Branch inspected | `main` |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
-| Latest FOUND-002 implementation commit | `79aa11784d293de64bd5674581e66793d8329344` (runtime floor tightened to Node.js 26.13.1) |
+| FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch protection | Disabled on the inspected `main` branch |
 | Current phase | Module 1 — Project foundation |
-| Last completed chunk | FOUND-001 — Repository inspection and architecture assessment |
-| Current chunk | FOUND-002 — partially implemented; pnpm 12.21.0 lockfile generation and validation remain blocked |
-| Overall status | Root workspace manifest and pnpm workspace globs committed; lockfile generation/verification pending; no application runtime exists |
+| Last completed chunk | FOUND-002 — Root workspace and package-manager baseline |
+| Current chunk | FOUND-003 — pending user approval; strict TypeScript baseline not started |
+| Overall status | FOUND-002 is complete: lockfile committed and pinned toolchain/install/workspace checks passed on GitHub Actions; no application runtime exists |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
 ## B. Technology stack
 
-The root Node.js/pnpm baseline is declared in `package.json`. The pinned package-manager binary and lockfile have **not** been verified in the available execution environment. The remaining entries are target technologies, not installed dependencies.
+The root Node.js/pnpm baseline is declared in `package.json` and `pnpm-lock.yaml`. The exact pinned toolchain and lockfile checks were verified on a GitHub Actions runner in run [#1](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44524403168). The remaining entries are target technologies, not installed dependencies.
 
 | Area | Target | Current implementation |
 |---|---|---|
-| Runtime | Node.js 26.13.1 LTS (`>=26.13.1 <27`) | Declared in root `package.json`; unavailable in the inspection shell (Node 22.16.0) |
-| Package manager | pnpm 12.21.0 | Exact version pinned in root `package.json`; pnpm executable unavailable, Corepack download failed |
+| Runtime | Node.js 26.13.1 LTS (`>=26.13.1 <27`) | Declared in root `package.json`; Node.js `v26.13.1` verified on GitHub Actions |
+| Package manager | pnpm 12.21.0 | Exact version pinned and verified on GitHub Actions (`pnpm --version` → `12.21.0`) |
 | Frontend | Next.js App Router, React, TypeScript, Tailwind CSS, shadcn/ui, React Hook Form, Zod | None |
 | Backend | NestJS with Fastify adapter, TypeScript, REST APIs | None |
 | Database | PostgreSQL, Prisma ORM and migrations | None |
@@ -46,7 +46,7 @@ Do not install the whole target stack at once. Introduce a dependency only in th
 
 ## C. Architecture and repository snapshot
 
-### Current committed tree after the FOUND-002 partial setup
+### Current committed tree after FOUND-002 completion
 
 ```text
 .
@@ -55,6 +55,7 @@ Do not install the whole target stack at once. Introduce a dependency only in th
 ├── new_GPT+_session.md
 ├── package.json
 ├── pnpm-workspace.yaml
+├── pnpm-lock.yaml
 └── docs/
     ├── DECISIONS.md
     ├── DEVELOPMENT_HANDOFF.md
@@ -63,12 +64,12 @@ Do not install the whole target stack at once. Introduce a dependency only in th
     └── PROJECT_ARCHITECTURE.md
 ```
 
-The root manifest declares a private workspace, pins `pnpm@12.21.0`, requires Node.js `>=26.13.1 <27`, and the workspace file declares `apps/*` and `packages/*`. No `pnpm-lock.yaml` exists yet. No app source directories, TypeScript configuration, database files, tests, CI workflows, Docker files or environment configuration paths are present.
+The root manifest declares a private workspace, pins `pnpm@12.21.0`, requires Node.js `>=26.13.1 <27`, and the workspace file declares `apps/*` and `packages/*`. The generated `pnpm-lock.yaml` is committed. No app source directories, TypeScript configuration, database files, tests, persistent CI workflows, Docker files or environment configuration paths are present.
 
 ### Current implementation facts
 
 - No frontend or backend framework is present.
-- A private root `package.json` and `pnpm-workspace.yaml` exist. The root package pins Node.js `>=26.13.1 <27` and `pnpm@12.21.0`; there is no generated lockfile, app package manifest, TypeScript configuration or application dependency yet.
+- A private root `package.json`, `pnpm-workspace.yaml` and generated `pnpm-lock.yaml` exist. The root package pins Node.js `>=26.13.1 <27` and `pnpm@12.21.0`; there is no app package manifest, TypeScript configuration or application dependency yet.
 - No database schema, ORM configuration or migration history is present.
 - No authentication, API routes, flag evaluation, SDK, analytics or experiment functionality is implemented.
 - No tests or test-runner configuration are present.
@@ -116,13 +117,14 @@ Clerk and Better Auth are alternatives, not complementary dependencies. Select o
 
 ### Important dependencies
 
-No application dependencies are installed. The root toolchain declaration is Node.js `>=26.13.1 <27` and pnpm `12.21.0`; pinned pnpm execution and lockfile generation remain unverified.
+No application/runtime dependencies are declared. The root toolchain declaration is Node.js `>=26.13.1 <27` and pnpm `12.21.0`; the committed lockfile records pnpm's package-manager configuration packages only. The exact toolchain and lockfile verification succeeded on GitHub Actions.
 
 ## D. Completed development chunk registry
 
 | Chunk ID | Title | Objective | Files changed | Functionality / result | Tests and verification | Decisions |
 |---|---|---|---|---|---|---|
 | FOUND-001 | Repository inspection and architecture assessment | Establish a factual baseline and persistent project documentation before application work | `README.md`; the five files under `docs/` listed below | Documented repository state, proposed architecture, phased roadmap, decision log, known gaps and continuation state | GitHub repository metadata, branch list, recursive tree, README and existing prompt files inspected. No automated tests exist to run. No source code was changed. | Preserve the existing specification; modular monolith; defer auth provider and workspace implementation details |
+| FOUND-002 | Root workspace and package-manager baseline | Establish reproducible Node.js/pnpm workspace tooling without application functionality | `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`; README and project docs; temporary runner workflow added and removed during execution | Committed private pnpm workspace baseline and exact lockfile; no app code or application dependencies added | GitHub Actions run [#1](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44524403168) succeeded. Node `v26.13.1`, npm `11.20.0`, pnpm `12.21.0`. `pnpm install --lockfile-only` passed; `pnpm install --frozen-lockfile --ignore-scripts` passed (`Already up to date`); `pnpm -r list --depth -1` listed the private root package only; `package.json` and `pnpm-workspace.yaml` diff was clean. The temporary workflow was removed in the lockfile commit. | DEC-007 and DEC-011 confirmed; Node.js 26 + pnpm 12.21.0 baseline verified |
 
 FOUND-001 documentation files:
 - `docs/DEVELOPMENT_HANDOFF.md`
@@ -136,76 +138,63 @@ The completed chunk is documented in Git history as one focused documentation co
 ## E. Current development state
 
 ### Last completed chunk
-FOUND-001 — Repository inspection and architecture assessment.
+FOUND-002 — Root workspace and package-manager baseline.
 
-### Current module and chunk
+### Current module and next chunk
 - Module: 1 — Project foundation.
-- Current chunk: FOUND-002 — in progress, not complete.
-- Partial work: root `package.json` and `pnpm-workspace.yaml` are present.
-- Blocker: pnpm 12.21.0 could not be downloaded/activated in the available shell; therefore the lockfile has not been generated and frozen-install/workspace verification has not run.
+- Current planned chunk: FOUND-003 — strict TypeScript baseline; not started and pending user approval.
+- Root `package.json`, `pnpm-workspace.yaml` and `pnpm-lock.yaml` are committed.
+- The exact Node.js/pnpm toolchain, lockfile generation, frozen install and workspace listing were verified in GitHub Actions run [#1](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44524403168). The earlier local shell limitation does not block repository setup.
 
 ### Implemented
 - The original product specification is preserved.
 - Repository reconnaissance and initial project documentation are committed.
 - Root `package.json` declares a private workspace, Node.js `>=26.13.1 <27`, and exact `pnpm@12.21.0` package-manager pin.
 - `pnpm-workspace.yaml` declares `apps/*` and `packages/*` workspace globs.
-- The in-repository continuation prompt has been updated to resume the blocked portion of FOUND-002.
+- `pnpm-lock.yaml` was generated with pnpm 12.21.0 and committed; no application dependencies were added.
+- The in-repository continuation prompt has been updated with the completed FOUND-002 state.
 
 ### Not implemented
-The FOUND-002 baseline is incomplete until a lockfile is generated and validated with the pinned manager. The frontend, backend, authentication, tenant model, database, APIs, flag management/evaluation, rollouts, targeting, SDK, SSE, analytics, experimentation, audit workflows, observability and deployment remain unimplemented.
+FOUND-002 is complete. The frontend, backend, authentication, tenant model, database, APIs, flag management/evaluation, rollouts, targeting, SDK, SSE, analytics, experimentation, audit workflows, observability and deployment remain unimplemented.
 
 ### Known bugs
 No application code exists, so no code-level bug has been established. Setup gaps and operational risks are tracked in `docs/KNOWN_ISSUES.md`.
 
 ### Unresolved decisions
-- None for the initial runtime/package-manager selection; see DEC-007 and DEC-010. The lockfile remains pending tool availability.
+- None for the initial runtime/package-manager selection; DEC-007, DEC-010 and DEC-011 are confirmed.
 - Clerk versus Better Auth.
 - Exact domain module boundaries after the first API skeleton exists.
 - Hosting/deployment target and production topology.
 - Whether/when Redis is justified by an actual workload.
 
-## F. Next task — resume current blocked chunk
+## F. Next task — pending user approval
 
-### FOUND-002 — Complete the root workspace and package-manager baseline
+### FOUND-003 — Configure the strict TypeScript baseline
 
-**Status: In progress; NOT complete.** Do not start FOUND-003 until the remaining acceptance criteria are satisfied.
+**Status: Not started. Await explicit user approval before beginning.**
 
-**Objective:** establish and verify the smallest viable root workspace for the planned web application, API and future SDK without adding application functionality.
+FOUND-002 acceptance evidence is complete:
+- [x] `pnpm-lock.yaml` generated by exact pnpm `12.21.0`.
+- [x] Frozen-lockfile install succeeded on Node.js 26.13.1 with pnpm 12.21.0.
+- [x] `pnpm -r list --depth -1` completed and listed the private root workspace package; no `apps/*` or `packages/*` packages exist yet, which is expected at this stage.
+- [x] Root manifest/workspace files remained unchanged during lockfile generation; no application dependencies were introduced.
+- [x] Verification evidence is recorded above and in GitHub Actions run [#1](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44524403168).
+- [x] Lockfile and removal of the temporary bootstrap workflow were committed in `bf874ab7f24d395d1cc26581231ac030a91f5734`.
 
-**Completed partial work:**
-- Added a private root `package.json` with `packageManager: "pnpm@12.21.0"`.
-- Declared Node.js `>=26.13.1 <27` and pnpm `>=12.21.0 <13` engine requirements.
-- Added `pnpm-workspace.yaml` with `apps/*` and `packages/*` globs.
-- Updated repository documentation and this in-repository continuation prompt.
+**Recorded runner output:**
+- Runtime: `node v26.13.1`
+- npm: `11.20.0`
+- Package manager: `pnpm 12.21.0`
+- Lockfile generation: `Done in 58ms using pnpm v12.21.0`
+- Frozen install: `Already up to date; Done in 29ms using pnpm v12.21.0`
+- Workspace list: `feature-flags-platform@0.1.0 ... (PRIVATE)`
+- The one-time runner workflow was removed after successful execution. No persistent CI workflow has been established.
 
-**Verification blocker (rechecked 2026-11-19):**
-- Available shell versions: Node.js `v22.16.0`, npm `10.9.2`, Corepack `0.32.0`; `pnpm` is not installed.
-- `npm view pnpm@12.21.0 version` failed with DNS error `EAI_AGAIN` for `registry.npmjs.org`.
-- `curl` to `nodejs.org` failed with DNS resolution error. No Node.js 26 runtime or pnpm binary can be downloaded in the current execution environment.
-- The earlier `corepack prepare pnpm@12.21.0 --activate` attempt also failed because registry access was unavailable.
-- No `pnpm-lock.yaml` was created. No install, frozen-lockfile validation or workspace listing was run.
-- The available Node.js runtime is below the project's declared Node.js 26 requirement.
+**Next chunk objective (only after approval):** configure the shared strict TypeScript conventions and a verified type-check command, without adding application functionality. Follow the explicit FOUND-003 scope and acceptance criteria in `docs/DEVELOPMENT_ROADMAP.md`.
 
-**Next action to finish this same chunk:**
-1. Re-read the latest handoff and inspect the root manifest/workspace file on the current branch.
-2. In an environment with Node.js 26.13.1 (or a later 26.x release) and network access, activate pnpm 12.21.0 using Corepack or install that exact release.
-3. Confirm `node --version` and `pnpm --version`.
-4. Run `pnpm install --lockfile-only` to generate `pnpm-lock.yaml`.
-5. Run `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm -r list --depth -1`.
-6. Inspect the lockfile and manifest diff; confirm no application dependencies or product features were introduced.
-7. Update this handoff, roadmap and known-issues register with actual output, then commit the lockfile and completion documentation in one focused commit.
+No application test suite exists yet; the FOUND-002 checks validate the package-manager baseline only.
 
-**Acceptance criteria still outstanding:**
-- [ ] Lockfile is generated by the pinned pnpm 12.21.0.
-- [ ] Frozen-lockfile installation succeeds using Node.js 26.x and pnpm 12.21.0.
-- [ ] Workspace listing confirms the intended workspace definition (empty app/package globs are acceptable at this stage).
-- [ ] Manifest/lockfile diff contains no unnecessary dependencies.
-- [ ] Verification evidence is recorded in the handoff.
-- [ ] FOUND-002 is committed and explicitly marked complete.
-
-**Tests / verification required:** record the Node and pnpm versions, lockfile generation command, frozen install result and workspace-list output. No application tests exist yet.
-
-Do not proceed to FOUND-003 until FOUND-002 is complete and the user approves the next chunk.
+Stop here and wait for user approval before starting FOUND-003.
 
 ## G. Important continuation context
 
@@ -213,7 +202,7 @@ Do not proceed to FOUND-003 until FOUND-002 is complete and the user approves th
 - Expected branch: `main`; inspect the latest head before every write.
 - Preserve `Starting_prompt.md` as the original specification. `new_GPT+_session.md` is the live continuation prompt; update it in the repository after each chunk rather than relying on a prompt pasted into chat.
 - Do not mistake the empty application skeleton for an empty Git repository.
-- GitHub API inspection does not expose local uncommitted working-tree state or run package scripts.
+- GitHub API reads do not expose local uncommitted working-tree state or run package scripts. GitHub Actions was used for the FOUND-002 runtime/package-manager verification; the one-time workflow was removed after success.
 - Do not claim tests, builds, linting, security scans or deployments ran unless an execution environment actually ran them.
 - One completed chunk should map to one focused commit where possible.
 - Stop after one approved chunk and wait for approval.
