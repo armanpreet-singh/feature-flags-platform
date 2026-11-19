@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` |
+| Branch state | FOUND-007 feature branch `found-007-app-scaffold` submitted as [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1); base `main` remains `cac6b3de611a753b39b6793bbf79c621f585090d` pending merge |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -23,7 +23,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | FOUND-005 persistence probe correction | `4a704e0d368fa42c50d3fe2c4ae7788cb11cab70` |
 | FOUND-005 persistence assertion correction | `9312ab902679d61867a88ef683b738c20bfdf2d0` |
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
-| FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19`
+| FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | Disabled on the inspected `main` branch |
 | Current phase | Module 1 — Project foundation |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1); implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
@@ -35,7 +35,7 @@ The repository's GitHub view exposes committed state only. It does not provide a
 
 ## B. Technology stack
 
-The root Node.js/pnpm baseline is declared in `package.json` and `pnpm-lock.yaml`. TypeScript compiler tooling is pinned in the root development dependencies. Workspace and TypeScript checks were verified on GitHub Actions in runs [#1](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44524403168) and [#2](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44525529886). The remaining entries are target technologies, not installed dependencies.
+The root Node.js/pnpm baseline is declared in `package.json` and `pnpm-lock.yaml`. The table distinguishes the runtime packages installed in FOUND-007 from target technologies still awaiting their approved setup chunks.
 
 | Area | Target | Current implementation |
 |---|---|---|
@@ -132,9 +132,9 @@ Proposed high-level layout:
 │   └── sdk/                 # public TypeScript SDK (introduced later)
 ├── docs/
 ├── .github/workflows/
-├── docker-compose.yml       # local dependencies, introduced when needed
+├── docker-compose.yml       # existing local PostgreSQL dependency
 ├── package.json
-└── pnpm-workspace.yaml      # candidate workspace configuration; decision pending
+└── pnpm-workspace.yaml      # established pnpm workspace globs
 ```
 
 This is a target layout beyond the current scaffold. The web and API app directories now exist; domain modules, Prisma and shared packages remain future work.
@@ -154,7 +154,7 @@ Clerk and Better Auth are alternatives, not complementary dependencies. Select o
 
 ### Important dependencies
 
-No application/runtime packages are declared. The local database runs from the official `postgres:18.7-bookworm` container image; the root Node.js/pnpm/TypeScript toolchain remains unchanged. The PostgreSQL image and volume setup were verified in GitHub Actions run [#7](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44527774502).
+The web/API runtime packages are pinned in their app-local manifests and the complete workspace lockfile. The root Node.js/pnpm/TypeScript baseline remains intact; both app-local TypeScript compiler aliases are recorded in DEC-017. The local database runs from the official `postgres:18.7-bookworm` container image; its image and volume setup were verified in GitHub Actions run [#7](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44527774502).
 
 ## D. Completed development chunk registry
 
