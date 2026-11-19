@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-11-19  
 Chunk: AUTH-001 — Inspect current authentication requirements and integration options  
-Status: AUTH-001 assessment and AUTH-002 selection complete; AUTH-003 through AUTH-006 are implemented. **Better Auth is the selected provider.** Clerk is not installed. Email delivery, API route protection and tenant authorization remain incomplete.
+Status: AUTH-001 assessment and AUTH-002 selection complete; AUTH-003 through AUTH-007 are implemented. **Better Auth is the selected provider.** Clerk is not installed. Email delivery, organization authorization and tenant isolation remain incomplete.
 
 ## 1. Scope and current application
 
@@ -145,8 +145,16 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 - Persistent CI now runs a disposable PostgreSQL 18.7 service. It applies the migration, validates schema, and executes the actual sign-up, sign-in, cookie session and JWT/JWKS flow. The API's existing EdDSA verifier fetches the test JWKS and verifies the issued token; the resulting principal contains only the verified subject.
 - PR #10 was squash-merged as `509412c651b3d63caa6af5806e08c121ce637158`; final PR CI [#44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) passed the complete workflow.
 - The CI database is ephemeral. The persistent developer Compose database is not migrated automatically; local operators must run the two scripts above after configuring `AUTH_DATABASE_URL` and granting the role permission to create schema `auth`.
-- This chunk does not add an API guard, protected route, email sender, mandatory email verification, organization plugin or tenant authorization.
-## 11. Security and tenancy rules whichever provider is selected
+- AUTH-007 subsequently adds the NestJS/Fastify `BearerAuthGuard` and protects GET `/auth/me`; see the following section. No email sender, mandatory email verification, organization plugin or tenant authorization is included.
+## 11. AUTH-007 API bearer guard and first protected route
+
+- Added a NestJS injection token and factory for the existing AUTH-004 verifier, constructed from the validated API issuer, audience and JWKS configuration.
+- Added `BearerAuthGuard` for HTTP routes. It accepts a single `Authorization: Bearer <JWT>` value, calls the existing verifier, and attaches the provider-neutral principal only after verification succeeds. Missing/malformed credentials and rejected tokens return generic HTTP 401 responses; token material and JOSE/JWKS internals are not exposed.
+- Protected GET `/auth/me`; it returns only `{ subject }`. GET `/health` deliberately remains public.
+- PR #12 CI [#44566585069](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44566585069) passed. The HTTP integration test starts the real NestJS/Fastify application and serves a deterministic EdDSA JWKS fixture. It tests missing/malformed authorization, valid signed token, malformed JWT, expired token, wrong issuer, wrong audience and unknown key ID. Existing verifier tests cover JWKS key refresh/rotation.
+- This is an identity boundary only. It does not validate organization membership, roles, permissions, project/environment ownership or tenant scope. Those checks are mandatory before exposing management operations.
+
+## 12. Security and tenancy rules whichever provider is selected
 
 - Verify every API bearer token cryptographically and validate issuer, audience, expiry and key/algorithm expectations. Reject missing, malformed, expired and wrong-audience tokens.
 - Do not trust decoded-but-unverified JWT claims or a client-supplied organization ID.
@@ -158,7 +166,7 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 - Store provider keys only in server-side environment/secret facilities. Keep real credentials out of Git and browser bundles.
 - Define token rotation, JWKS cache refresh, session revocation, account deletion and organization lifecycle behavior in the implementation/design chunks.
 
-## 12. Questions to resolve before later authentication chunks
+## 13. Questions to resolve before later authentication chunks
 
 1. Should social login, passkeys or MFA be added after the initial email/password flow?
 2. Which transactional email provider will be configured so email verification and password recovery can be enabled before production?
@@ -167,7 +175,7 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 5. Which roles/permissions are required initially (for example owner/admin/member) and which are project-specific application permissions?
 6. What are the required session lifetime, refresh, revocation and API token expiry semantics?
 7. Which production origin will host the auth/JWKS endpoint, and how will the API reach it securely?
-## 12. Official documentation reviewed
+## 14. Official documentation reviewed
 
 ### Clerk
 - [Next.js App Router quickstart](https://clerk.com/docs/nextjs/getting-started/quickstart)

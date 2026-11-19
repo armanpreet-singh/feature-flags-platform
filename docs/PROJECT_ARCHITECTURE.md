@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-19  
-Status: FOUND-007 and AUTH-001 through AUTH-006 establish the Next.js/NestJS/Fastify shells, Better Auth server configuration, shared principal, web session resolver, API JWT verifier, email/password entry pages and version-pinned auth-schema migration. A disposable PostgreSQL CI environment verifies the complete sign-up/sign-in/session/JWT flow; the developer-managed database is migrated explicitly by its operator. API route authorization and product domain functionality remain unimplemented.
+Status: FOUND-007 and AUTH-001 through AUTH-007 establish the Next.js/NestJS/Fastify shells, Better Auth server configuration, shared principal, web session resolver, API JWT verifier, email/password entry pages, version-pinned auth-schema migration and first protected API route. A disposable PostgreSQL CI environment verifies the sign-up/sign-in/session/JWT flow and a real NestJS/Fastify bearer-guard HTTP path. The developer-managed database is migrated explicitly by its operator. Organization/tenant authorization and product domain functionality remain unimplemented.
 
 ## 1. Architectural goals
 
@@ -43,10 +43,12 @@ The main repository has the root workspace, local PostgreSQL Compose service, th
 │   │   └── tsconfig.json
 │   └── api/
 │       ├── src/
+│       │   ├── auth/{auth-token-verifier.ts,bearer-auth.guard.ts}
 │       │   ├── config/environment.ts
 │       │   ├── app.controller.ts
 │       │   ├── app.module.ts
 │       │   └── main.ts
+│       ├── tooling/{auth-environment.test.mjs,auth-token-verifier.test.mjs,auth-guard-http.test.mjs}
 │       ├── .env.example
 │       ├── nest-cli.json
 │       ├── package.json
@@ -68,7 +70,7 @@ The main repository has the root workspace, local PostgreSQL Compose service, th
 
 The root package is private, pins pnpm 12.21.0, requires Node.js >=26.13.1 <27, pins TypeScript 7.0.2 and exposes workspace scripts. The workspace globs remain apps/* and packages/*; no shared package has been introduced. The root tsconfig.json remains a compile-only strictness smoke project.
 
-The web app is a minimal Next.js App Router app with Better Auth cookie-session support, email/password entry pages and shared server/CLI configuration. The API is a minimal NestJS application using Fastify with a reusable Better Auth EdDSA/JWKS verifier. AUTH-006 adds pinned CLI migration and schema-check scripts; schema migration and the real account/session/JWT flow pass in an isolated PostgreSQL CI service. The persistent developer Compose database is not migrated automatically. No Prisma schema/client/migrations, domain modules, flag evaluation, SDK, analytics, experiments or API/domain persistence code exists.
+The web app is a minimal Next.js App Router app with Better Auth cookie-session support, email/password entry pages and shared server/CLI configuration. The API is a minimal NestJS application using Fastify with a reusable Better Auth EdDSA/JWKS verifier. AUTH-007 adds a dependency-injected `BearerAuthGuard` and protects GET `/auth/me`; GET `/health` remains public. Persistent CI runs real HTTP requests through the Fastify adapter using a deterministic EdDSA JWKS fixture. AUTH-006 adds pinned CLI migration and schema-check scripts; schema migration and the real account/session/JWT flow pass in an isolated PostgreSQL CI service. The persistent developer Compose database is not migrated automatically. No Prisma schema/client/migrations, domain modules, flag evaluation, SDK, analytics, experiments or API/domain persistence code exists.
 
 ## 3. Shared TypeScript and app compiler conventions
 
@@ -83,7 +85,7 @@ The TypeScript handbook recommends selecting module settings per runtime/bundler
 
 ## 4. Persistent CI
 
-.github/workflows/ci.yml runs on pushes to main and pull requests with read-only contents: read permissions. Checkout and Node setup actions are pinned to reviewed commit SHAs. The workflow verifies Node.js 26.13.1 and pnpm 12.21.0, performs a frozen install, provisions a disposable PostgreSQL 18.7 service, runs the Better Auth 1.7.25 schema migration and read-only schema check, executes real registration/sign-in/cookie-session/JWT/JWKS behavior through the existing API verifier, then runs root and app typechecks, focused auth tests, both builds, HTTP smoke checks and Compose configuration validation. Broader browser coverage, lint configuration, security scanning and deployment verification remain outstanding.
+.github/workflows/ci.yml runs on pushes to main and pull requests with read-only contents: read permissions. Checkout and Node setup actions are pinned to reviewed commit SHAs. The workflow verifies Node.js 26.13.1 and pnpm 12.21.0, performs a frozen install, provisions a disposable PostgreSQL 18.7 service, runs the Better Auth 1.7.25 schema migration and read-only schema check, executes real registration/sign-in/cookie-session/JWT/JWKS behavior through the existing API verifier, then runs root and app typechecks, focused auth tests (including the NestJS/Fastify HTTP guard integration), both builds, HTTP smoke checks and Compose configuration validation. Broader browser coverage, lint configuration, security scanning and deployment verification remain outstanding.
 
 The first complete application check exposed a working-directory error in the smoke script; it was corrected. The final persistent PR run passed: [CI run #44530956619](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530956619). The squash-merged main push also passed: [CI run #44532240448](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44532240448).
 
@@ -108,7 +110,7 @@ Next.js 16.4.6 App Router with React/React DOM 19.3.1. The current app contains 
 
 ### API — apps/api
 
-NestJS 12.5.1 using @nestjs/platform-fastify. The API listens on 127.0.0.1:4000 by default and currently exposes only GET /health, returning a JSON object with status "ok". It loads apps/api/.env with dotenv when present. Zod configuration validation executes before the server listens.
+NestJS 12.5.1 using @nestjs/platform-fastify. The API listens on 127.0.0.1:4000 by default. GET `/health` is public and returns `{ status: "ok" }`; GET `/auth/me` is protected by `BearerAuthGuard` and returns the subject-only `ApplicationPrincipal` after bearer JWT verification. It loads apps/api/.env with dotenv when present. Zod configuration validation executes before the server listens.
 
 ### Workspace commands
 
@@ -210,7 +212,7 @@ AUTH-003 defines the provider-neutral `ApplicationPrincipal` contract and a serv
 
 AUTH-005 enables the Better Auth email/password provider and adds `/sign-up` and `/sign-in` pages. Registration uses a 12–128 character password policy, disables automatic sign-in to reduce account-enumeration signals, and does not require email verification until a transactional sender exists. The browser form calls Better Auth's client endpoints through the Next.js handler. AUTH-006 has verified real account creation, PostgreSQL persistence, sign-in, cookie-session retrieval, JWT/JWKS issuance, stored signing keys and the existing API verifier in CI. The test database is disposable; local operators must run the migration and schema-check commands against their own `AUTH_DATABASE_URL`.
 
-No NestJS guard extracts bearer tokens or injects a principal into requests yet; AUTH-007 is the next approved chunk candidate and owns that boundary. Every later management operation must check organization membership and project/environment ownership against authoritative records. A client-supplied organization ID is never proof of authorization.
+AUTH-007 wires the existing API verifier into a dependency-injected NestJS `BearerAuthGuard`. It accepts one `Authorization: Bearer <JWT>` credential, attaches the `ApplicationPrincipal` only after signature and claim validation, and rejects missing or invalid tokens with HTTP 401. GET `/auth/me` is the first protected route and returns only `{ subject }`; GET `/health` remains public. This proves identity, not permissions. Every later management operation must check organization membership and project/environment ownership against authoritative records. A client-supplied organization ID is never proof of authorization.
 
 ## 13. Frontend principles
 

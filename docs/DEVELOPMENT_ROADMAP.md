@@ -1,7 +1,7 @@
 # Development Roadmap
 
 Last updated: 2026-11-19  
-Status: Sequenced plan; foundation and AUTH-001 through AUTH-006 are implemented. The Better Auth schema migration and live account/JWT integration are verified in disposable PostgreSQL CI; local developers must run the pinned migration commands against their own database. API route authorization and product modules remain incomplete.
+Status: Sequenced plan; foundation and AUTH-001 through AUTH-007 are implemented. The Better Auth schema migration, live account/JWT integration and first protected NestJS/Fastify API route are verified in CI; local developers must run the pinned migration commands against their own database. Organization/tenant authorization and product modules remain incomplete.
 
 ## Delivery rules
 
@@ -35,7 +35,7 @@ FOUND-001 through FOUND-007 and AUTH-001 through AUTH-006 are complete. AUTH-001
 - AUTH-004: **Complete** — add the `jose` API verifier for Better Auth EdDSA JWTs; validate signature, `kid`, issuer, audience, expiry, `iat` and `sub`; map only verified `sub` to `ApplicationPrincipal.subject`; add environment and key-rotation tests. No routes are protected yet.
 - AUTH-005: **Complete** — add Better Auth email/password sign-in and registration entry points at `/sign-in` and `/sign-up`; set 12–128 character passwords, disable auto sign-in to reduce account-enumeration signals, and defer mandatory email verification until a sender exists. The pages cannot complete account operations until the auth schema is migrated.
 - AUTH-006: **Complete** — extract a migration-safe Better Auth config; pin the CLI at `auth@1.7.25` to match the runtime; add `auth:migrate` and read-only `auth:check-schema` commands targeting PostgreSQL schema `auth`; run both against disposable PostgreSQL 18.7 in CI; then verify registration, persisted user/session records, sign-in cookie, cookie session retrieval, JWT/JWKS issuance, persisted signing keys and verification through the existing API token verifier. The developer-managed Compose database is not mutated by CI; run the documented commands locally before using account flows against that database.
-- AUTH-007: protect the first NestJS/Fastify API route using the AUTH-004 verifier and verify authenticated/unauthenticated request behavior.
+- AUTH-007: **Complete** — connect the existing EdDSA/JWKS verifier to a dependency-injected `BearerAuthGuard`; protect GET `/auth/me`; keep GET `/health` public; prove missing/malformed/invalid credentials return 401 and a valid signed JWT produces only `{ subject }` through real NestJS/Fastify HTTP tests.
 - AUTH-008: add profile/session handling and focused integration tests.
 
 Exit evidence: a migrated auth schema, working registration/sign-in/session lifecycle, cryptographically verified API identity, and server-side route protection are demonstrated; no second auth system is installed.
