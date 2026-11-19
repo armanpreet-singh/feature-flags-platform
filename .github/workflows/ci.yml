@@ -66,6 +66,11 @@ jobs:
           AUTH_JWT_AUDIENCE: "feature-flags-api"
         run: pnpm --filter @feature-flags/web auth:migrate
 
+      - name: Apply organization membership integrity constraints
+        env:
+          AUTH_DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags"
+        run: pnpm --filter @feature-flags/web auth:apply-organization-constraints
+
       - name: Verify Better Auth core and JWT plugin schema
         env:
           BETTER_AUTH_SECRET: "ci-only-secret-not-used-outside-build-and-smoke-tests-0001"
