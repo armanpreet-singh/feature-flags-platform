@@ -90,4 +90,8 @@ NODE
 wait_for_http "http://127.0.0.1:$WEB_PORT" "$web_pid" "$WEB_LOG" "$WEB_RESPONSE"
 grep -Fq "Feature Flags Platform" "$WEB_RESPONSE"
 
+if [[ "${AUTH_FLOW_INTEGRATION:-false}" == "true" ]]; then
+  node apps/web/tooling/auth-flow.integration.mjs
+fi
+
 echo "API auth environment validation, API /health, and web homepage smoke checks passed."
