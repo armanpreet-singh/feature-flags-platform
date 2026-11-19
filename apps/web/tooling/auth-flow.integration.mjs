@@ -1,0 +1,115 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+
+import { createAuthTokenVerifier } from "../../api/dist/auth/auth-token-verifier.js";
+
+const baseUrl = new URL(process.env.BETTER_AUTH_URL ?? "");
+const databaseUrl = process.env.AUTH_DATABASE_URL;
+const audience = process.env.AUTH_JWT_AUDIENCE;
+
+assert.ok(baseUrl.origin && ["http:", "https:"].includes(baseUrl.protocol), "BETTER_AUTH_URL must be an absolute HTTP(S) origin");
+assert.ok(databaseUrl, "AUTH_DATABASE_URL must be set");
+assert.ok(audience, "AUTH_JWT_AUDIENCE must be set");
+
+const pool = new Pool({
+  connectionString: databaseUrl,
+  max: 2,
+  connectionTimeoutMillis: 5_000,
+});
+
+const apiUrl = (path) => new URL(`/api/auth/${path}`, baseUrl);
+const email = `auth-flow-${randomUUID()}@example.test`;
+const password = "ci-only-strong-password-006";
+const name = "Auth Flow Test";
+
+async function readJson(response, label) {
+  assert.equal(
+    response.status,
+    200,
+    `${label} returned HTTP ${response.status}; response body intentionally omitted`,
+  );
+  const contentType = response.headers.get("content-type") ?? "";
+  assert.ok(contentType.includes("application/json"), `${label} did not return JSON`);
+  return response.json();
+}
+
+async function main() {
+  try {
+    const signup = await fetch(apiUrl("sign-up/email"), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name, email, password }),
+    });
+    await readJson(signup, "Registration");
+
+    const createdUser = await pool.query(
+      'SELECT "id", "name", "email" FROM auth."user" WHERE "email" = $1',
+      [email],
+    );
+    assert.equal(createdUser.rowCount, 1, "Registration did not persist exactly one user");
+    const user = createdUser.rows[0];
+    assert.equal(user.name, name);
+    assert.equal(user.email, email);
+    assert.equal(typeof user.id, "string");
+
+    const signin = await fetch(apiUrl("sign-in/email"), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, password, rememberMe: true }),
+    });
+    await readJson(signin, "Sign-in");
+
+    const setCookies = typeof signin.headers.getSetCookie === "function"
+      ? signin.headers.getSetCookie()
+      : [signin.headers.get("set-cookie") ?? ""];
+    const cookieHeader = setCookies
+      .map((value) => value.split(";", 1)[0])
+      .filter((value) => value.length > 0)
+      .join("; ");
+    assert.match(cookieHeader, /(?:__Secure-)?better-auth\.session_token=/, "Sign-in did not issue the Better Auth session cookie");
+
+    const sessionResponse = await fetch(apiUrl("get-session"), {
+      headers: { cookie: cookieHeader },
+    });
+    const sessionData = await readJson(sessionResponse, "Cookie session");
+    assert.equal(sessionData.user?.id, user.id, "Cookie session resolved a different user");
+
+    const sessionRows = await pool.query(
+      'SELECT "id" FROM auth."session" WHERE "userId" = $1',
+      [user.id],
+    );
+    assert.ok(sessionRows.rowCount >= 1, "Sign-in did not persist a session row");
+
+    const tokenResponse = await fetch(apiUrl("token"), {
+      headers: { cookie: cookieHeader },
+    });
+    const tokenData = await readJson(tokenResponse, "JWT token endpoint");
+    assert.equal(typeof tokenData.token, "string");
+    assert.ok(tokenData.token.split(".").length === 3, "JWT token is not a compact signed JWT");
+
+    const jwksResponse = await fetch(apiUrl("jwks"));
+    const jwks = await readJson(jwksResponse, "JWKS endpoint");
+    assert.ok(Array.isArray(jwks.keys) && jwks.keys.length >= 1, "JWKS endpoint did not return a public key");
+    assert.ok(jwks.keys.some((key) => key.kty === "OKP" && key.crv === "Ed25519" && typeof key.kid === "string"), "JWKS did not expose the configured EdDSA key");
+
+    const privateKeyRows = await pool.query(
+      'SELECT "id" FROM auth."jwks" WHERE "publicKey" IS NOT NULL AND "privateKey" IS NOT NULL',
+    );
+    assert.ok(privateKeyRows.rowCount >= 1, "JWT plugin did not persist a signing key pair");
+
+    const verifyToken = createAuthTokenVerifier({
+      authJwksUrl: apiUrl("jwks").toString(),
+      authJwtIssuer: baseUrl.origin,
+      authJwtAudience: audience,
+    });
+    const principal = await verifyToken(tokenData.token);
+    assert.deepEqual(principal, { subject: user.id });
+
+    console.log("Better Auth registration, PostgreSQL persistence, sign-in cookie, session, JWT/JWKS issuance and API token verification passed.");
+  } finally {
+    await pool.end();
+  }
+}
+
+await main();
