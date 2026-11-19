@@ -1,10 +1,22 @@
+import Link from "next/link";
+
 export default function HomePage() {
   return (
     <main className="page">
       <section className="intro" aria-labelledby="page-title">
-        <p className="eyebrow">Application scaffold</p>
+        <p className="eyebrow">Feature management</p>
         <h1 id="page-title">Feature Flags Platform</h1>
-        <p>The Next.js web application is running.</p>
+        <p>
+          Manage feature releases and experimentation from one place.
+        </p>
+        <nav className="home-auth-links" aria-label="Account">
+          <Link className="home-primary-link" href="/sign-in">
+            Sign in
+          </Link>
+          <Link className="home-secondary-link" href="/sign-up">
+            Create an account
+          </Link>
+        </nav>
       </section>
     </main>
   );
