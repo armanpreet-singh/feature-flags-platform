@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { loadEnvironment } from "../src/config/environment.ts";
+
+const validAuthEnvironment = {
+  AUTH_JWKS_URL: "http://127.0.0.1:3000/api/auth/jwks",
+  AUTH_JWT_ISSUER: "http://127.0.0.1:3000",
+  AUTH_JWT_AUDIENCE: "feature-flags-api",
+};
+
+test("accepts the configured Better Auth issuer, audience and JWKS endpoint", () => {
+  const environment = loadEnvironment(validAuthEnvironment);
+
+  assert.equal(environment.port, 4000);
+  assert.equal(environment.authJwksUrl, validAuthEnvironment.AUTH_JWKS_URL);
+  assert.equal(environment.authJwtIssuer, validAuthEnvironment.AUTH_JWT_ISSUER);
+  assert.equal(environment.authJwtAudience, validAuthEnvironment.AUTH_JWT_AUDIENCE);
+});
+
+test("accepts an explicit valid port", () => {
+  assert.equal(
+    loadEnvironment({ ...validAuthEnvironment, PORT: "4321" }).port,
+    4321,
+  );
+});
+
+test("requires JWT configuration without echoing supplied values", () => {
+  assert.throws(
+    () =>
+      loadEnvironment({
+        AUTH_JWKS_URL: "https://secret-host.example/api/auth/jwks",
+      }),
+    (error) => {
+      assert.match(error.message, /AUTH_JWKS_URL/);
+      assert.match(error.message, /AUTH_JWT_ISSUER/);
+      assert.match(error.message, /AUTH_JWT_AUDIENCE/);
+      assert.equal(error.message.includes("secret-host.example"), false);
+      return true;
+    },
+  );
+});
+
+test("requires the Better Auth JWKS path and matching issuer origin", () => {
+  assert.throws(
+    () =>
+      loadEnvironment({
+        ...validAuthEnvironment,
+        AUTH_JWKS_URL: "http://127.0.0.1:3000/other/jwks",
+      }),
+    /AUTH_JWKS_URL/,
+  );
+
+  assert.throws(
+    () =>
+      loadEnvironment({
+        ...validAuthEnvironment,
+        AUTH_JWT_ISSUER: "http://other-host:3000",
+      }),
+    /AUTH_JWT_ISSUER/,
+  );
+});
+
+test("requires HTTPS for issuer and JWKS URL in production", () => {
+  assert.throws(
+    () =>
+      loadEnvironment({
+        ...validAuthEnvironment,
+        NODE_ENV: "production",
+      }),
+    /AUTH_JWKS_URL/,
+  );
+
+  assert.doesNotThrow(() =>
+    loadEnvironment({
+      AUTH_JWKS_URL: "https://auth.example.com/api/auth/jwks",
+      AUTH_JWT_ISSUER: "https://auth.example.com",
+      AUTH_JWT_AUDIENCE: "feature-flags-api",
+      NODE_ENV: "production",
+    }),
+  );
+});
+
+test("rejects invalid ports", () => {
+  assert.throws(
+    () => loadEnvironment({ ...validAuthEnvironment, PORT: "not-a-port" }),
+    /PORT/,
+  );
+});
