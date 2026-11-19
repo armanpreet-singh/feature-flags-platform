@@ -4,13 +4,13 @@ A full-stack feature flag management and experimentation platform inspired by La
 
 ## Project status
 
-**FOUND-001 through FOUND-007 and AUTH-001 through AUTH-004 complete.** The Node.js/pnpm workspace, shared strict TypeScript baseline, local PostgreSQL development service, minimal Next.js web app, NestJS/Fastify API scaffold and persistent application CI are committed.
+**FOUND-001 through FOUND-007 and AUTH-001 through AUTH-005 complete.** The Node.js/pnpm workspace, shared strict TypeScript baseline, local PostgreSQL development service, minimal Next.js web app, NestJS/Fastify API scaffold and persistent application CI are committed.
 
 The workspace pins Node.js 26.13.1 and pnpm 12.21.0. The root strictness smoke project continues to use TypeScript 7.0.2; each app uses the compatibility alias @typescript/typescript6@6.0.2 and its tsc6 executable. Both app compiler configs extend the shared strict base but use framework-specific module settings.
 
-- **Web:** Next.js 16.4.6 App Router with React 19.3.1.
+- **Web:** Next.js 16.4.6 App Router with React 19.3.1; Better Auth email/password entry pages are available at `/sign-in` and `/sign-up`.
 - **API:** NestJS 12.5.1 with the Fastify adapter, GET /health, typed auth environment validation, and a reusable `jose` verifier for Better Auth EdDSA JWTs through JWKS.
-- **CI:** .github/workflows/ci.yml verifies the pinned toolchain, frozen install, root and app typechecks, both production builds, API configuration and live HTTP smoke checks, and Docker Compose configuration.
+- **CI:** .github/workflows/ci.yml verifies the pinned toolchain, frozen install, root and app typechecks, 14 web auth/entry-point tests, 13 API auth/environment tests, both production builds, API configuration and live HTTP smoke checks, and Docker Compose configuration.
 
 The web app has Better Auth 1.7.25 configured at `/api/auth/[...all]`, with PostgreSQL auth storage targeting a separate `auth` schema. AUTH-003 adds the shared `ApplicationPrincipal` contract and web cookie-session resolver; AUTH-004 adds the API EdDSA/JWKS verifier; AUTH-005 adds email/password registration and sign-in pages at `/sign-up` and `/sign-in`. The verifier is not wired into a NestJS guard, so no application API route is protected yet. **The Better Auth schema/tables have not been migrated, so registration and sign-in requests cannot complete until that prerequisite is handled in AUTH-006.** Email verification is currently disabled because no transactional email sender is configured; revisit this before production. Organization flows and tenant authorization remain outstanding. `DATABASE_URL` remains the planned API/Prisma connection and is not read by the API. Do not interpret this setup or green CI as production readiness.
 
