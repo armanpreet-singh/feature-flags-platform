@@ -28,6 +28,9 @@ export const auth = betterAuth({
   },
   plugins: [
     jwt({
+      jwks: {
+        keyPairConfig: { alg: "EdDSA" },
+      },
       jwt: {
         issuer: environment.baseUrl,
         audience: environment.jwtAudience,
