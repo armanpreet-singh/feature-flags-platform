@@ -7,10 +7,11 @@ Repository: https://github.com/armanpreet-singh/feature-flags-platform
 1. docs/DEVELOPMENT_HANDOFF.md — authoritative current state, evidence and exact next task.
 2. docs/PROJECT_ARCHITECTURE.md — observed repository state and proposed system boundaries.
 3. docs/DEVELOPMENT_ROADMAP.md — phased implementation sequence and acceptance evidence.
-4. docs/DECISIONS.md — accepted constraints and open decisions.
-5. docs/KNOWN_ISSUES.md — blockers, risks and verification limitations.
-6. docs/ENVIRONMENT_VARIABLES.md — naming, local PostgreSQL operations, API PORT validation and secret handling.
-7. Starting_prompt.md — original project specification and engineering rules.
+4. docs/DECISIONS.md — accepted constraints, provisional recommendations and open decisions.
+5. docs/AUTHENTICATION_ASSESSMENT.md — current Clerk vs Better Auth comparison, recommendation and integration/security caveats.
+6. docs/KNOWN_ISSUES.md — blockers, risks and verification limitations.
+7. docs/ENVIRONMENT_VARIABLES.md — naming, local PostgreSQL operations, API PORT validation and secret handling.
+8. Starting_prompt.md — original project specification and engineering rules.
 
 The latest GitHub repository state and handoff are the source of truth. Do not assume earlier chat history exists.
 
@@ -31,79 +32,47 @@ Build a maintainable LaunchDarkly-inspired feature flags and experimentation pla
 - Local database: docker-compose.yml pins postgres:18.7-bookworm, publishes host port 5432 on 127.0.0.1, uses a health check and named postgres_data volume at /var/lib/postgresql.
 - Environment files: root .env.example is for Compose; apps/api/.env.example has optional non-secret PORT=4000. Local populated .env* files are ignored. API loads apps/api/.env if it exists. DATABASE_URL is not read by app code yet.
 - Persistent CI: .github/workflows/ci.yml runs on pushes to main and pull requests with read-only contents: read and pinned actions. It checks pinned Node/pnpm, frozen install, root/web/API typechecks, both builds, API config/default/valid/invalid parsing, live API and web HTTP responses, and Compose configuration.
-- No auth provider, Prisma schema/client/migrations, database connection, domain modules, flag features, SDK, analytics, experiments, full app test framework, lint or deployment exists.
-
-## Development phase
-
-Module 1 — Project foundation is complete through FOUND-007.
+- No auth provider, auth routes/session verification, Prisma schema/client/migrations, database connection, domain modules, flag features, SDK, analytics, experiments, full app test framework, lint or deployment exists.
 
 ## Last completed chunk
 
-FOUND-007 — Scaffold the minimal web and API applications.
+AUTH-001 — Inspect current authentication requirements and integration options.
 
-Implementation PR: https://github.com/armanpreet-singh/feature-flags-platform/pull/1 (merged into main by squash commit 878d514d09167e108382d0b8a618e764cf724fdb)
+The original specification permits exactly one of Clerk or Better Auth. The current official-doc comparison is in docs/AUTHENTICATION_ASSESSMENT.md and DEC-018. **Better Auth is provisionally recommended**, not selected or installed. Clerk remains a viable managed alternative with first-party Next.js and Fastify integration. No dependencies, credentials, auth routes, schemas, middleware or runtime behavior were changed by AUTH-001.
 
-Important implementation commits on branch found-007-app-scaffold:
-- 273c33e1fe1d8ac95440653e542996e93559c07b — app scaffold.
-- b964dd23f27d8e6354524ddbbffbedadf452786d — generated, pinned pnpm workspace lockfile.
-- 25055006b162bbf46800424923d9ab4433266e20 — persistent app CI build/smoke checks; temporary workflow removed.
-- 029f052b9bce79fa15f3e5f42d8cdc3745b60b9e — corrected app smoke-script working directories.
-- Documentation commits follow these implementation commits.
+### Assessment findings
 
-### FOUND-007 verification
+- Clerk is the faster managed option: hosted identity and organizations, a first-party Next.js App Router SDK and Fastify request verification. Production custom org roles require its B2B Authentication add-on; the app still must enforce project/environment tenant ownership.
+- Better Auth is the stronger provisional fit for application-owned relational data: database-backed users/sessions/orgs/members/invitations, dynamic organization roles, and a JWT/JWKS plugin for the separate API. It requires more application work (UI, migrations, email provider, API guard/JWKS verification).
+- Whichever provider is selected, the NestJS API must verify tokens, create a trusted principal and enforce membership/tenant/project authorization server-side. Never trust an unverified token or client-supplied organization ID.
 
-The corrected persistent PR workflow run passed: https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530956619
+## Completed foundation/auth assessment chunks
 
-The post-merge push on main also passed the full persistent workflow: https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44532240448
+- FOUND-001 through FOUND-007: see the completed registry in docs/DEVELOPMENT_HANDOFF.md.
+- AUTH-001: official Clerk/Better Auth comparison, provisional recommendation Better Auth, no provider selected. See docs/AUTHENTICATION_ASSESSMENT.md and docs/DECISIONS.md.
 
-It verified:
-- Node.js v26.13.1 and pnpm 12.21.0.
-- pnpm install --frozen-lockfile --ignore-scripts.
-- Root, web and API TypeScript checks.
-- Production builds of both apps.
-- Default/valid/invalid API PORT parsing without echoing invalid values.
-- API /health JSON response and served web homepage over HTTP.
-- docker compose -f docker-compose.yml config --quiet.
+## Current status: AUTH-001 complete; AUTH-002 awaits approval
 
-The initial persistent PR run found a working-directory issue in the smoke script; it was corrected before the successful run. One-time branch verification also passed: https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530499278. The temporary verification workflow was removed; persistent CI now owns the checks.
+The platform has runnable but minimal web and API shells. Authentication is still entirely unimplemented. Better Auth is a recommendation, not a selection.
 
-## Completed foundation chunks
+## Exact next task — AUTH-002 (do not start without approval)
 
-- FOUND-001: repository inspection and architecture assessment. Initial baseline commit: 47eb57869f4dae1b3563325e9c246dd7499351a2.
-- FOUND-002: root pnpm workspace and lockfile. Lockfile commit: bf874ab7f24d395d1cc26581231ac030a91f5734.
-- FOUND-003: strict TypeScript baseline. Config commit: e783a720ff896b29c8b3cce43bdae21fe57eec59; dependency/lockfile commit: 63bd0e429a7817960085168b676254dc1889f6f8; docs commit: df0e675a37f718991bf97a75ab6e6237670a5f95.
-- FOUND-004: safe environment-file conventions. Initial files commit: 4ac67d9cdf9833539721aa22e1030d191876869f; verification correction commit: 1cff0c95535ae0300bf387bf5068f266b3657fe1.
-- FOUND-005: PostgreSQL 18.7 Compose setup and verified persistence. Setup commit: 5aab3988b986bcb5c09f207d68873141f5f708dc; test-harness corrections: 4a704e0d368fa42c50d3fe2c4ae7788cb11cab70 and 9312ab902679d61867a88ef683b738c20bfdf2d0.
-- FOUND-006: persistent least-privilege baseline CI. Workflow commit: d45868513c133a653dd830f0be6d3c0e8dc78b19.
-- FOUND-007: Next.js/NestJS app shells, compiler compatibility split, API environment validation, workspace scripts and persistent build/smoke CI. PR #1.
+Select and configure exactly one provider after explicit user approval. The recommendation is Better Auth. The user may instead select Clerk. Before changing code:
+1. Confirm the selected provider; never install both.
+2. Recheck current provider integration docs and framework/runtime compatibility.
+3. Decide how provider identity and organization/member records map to PostgreSQL domain entities before adding schema/migrations.
+4. Define the minimal environment variables, add safe examples and keep real secrets out of Git.
+5. Implement only the provider's initial configuration and basic setup verification. Keep login UI, profile, principal mapping, API guards/protected routes and end-to-end flow for subsequent approved chunks.
 
-## Current status: FOUND-007 complete; AUTH-001 awaits approval
-
-The project now has two buildable application shells and meaningful foundation CI. There is still no product functionality or authentication/persistence integration. Do not treat a successful scaffold build or smoke test as full test coverage or production readiness.
-
-## Exact next task — AUTH-001 (do not start without approval)
-
-Inspect current authentication requirements and integration options. Read the authentication requirements in Starting_prompt.md, current handoff, architecture and actual Next.js/NestJS setup. Compare the two permitted candidates — Clerk and Better Auth — specifically for:
-
-- Next.js App Router integration and session handling.
-- NestJS/Fastify API server-side identity/token verification.
-- Local development and environment/secret requirements.
-- Organization membership, RBAC and tenant enforcement boundaries.
-- Deployment and operational fit, compatibility and maintenance.
-
-Use current official documentation; separate verified technical facts from project-specific trade-offs. Record the assessment and recommended path in docs/DECISIONS.md and the handoff. AUTH-001 is an assessment/documentation chunk only: do not install an auth provider, add routes/middleware, create credentials or implement authentication. Provider selection/configuration must follow a separately approved task.
-
-Wait for explicit user approval before starting AUTH-001.
+Do not begin AUTH-002 until the user explicitly approves it.
 
 ## Engineering rules
 
-- Make actual repository changes using the connected GitHub tools.
-- Inspect the latest handoff and branch head before every write; use expected-head protection.
-- Preserve existing work and do not force-push or rewrite history.
+- Inspect docs/DEVELOPMENT_HANDOFF.md and the latest main head before every write.
+- Preserve existing work; never force-push or rewrite history.
 - Work on exactly one approved chunk at a time.
-- Keep chunks small and independently reviewable; introduce dependencies only when required.
-- Do not implement product features outside the approved chunk.
-- Never claim tests/builds/lint/security scans passed unless they actually ran.
-- Preserve permanent CI. Remove only truly temporary verification workflows.
-- Update docs/DEVELOPMENT_HANDOFF.md, relevant project docs and this continuation prompt after each chunk.
+- Introduce dependencies only when the approved chunk requires them.
+- Never claim tests/builds/lint/security checks passed unless they actually ran.
+- Preserve permanent CI and remove only truly temporary verification workflows.
+- Update the handoff, relevant docs and this continuation prompt after every completed chunk.
 - Stop after one completed chunk and wait for approval.

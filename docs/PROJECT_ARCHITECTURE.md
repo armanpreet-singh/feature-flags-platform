@@ -198,14 +198,18 @@ When configuration changes, clients with an authorized SSE subscription receive 
 
 ## 12. Authentication and authorization
 
-The specification allows Clerk **or** Better Auth. No provider is configured. Select one in a dedicated chunk after comparing integration fit, local development, deployment constraints and how the API will verify tokens/sessions.
+The original specification permits exactly one provider: Clerk or Better Auth. AUTH-001 completed the current official-documentation comparison; [AUTHENTICATION_ASSESSMENT.md](AUTHENTICATION_ASSESSMENT.md) records the findings.
 
-Regardless of provider:
-- The API must verify identity/session credentials server-side.
-- Organization membership and roles must be checked for every management operation.
-- Tenant-scoped reads and writes must be enforced in service/data access paths.
-- Public SDK credentials must be environment-scoped and limited to evaluation operations.
-- Administrative credentials must never be exposed to browser bundles or SDK clients.
+**Better Auth is the provisional recommendation, not a final selection.** Its PostgreSQL-backed organization/member/invitation model and dynamic roles fit the platform's relational, tenant-scoped domain. Its JWT plugin can issue API tokens and publish JWKS so the separate NestJS API can verify bearer tokens. The implementation still needs a Nest guard, a minimal JWT claim contract, issuer/audience checks, JWKS rotation behavior, email delivery and deliberate schema/migration integration.
+
+Clerk remains the lower-effort managed alternative. Its Next.js App Router integration and backend verification are first-party, including a documented Fastify example, but identity and organization membership live in the hosted service. Production custom organization roles require the B2B Authentication add-on; its system permissions are not present in session claims.
+
+**No provider is installed or configured.** The user must explicitly approve Better Auth or choose Clerk in AUTH-002. Whichever provider is chosen:
+- The API must verify identity/session credentials server-side and construct a small trusted principal.
+- Organization membership and project/environment authorization must be checked for every management operation.
+- Domain data must have explicit tenant ownership; client-supplied organization IDs are never authorization.
+- Management sessions and future SDK evaluation credentials must remain separate trust domains.
+- Provider credentials must stay server-side; tokens must contain only the minimum required claims.
 
 ## 13. Frontend principles
 

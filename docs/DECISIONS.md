@@ -41,10 +41,10 @@ This log distinguishes repository facts, requirements from the project specifica
 
 ## DEC-006 — Select exactly one authentication provider in a dedicated chunk
 
-- **Status:** Open
-- **Context:** The project specification permits Clerk or Better Auth. Neither is configured in the repository.
-- **Decision:** Defer selection until integration requirements, local development, API token/session verification and deployment constraints are assessed. Do not combine providers.
-- **Consequences:** Authentication implementation must wait for a documented selection.
+- **Status:** Assessment complete; Better Auth provisionally recommended in AUTH-001, but not selected or installed.
+- **Context:** The project specification permits Clerk or Better Auth. Neither is configured in the repository. The web app is Next.js App Router and the separate API is NestJS with the Fastify adapter.
+- **Decision:** Compare both providers against first-party web integration, API token verification, organization/membership features, data ownership, operations and production constraints. AUTH-001 recommends Better Auth as the better fit for this database-backed, multi-tenant project, while retaining Clerk as a valid managed alternative. The final provider requires explicit approval in AUTH-002. Do not combine providers.
+- **Consequences:** The detailed comparison is recorded in [AUTHENTICATION_ASSESSMENT.md](AUTHENTICATION_ASSESSMENT.md). No provider dependency, route, credential, schema or runtime behavior has been added. Authentication implementation remains blocked on AUTH-002 approval.
 
 ## DEC-007 — Use a pnpm workspace for the web app, API and future SDK
 
@@ -107,7 +107,7 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Context:** The root tooling does not currently consume runtime environment variables. The future web and API services will need distinct configuration, and the authentication provider has not yet been selected.
 - **Decision:** Use UPPER_SNAKE_CASE names, give each variable an explicit owning service, and document purpose, required/optional status, sensitivity and format. Each application must parse its environment through one typed configuration boundary at startup, validate required values and fail fast without disclosing values. Defaults are limited to safe non-sensitive conveniences; secrets must not have fallback values. Only explicitly public, non-sensitive values may reach browser bundles.
 - **Secret handling:** Ignore .env and .env.* in Git; allow only the safe .env.example template. Production secrets must be injected through protected deployment environment/secret facilities. Git ignore rules are not a secrets manager.
-- **Consequences:** docs/ENVIRONMENT_VARIABLES.md records the policy. The root example documents a local placeholder for the future API DATABASE_URL; no current application reads it. The validation library is deliberately deferred to the web/API scaffolding chunks so no unused dependency is added. Authentication-specific names remain undefined until one provider is selected.
+- **Consequences:** docs/ENVIRONMENT_VARIABLES.md records the policy. The root example documents a local placeholder for the future API DATABASE_URL; no current application reads it. The API's optional PORT is validated at startup with Zod in `apps/api/src/config/environment.ts`; the web app currently consumes no environment variables. Provider-specific authentication names remain undefined until AUTH-002 selects one provider. Authentication-specific names remain undefined until one provider is selected.
 
 ## DEC-014 — Use PostgreSQL 18.7 for local development
 
@@ -139,3 +139,13 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Decision:** Keep exact root `typescript@7.0.2`. In `apps/web` and `apps/api`, alias `typescript` to `npm:@typescript/typescript6@6.0.2` and use its `tsc6` binary. Each app retains a distinct `tsconfig.json` extending `tsconfig.base.json`: bundler mode for Next.js and NodeNext/decorator settings for NestJS.
 - **Consequences:** The root compiler baseline remains stable while app-specific checks/builds use the compiler API supported by the selected framework integrations. Root and app typechecks and both production builds passed in CI. Reassess this split when the framework/toolchain versions are next upgraded.
 - **References:** [Next.js TypeScript compiler API discussion](https://github.com/vercel/next.js/discussions/95633); [NestJS migration guide](https://docs.nestjs.com/migration-guide); [TypeScript 6 package](https://www.npmjs.com/package/@typescript/typescript6).
+
+
+## DEC-018 — Record the AUTH-001 provider assessment and provisional recommendation
+
+- **Status:** Assessment complete; recommendation only. Better Auth is not yet selected.
+- **Context:** The existing application is Next.js 16 App Router plus a separate NestJS/Fastify API, with local PostgreSQL and a planned Prisma persistence boundary. The product requires user sessions, organization membership, invitations, tenant isolation and roles.
+- **Assessment:** Clerk offers the lowest integration effort, hosted identity/organization management, a first-party Next.js SDK and a documented Fastify request-verification example. Production custom organization roles require the B2B Authentication add-on, and some system permissions are absent from session claims. Better Auth offers a self-hosted, database-backed session and organization model, dynamic organization roles, and a JWT/JWKS plugin for the separate API. It requires more application ownership: auth UI, schema/migrations, transactional email and a Nest guard/JWKS verification path.
+- **Provisional recommendation:** Prefer Better Auth because application-owned identity/organization data and database-backed RBAC align with the product's core relational model. Keep Clerk as the alternative when managed sign-in, organization administration and reduced implementation effort outweigh data ownership and provider plan considerations.
+- **Guardrail:** This recommendation is not a provider selection. No dependency, credential, schema, route, session or middleware was added in AUTH-001. Obtain explicit approval in AUTH-002 before selecting/configuring one provider.
+- **References:** [AUTHENTICATION_ASSESSMENT.md](AUTHENTICATION_ASSESSMENT.md), [Clerk Fastify verification](https://clerk.com/docs/reference/backend/authenticate-request), [Clerk Roles and Permissions](https://clerk.com/docs/guides/organizations/control-access/roles-and-permissions), [Better Auth JWT plugin](https://better-auth.com/docs/plugins/jwt), [Better Auth Organization plugin](https://better-auth.com/docs/plugins/organization).
