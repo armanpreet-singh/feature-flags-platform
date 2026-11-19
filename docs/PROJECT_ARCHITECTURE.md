@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-19  
-Status: FOUND-007 through AUTH-003 establish the minimal Next.js/NestJS/Fastify shells, Better Auth server configuration, a shared provider-neutral application principal and a web cookie-session resolver. Full sign-in, auth migrations, API bearer-token verification, authorization and product domain functionality remain unimplemented.
+Status: FOUND-007 and AUTH-001 through AUTH-005 establish the Next.js/NestJS/Fastify shells, Better Auth server configuration, shared principal, web session resolver, API JWT verifier and email/password entry pages. The auth schema is not migrated, live sign-in is not yet available, and API route authorization and product domain functionality remain unimplemented.
 
 ## 1. Architectural goals
 
@@ -29,9 +29,15 @@ The main repository has the root workspace, local PostgreSQL Compose service, th
 ├── apps/
 │   ├── web/
 │   │   ├── app/
+│   │   │   ├── api/auth/[...all]/route.ts
+│   │   │   ├── sign-in/page.tsx
+│   │   │   ├── sign-up/page.tsx
 │   │   │   ├── globals.css
 │   │   │   ├── layout.tsx
 │   │   │   └── page.tsx
+│   │   ├── components/auth-form.tsx
+│   │   ├── lib/{auth-client.ts,auth-environment.ts,auth-form-validation.ts,auth-methods.ts,auth.ts,current-principal.ts,principal-mapping.ts}
+│   │   ├── tooling/{auth-environment.test.mjs,auth-entry-points.test.mjs,principal-mapping.test.mjs}
 │   │   ├── next-env.d.ts
 │   │   ├── package.json
 │   │   └── tsconfig.json
@@ -62,7 +68,7 @@ The main repository has the root workspace, local PostgreSQL Compose service, th
 
 The root package is private, pins pnpm 12.21.0, requires Node.js >=26.13.1 <27, pins TypeScript 7.0.2 and exposes workspace scripts. The workspace globs remain apps/* and packages/*; no shared package has been introduced. The root tsconfig.json remains a compile-only strictness smoke project.
 
-The web app is a minimal Next.js App Router shell. The API is a minimal NestJS application using Fastify. No Prisma schema/client/migrations, authentication provider, domain modules, flag evaluation, SDK, analytics, experiments or application persistence code exists. Local PostgreSQL is infrastructure only; the API is not connected to it.
+The web app is a minimal Next.js App Router app with Better Auth cookie-session support and email/password entry pages. The API is a minimal NestJS application using Fastify with a reusable Better Auth EdDSA/JWKS verifier. No Prisma schema/client/migrations, domain modules, flag evaluation, SDK, analytics, experiments or API/domain persistence code exists. The Better Auth `auth` schema itself is still unmigrated; local PostgreSQL is infrastructure only.
 
 ## 3. Shared TypeScript and app compiler conventions
 
@@ -198,19 +204,13 @@ When configuration changes, clients with an authorized SSE subscription receive 
 
 ## 12. Authentication and authorization
 
-The project selected **Better Auth** as its sole authentication provider in AUTH-002. Clerk is not installed or configured.
+Better Auth 1.7.25 is the selected authentication provider; Clerk is not installed. The Next.js 16 App Router hosts the Better Auth handler at `/api/auth/[...all]` and uses PostgreSQL/Kysely with a dedicated schema name `auth`. The auth schema and tables have **not yet been migrated**.
 
-The Next.js 16 App Router hosts the Better Auth server at `/api/auth/[...all]`. The server-only configuration uses Better Auth 1.7.25, a PostgreSQL Kysely dialect backed by `pg.Pool`, and a dedicated PostgreSQL schema named `auth`. It also enables the JWT/JWKS plugin with issuer derived from `BETTER_AUTH_URL`, the explicit `AUTH_JWT_AUDIENCE`, a 15-minute token lifetime and an intentionally empty custom user payload (standard JWT claims such as subject, issuer, audience and expiry remain). The normal Better Auth session cookie and API JWT are distinct credential forms.
+AUTH-003 defines the provider-neutral `ApplicationPrincipal` contract and a server-only web cookie-session resolver. AUTH-004 adds the API-side `jose` verifier for Better Auth EdDSA JWTs through the remote JWKS endpoint. It validates signature, key ID, issuer, audience, expiry, `iat` and `sub`, and maps only verified `sub` to the principal subject.
 
-Runtime configuration is validated before the auth instance is created. `BETTER_AUTH_SECRET` is server-only and must contain at least 32 characters; production auth origins must use HTTPS. Safe placeholders are in `apps/web/.env.example`.
+AUTH-005 enables the Better Auth email/password provider and adds `/sign-up` and `/sign-in` pages. Registration uses a 12–128 character password policy, disables automatic sign-in to reduce account-enumeration signals, and does not require email verification until a transactional sender exists. The browser form calls Better Auth's client endpoints through the Next.js handler. **The pages are entry points only until AUTH-006 migrates and verifies the Better Auth schema in PostgreSQL.** CI has not run a live sign-up/sign-in flow against the database.
 
-**Persistence boundary:** auth tables belong in the dedicated `auth` PostgreSQL schema. AUTH-002 does not create the schema or run Better Auth migrations; those require a separately approved persistence step. This isolates Better Auth-owned user/session/JWKS records from the future application-domain Prisma schema in `public`, and avoids coupling the current setup to the Prisma adapter's version constraints. The API's planned `DATABASE_URL` remains independent; the web app currently uses `AUTH_DATABASE_URL`.
-
-**Application principal contract (AUTH-003):** `packages/contracts/src/auth/application-principal.ts` defines a provider-neutral `ApplicationPrincipal`. Its required `subject` is the stable Better Auth user ID; optional email, display name and email-verification state are profile context only and must never be used for authorization. `apps/web/lib/current-principal.ts` resolves the current request's cookie-backed session with `auth.api.getSession({ headers: await headers() })`, then maps only the allowlisted fields through `toApplicationPrincipal`. The AUTH-004 API verifier maps a cryptographically verified JWT `sub` to the same `subject`; no email/profile data is added to API JWTs.
-
-The AUTH-004 verifier lives at `apps/api/src/auth/auth-token-verifier.ts` and uses `jose@6.2.17` with the configured remote JWKS URL. Better Auth's signing algorithm is explicitly pinned to EdDSA; the API accepts only EdDSA tokens with a non-empty `kid`, validates the signature and configured issuer/audience, requires `sub`, `exp` and `iat`, and rejects expired or malformed tokens. The verifier maps only the verified `sub` into `ApplicationPrincipal.subject`; it deliberately ignores email, role, organization and all other token claims. Remote JWKS keys are cached for ten minutes; an unknown `kid` causes a refresh subject to a 30-second cooldown, with a five-second fetch timeout. Production issuer and JWKS URLs must use HTTPS and share the Better Auth origin.
-
-This is a reusable verifier boundary, not yet a NestJS guard: no application route is protected, and bearer-token extraction/request-principal injection are reserved for AUTH-006. Every later management operation must check organization membership and project/environment ownership against authoritative records; a client-supplied organization ID is never proof of authorization. Keep management credentials separate from future SDK evaluation keys.
+No NestJS guard extracts bearer tokens or injects a principal into requests yet; AUTH-007 owns that boundary. Every later management operation must check organization membership and project/environment ownership against authoritative records. A client-supplied organization ID is never proof of authorization.
 
 ## 13. Frontend principles
 

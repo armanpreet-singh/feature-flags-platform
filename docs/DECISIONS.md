@@ -176,3 +176,12 @@ This log distinguishes repository facts, requirements from the project specifica
 - **JWKS behavior:** Cache remote keys for ten minutes, use a five-second fetch timeout, and allow an unknown-`kid` refresh after a 30-second cooldown. Keep the JWKS URL on the same origin as the issuer. API startup requires `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL`; both URLs must use HTTPS in production.
 - **Consequences:** The API now has a tested, reusable token verifier and strict configuration boundary. No NestJS guard, bearer-token route integration, protected route, auth schema migration, login UI, organization flow or tenant authorization is introduced by AUTH-004; those are later approved chunks.
 - **References:** [Better Auth JWT plugin](https://better-auth.com/docs/plugins/jwt); [jose remote JWKS](https://github.com/panva/jose/blob/main/docs/jwks/remote/functions/createRemoteJWKSet.md).
+
+
+## DEC-022 — Start with Better Auth email/password registration and sign-in
+
+- **Status:** Accepted and implemented in AUTH-005.
+- **Context:** The initial application needs a small, provider-native registration and sign-in surface. The repository has no transactional email provider yet and Better Auth's PostgreSQL `auth` schema has not been migrated.
+- **Decision:** Use Better Auth's built-in email/password provider for the first entry points. Require a 12-character minimum and 128-character maximum password; validate registration name and password confirmation in the web form. Keep `autoSignIn: false` so the registration endpoint can use Better Auth's generic response behavior for existing email addresses and avoid immediately creating a session. Keep `requireEmailVerification: false` until a transactional email sender and verification flow are implemented and tested.
+- **Consequences:** The web app exposes `/sign-in` and `/sign-up` and calls the Better Auth client APIs. Sign-in/registration requests are not usable until the separate Better Auth schema migration is applied to PostgreSQL schema `auth`. The current choice not to require email verification is a development-stage decision, not a production launch approval; revisit it before public deployment.
+- **References:** [Better Auth email and password](https://better-auth.com/docs/authentication/email-password); [Better Auth Next.js integration](https://better-auth.com/docs/integrations/next); [Better Auth database migrations](https://better-auth.com/docs/concepts/database).
