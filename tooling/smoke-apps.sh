@@ -12,19 +12,39 @@ node --input-type=module <<'NODE'
 import assert from "node:assert/strict";
 
 const { loadEnvironment } = await import("./apps/api/dist/config/environment.js");
+const authEnvironment = {
+  AUTH_JWKS_URL: "http://127.0.0.1:3000/api/auth/jwks",
+  AUTH_JWT_ISSUER: "http://127.0.0.1:3000",
+  AUTH_JWT_AUDIENCE: "feature-flags-api",
+};
 
-assert.equal(loadEnvironment({}).port, 4000);
-assert.equal(loadEnvironment({ PORT: "4321" }).port, 4321);
+assert.equal(loadEnvironment(authEnvironment).port, 4000);
+assert.equal(loadEnvironment({ ...authEnvironment, PORT: "4321" }).port, 4321);
 assert.throws(
-  () => loadEnvironment({ PORT: "not-a-port" }),
+  () => loadEnvironment({ ...authEnvironment, PORT: "not-a-port" }),
   (error) =>
     error instanceof Error &&
     error.message.includes("PORT") &&
     !error.message.includes("not-a-port"),
 );
+assert.throws(
+  () => loadEnvironment({}),
+  (error) =>
+    error instanceof Error &&
+    error.message.includes("AUTH_JWKS_URL") &&
+    error.message.includes("AUTH_JWT_ISSUER") &&
+    error.message.includes("AUTH_JWT_AUDIENCE"),
+);
 NODE
 
-(cd apps/api && PORT="$API_PORT" exec node dist/main.js) >"$API_LOG" 2>&1 &
+(
+  cd apps/api
+  PORT="$API_PORT" \
+    AUTH_JWKS_URL="http://127.0.0.1:3000/api/auth/jwks" \
+    AUTH_JWT_ISSUER="http://127.0.0.1:3000" \
+    AUTH_JWT_AUDIENCE="feature-flags-api" \
+    exec node dist/main.js
+) >"$API_LOG" 2>&1 &
 api_pid=$!
 (cd apps/web && PORT="$WEB_PORT" exec node node_modules/next/dist/bin/next start \
   --hostname 127.0.0.1 --port "$WEB_PORT") >"$WEB_LOG" 2>&1 &
@@ -70,4 +90,4 @@ NODE
 wait_for_http "http://127.0.0.1:$WEB_PORT" "$web_pid" "$WEB_LOG" "$WEB_RESPONSE"
 grep -Fq "Feature Flags Platform" "$WEB_RESPONSE"
 
-echo "API environment validation, API /health, and web homepage smoke checks passed."
+echo "API auth environment validation, API /health, and web homepage smoke checks passed."
