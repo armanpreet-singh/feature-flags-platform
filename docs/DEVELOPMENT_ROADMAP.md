@@ -29,9 +29,9 @@ FOUND-001 through FOUND-007 are complete. Persistent PR CI [#44530956619](https:
 
 ## Phase 2 — Authentication (AUTH)
 
-- AUTH-001: **Complete** — compared Clerk and Better Auth against the current Next.js/NestJS/Fastify/PostgreSQL architecture; Better Auth is provisionally recommended, not selected. See [AUTHENTICATION_ASSESSMENT.md](AUTHENTICATION_ASSESSMENT.md).
-- AUTH-002: select and configure exactly one provider (Clerk or Better Auth) after explicit user approval; Better Auth is the provisional recommendation.
-- AUTH-003: implement the minimal user/principal integration.
+- AUTH-001: **Complete** — compared Clerk and Better Auth against the current Next.js/NestJS/Fastify/PostgreSQL architecture; see [AUTHENTICATION_ASSESSMENT.md](AUTHENTICATION_ASSESSMENT.md).
+- AUTH-002: **Complete** — user selected Better Auth; added server-only configuration, PostgreSQL/Kysely adapter targeting the `auth` schema, JWT/JWKS configuration, Next.js route handler, typed environment validation and focused config tests. No auth migration or interactive sign-in flow was added.
+- AUTH-003: implement the minimal user/principal integration and define the first persisted auth/domain identity boundary; pending explicit approval.
 - AUTH-004: implement the session/token verification boundary.
 - AUTH-005: add login/registration entry points appropriate to the selected provider.
 - AUTH-006: protect the first API route and verify authenticated/unauthenticated behavior.
