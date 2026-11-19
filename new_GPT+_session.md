@@ -38,6 +38,8 @@ Build a maintainable LaunchDarkly-inspired feature flags and experimentation pla
 
 AUTH-001 — Inspect current authentication requirements and integration options.
 
+PR #2 was squash-merged into main as commit 83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3. The PR CI run 44534147853 and post-merge main CI run 44534309576 both passed.
+
 The original specification permits exactly one of Clerk or Better Auth. The current official-doc comparison is in docs/AUTHENTICATION_ASSESSMENT.md and DEC-018. **Better Auth is provisionally recommended**, not selected or installed. Clerk remains a viable managed alternative with first-party Next.js and Fastify integration. No dependencies, credentials, auth routes, schemas, middleware or runtime behavior were changed by AUTH-001.
 
 ### Assessment findings
@@ -49,7 +51,7 @@ The original specification permits exactly one of Clerk or Better Auth. The curr
 ## Completed foundation/auth assessment chunks
 
 - FOUND-001 through FOUND-007: see the completed registry in docs/DEVELOPMENT_HANDOFF.md.
-- AUTH-001: official Clerk/Better Auth comparison, provisional recommendation Better Auth, no provider selected. See docs/AUTHENTICATION_ASSESSMENT.md and docs/DECISIONS.md.
+- AUTH-001: official Clerk/Better Auth comparison, provisional recommendation Better Auth, no provider selected. PR #2 merged as 83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3. See docs/AUTHENTICATION_ASSESSMENT.md and docs/DECISIONS.md.
 
 ## Current status: AUTH-001 complete; AUTH-002 awaits approval
 
