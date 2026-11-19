@@ -24,10 +24,10 @@ assert.throws(
 );
 NODE
 
-PORT="$API_PORT" node apps/api/dist/main.js >"$API_LOG" 2>&1 &
+(cd apps/api && PORT="$API_PORT" exec node dist/main.js) >"$API_LOG" 2>&1 &
 api_pid=$!
-PORT="$WEB_PORT" node apps/web/node_modules/next/dist/bin/next start \
-  --hostname 127.0.0.1 --port "$WEB_PORT" >"$WEB_LOG" 2>&1 &
+(cd apps/web && PORT="$WEB_PORT" exec node node_modules/next/dist/bin/next start \
+  --hostname 127.0.0.1 --port "$WEB_PORT") >"$WEB_LOG" 2>&1 &
 web_pid=$!
 
 cleanup() {
