@@ -39,12 +39,12 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Decision:** Do not install Redis/BullMQ at project bootstrap. Revisit them when analytics/event processing or another verified workload needs a queue.
 - **Consequences:** Keep the initial local environment and dependency surface small.
 
-## DEC-006 — Select exactly one authentication provider in a dedicated chunk
+## DEC-006 — Select exactly one authentication provider
 
-- **Status:** Assessment complete; Better Auth provisionally recommended in AUTH-001, but not selected or installed.
-- **Context:** The project specification permits Clerk or Better Auth. Neither is configured in the repository. The web app is Next.js App Router and the separate API is NestJS with the Fastify adapter.
-- **Decision:** Compare both providers against first-party web integration, API token verification, organization/membership features, data ownership, operations and production constraints. AUTH-001 recommends Better Auth as the better fit for this database-backed, multi-tenant project, while retaining Clerk as a valid managed alternative. The final provider requires explicit approval in AUTH-002. Do not combine providers.
-- **Consequences:** The detailed comparison is recorded in [AUTHENTICATION_ASSESSMENT.md](AUTHENTICATION_ASSESSMENT.md). No provider dependency, route, credential, schema or runtime behavior has been added. Authentication implementation remains blocked on AUTH-002 approval.
+- **Status:** Accepted and implemented in AUTH-002. Better Auth is the sole selected provider.
+- **Context:** The project specification permits exactly one of Clerk or Better Auth. The web app is Next.js App Router and the separately hosted API is NestJS with the Fastify adapter.
+- **Decision:** Use Better Auth. AUTH-001 compared both options; in AUTH-002 the user explicitly chose Better Auth. Configure the Next.js server handler, PostgreSQL/Kysely persistence adapter in the `auth` schema, JWT/JWKS plugin and validated server-only configuration. Do not install or combine Clerk.
+- **Consequences:** Auth is configured but not complete: there is no auth schema migration, sign-in UI, transactional email, NestJS JWT verification, principal mapping or tenant authorization yet. Those remain in separately approved AUTH chunks. See [AUTHENTICATION_ASSESSMENT.md](AUTHENTICATION_ASSESSMENT.md) for the comparison and [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md) for the current boundary.
 
 ## DEC-007 — Use a pnpm workspace for the web app, API and future SDK
 
@@ -141,11 +141,19 @@ This log distinguishes repository facts, requirements from the project specifica
 - **References:** [Next.js TypeScript compiler API discussion](https://github.com/vercel/next.js/discussions/95633); [NestJS migration guide](https://docs.nestjs.com/migration-guide); [TypeScript 6 package](https://www.npmjs.com/package/@typescript/typescript6).
 
 
-## DEC-018 — Record the AUTH-001 provider assessment and provisional recommendation
+## DEC-018 — Record the AUTH-001 provider assessment and Better Auth selection
 
-- **Status:** Assessment complete; recommendation only. Better Auth is not yet selected.
-- **Context:** The existing application is Next.js 16 App Router plus a separate NestJS/Fastify API, with local PostgreSQL and a planned Prisma persistence boundary. The product requires user sessions, organization membership, invitations, tenant isolation and roles.
-- **Assessment:** Clerk offers the lowest integration effort, hosted identity/organization management, a first-party Next.js SDK and a documented Fastify request-verification example. Production custom organization roles require the B2B Authentication add-on, and some system permissions are absent from session claims. Better Auth offers a self-hosted, database-backed session and organization model, dynamic organization roles, and a JWT/JWKS plugin for the separate API. It requires more application ownership: auth UI, schema/migrations, transactional email and a Nest guard/JWKS verification path.
-- **Provisional recommendation:** Prefer Better Auth because application-owned identity/organization data and database-backed RBAC align with the product's core relational model. Keep Clerk as the alternative when managed sign-in, organization administration and reduced implementation effort outweigh data ownership and provider plan considerations.
-- **Guardrail:** This recommendation is not a provider selection. No dependency, credential, schema, route, session or middleware was added in AUTH-001. Obtain explicit approval in AUTH-002 before selecting/configuring one provider.
-- **References:** [AUTHENTICATION_ASSESSMENT.md](AUTHENTICATION_ASSESSMENT.md), [Clerk Fastify verification](https://clerk.com/docs/reference/backend/authenticate-request), [Clerk Roles and Permissions](https://clerk.com/docs/guides/organizations/control-access/roles-and-permissions), [Better Auth JWT plugin](https://better-auth.com/docs/plugins/jwt), [Better Auth Organization plugin](https://better-auth.com/docs/plugins/organization).
+- **Status:** AUTH-001 assessment and AUTH-002 provider selection/configuration complete.
+- **Context:** The application is Next.js 16 App Router plus a separate NestJS/Fastify API, with local PostgreSQL. The product needs user sessions, organization membership, invitations, tenant isolation and roles.
+- **Assessment:** Clerk remains a valid managed alternative with first-party Next.js and Fastify integrations, but provider-hosted identity and plan-dependent production custom organization roles are trade-offs. Better Auth provides app-owned sessions and organization data, a JWT/JWKS plugin for the API and PostgreSQL/Kysely support.
+- **Decision:** The user explicitly selected Better Auth in AUTH-002. It is the only authentication provider in the repository. The web route handler is mounted at `/api/auth/[...all]`; the server config enables JWT/JWKS with issuer, audience and 15-minute expiry. The API's future verifier is deliberately not implemented in this chunk.
+- **Guardrail:** This does not constitute complete authentication. No database tables are migrated, no login/registration UI or email delivery is configured, and the API does not yet verify the tokens or authorize tenants.
+- **References:** [AUTHENTICATION_ASSESSMENT.md](AUTHENTICATION_ASSESSMENT.md), [Better Auth Next.js integration](https://better-auth.com/docs/integrations/next), [Better Auth PostgreSQL adapter](https://better-auth.com/docs/adapters/postgresql), [Better Auth JWT plugin](https://better-auth.com/docs/plugins/jwt).
+
+## DEC-019 — Isolate Better Auth persistence in the PostgreSQL auth schema
+
+- **Status:** Accepted in AUTH-002; schema migration deferred.
+- **Context:** Better Auth owns identity/session/JWKS records, while the product domain is expected to use PostgreSQL with Prisma. No Prisma schema or migrations exist yet, and current Better Auth Prisma adapter documentation does not support Prisma 8. We should avoid prematurely coupling auth records to an undecided shared Prisma migration boundary.
+- **Decision:** Configure Better Auth with its built-in Kysely PostgreSQL dialect using a dedicated `pg.Pool` and `database.schemaName: "auth"`. Use `AUTH_DATABASE_URL` for this web-owned connection. Reserve the default `public` schema and the planned API `DATABASE_URL` for future domain persistence. Create the auth schema and its generated tables only in a separately approved migration task.
+- **Consequences:** Auth and domain data share the local PostgreSQL service but have distinct schema and connection ownership. The DB role must be able to create/use the `auth` schema when migrations are run. Future application organization/project membership ownership and mapping must be decided before enabling the Organization plugin.
+- **References:** [Better Auth PostgreSQL adapter](https://better-auth.com/docs/adapters/postgresql), [Better Auth database concepts](https://better-auth.com/docs/concepts/database), [Prisma adapter compatibility](https://better-auth.com/docs/adapters/prisma).
