@@ -90,6 +90,8 @@ jobs:
         run: pnpm --filter @feature-flags/web auth:check-schema
 
       - name: Run strict TypeScript check
+        env:
+          DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
         run: pnpm typecheck
 
       - name: Test Better Auth configuration and principal mapping
@@ -114,6 +116,7 @@ jobs:
           BETTER_AUTH_SECRET: "ci-only-secret-not-used-outside-build-and-smoke-tests-0001"
           BETTER_AUTH_URL: "https://auth.example.test"
           AUTH_DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags"
+          DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
           AUTH_JWT_AUDIENCE: "feature-flags-api"
         run: pnpm build
 
