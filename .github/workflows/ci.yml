@@ -71,6 +71,16 @@ jobs:
           AUTH_DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags"
         run: pnpm --filter @feature-flags/web auth:apply-organization-constraints
 
+      - name: Generate Prisma Client
+        env:
+          DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
+        run: pnpm --filter @feature-flags/api db:generate
+
+      - name: Apply project ownership schema to isolated PostgreSQL
+        env:
+          DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
+        run: pnpm --filter @feature-flags/api db:migrate:deploy
+
       - name: Verify Better Auth core, JWT and Organization plugin schema
         env:
           BETTER_AUTH_SECRET: "ci-only-secret-not-used-outside-build-and-smoke-tests-0001"
@@ -86,7 +96,17 @@ jobs:
         run: pnpm --filter @feature-flags/web test:auth
 
       - name: Test API JWT verification and environment configuration
+        env:
+          DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
         run: pnpm --filter @feature-flags/api test:auth
+
+      - name: Test project ownership and lifecycle against disposable PostgreSQL
+        env:
+          DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
+          AUTH_JWT_ISSUER: "https://auth.example.test"
+          AUTH_JWT_AUDIENCE: "feature-flags-api"
+          AUTH_JWKS_URL: "https://auth.example.test/api/auth/jwks"
+        run: pnpm --filter @feature-flags/api test:projects
 
       - name: Build web and API applications
         env:
@@ -102,7 +122,10 @@ jobs:
           BETTER_AUTH_SECRET: "ci-only-secret-not-used-outside-build-and-smoke-tests-0001"
           BETTER_AUTH_URL: "https://auth.example.test"
           AUTH_DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags"
+          DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
+          AUTH_JWT_ISSUER: "https://auth.example.test"
           AUTH_JWT_AUDIENCE: "feature-flags-api"
+          AUTH_JWKS_URL: "https://auth.example.test/api/auth/jwks"
           AUTH_FLOW_INTEGRATION: "true"
           AUTH_TEST_BASE_URL: "http://127.0.0.1:4317"
         run: pnpm smoke

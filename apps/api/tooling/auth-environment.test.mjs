@@ -4,15 +4,18 @@ import test from "node:test";
 import { loadEnvironment } from "../src/config/environment.ts";
 
 const validAuthEnvironment = {
+  DATABASE_URL:
+    "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public",
   AUTH_JWKS_URL: "http://127.0.0.1:3000/api/auth/jwks",
   AUTH_JWT_ISSUER: "http://127.0.0.1:3000",
   AUTH_JWT_AUDIENCE: "feature-flags-api",
 };
 
-test("accepts the configured Better Auth issuer, audience and JWKS endpoint", () => {
+test("accepts the configured database and Better Auth issuer, audience and JWKS endpoint", () => {
   const environment = loadEnvironment(validAuthEnvironment);
 
   assert.equal(environment.port, 4000);
+  assert.equal(environment.databaseUrl, validAuthEnvironment.DATABASE_URL);
   assert.equal(environment.authJwksUrl, validAuthEnvironment.AUTH_JWKS_URL);
   assert.equal(environment.authJwtIssuer, validAuthEnvironment.AUTH_JWT_ISSUER);
   assert.equal(environment.authJwtAudience, validAuthEnvironment.AUTH_JWT_AUDIENCE);
@@ -25,20 +28,38 @@ test("accepts an explicit valid port", () => {
   );
 });
 
-test("requires JWT configuration without echoing supplied values", () => {
+test("requires database and JWT configuration without echoing supplied values", () => {
   assert.throws(
     () =>
       loadEnvironment({
+        DATABASE_URL:
+          "postgresql://sensitive-user:sensitive-password@db.example.test/secret",
         AUTH_JWKS_URL: "https://secret-host.example/api/auth/jwks",
       }),
     (error) => {
+      assert.match(error.message, /DATABASE_URL/);
       assert.match(error.message, /AUTH_JWKS_URL/);
       assert.match(error.message, /AUTH_JWT_ISSUER/);
       assert.match(error.message, /AUTH_JWT_AUDIENCE/);
       assert.equal(error.message.includes("secret-host.example"), false);
+      assert.equal(error.message.includes("sensitive-password"), false);
       return true;
     },
   );
+});
+
+test("requires a PostgreSQL DATABASE_URL", () => {
+  for (const DATABASE_URL of [
+    undefined,
+    "https://database.example.test",
+    "postgresql://localhost",
+    "not-a-url",
+  ]) {
+    assert.throws(
+      () => loadEnvironment({ ...validAuthEnvironment, DATABASE_URL }),
+      /DATABASE_URL/,
+    );
+  }
 });
 
 test("requires the Better Auth JWKS path and matching issuer origin", () => {
@@ -73,9 +94,9 @@ test("requires HTTPS for issuer and JWKS URL in production", () => {
 
   assert.doesNotThrow(() =>
     loadEnvironment({
+      ...validAuthEnvironment,
       AUTH_JWKS_URL: "https://auth.example.com/api/auth/jwks",
       AUTH_JWT_ISSUER: "https://auth.example.com",
-      AUTH_JWT_AUDIENCE: "feature-flags-api",
       NODE_ENV: "production",
     }),
   );

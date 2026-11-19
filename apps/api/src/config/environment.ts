@@ -2,6 +2,7 @@ import { z } from "zod";
 
 const environmentSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
+  DATABASE_URL: z.string().min(1).max(2_048),
   AUTH_JWKS_URL: z.string().min(1).max(2_048),
   AUTH_JWT_ISSUER: z.string().min(1).max(512),
   AUTH_JWT_AUDIENCE: z.string().min(1).max(256),
@@ -9,6 +10,7 @@ const environmentSchema = z.object({
 
 export interface ApiEnvironment {
   port: number;
+  databaseUrl: string;
   authJwksUrl: string;
   authJwtIssuer: string;
   authJwtAudience: string;
@@ -37,6 +39,25 @@ function parseHttpUrl(value: string | undefined): URL | undefined {
   }
 }
 
+function parseDatabaseUrl(value: string | undefined): URL | undefined {
+  if (!value) return undefined;
+
+  try {
+    const url = new URL(value);
+    if (
+      !["postgres:", "postgresql:"].includes(url.protocol) ||
+      !url.hostname ||
+      url.pathname.length <= 1
+    ) {
+      return undefined;
+    }
+
+    return url;
+  } catch {
+    return undefined;
+  }
+}
+
 export function loadEnvironment(
   source: EnvironmentSource = process.env,
 ): ApiEnvironment {
@@ -49,9 +70,12 @@ export function loadEnvironment(
     }
   }
 
+  const databaseUrl = parseDatabaseUrl(source.DATABASE_URL);
   const jwksUrl = parseHttpUrl(source.AUTH_JWKS_URL);
   const issuerUrl = parseHttpUrl(source.AUTH_JWT_ISSUER);
   const audience = result.success ? result.data.AUTH_JWT_AUDIENCE : undefined;
+
+  if (!databaseUrl) invalidFields.add("DATABASE_URL");
 
   if (!jwksUrl || jwksUrl.pathname !== "/api/auth/jwks") {
     invalidFields.add("AUTH_JWKS_URL");
@@ -79,7 +103,14 @@ export function loadEnvironment(
     invalidFields.add("AUTH_JWT_ISSUER");
   }
 
-  if (invalidFields.size > 0 || !result.success || !jwksUrl || !issuerUrl || !audience) {
+  if (
+    invalidFields.size > 0 ||
+    !result.success ||
+    !databaseUrl ||
+    !jwksUrl ||
+    !issuerUrl ||
+    !audience
+  ) {
     throw new Error(
       `Invalid API environment configuration: ${[...invalidFields].join(", ")}. Values are not included in this error.`,
     );
@@ -87,6 +118,7 @@ export function loadEnvironment(
 
   return {
     port: result.data.PORT,
+    databaseUrl: databaseUrl.href,
     authJwksUrl: jwksUrl.href,
     authJwtIssuer: issuerUrl.origin,
     authJwtAudience: audience,
