@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-19  
-Status: FOUND-007 and AUTH-001 through AUTH-005 establish the Next.js/NestJS/Fastify shells, Better Auth server configuration, shared principal, web session resolver, API JWT verifier and email/password entry pages. The auth schema is not migrated, live sign-in is not yet available, and API route authorization and product domain functionality remain unimplemented.
+Status: FOUND-007 and AUTH-001 through AUTH-006 establish the Next.js/NestJS/Fastify shells, Better Auth server configuration, shared principal, web session resolver, API JWT verifier, email/password entry pages and version-pinned auth-schema migration. A disposable PostgreSQL CI environment verifies the complete sign-up/sign-in/session/JWT flow; the developer-managed database is migrated explicitly by its operator. API route authorization and product domain functionality remain unimplemented.
 
 ## 1. Architectural goals
 
@@ -36,8 +36,8 @@ The main repository has the root workspace, local PostgreSQL Compose service, th
 │   │   │   ├── layout.tsx
 │   │   │   └── page.tsx
 │   │   ├── components/auth-form.tsx
-│   │   ├── lib/{auth-client.ts,auth-environment.ts,auth-form-validation.ts,auth-methods.ts,auth.ts,current-principal.ts,principal-mapping.ts}
-│   │   ├── tooling/{auth-environment.test.mjs,auth-entry-points.test.mjs,principal-mapping.test.mjs}
+│   │   ├── lib/{auth-client.ts,auth-config.ts,auth-environment.ts,auth-form-validation.ts,auth-methods.ts,auth.ts,current-principal.ts,principal-mapping.ts}
+│   │   ├── tooling/{auth-environment.test.mjs,auth-entry-points.test.mjs,auth-flow.integration.mjs,principal-mapping.test.mjs}
 │   │   ├── next-env.d.ts
 │   │   ├── package.json
 │   │   └── tsconfig.json
@@ -68,7 +68,7 @@ The main repository has the root workspace, local PostgreSQL Compose service, th
 
 The root package is private, pins pnpm 12.21.0, requires Node.js >=26.13.1 <27, pins TypeScript 7.0.2 and exposes workspace scripts. The workspace globs remain apps/* and packages/*; no shared package has been introduced. The root tsconfig.json remains a compile-only strictness smoke project.
 
-The web app is a minimal Next.js App Router app with Better Auth cookie-session support and email/password entry pages. The API is a minimal NestJS application using Fastify with a reusable Better Auth EdDSA/JWKS verifier. No Prisma schema/client/migrations, domain modules, flag evaluation, SDK, analytics, experiments or API/domain persistence code exists. The Better Auth `auth` schema itself is still unmigrated; local PostgreSQL is infrastructure only.
+The web app is a minimal Next.js App Router app with Better Auth cookie-session support, email/password entry pages and shared server/CLI configuration. The API is a minimal NestJS application using Fastify with a reusable Better Auth EdDSA/JWKS verifier. AUTH-006 adds pinned CLI migration and schema-check scripts; schema migration and the real account/session/JWT flow pass in an isolated PostgreSQL CI service. The persistent developer Compose database is not migrated automatically. No Prisma schema/client/migrations, domain modules, flag evaluation, SDK, analytics, experiments or API/domain persistence code exists.
 
 ## 3. Shared TypeScript and app compiler conventions
 
@@ -83,7 +83,7 @@ The TypeScript handbook recommends selecting module settings per runtime/bundler
 
 ## 4. Persistent CI
 
-.github/workflows/ci.yml runs on pushes to main and pull requests with read-only contents: read permissions. Checkout and Node setup actions are pinned to reviewed commit SHAs. The workflow verifies Node.js 26.13.1 and pnpm 12.21.0, performs a frozen install, runs root and app typechecks, builds both applications, runs API configuration and live HTTP smoke checks, and validates local Compose configuration. It does not start PostgreSQL and does not claim unit/integration test, lint, browser automation, security scanning or deployment coverage.
+.github/workflows/ci.yml runs on pushes to main and pull requests with read-only contents: read permissions. Checkout and Node setup actions are pinned to reviewed commit SHAs. The workflow verifies Node.js 26.13.1 and pnpm 12.21.0, performs a frozen install, provisions a disposable PostgreSQL 18.7 service, runs the Better Auth 1.7.25 schema migration and read-only schema check, executes real registration/sign-in/cookie-session/JWT/JWKS behavior through the existing API verifier, then runs root and app typechecks, focused auth tests, both builds, HTTP smoke checks and Compose configuration validation. Broader browser coverage, lint configuration, security scanning and deployment verification remain outstanding.
 
 The first complete application check exposed a working-directory error in the smoke script; it was corrected. The final persistent PR run passed: [CI run #44530956619](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530956619). The squash-merged main push also passed: [CI run #44532240448](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44532240448).
 
@@ -94,11 +94,11 @@ Environment naming, ownership and secret policies are documented in [ENVIRONMENT
 - The root .env.example is for Docker Compose PostgreSQL initialization.
 - apps/api/.env.example documents PORT=4000 plus required `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL`; copy it to apps/api/.env and keep the values aligned with the web Better Auth origin and audience. The API defaults PORT to 4000 but requires the JWT/JWKS values before startup.
 - apps/api/src/config/environment.ts uses Zod to parse PORT as an integer in the inclusive range 1–65535. Invalid values fail startup with a field-level error that does not echo the supplied value.
-- The web app currently consumes no environment variables.
+- Better Auth in the web app consumes `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AUTH_DATABASE_URL` and `AUTH_JWT_AUDIENCE`. Its runtime and pinned CLI share `apps/web/lib/auth-config.ts`; `auth:migrate` applies the built-in Kysely schema to PostgreSQL schema `auth`, and `auth:check-schema` validates the configured schema without modifying it. See [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md) for safe local instructions.
 - The future API DATABASE_URL remains in the root example for the intended database integration; no current application reads it.
 - Never expose secrets to browser bundles or log their values.
 
-The root docker-compose.yml pins postgres:18.7-bookworm, binds host port 5432 to loopback, checks readiness with pg_isready and persists to the named postgres_data volume at /var/lib/postgresql. Compose config, healthy startup, authenticated SQL and data persistence were previously verified in [run #7](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44527774502). The application CI validates Compose configuration but does not start the database.
+The root docker-compose.yml pins postgres:18.7-bookworm, binds host port 5432 to loopback, checks readiness with pg_isready and persists to the named postgres_data volume at /var/lib/postgresql. Compose config, healthy startup, authenticated SQL and data persistence were previously verified in [run #7](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44527774502). The auth integration CI starts its own disposable PostgreSQL 18.7 service. It does not mount or mutate the persistent developer Compose volume; the Compose service is also validated separately.
 
 ## 6. Current application scaffolds
 
@@ -204,13 +204,13 @@ When configuration changes, clients with an authorized SSE subscription receive 
 
 ## 12. Authentication and authorization
 
-Better Auth 1.7.25 is the selected authentication provider; Clerk is not installed. The Next.js 16 App Router hosts the Better Auth handler at `/api/auth/[...all]` and uses PostgreSQL/Kysely with a dedicated schema name `auth`. The auth schema and tables have **not yet been migrated**.
+Better Auth 1.7.25 is the selected authentication provider; Clerk is not installed. The Next.js 16 App Router hosts the Better Auth handler at `/api/auth/[...all]` and uses PostgreSQL/Kysely with a dedicated schema name `auth`. AUTH-006 exposes one shared configuration module to the app and CLI, pins `auth@1.7.25` to match the runtime, and provides migration plus read-only schema-check commands. Both have passed in disposable PostgreSQL 18.7 CI. The developer-managed Compose database must be migrated explicitly using the same commands; it is not changed by CI.
 
 AUTH-003 defines the provider-neutral `ApplicationPrincipal` contract and a server-only web cookie-session resolver. AUTH-004 adds the API-side `jose` verifier for Better Auth EdDSA JWTs through the remote JWKS endpoint. It validates signature, key ID, issuer, audience, expiry, `iat` and `sub`, and maps only verified `sub` to the principal subject.
 
-AUTH-005 enables the Better Auth email/password provider and adds `/sign-up` and `/sign-in` pages. Registration uses a 12–128 character password policy, disables automatic sign-in to reduce account-enumeration signals, and does not require email verification until a transactional sender exists. The browser form calls Better Auth's client endpoints through the Next.js handler. **The pages are entry points only until AUTH-006 migrates and verifies the Better Auth schema in PostgreSQL.** CI has not run a live sign-up/sign-in flow against the database.
+AUTH-005 enables the Better Auth email/password provider and adds `/sign-up` and `/sign-in` pages. Registration uses a 12–128 character password policy, disables automatic sign-in to reduce account-enumeration signals, and does not require email verification until a transactional sender exists. The browser form calls Better Auth's client endpoints through the Next.js handler. AUTH-006 has verified real account creation, PostgreSQL persistence, sign-in, cookie-session retrieval, JWT/JWKS issuance, stored signing keys and the existing API verifier in CI. The test database is disposable; local operators must run the migration and schema-check commands against their own `AUTH_DATABASE_URL`.
 
-No NestJS guard extracts bearer tokens or injects a principal into requests yet; AUTH-007 owns that boundary. Every later management operation must check organization membership and project/environment ownership against authoritative records. A client-supplied organization ID is never proof of authorization.
+No NestJS guard extracts bearer tokens or injects a principal into requests yet; AUTH-007 is the next approved chunk candidate and owns that boundary. Every later management operation must check organization membership and project/environment ownership against authoritative records. A client-supplied organization ID is never proof of authorization.
 
 ## 13. Frontend principles
 
