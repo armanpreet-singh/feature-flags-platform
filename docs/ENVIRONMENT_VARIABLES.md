@@ -4,7 +4,7 @@ Last updated: 2026-11-19
 
 ## Current state
 
-The repository now has a minimal Next.js web app and NestJS/Fastify API scaffold, but no Prisma client or authentication integration. The API reads its local configuration through a Zod-backed typed boundary at startup. A local PostgreSQL 18.7 container is configured in `docker-compose.yml`; this is development infrastructure, not an application database integration.
+The repository has a minimal Next.js web app and NestJS/Fastify API scaffold, with an initial Better Auth server configuration in the web app. The web server validates Better Auth configuration at auth initialization. The auth database connection uses the local PostgreSQL service directly through Kysely/pg and targets the dedicated `auth` schema. No Better Auth schema/tables have been migrated; there is still no Prisma client or API database connection.
 
 The root [`.env.example`](../.env.example) is the safe local development template used by [`docker-compose.yml`](../docker-compose.yml). Copy it to a Git-ignored root `.env` file and replace the development-only password placeholder before starting PostgreSQL. The API has a separate safe template at [`apps/api/.env.example`](../apps/api/.env.example); copy it to `apps/api/.env` only when you need a local API port override. Neither template contains credentials.
 
@@ -13,7 +13,7 @@ The root [`.env.example`](../.env.example) is the safe local development templat
 - Use `UPPER_SNAKE_CASE` for environment-variable names.
 - Keep each variable owned by the service that consumes it. Avoid one ambiguous variable whose meaning differs between the web app, API and tooling.
 - Document each variable with its owning service, purpose, whether it is required, whether it is sensitive, its accepted format and when it becomes active.
-- Do not add variables for undecided infrastructure or integrations. In particular, provider-specific authentication variables remain undefined until Clerk or Better Auth is selected.
+- Keep provider variables owned by the selected provider's consuming service. Better Auth's server-only variables are owned by `apps/web`; never expose them through `NEXT_PUBLIC_*`.
 - Keep service-specific configuration close to the service. When applications are scaffolded, give each service a checked-in `.env.example` containing placeholders for only the variables that service needs.
 
 ## Current variable register
@@ -25,9 +25,13 @@ The root [`.env.example`](../.env.example) is the safe local development templat
 | `POSTGRES_PASSWORD` | Local Docker Compose / PostgreSQL initialization | Active for local database setup | Secret | Local-only password; replace the example placeholder. It initializes a new data directory and does not rotate an already-initialized database role password. |
 | `POSTGRES_PORT` | Local Docker Compose | Optional; defaults to `5432` | Non-secret | Host loopback port mapped to container port `5432`. Update `DATABASE_URL` when changing it. |
 | `DATABASE_URL` | Future API / Prisma | Planned; not read by code today | Secret-bearing: a real value can contain database credentials | PostgreSQL connection URI for an API running on the host. Use `postgres` as hostname only for a future API container on the same Compose network. Percent-encode reserved characters in URI credentials. |
+| `BETTER_AUTH_SECRET` | Web / Better Auth | Required by auth server configuration | Secret | Generate a unique value with `openssl rand -base64 32`; minimum 32 characters; no insecure fallback. Never expose to browser code. |
+| `BETTER_AUTH_URL` | Web / Better Auth | Required by auth server configuration | Non-secret | Absolute origin (`http` or `https`); production requires HTTPS. Must match the externally visible auth origin used by the API/JWKS verifier. |
+| `AUTH_DATABASE_URL` | Web / Better Auth | Required by auth server configuration | Secret-bearing | PostgreSQL connection URI for the Better Auth Kysely/pg pool. Local template uses the same PostgreSQL service as Compose but does not reuse the API's planned `DATABASE_URL` variable. |
+| `AUTH_JWT_AUDIENCE` | Web / Better Auth JWT plugin | Required by auth server configuration | Non-secret | Expected audience identifier for API JWTs; set a stable value that the NestJS verifier will enforce. |
 | `PORT` | API application | Optional; defaults to `4000` | Non-secret | Integer from `1` through `65535`; parsed at API startup by Zod. API listens on `127.0.0.1`. |
 
-The Compose service requires `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`; `POSTGRES_PORT` has a safe local default of `5432`. `DATABASE_URL` documents the planned host-side database connection but remains unread by the scaffold API. The API currently consumes only `PORT`.
+The Compose service requires `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`; `POSTGRES_PORT` has a safe local default of `5432`. `DATABASE_URL` remains reserved for future API/domain persistence. The web auth module consumes `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AUTH_DATABASE_URL` and `AUTH_JWT_AUDIENCE`; the API currently consumes only `PORT` and does not verify auth tokens.
 
 ## Local PostgreSQL lifecycle
 
@@ -105,7 +109,17 @@ Implement runtime validation inside each application when its entry point is int
 6. Keep secret values on the server. Only deliberately public, non-sensitive values may cross into browser bundles using the framework's explicit public-variable mechanism.
 7. Do not log the full environment, configuration objects containing secrets, or secret values in exceptions.
 
-The API implementation uses Zod in `apps/api/src/config/environment.ts` to validate `PORT` once before Nest starts listening. It accepts integer values 1–65535 and defaults to 4000; an invalid value produces an error naming `PORT` without echoing the supplied value. The API loads `apps/api/.env` through dotenv when present. The web scaffold currently consumes no environment variables, so it has no runtime config parser. Add typed validation in the owning app whenever new variables are introduced; in particular, `DATABASE_URL` and provider-specific auth variables are not yet consumed.
+The API implementation uses Zod in `apps/api/src/config/environment.ts` to validate `PORT` once before Nest starts listening. The web app's `apps/web/lib/auth-environment.ts` validates the four Better Auth variables without echoing supplied values; it requires HTTPS for a production auth origin and a 32-character minimum secret. The auth module imports `server-only`, so the secret and database connection remain on the server. The API does not yet consume `DATABASE_URL` or any auth token/JWKS configuration.
+
+## Local Better Auth configuration
+
+1. Start PostgreSQL using the root `.env` instructions above.
+2. Copy `apps/web/.env.example` to `apps/web/.env.local`.
+3. Replace the Better Auth secret placeholder with a fresh value from `openssl rand -base64 32`.
+4. Set the password in `AUTH_DATABASE_URL` to match the local PostgreSQL password, percent-encoding URI-reserved characters.
+5. Keep `BETTER_AUTH_URL` aligned with the exact externally visible web origin and choose a stable `AUTH_JWT_AUDIENCE` that the future API verifier will require.
+
+This provides server configuration only. Better Auth's `auth` schema and tables have not yet been migrated, so sign-up/sign-in flows are not ready to use. Never commit the populated `.env.local` file.
 
 ## Adding a variable in a future chunk
 
