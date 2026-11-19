@@ -86,7 +86,7 @@ The first complete application check exposed a working-directory error in the sm
 Environment naming, ownership and secret policies are documented in [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md).
 
 - The root .env.example is for Docker Compose PostgreSQL initialization.
-- apps/api/.env.example documents optional PORT=4000; copy it to apps/api/.env for a local API port override. The API also defaults to port 4000 without a file or variable.
+- apps/api/.env.example documents PORT=4000 plus required `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL`; copy it to apps/api/.env and keep the values aligned with the web Better Auth origin and audience. The API defaults PORT to 4000 but requires the JWT/JWKS values before startup.
 - apps/api/src/config/environment.ts uses Zod to parse PORT as an integer in the inclusive range 1–65535. Invalid values fail startup with a field-level error that does not echo the supplied value.
 - The web app currently consumes no environment variables.
 - The future API DATABASE_URL remains in the root example for the intended database integration; no current application reads it.
