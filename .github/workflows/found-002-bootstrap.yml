@@ -1,0 +1,73 @@
+name: FOUND-002 one-time workspace verification
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/found-002-bootstrap.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: found-002-one-time-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  verify-and-commit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: true
+
+      - name: Set up Node.js 26.13.1
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 26.13.1
+          package-manager-cache: false
+
+      - name: Install pinned pnpm
+        run: npm install --global pnpm@12.21.0
+
+      - name: Verify toolchain versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(node --version)" = "v26.13.1"
+          test "$(pnpm --version)" = "12.21.0"
+          node --version
+          npm --version
+          pnpm --version
+
+      - name: Generate pnpm lockfile
+        run: pnpm install --lockfile-only
+
+      - name: Validate frozen install
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Verify workspace listing and clean manifests
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm -r list --depth -1
+          git diff --exit-code -- package.json pnpm-workspace.yaml
+          test -s pnpm-lock.yaml
+          git status --short
+
+      - name: Commit lockfile and remove temporary workflow
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm .github/workflows/found-002-bootstrap.yml
+          git add pnpm-lock.yaml
+          git add -u .github/workflows/found-002-bootstrap.yml
+          git commit -m "chore: generate and verify pnpm workspace lockfile"
+          git push origin HEAD:main
