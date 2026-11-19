@@ -2,6 +2,8 @@ import "server-only";
 
 import { headers } from "next/headers";
 
+import type { ApplicationPrincipal } from "@feature-flags/contracts/auth";
+
 import { auth } from "./auth";
 import { sessionToApplicationPrincipal } from "./principal-mapping";
 
@@ -11,7 +13,7 @@ import { sessionToApplicationPrincipal } from "./principal-mapping";
  * before this function can be used at runtime. The provider session is
  * validated by Better Auth; only allowlisted profile fields cross this seam.
  */
-export async function getCurrentPrincipal() {
+export async function getCurrentPrincipal(): Promise<ApplicationPrincipal | null> {
   const session = await auth.api.getSession({
     headers: await headers(),
   });
