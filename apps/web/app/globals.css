@@ -52,3 +52,160 @@ h1 {
   color: #526078;
   line-height: 1.6;
 }
+
+
+.home-auth-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+.home-primary-link,
+.home-secondary-link {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.7rem 1rem;
+  border-radius: 0.65rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.home-primary-link {
+  background: #243b61;
+  color: #fff;
+}
+
+.home-secondary-link {
+  border: 1px solid #cbd5e1;
+  color: #243b61;
+}
+
+.auth-page {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 2rem 1rem;
+}
+
+.auth-panel {
+  width: min(100%, 28rem);
+  padding: clamp(1.5rem, 5vw, 2.5rem);
+  border: 1px solid #dbe2ea;
+  border-radius: 1.25rem;
+  background: #fff;
+  box-shadow: 0 1.5rem 4rem rgb(15 23 42 / 8%);
+}
+
+.auth-brand,
+.auth-back a {
+  color: #526078;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.auth-brand {
+  display: inline-block;
+  margin-bottom: 2.5rem;
+}
+
+.auth-panel h1 {
+  font-size: clamp(2rem, 6vw, 2.65rem);
+}
+
+.auth-description {
+  margin: 0.8rem 0 1.5rem;
+  color: #526078;
+  line-height: 1.6;
+}
+
+.auth-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.auth-field {
+  display: grid;
+  gap: 0.4rem;
+  color: #26344a;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.auth-field input {
+  width: 100%;
+  min-height: 2.8rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: #172033;
+  font: inherit;
+  font-weight: 400;
+}
+
+.auth-field input:focus {
+  border-color: #355b91;
+  outline: 3px solid rgb(53 91 145 / 15%);
+}
+
+.auth-field small {
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+
+.auth-submit {
+  min-height: 2.9rem;
+  margin-top: 0.25rem;
+  border: 0;
+  border-radius: 0.65rem;
+  background: #243b61;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.auth-submit:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.auth-notice,
+.auth-error {
+  margin: 0;
+  padding: 0.8rem 0.9rem;
+  border-radius: 0.6rem;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.auth-notice {
+  background: #eff6ff;
+  color: #24466f;
+}
+
+.auth-error {
+  background: #fff1f2;
+  color: #9f1239;
+}
+
+.auth-switch,
+.auth-back {
+  margin: 1.5rem 0 0;
+  color: #526078;
+  font-size: 0.9rem;
+}
+
+.auth-switch a {
+  color: #24466f;
+  font-weight: 700;
+}
+
+.auth-back {
+  margin-top: 0.9rem;
+}
