@@ -25,12 +25,12 @@ Status: Sequenced plan; no application features have been implemented.
 | FOUND-006 | Add baseline CI workflow | Complete: persistent workflow runs on pushes to `main` and pull requests; pinned Node/pnpm versions, frozen install, `pnpm typecheck` and Compose config validation pass in [CI run](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44528500376) |
 | FOUND-007 | Scaffold the minimal web and API applications | Complete: Next.js 16.4.6 / React 19.3.1 web shell and NestJS 12.5.1 + Fastify API shell; app typechecks, both production builds and HTTP smoke checks pass in persistent PR CI [#44530956619](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530956619) |
 
-FOUND-001 through FOUND-007 are complete. Persistent PR CI [#44530956619](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530956619) and the merged-main push CI [#44532240448](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44532240448) both passed. The workflow verifies the pinned toolchain, frozen install, root and app typechecks, both builds, API environment parsing, live API/web HTTP responses and Compose configuration. No product functionality, authentication or database integration is implemented. The next chunk is AUTH-001 and must not begin until separately approved by the user.
+FOUND-001 through FOUND-007 are complete. Persistent PR CI [#44530956619](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530956619) and the merged-main push CI [#44532240448](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44532240448) both passed. AUTH-001 is also complete as an assessment/documentation chunk: the official Clerk/Better Auth comparison is recorded in [AUTHENTICATION_ASSESSMENT.md](AUTHENTICATION_ASSESSMENT.md), with Better Auth provisionally recommended but not selected. No provider has been installed or configured. The next task is AUTH-002, which requires explicit approval before selecting and configuring exactly one provider.
 
 ## Phase 2 — Authentication (AUTH)
 
-- AUTH-001: inspect current auth requirements and integration options.
-- AUTH-002: select and configure exactly one provider (Clerk or Better Auth).
+- AUTH-001: **Complete** — compared Clerk and Better Auth against the current Next.js/NestJS/Fastify/PostgreSQL architecture; Better Auth is provisionally recommended, not selected. See [AUTHENTICATION_ASSESSMENT.md](AUTHENTICATION_ASSESSMENT.md).
+- AUTH-002: select and configure exactly one provider (Clerk or Better Auth) after explicit user approval; Better Auth is the provisional recommendation.
 - AUTH-003: implement the minimal user/principal integration.
 - AUTH-004: implement the session/token verification boundary.
 - AUTH-005: add login/registration entry points appropriate to the selected provider.

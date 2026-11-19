@@ -12,7 +12,7 @@ The workspace pins Node.js 26.13.1 and pnpm 12.21.0. The root strictness smoke p
 - **API:** NestJS 12.5.1 with the Fastify adapter, a minimal GET /health route and Zod-backed PORT validation at startup.
 - **CI:** .github/workflows/ci.yml verifies the pinned toolchain, frozen install, root and app typechecks, both production builds, API configuration and live HTTP smoke checks, and Docker Compose configuration.
 
-The scaffold contains no authentication, Prisma integration, database access, feature flag operations, SDK, analytics, experiment behavior, application unit/integration test framework, lint tooling or deployment configuration. The API DATABASE_URL remains planned and is not read by code. Do not interpret the scaffold or green CI as production readiness.
+The scaffold contains no authentication, Prisma integration, database access, feature flag operations, SDK, analytics, experiment behavior, application unit/integration test framework, lint tooling or deployment configuration. AUTH-001 has completed the provider assessment; Better Auth is provisionally recommended but awaits explicit approval in AUTH-002. The API DATABASE_URL remains planned and is not read by code. Do not interpret the scaffold or green CI as production readiness.
 
 ## Local application development
 
@@ -68,6 +68,7 @@ Stop while preserving database data with docker compose -f docker-compose.yml do
 - [Development roadmap](docs/DEVELOPMENT_ROADMAP.md) — phased implementation sequence.
 - [Architecture decisions](docs/DECISIONS.md) — accepted constraints, provisional choices and open decisions.
 - [Environment variables](docs/ENVIRONMENT_VARIABLES.md) — naming, safe local examples, secret handling, PostgreSQL lifecycle and API runtime configuration.
+- [Authentication assessment](docs/AUTHENTICATION_ASSESSMENT.md) — Clerk vs Better Auth comparison, provisional recommendation and implementation constraints.
 - [Known issues and gaps](docs/KNOWN_ISSUES.md) — current blockers, risks and verification limitations.
 - [Original project specification](Starting_prompt.md) — full requirements and engineering rules.
 - [Next-session continuation prompt](new_GPT+_session.md) — maintained in the repository after each development chunk.
@@ -76,4 +77,4 @@ Stop while preserving database data with docker compose -f docker-compose.yml do
 
 Work in one small, independently reviewable chunk at a time. Inspect the latest handoff before changing code, preserve existing work, run the relevant checks, record evidence and update the handoff. Prefer one focused Git commit per chunk. Stop after each chunk and wait for approval.
 
-The next planned task is **AUTH-001 — Inspect current authentication requirements and integration options**. It is not started and awaits explicit approval.
+The next planned task is **AUTH-002 — Select and configure exactly one authentication provider**. AUTH-001 is complete; Better Auth is the provisional recommendation, but provider selection awaits explicit approval.

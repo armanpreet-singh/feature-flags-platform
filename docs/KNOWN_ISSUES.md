@@ -11,7 +11,7 @@ This file records observed gaps and unresolved risks. The minimal application sh
 | GAP-001 | Resolved for foundation | Resolved 2026-11-19 | Minimal Next.js web and NestJS/Fastify API application shells, app-local manifests and app-specific TypeScript configs now exist. They are intentionally not product functionality. | Add business features only in their approved domain chunks. |
 | GAP-002 | Dependency/tooling baseline | Resolved 2026-11-19 | Root workspace, lockfile, shared strict TypeScript base and root compiler smoke check are committed; app configs now extend the base. | Preserve exact workspace/compiler pins and retest on upgrades. |
 | GAP-003 | Blocking for persistence work | Partially resolved 2026-11-19 | Local PostgreSQL 18.7 startup, health, connection and named-volume persistence are configured and verified. No Prisma client/schema/migrations or API database connection exists. | Add Prisma configuration, schema, migrations and a deliberate database integration in an approved persistence chunk. |
-| GAP-004 | Blocking for auth work | Open | No authentication provider is selected or configured; no session/token validation or authorization exists. | Complete AUTH-001 provider assessment, then seek approval for provider setup. |
+| GAP-004 | Blocking for auth work | Open — assessment complete | No authentication provider is selected or configured; no session/token validation or authorization exists. AUTH-001 recommends Better Auth provisionally; Clerk remains a viable managed alternative. | Obtain explicit approval for AUTH-002, select exactly one provider, then implement and test the Next.js session and NestJS API verification boundaries. |
 | GAP-005 | Quality gate incomplete | Partially resolved 2026-11-19 | Persistent CI verifies pinned toolchain, frozen install, root/web/API typechecks, both production builds, API environment parsing, live API/web smoke responses and Compose config. There is no dedicated unit/integration/browser test framework, lint configuration or security scan. | Introduce focused tests and linting alongside the relevant approved app/domain chunks. |
 | GAP-006 | Operational risk | Open | The inspected `main` branch is not protected. | Consider branch protection and required checks after the application CI check is stable. |
 | GAP-007 | Verification limitation | Known limitation | GitHub repository APIs expose committed state, not a local developer's uncommitted working tree. | Recheck the repository before each write; use local Git status when a runtime/repository checkout is available. |
@@ -29,6 +29,7 @@ This file records observed gaps and unresolved risks. The minimal application sh
 - Local PostgreSQL 18.7 is infrastructure only. No API database connection, Prisma schema or migration exists.
 - No dedicated app unit/integration tests, browser tests or lint tooling are present. Smoke checks do not establish full behavioral or security coverage.
 - Branch protection remains disabled; CI is not yet configured as a required status check.
+- AUTH-001 completed a documentation-only provider assessment. Better Auth is provisionally recommended, but neither provider is installed; email, session/JWKS and tenant authorization requirements still need implementation/design approval.
 
 ## Known bugs
 
