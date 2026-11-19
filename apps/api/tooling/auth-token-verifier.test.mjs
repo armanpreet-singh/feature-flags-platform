@@ -98,8 +98,9 @@ test("rejects malformed tokens and headers without the required EdDSA kid", asyn
   const { verifier } = createVerifier();
 
   await assert.rejects(() => verifier("not-a-jwt"), InvalidBearerTokenError);
+  const tokenWithoutKid = await signToken({ includeKid: false });
   await assert.rejects(
-    () => verifier(await signToken({ includeKid: false })),
+    () => verifier(tokenWithoutKid),
     InvalidBearerTokenError,
   );
 });
