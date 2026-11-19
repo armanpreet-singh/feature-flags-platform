@@ -33,7 +33,7 @@ test("requires database and JWT configuration without echoing supplied values", 
     () =>
       loadEnvironment({
         DATABASE_URL:
-          "postgresql://sensitive-user:sensitive-password@db.example.test/secret",
+          "postgresql://sensitive-user:sensitive-password@db.example.test",
         AUTH_JWKS_URL: "https://secret-host.example/api/auth/jwks",
       }),
     (error) => {
