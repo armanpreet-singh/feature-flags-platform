@@ -4,9 +4,9 @@ Last updated: 2026-11-19
 
 ## Current state
 
-The repository has no application runtime, database client, authentication integration or code that reads environment variables. The root workspace and TypeScript tooling do not require runtime environment variables. This document establishes the conventions for the application chunks; it does not claim that runtime validation is already implemented.
+The repository has no application runtime, Prisma client or authentication integration. This document defines the conventions for those future application chunks. It does not claim runtime environment validation is already implemented.
 
-The root [`.env.example`](../.env.example) is a safe planning template for the database connection that will be introduced with the PostgreSQL setup. Its password is the literal placeholder `replace-with-local-password`, not a credential. The template is not currently consumed by any command or application.
+The root [`.env.example`](../.env.example) is the safe local development template used by [`docker-compose.yml`](../docker-compose.yml). It uses a clearly marked development-only password placeholder. Copy it to a Git-ignored `.env` file and replace the placeholder before starting PostgreSQL. Do not commit the populated file.
 
 ## Naming and ownership
 
@@ -20,16 +20,75 @@ The root [`.env.example`](../.env.example) is a safe planning template for the d
 
 | Variable | Owner | Status | Sensitivity | Format / notes |
 |---|---|---|---|---|
-| `DATABASE_URL` | API / Prisma | Planned for FOUND-005 and API setup; not read today | Secret-bearing: a real value can contain database credentials | PostgreSQL connection URI. The root example uses a local-only placeholder and must be replaced with developer-local connection details. |
+| `POSTGRES_DB` | Local Docker Compose / PostgreSQL initialization | Active for local database setup | Non-secret | Database name; default `feature_flags`. |
+| `POSTGRES_USER` | Local Docker Compose / PostgreSQL initialization | Active for local database setup | Non-secret | Initial database role; default `feature_flags`. |
+| `POSTGRES_PASSWORD` | Local Docker Compose / PostgreSQL initialization | Active for local database setup | Secret | Local-only password; replace the example placeholder. It initializes a new data directory and does not rotate an already-initialized database role password. |
+| `POSTGRES_PORT` | Local Docker Compose | Optional; defaults to `5432` | Non-secret | Host loopback port mapped to container port `5432`. Update `DATABASE_URL` when changing it. |
+| `DATABASE_URL` | Future API / Prisma | Planned for API setup; not read by code today | Secret-bearing: a real value can contain database credentials | PostgreSQL connection URI for an API running on the host. Use `postgres` as hostname only for a future API container on the same Compose network. Percent-encode reserved characters in URI credentials. |
 
-There are no active application environment variables yet. Do not infer that the planned `DATABASE_URL` is already required by the current root tooling. Ports, public origins, authentication keys and deployment-specific values will be named when their consuming application or integration is implemented.
+The Compose service requires `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`; `POSTGRES_PORT` has a safe local default of `5432`. `DATABASE_URL` documents the host-side connection path for the API that will be introduced later. The current root tooling does not read it.
+
+## Local PostgreSQL lifecycle
+
+Prerequisites: Docker Engine and the Docker Compose plugin.
+
+1. Create the local environment file from the checked-in template:
+
+   ```sh
+   cp .env.example .env
+   ```
+
+   Replace `POSTGRES_PASSWORD` with a password used only for this local database. Keep `DATABASE_URL` synchronized with the same username, password, database and host port. If the password contains URI-reserved characters, percent-encode it in `DATABASE_URL`.
+
+2. Validate the resolved Compose configuration and start the database:
+
+   ```sh
+   docker compose -f docker-compose.yml config --quiet
+   docker compose -f docker-compose.yml up --detach --wait
+   docker compose -f docker-compose.yml ps
+   ```
+
+   Wait mode returns only after the PostgreSQL health check succeeds. The service binds to `127.0.0.1`, so the development database port is not published on external network interfaces.
+
+3. Check readiness and execute a real SQL query:
+
+   ```sh
+   docker compose -f docker-compose.yml exec postgres sh -c 'pg_isready --username "$POSTGRES_USER" --dbname "$POSTGRES_DB"'
+   docker compose -f docker-compose.yml exec -T postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql --host 127.0.0.1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" --no-psqlrc --tuples-only --no-align --command "SELECT 1;"'
+   ```
+
+   The SQL command should print `1`. A host-running API can use the `DATABASE_URL` value in `.env` (default host `localhost`, port `5432`).
+
+4. Inspect database output when troubleshooting:
+
+   ```sh
+   docker compose -f docker-compose.yml logs postgres
+   ```
+
+5. Stop containers but keep database files in the named volume:
+
+   ```sh
+   docker compose -f docker-compose.yml down
+   ```
+
+   Starting again with `up --detach --wait` reuses the same volume and preserves data.
+
+6. **Destructive reset:** remove the containers and the named database volume only when you intentionally want to delete all local database data:
+
+   ```sh
+   docker compose -f docker-compose.yml down --volumes
+   ```
+
+   The next startup creates a new database using the current `POSTGRES_*` initialization values. Changing `POSTGRES_PASSWORD` in `.env` alone does not rotate the password in an existing database volume; use SQL to change a role password or intentionally reset the local volume.
+
+The Compose file pins the PostgreSQL 18.7 Bookworm image and stores data in the named `postgres_data` volume at `/var/lib/postgresql`. The PostgreSQL 18 Docker Official Image moved its declared volume/PGDATA layout to this parent path; do not change it to the pre-18 `/var/lib/postgresql/data` path without revisiting the image documentation.
 
 ## Local files and Git rules
 
 - Treat `.env`, `.env.local`, `.env.development`, `.env.production`, `.env.test` and other `.env.*` files as local-only and potentially sensitive.
 - The root `.gitignore` ignores `.env` and `.env.*`, while explicitly allowing the safe `.env.example` template.
 - Never place real credentials, tokens, passwords, private keys, customer data or production values in a checked-in example file. Use unmistakable placeholders such as `replace-with-local-password`.
-- Do not create or commit a populated local `.env` file. Copy the example only into a Git-ignored local file when the relevant service setup documents that step.
+- Do not create or commit a populated local `.env` file. Copy the example only into a Git-ignored local file as shown above.
 - Git ignore rules prevent ordinary accidental additions; they are not a secret manager and do not protect a file that is already tracked or explicitly force-added. Review staged changes before every commit.
 - Production and hosted environments must receive secrets through the deployment platform's protected environment/secret facility, not through repository files or source code.
 
