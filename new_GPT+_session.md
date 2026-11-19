@@ -46,7 +46,7 @@ AUTH-004 adds the API-side `jose@6.2.17` verifier for Better Auth remote JWKS. B
 
 - Clerk is the faster managed option: hosted identity and organizations, a first-party Next.js App Router SDK and Fastify request verification. Production custom org roles require its B2B Authentication add-on; the app still must enforce project/environment tenant ownership.
 - Better Auth was selected for application-owned relational data: database-backed users/sessions/orgs/members/invitations, dynamic organization roles, and a JWT/JWKS plugin for the separate API. It requires more application work (UI, migrations, email provider, API route protection and tenant authorization).
-- Whichever provider is selected, the NestJS API must verify tokens, create a trusted principal and enforce membership/tenant/project authorization server-side. Never trust an unverified token or client-supplied organization ID.
+- The selected Better Auth JWT verifier now checks tokens and creates a trusted subject-only principal. The future NestJS guard must invoke it for bearer requests, and application authorization must separately enforce membership/tenant/project access server-side. Never trust an unverified token or client-supplied organization ID.
 
 ## Completed foundation/auth chunks
 

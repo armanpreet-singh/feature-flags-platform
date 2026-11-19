@@ -43,6 +43,10 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-004 squash merge commit | `caca4a45f70ea34203c111072ac20e351e114608` |
 | AUTH-004 final PR CI | [Run #44545651227](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44545651227) — passed on final PR head |
 | AUTH-004 post-merge main CI | [Run #44546402624](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44546402624) — passed |
+| AUTH-004 documentation PR | [PR #6](https://github.com/armanpreet-singh/feature-flags-platform/pull/6) — squash-merged |
+| AUTH-004 documentation merge commit | `31c9eee0681ccc601164a5ea624cf45c048c0893` |
+| AUTH-004 documentation PR CI | [Run #44547520868](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44547520868) — passed |
+| AUTH-004 documentation post-merge main CI | [Run #44547755028](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44547755028) — passed |
 | Last completed chunk | AUTH-004 — Implement the API session/token verification boundary |
 | Current chunk | AUTH-005 — Add login/registration entry points appropriate to Better Auth; pending explicit user approval |
 | Overall status | FOUND-001 through FOUND-007 and AUTH-001 through AUTH-004 are complete. Better Auth is selected; its Next.js handler, PostgreSQL/Kysely configuration, provider-neutral principal, web session resolver and API EdDSA/JWKS verifier are present. Auth schema migration, sign-in UI, email, NestJS guard/protected routes, organization flows and tenant authorization remain incomplete |
