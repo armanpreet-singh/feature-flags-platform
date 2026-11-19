@@ -29,9 +29,15 @@ The main repository has the root workspace, local PostgreSQL Compose service, th
 ├── apps/
 │   ├── web/
 │   │   ├── app/
+│   │   │   ├── api/auth/[...all]/route.ts
+│   │   │   ├── sign-in/page.tsx
+│   │   │   ├── sign-up/page.tsx
 │   │   │   ├── globals.css
 │   │   │   ├── layout.tsx
 │   │   │   └── page.tsx
+│   │   ├── components/auth-form.tsx
+│   │   ├── lib/{auth-client.ts,auth-environment.ts,auth-form-validation.ts,auth-methods.ts,auth.ts,current-principal.ts,principal-mapping.ts}
+│   │   ├── tooling/{auth-environment.test.mjs,auth-entry-points.test.mjs,principal-mapping.test.mjs}
 │   │   ├── next-env.d.ts
 │   │   ├── package.json
 │   │   └── tsconfig.json
