@@ -99,7 +99,7 @@ The choice prioritizes ownership of user/session/organization data in PostgreSQL
 - Pinned `better-auth@1.7.25` in `apps/web`. Its earlier 1.7.26 release was inside this repository's pnpm minimum-release-age window, so the project kept its supply-chain policy intact and pinned the older release. The root pnpm override pins `better-call@1.4.5` to a compatible patch outside the same age window.
 - Mounted Better Auth's documented Next.js route handler at `apps/web/app/api/auth/[...all]/route.ts`, exposing GET and POST on the Node.js runtime.
 - Added a server-only auth instance using `pg.Pool` and Kysely's `PostgresDialect`. Better Auth is configured to use PostgreSQL schema `auth`; its tables have **not** been generated or migrated yet.
-- Enabled the Better Auth JWT/JWKS plugin for the separate API. The issuer is the configured web origin, audience is an explicit `AUTH_JWT_AUDIENCE`, token expiry is 15 minutes, and `definePayload` excludes the full default user object. Standard JWT claims remain. At the AUTH-002 milestone the API verifier/guard did not yet exist; AUTH-004 has since added the standalone verifier, while route guards remain AUTH-006.
+- Enabled the Better Auth JWT/JWKS plugin for the separate API. The issuer is the configured web origin, audience is an explicit `AUTH_JWT_AUDIENCE`, token expiry is 15 minutes, and `definePayload` excludes the full default user object. Standard JWT claims remain. At the AUTH-002 milestone neither API verifier nor route guard existed; AUTH-004 subsequently added the standalone verifier and AUTH-007 connected it to the NestJS guard.
 - Added typed server-side validation for `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AUTH_DATABASE_URL` and `AUTH_JWT_AUDIENCE`; validation errors identify invalid variable names without printing supplied values. The production origin must use HTTPS.
 - Added `apps/web/.env.example` and CI-only test configuration. No real provider credentials or populated environment files were committed.
 
@@ -122,7 +122,7 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 - Only the cryptographically verified `sub` is mapped to `ApplicationPrincipal.subject`. Email, profile, role and organization claims are deliberately ignored.
 - Added typed API configuration for `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL`, with same-origin/path validation and production HTTPS requirements.
 - Added focused positive/negative token and environment tests and included them in permanent CI.
-- This is not yet a NestJS guard: no route extracts bearer credentials or injects the principal. Route protection and authenticated/unauthenticated route tests remain AUTH-006.
+- AUTH-003 deliberately stopped at the provider-neutral contract and web session resolver. It did not add a NestJS guard; AUTH-007 later implements API bearer-token extraction, principal injection and protected-route tests.
 - Better Auth schema migration, login UI, transactional email, organizations and tenant authorization remain incomplete.
 
 ## 9. AUTH-005 email/password entry points
@@ -135,7 +135,7 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 - AUTH-006 adds a CLI-loadable copy of the existing Better Auth configuration and pins the migration CLI to `auth@1.7.25`, matching the runtime. The `auth:migrate` command applies the built-in Kysely schema to PostgreSQL schema `auth`; `auth:check-schema` validates the configured live schema without modifying it. This uses Better Auth’s own migration definitions, including the active JWT/JWKS plugin schema, rather than a separately maintained SQL snapshot.
 - CI provisions disposable PostgreSQL 18.7, applies the migration, runs the read-only schema check, then performs actual registration, user/session persistence checks, sign-in, cookie-session retrieval, JWT/JWKS issuance and token verification with the existing API verifier. PR #10 CI [#44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) passed all workflow steps.
 - CI does not mutate a developer’s persistent Compose database. Local operators must explicitly run `pnpm --filter @feature-flags/web auth:migrate` and `pnpm --filter @feature-flags/web auth:check-schema` against their configured `AUTH_DATABASE_URL` before expecting local account operations to work.
-- No NestJS guard, API route protection, organization plugin/flow or tenant authorization was added. API bearer guard work remains AUTH-007.
+- At the AUTH-006 milestone, no NestJS guard, API route protection, organization plugin/flow or tenant authorization had yet been added. AUTH-007 subsequently implements the bearer guard and first protected route, as documented below.
 
 ## 10. AUTH-006 schema migration and live account integration
 
