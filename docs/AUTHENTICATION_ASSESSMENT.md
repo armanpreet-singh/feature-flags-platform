@@ -125,7 +125,18 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 - This is not yet a NestJS guard: no route extracts bearer credentials or injects the principal. Route protection and authenticated/unauthenticated route tests remain AUTH-006.
 - Better Auth schema migration, login UI, transactional email, organizations and tenant authorization remain incomplete.
 
-## 9. Security and tenancy rules whichever provider is selected
+## 9. AUTH-005 email/password entry points
+
+- Added the Better Auth React client at `apps/web/lib/auth-client.ts` and a shared form component at `apps/web/components/auth-form.tsx`.
+- Added `/sign-up` and `/sign-in` pages plus home-page account links. Forms call Better Auth's `signUp.email` and `signIn.email` client APIs through the existing Next.js `/api/auth/[...all]` handler.
+- Enabled `emailAndPassword` on the server with a 12-character minimum and 128-character maximum. Browser-side validation also checks name, email length, password confirmation and required values.
+- Set `autoSignIn: false` to use Better Auth's generic sign-up response behavior for already-registered email addresses, and keep failure messages generic rather than showing raw provider/server errors.
+- Email verification remains disabled because no transactional email provider or verification sender has been selected. This must be revisited before public/production release.
+- **Migration blocker:** the repository still has no committed Better Auth schema migration, and this chunk did not connect to or migrate a PostgreSQL database. The auth tables in schema `auth` are not known to exist, so registration/sign-in cannot complete until AUTH-006 applies and verifies the pinned Better Auth schema.
+- CI covers typechecking, static auth policy/form validation tests, production builds and app smoke checks. It does not exercise live registration or sign-in against PostgreSQL.
+- No NestJS guard, API route protection, organization plugin/flow or tenant authorization was added. API bearer guard work remains AUTH-007.
+
+## 10. Security and tenancy rules whichever provider is selected
 
 - Verify every API bearer token cryptographically and validate issuer, audience, expiry and key/algorithm expectations. Reject missing, malformed, expired and wrong-audience tokens.
 - Do not trust decoded-but-unverified JWT claims or a client-supplied organization ID.
@@ -137,16 +148,16 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 - Store provider keys only in server-side environment/secret facilities. Keep real credentials out of Git and browser bundles.
 - Define token rotation, JWKS cache refresh, session revocation, account deletion and organization lifecycle behavior in the implementation/design chunks.
 
-## 10. Questions to resolve before later authentication chunks
+## 11. Questions to resolve before later authentication chunks
 
-1. Which sign-in methods are required for the first milestone (email/password, social login, passkeys or MFA)?
-2. Must email verification be mandatory before an account can access the dashboard?
+1. Should social login, passkeys or MFA be added after the initial email/password flow?
+2. Which transactional email provider will be configured so email verification and password recovery can be enabled before production?
 3. Which transactional email provider and local development strategy will be used?
 4. Are organizations and memberships the same canonical entities used by the product domain, or is a mapping table needed?
 5. Which roles/permissions are required initially (for example owner/admin/member) and which are project-specific application permissions?
 6. What are the required session lifetime, refresh, revocation and API token expiry semantics?
 7. Which production origin will host the auth/JWKS endpoint, and how will the API reach it securely?
-## 11. Official documentation reviewed
+## 12. Official documentation reviewed
 
 ### Clerk
 - [Next.js App Router quickstart](https://clerk.com/docs/nextjs/getting-started/quickstart)
