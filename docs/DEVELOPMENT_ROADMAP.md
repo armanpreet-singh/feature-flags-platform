@@ -1,0 +1,195 @@
+# Development Roadmap
+
+Last updated: 2026-11-19  
+Status: Sequenced plan; no application features have been implemented.
+
+## Delivery rules
+
+- Implement one approved chunk at a time.
+- Keep each chunk independently reviewable and normally limited to 1–3 focused files where practical.
+- Give every chunk a unique ID and explicit acceptance criteria.
+- Add tests with the behavior they verify; do not mark tests complete unless they were executed.
+- Update `docs/DEVELOPMENT_HANDOFF.md` after every completed chunk.
+- Commit each completed chunk separately where practical.
+- Stop after a chunk and wait for approval.
+
+## Phase 1 — Project foundation (FOUND)
+
+| Chunk | Scope | Exit evidence |
+|---|---|---|
+| FOUND-001 | Repository inspection and architecture assessment | Complete: baseline and project docs recorded |
+| FOUND-002 | Establish root workspace and package-manager baseline | Root manifest, workspace config, lockfile and validated workspace |
+| FOUND-003 | Configure strict TypeScript baseline | Shared compiler conventions and verified type-check command |
+| FOUND-004 | Establish environment-variable conventions and safe example files | Documented variables, validation strategy and no secrets committed |
+| FOUND-005 | Add local PostgreSQL development environment | Reproducible local database startup and connection verification |
+| FOUND-006 | Add baseline CI workflow | CI installs dependencies and executes available static checks |
+| FOUND-007 | Scaffold the minimal web and API applications | Both applications start and build; no product feature added |
+
+Only FOUND-001 is complete. Later foundation chunks must be separately approved and implemented.
+
+## Phase 2 — Authentication (AUTH)
+
+- AUTH-001: inspect current auth requirements and integration options.
+- AUTH-002: select and configure exactly one provider (Clerk or Better Auth).
+- AUTH-003: implement the minimal user/principal integration.
+- AUTH-004: implement the session/token verification boundary.
+- AUTH-005: add login/registration entry points appropriate to the selected provider.
+- AUTH-006: protect the first API route and verify authenticated/unauthenticated behavior.
+- AUTH-007: add profile/session handling and focused integration tests.
+
+Exit evidence: end-to-end auth behavior and server-side credential validation are verified; no second auth system is installed.
+
+## Phase 3 — Organization and project management (ORG)
+
+- ORG-001: model organizations and membership.
+- ORG-002: add project ownership and lifecycle.
+- ORG-003: add environments under projects.
+- ORG-004: implement membership roles and authorization guards.
+- ORG-005: enforce tenant isolation in queries and mutation paths.
+- ORG-006: add invitations only after membership and authorization are stable.
+
+Exit evidence: integration tests demonstrate cross-tenant access is rejected.
+
+## Phase 4 — Feature flag management (FLAG)
+
+- FLAG-001: define the feature flag and environment configuration data model.
+- FLAG-002: add migration and database constraints.
+- FLAG-003: implement create/read operations.
+- FLAG-004: implement update and enable/disable operations.
+- FLAG-005: implement deletion/archive semantics and validation.
+- FLAG-006: add management API tests and basic dashboard flows.
+
+Exit evidence: scoped uniqueness, ownership, validation and CRUD behavior are tested.
+
+## Phase 5 — Feature evaluation engine (EVAL)
+
+- EVAL-001: define evaluation request/response contract and safe defaults.
+- EVAL-002: implement boolean flag evaluation.
+- EVAL-003: add user context and validation.
+- EVAL-004: expose the evaluation REST endpoint with scoped credentials.
+- EVAL-005: add deterministic behavior, errors and integration tests.
+
+Exit evidence: a documented API contract and reproducible evaluation results.
+
+## Phase 6 — Percentage rollouts (ROLL)
+
+- ROLL-001: specify stable hashing and bucketing semantics.
+- ROLL-002: implement deterministic user assignment.
+- ROLL-003: integrate percentage allocation into evaluation.
+- ROLL-004: cover allocation boundaries, missing identifiers and consistency with automated tests.
+
+Exit evidence: assignments remain stable across repeated evaluations and satisfy allocation edge cases.
+
+## Phase 7 — Targeting and segmentation (RULE)
+
+- RULE-001: define supported attribute operators and value types.
+- RULE-002: implement one attribute predicate at a time with unit tests.
+- RULE-003: add ordered targeting rules and conflict resolution.
+- RULE-004: add reusable user segments.
+- RULE-005: integrate targeting into flag evaluation and test defaults/fallbacks.
+
+Exit evidence: rule ordering, matching semantics and fallback behavior are documented and tested.
+
+## Phase 8 — TypeScript SDK (SDK)
+
+- SDK-001: define public SDK API from the stable evaluation contract.
+- SDK-002: create the SDK package and build configuration.
+- SDK-003: implement client initialization and scoped credential handling.
+- SDK-004: implement typed flag evaluation and default-value behavior.
+- SDK-005: add cache/error semantics and unit tests.
+- SDK-006: add usage documentation and a real integration example.
+
+Exit evidence: SDK consumer example builds and tests against the API contract.
+
+## Phase 9 — Real-time updates (LIVE)
+
+- LIVE-001: define authorized SSE subscription semantics.
+- LIVE-002: implement the server event stream.
+- LIVE-003: implement configuration-change notifications.
+- LIVE-004: add client refresh/reconnection behavior.
+- LIVE-005: test authentication, reconnects and stale configuration behavior.
+
+Exit evidence: authenticated clients receive updates and recover correctly from disconnections.
+
+## Phase 10 — Analytics and event processing (ANALYTICS)
+
+- ANALYTICS-001: define evaluation/exposure event contracts and privacy boundaries.
+- ANALYTICS-002: implement event ingestion with validation and idempotency considerations.
+- ANALYTICS-003: introduce Redis/BullMQ only when a concrete background-processing need is established.
+- ANALYTICS-004: implement a small aggregation pipeline.
+- ANALYTICS-005: expose basic statistics and test processing behavior.
+
+Exit evidence: event ingestion, background processing and aggregation are measurable and tested.
+
+## Phase 11 — A/B experimentation (EXP)
+
+- EXP-001: define experiment and variant data model.
+- EXP-002: implement traffic allocation and deterministic assignment.
+- EXP-003: track exposure and conversion events.
+- EXP-004: implement basic experiment reporting.
+- EXP-005: validate statistical assumptions and limitations before presenting results.
+
+Exit evidence: experiment assignment and reporting semantics are reproducible and documented.
+
+## Phase 12 — Audit logs and approvals (AUDIT)
+
+- AUDIT-001: define audit event schema and actor model.
+- AUDIT-002: record before/after changes for sensitive mutations.
+- AUDIT-003: expose a tenant-scoped audit API.
+- AUDIT-004: add approval workflow only after core audit integrity is established.
+
+Exit evidence: sensitive changes can be traced to an actor and time with reliable before/after context.
+
+## Phase 13 — Security and reliability hardening (SEC)
+
+Security controls are required from the first executable feature; this phase formalizes and tests the full system:
+- SEC-001: review tenant isolation and RBAC enforcement.
+- SEC-002: review management and SDK credential lifecycle/security.
+- SEC-003: add endpoint-specific rate limits and abuse protections.
+- SEC-004: review validation, error handling, idempotency and data protection.
+- SEC-005: add security regression tests and document residual risks.
+
+Exit evidence: documented security review, passing regression checks and no unresolved critical issue.
+
+## Phase 14 — Observability and performance (OBS)
+
+- OBS-001: standardize structured logs and correlation identifiers.
+- OBS-002: expose health/readiness checks.
+- OBS-003: add metrics and OpenTelemetry instrumentation where useful.
+- OBS-004: inspect database query plans and indexes.
+- OBS-005: add load tests and record baseline performance.
+- OBS-006: add Grafana only if the metrics/deployment setup justifies it.
+
+Exit evidence: health, latency/error signals and representative performance measurements are available.
+
+## Phase 15 — Deployment and production readiness (DEPLOY)
+
+- DEPLOY-001: document production configuration and secret management.
+- DEPLOY-002: define Docker build/runtime configuration.
+- DEPLOY-003: define safe database migration and rollback procedures.
+- DEPLOY-004: choose and configure the deployment target.
+- DEPLOY-005: add monitoring, error tracking and backup/recovery considerations.
+- DEPLOY-006: perform a release-readiness review with test, security and operational evidence.
+
+Exit evidence: repeatable deployment, operational runbook, verified checks and an explicit residual-risk statement. Do not use a production-ready label without this evidence.
+
+## Phase 16 — Advanced capabilities (ADV)
+
+Only after the core platform is stable:
+- ADV-001: Bayesian experiment analysis.
+- ADV-002: multi-region flag replication study/prototype.
+- ADV-003: advanced approval workflows.
+- ADV-004: advanced analytics and caching improvements.
+- ADV-005: React SDK and additional SDK integrations.
+- ADV-006: advanced operational dashboards.
+
+## Proposed sequencing principles
+
+1. Establish reproducible development tooling before application scaffolding.
+2. Implement identity before organization membership and authorization.
+3. Implement organization/project/environment boundaries before flags.
+4. Stabilize the evaluation contract before the SDK.
+5. Stabilize evaluation and event semantics before experimentation analytics.
+6. Add asynchronous infrastructure only when a verified workload requires it.
+7. Apply security and test practices continuously; the SEC phase is a system-wide audit, not permission to defer security.
+8. Treat deployment readiness as evidence-based, not as a milestone reached by feature count.
