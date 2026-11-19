@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify workspace and local infrastructure config
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up Node.js 26.13.1
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 26.13.1
+          package-manager-cache: false
+
+      - name: Install pinned pnpm
+        run: npm install --global pnpm@12.21.0
+
+      - name: Verify pinned toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(node --version)" = "v26.13.1"
+          test "$(pnpm --version)" = "12.21.0"
+          node --version
+          pnpm --version
+
+      - name: Install dependencies from the committed lockfile
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Run strict TypeScript check
+        run: pnpm typecheck
+
+      - name: Validate local Docker Compose configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose version
+          cp .env.example .env
+          git check-ignore --no-index -q .env
+          docker compose -f docker-compose.yml config --quiet
