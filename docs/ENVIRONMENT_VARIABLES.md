@@ -111,7 +111,7 @@ Implement runtime validation inside each application when its entry point is int
 6. Keep secret values on the server. Only deliberately public, non-sensitive values may cross into browser bundles using the framework's explicit public-variable mechanism.
 7. Do not log the full environment, configuration objects containing secrets, or secret values in exceptions.
 
-The API implementation uses Zod in `apps/api/src/config/environment.ts` to validate `PORT` once before Nest starts listening. The web app's `apps/web/lib/auth-environment.ts` validates the four Better Auth variables without echoing supplied values; it requires HTTPS for a production auth origin and a 32-character minimum secret. The auth module imports `server-only`, so the secret and database connection remain on the server. The API does not yet consume `DATABASE_URL` or any auth token/JWKS configuration.
+The API implementation uses Zod in `apps/api/src/config/environment.ts` to validate `PORT`, `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL` once before Nest starts listening. The API verifier consumes the configured JWKS URL and validates EdDSA signature, issuer, audience, expiration and required subject/time claims. The web app's `apps/web/lib/auth-environment.ts` validates the four Better Auth variables without echoing supplied values; it requires HTTPS for a production auth origin and a 32-character minimum secret. The auth module imports `server-only`, so the secret and database connection remain on the server. The API does not yet consume `DATABASE_URL`.
 
 ## Local Better Auth configuration
 
