@@ -8,21 +8,23 @@ This file records observed gaps and unresolved risks. A missing feature in this 
 
 | ID | Severity | Status | Finding | Resolution path |
 |---|---|---|---|---|
-| GAP-001 | Blocking for application work | Open | No frontend, backend or source-code scaffold exists. | Establish workspace and minimal app skeleton in approved FOUND chunks. |
-| GAP-002 | Blocking for dependency-aware work | Open | No package manifest, lockfile, package manager or TypeScript configuration exists. | FOUND-002 and FOUND-003. |
+| GAP-001 | Blocking for application work | Open | No frontend, backend or application source-code scaffold exists; only the root workspace declaration is present. | Establish minimal app skeletons in approved FOUND chunks. |
+| GAP-002 | Blocking for dependency-aware work | In progress | Root `package.json` and `pnpm-workspace.yaml` exist; no `pnpm-lock.yaml` has been generated and no TypeScript configuration exists. | Finish FOUND-002 using pinned pnpm 12.21.0, then configure TypeScript in FOUND-003. |
 | GAP-003 | Blocking for persistence work | Open | No PostgreSQL configuration, Prisma schema or migrations exist. | Introduce the database setup and schema in focused foundation/domain chunks. |
 | GAP-004 | Blocking for auth work | Open | No authentication provider is selected or configured. | Assess Clerk vs Better Auth and record one choice before implementation. |
 | GAP-005 | Quality gate missing | Open | No tests, lint scripts, typecheck scripts or CI workflow exists. | Add baseline tooling and CI as source code becomes available. |
 | GAP-006 | Operational risk | Open | The inspected `main` branch is not protected. | Consider branch protection and required checks after CI is established. |
 | GAP-007 | Verification limitation | Known limitation | GitHub repository APIs expose committed state, not a local developer's uncommitted working tree. | Recheck the repository before each write; use a local Git status when a runtime/repository checkout is available. |
-| GAP-008 | Verification limitation | Open | No code execution environment was available through the GitHub inspection calls; package scripts and tests could not be run. | Run actual commands in an authorized development environment when the relevant project files exist. |
+| GAP-008 | Verification limitation | Open | The available shell is Node.js 22.16.0, below the declared Node.js 26.x range; no pnpm executable is installed. | Use Node.js 26.x and pnpm 12.21.0 in an authorized development environment and record actual command output. |
+| GAP-009 | Blocking for FOUND-002 completion | Open | `corepack prepare pnpm@12.21.0 --activate` failed while fetching the package from `registry.npmjs.org`; no lockfile was generated. | Restore registry access or use an environment where the exact pnpm 12.21.0 release is available; generate and validate the lockfile. |
 
 ## Repository observations
 
-- The recursive `main` tree observed before FOUND-001 contained three files: `README.md`, `Starting_prompt.md`, and `new_GPT+_session.md`.
-- No executable application code or package/dependency manifests were found.
+- The recursive `main` tree at the start of FOUND-002 contained the README, original specification, continuation prompt and five project documentation files; FOUND-002 then added the root `package.json` and `pnpm-workspace.yaml`.
+- No executable application code or app-level package/dependency manifests were found. A root manifest and workspace declaration now exist; the lockfile remains pending.
 - No test files or test framework configuration were found.
 - No `.github/workflows/` directory or CI workflow was found.
+- The local shell could not fetch pinned pnpm 12.21.0 from the npm registry, so lockfile generation was intentionally not faked.
 - The only branch reported was `main`; branch protection was disabled.
 - The latest commit status endpoint returned `pending` with zero status contexts. This is not evidence of a failing build; no CI result was reported.
 

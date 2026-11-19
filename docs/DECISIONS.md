@@ -46,12 +46,12 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Decision:** Defer selection until integration requirements, local development, API token/session verification and deployment constraints are assessed. Do not combine providers.
 - **Consequences:** Authentication implementation must wait for a documented selection.
 
-## DEC-007 — Use a workspace layout for the web app, API and future SDK
+## DEC-007 — Use a pnpm workspace for the web app, API and future SDK
 
-- **Status:** Proposed; exact package manager pending FOUND-002
+- **Status:** Accepted for the repository baseline; install/lockfile verification pending
 - **Context:** The target product has distinct web, API and SDK surfaces, while the backend should remain a modular monolith.
-- **Decision:** Prefer a simple workspace repository with `apps/web`, `apps/api` and future `packages/sdk`; introduce shared contracts only when they provide real reuse. pnpm is the candidate package manager.
-- **Consequences:** FOUND-002 must verify current supported Node.js/pnpm compatibility and record the exact versions before adding manifests. Do not add a task orchestrator without need.
+- **Decision:** Use pnpm workspaces with `apps/*` and `packages/*` globs. The root private package is named `feature-flags-platform` and pins `pnpm@12.21.0`. The intended app/package directories will be created only when their respective chunks begin.
+- **Consequences:** The package-manager pin is present in `package.json`; `pnpm-lock.yaml` must be generated and validated with that exact pnpm release before FOUND-002 can be marked complete. Do not add a task orchestrator without need.
 
 ## DEC-008 — Introduce dependencies just in time
 
@@ -69,9 +69,25 @@ This log distinguishes repository facts, requirements from the project specifica
 
 ## Decisions to revisit
 
-- Exact Node.js and package-manager versions (FOUND-002).
-- Whether pnpm workspace conventions need any additional tooling (FOUND-002/003).
+- Whether pnpm workspace conventions need any additional tooling (FOUND-003); do not add task orchestration without a demonstrated need.
 - Clerk versus Better Auth (AUTH).
 - Final organization/project/environment and flag configuration schema (ORG/FLAG).
 - Evaluation credential format, caching and rate-limit policy (EVAL/SEC).
 - Hosting provider and production topology (DEPLOY).
+
+
+## DEC-010 — Target the Node.js 26 Active LTS release line
+
+- **Status:** Accepted for the initial runtime baseline
+- **Context:** The project needs a supported Node.js runtime for its TypeScript tooling and future frontend/backend frameworks. On 2026-11-19, Node.js 26 had entered Active LTS; Node.js 27 was still Alpha.
+- **Decision:** Declare Node.js `>=26.13.0 <27` in the root package engine range. Recheck the latest 26.x patch before setting up local developer environments and CI.
+- **Consequences:** The current execution shell (Node.js 22.16.0) does not meet this declared range and cannot verify project commands. This is an environment mismatch, not an application failure.
+- **Source:** [Node.js release schedule](https://nodejs.org/en/about/previous-releases).
+
+## DEC-011 — Pin pnpm 12.21.0 as the workspace package manager
+
+- **Status:** Accepted; executable/lockfile verification pending
+- **Context:** A single package manager and committed lockfile make installs repeatable. pnpm 12 is the current release line and its compatibility table lists Node.js 26 as supported.
+- **Decision:** Pin `pnpm@12.21.0` using the root `packageManager` field; declare a pnpm 12 engine range. Generate the lockfile with this exact version once it can be installed.
+- **Consequences:** The available shell does not currently have pnpm installed; Corepack's registry download failed. Do not use a different pnpm version to claim the pinned-toolchain acceptance criteria passed.
+- **Sources:** [pnpm installation and compatibility](https://pnpm.io/installation); [pnpm npm release tags](https://www.npmjs.com/package/pnpm).

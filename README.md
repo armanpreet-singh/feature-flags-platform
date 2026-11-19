@@ -4,9 +4,9 @@ A full-stack feature flag management and experimentation platform inspired by La
 
 ## Project status
 
-**Foundation / repository reconnaissance complete. Application implementation has not started.**
+**FOUND-001 complete. FOUND-002 is in progress: root workspace files are committed; pinned pnpm execution and lockfile generation remain blocked by tool availability. Application implementation has not started.**
 
-The repository currently contains project instructions and planning documents only. There is no executable frontend or backend, dependency manifest, database schema, test suite, CI workflow or deployment configuration yet. Do not interpret the product objective as functionality that already exists.
+The repository now contains a private root `package.json` pinning Node.js 26 and pnpm 12, plus `pnpm-workspace.yaml` for `apps/*` and `packages/*`. The pnpm lockfile has not yet been generated because the pinned pnpm executable could not be downloaded in the available environment. There is still no executable frontend or backend, database schema, test suite, CI workflow or deployment configuration. Do not interpret the product objective as functionality that already exists.
 
 ## Development documentation
 
@@ -16,10 +16,10 @@ The repository currently contains project instructions and planning documents on
 - [Architecture decisions](docs/DECISIONS.md) — accepted constraints, provisional choices and open decisions.
 - [Known issues and gaps](docs/KNOWN_ISSUES.md) — current blockers, risks and verification limitations.
 - [Original project specification](Starting_prompt.md) — full requirements and engineering rules.
-- [Generic session continuation instructions](new_GPT+_session.md).
+- [Next-session continuation prompt](new_GPT+_session.md) — maintained in the repository after each development chunk.
 
 ## Development workflow
 
 Work in one small, independently reviewable chunk at a time. Inspect the latest handoff before changing code, preserve existing work, run the relevant checks, record evidence and update the handoff. Prefer one focused Git commit per completed chunk. Stop after each chunk and wait for approval before continuing.
 
-The next proposed task is **FOUND-002 — Establish the root workspace and package-manager baseline**. See the handoff for its objective and acceptance criteria.
+The current task remains **FOUND-002 — Complete the root workspace and package-manager baseline** by generating and validating `pnpm-lock.yaml` with pinned pnpm 12.21.0. See the handoff and in-repository continuation prompt.

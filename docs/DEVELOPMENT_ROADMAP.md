@@ -18,14 +18,14 @@ Status: Sequenced plan; no application features have been implemented.
 | Chunk | Scope | Exit evidence |
 |---|---|---|
 | FOUND-001 | Repository inspection and architecture assessment | Complete: baseline and project docs recorded |
-| FOUND-002 | Establish root workspace and package-manager baseline | Root manifest, workspace config, lockfile and validated workspace |
+| FOUND-002 | Establish root workspace and package-manager baseline | In progress: root manifest and workspace config committed; pinned pnpm lockfile generation and validation blocked by tool availability |
 | FOUND-003 | Configure strict TypeScript baseline | Shared compiler conventions and verified type-check command |
 | FOUND-004 | Establish environment-variable conventions and safe example files | Documented variables, validation strategy and no secrets committed |
 | FOUND-005 | Add local PostgreSQL development environment | Reproducible local database startup and connection verification |
 | FOUND-006 | Add baseline CI workflow | CI installs dependencies and executes available static checks |
 | FOUND-007 | Scaffold the minimal web and API applications | Both applications start and build; no product feature added |
 
-Only FOUND-001 is complete. Later foundation chunks must be separately approved and implemented.
+FOUND-001 is complete. FOUND-002 has a partial committed implementation but remains open until a lockfile is generated and validated with the pinned pnpm 12.21.0 on the declared Node.js 26.x runtime. Do not begin FOUND-003 until FOUND-002 is complete. Later foundation chunks must be separately approved and implemented.
 
 ## Phase 2 — Authentication (AUTH)
 

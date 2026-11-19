@@ -11,18 +11,21 @@ The system should be suitable as a serious full-stack engineering portfolio proj
 
 ## 2. Current repository facts
 
-The inspected `main` branch contained exactly:
+The `main` branch after the FOUND-002 partial setup contains the original specification and prompt, project documentation, and the following root workspace files:
 
 ```text
 .
 ├── README.md
 ├── Starting_prompt.md
-└── new_GPT+_session.md
+├── new_GPT+_session.md
+├── package.json
+├── pnpm-workspace.yaml
+└── docs/
 ```
 
-No application source, frontend or backend framework, package manifest, lockfile, TypeScript config, database schema, migrations, tests, CI workflow, Docker configuration or deployment configuration existed at the time of inspection.
+The root package is private, pins pnpm 12.21.0, and declares Node.js `>=26.13.0 <27`. The workspace globs are `apps/*` and `packages/*`. The lockfile has not yet been generated because pnpm could not be downloaded in the available environment.
 
-The current repository is therefore a planning/specification repository, not a partially functioning feature flag service.
+There is still no application source, frontend or backend framework, app-level package manifest, TypeScript config, database schema, migrations, tests, CI workflow, Docker configuration or deployment configuration. The repository remains a planning and tooling-baseline project, not a partially functioning feature flag service.
 
 ## 3. Target system shape
 
@@ -68,7 +71,7 @@ This is a target layout, not a current tree:
 │       └── prisma/
 │           ├── schema.prisma
 │           └── migrations/
-├── packages/
+├── packages/                    # workspace glob declared; no packages created yet
 │   ├── contracts/                # only when shared contracts are needed
 │   └── sdk/                      # introduced after evaluation API stabilizes
 ├── docs/
