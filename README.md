@@ -4,9 +4,9 @@ A full-stack feature flag management and experimentation platform inspired by La
 
 ## Project status
 
-**FOUND-001 and FOUND-002 complete.** The root workspace, pinned Node.js/pnpm baseline and lockfile are committed. The exact toolchain and install checks passed on a GitHub Actions runner. Application implementation has not started.
+**FOUND-001, FOUND-002 and FOUND-003 complete.** The root workspace, pinned Node.js/pnpm baseline, lockfile and strict TypeScript baseline are committed and verified on GitHub Actions. Application implementation has not started.
 
-The repository contains a private root `package.json` requiring Node.js 26.13.1+ and pinning pnpm 12.21.0, `pnpm-workspace.yaml` for `apps/*` and `packages/*`, and a generated `pnpm-lock.yaml`. Verification used Node.js 26.13.1, npm 11.20.0 and pnpm 12.21.0 on GitHub Actions. Lockfile generation, frozen-lockfile installation and workspace listing all succeeded. The one-time bootstrap workflow was removed after use; no persistent CI workflow is configured. There is still no executable frontend or backend, database schema, application test suite or deployment configuration. Do not interpret the product objective as functionality that already exists.
+The repository contains a private root `package.json` requiring Node.js 26.13.1+ and pinning pnpm 12.21.0, `pnpm-workspace.yaml` for `apps/*` and `packages/*`, and a committed `pnpm-lock.yaml`. TypeScript 7.0.2 is pinned as a development dependency. Shared strict compiler options live in `tsconfig.base.json`; `pnpm typecheck` runs a compile-only smoke check through `tsconfig.json`. The workspace and TypeScript checks both passed on GitHub Actions using Node.js 26.13.1 and pnpm 12.21.0. Their one-time bootstrap workflows were removed after use; no persistent CI workflow is configured. There is still no executable frontend or backend, database schema, application test suite or deployment configuration. Do not interpret the product objective as functionality that already exists.
 
 ## Development documentation
 
@@ -22,4 +22,4 @@ The repository contains a private root `package.json` requiring Node.js 26.13.1+
 
 Work in one small, independently reviewable chunk at a time. Inspect the latest handoff before changing code, preserve existing work, run the relevant checks, record evidence and update the handoff. Prefer one focused Git commit per completed chunk. Stop after each chunk and wait for approval before continuing.
 
-The next planned task is **FOUND-003 — Configure the strict TypeScript baseline**. It has not started and is pending user approval. See the handoff and in-repository continuation prompt.
+The next planned task is **FOUND-004 — Establish environment-variable conventions and safe example files**. It has not started and is pending user approval. See the handoff and in-repository continuation prompt.

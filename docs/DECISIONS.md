@@ -69,7 +69,7 @@ This log distinguishes repository facts, requirements from the project specifica
 
 ## Decisions to revisit
 
-- Whether pnpm workspace conventions need any additional tooling (FOUND-003); do not add task orchestration without a demonstrated need.
+- Whether future app-specific TypeScript configs need additional environment-specific options; define these when web/API apps are scaffolded. Do not add task orchestration without a demonstrated need.
 - Clerk versus Better Auth (AUTH).
 - Final organization/project/environment and flag configuration schema (ORG/FLAG).
 - Evaluation credential format, caching and rate-limit policy (EVAL/SEC).
@@ -91,3 +91,12 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Decision:** Pin `pnpm@12.21.0` using the root `packageManager` field; declare a pnpm 12 engine range. Generate the lockfile with this exact version once it can be installed.
 - **Consequences:** The exact pnpm 12.21.0 executable and lockfile operations were verified on GitHub Actions with Node.js 26.13.1. The original inspection shell remains constrained by its own Node/DNS environment, but this no longer blocks the repository baseline.
 - **Sources:** [pnpm installation and compatibility](https://pnpm.io/installation); [pnpm npm release tags](https://www.npmjs.com/package/pnpm).
+
+## DEC-012 — Use a shared strict TypeScript baseline
+
+- **Status:** Accepted and verified in FOUND-003
+- **Context:** The future web app, API and SDK share core type-safety expectations, but they will execute in different module/runtime environments.
+- **Decision:** Pin TypeScript 7.0.2 as an exact root development dependency. Keep environment-neutral strictness in `tsconfig.base.json`, expose `pnpm typecheck`, and use a root compile-only smoke config until application projects exist. Require each future app/library to add its own environment-specific config extending the shared base.
+- **Compiler baseline:** `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noFallthroughCasesInSwitch`, `noImplicitReturns`, `forceConsistentCasingInFileNames` and `skipLibCheck`.
+- **Consequences:** TypeScript 7.0.2 is pinned in `package.json` and `pnpm-lock.yaml`. `pnpm typecheck` compiles the strictness smoke fixture with no output. GitHub Actions run [#2](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44525529886) verified the compiler version, frozen install, typecheck and effective options. No application framework or runtime dependency was introduced.
+- **Sources:** [TypeScript npm releases](https://www.npmjs.com/package/typescript); [TypeScript compiler option guidance](https://www.typescriptlang.org/docs/handbook/modules/guides/choosing-compiler-options).
