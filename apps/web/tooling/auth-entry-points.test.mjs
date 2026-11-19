@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { emailAndPasswordConfiguration } from "../lib/auth-methods.ts";
+import {
+  authRequestErrorMessage,
+  normalizeAuthEmail,
+  validateRegistrationInput,
+  validateSignInInput,
+} from "../lib/auth-form-validation.ts";
+
+test("enables email/password auth with an explicit password policy", () => {
+  assert.deepEqual(emailAndPasswordConfiguration, {
+    enabled: true,
+    minPasswordLength: 12,
+    maxPasswordLength: 128,
+    autoSignIn: false,
+    requireEmailVerification: false,
+  });
+});
+
+test("normalizes surrounding email whitespace without changing the address", () => {
+  assert.equal(normalizeAuthEmail("  person@example.com  "), "person@example.com");
+});
+
+test("accepts valid registration input", () => {
+  assert.equal(
+    validateRegistrationInput({
+      name: "Example Person",
+      email: "person@example.com",
+      password: "correct-horse-battery",
+      confirmPassword: "correct-horse-battery",
+    }),
+    null,
+  );
+});
+
+test("rejects invalid names, short or long passwords, and mismatched passwords", () => {
+  const valid = {
+    name: "Example Person",
+    email: "person@example.com",
+    password: "correct-horse-battery",
+    confirmPassword: "correct-horse-battery",
+  };
+
+  assert.match(
+    validateRegistrationInput({ ...valid, name: " " }) ?? "",
+    /name/i,
+  );
+  assert.match(
+    validateRegistrationInput({
+      ...valid,
+      password: "short",
+      confirmPassword: "short",
+    }) ?? "",
+    /password between/i,
+  );
+  assert.match(
+    validateRegistrationInput({
+      ...valid,
+      password: "p".repeat(129),
+      confirmPassword: "p".repeat(129),
+    }) ?? "",
+    /password between/i,
+  );
+  assert.match(
+    validateRegistrationInput({
+      ...valid,
+      confirmPassword: "different-password",
+    }) ?? "",
+    /do not match/i,
+  );
+});
+
+test("rejects missing or overlong email values", () => {
+  assert.match(
+    validateRegistrationInput({
+      name: "Example Person",
+      email: " ",
+      password: "correct-horse-battery",
+      confirmPassword: "correct-horse-battery",
+    }) ?? "",
+    /email/i,
+  );
+  assert.match(
+    validateSignInInput({ email: "a".repeat(255), password: "long-enough" }) ?? "",
+    /email/i,
+  );
+});
+
+test("accepts sign-in input without imposing registration policy on an existing password", () => {
+  assert.equal(
+    validateSignInInput({
+      email: "person@example.com",
+      password: "legacy-password",
+    }),
+    null,
+  );
+});
+
+test("returns generic error messages for sign-in and sign-up failures", () => {
+  assert.match(authRequestErrorMessage("sign-in", 401), /check your email and password/i);
+  assert.match(authRequestErrorMessage("sign-up", 422), /registration could not be completed/i);
+  assert.match(authRequestErrorMessage("sign-in", 500), /database schema has been migrated/i);
+  assert.match(authRequestErrorMessage("sign-up"), /could not be reached/i);
+});

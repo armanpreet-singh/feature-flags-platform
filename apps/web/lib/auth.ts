@@ -6,6 +6,7 @@ import { PostgresDialect } from "kysely";
 import { Pool } from "pg";
 
 import { loadBetterAuthEnvironment } from "./auth-environment";
+import { emailAndPasswordConfiguration } from "./auth-methods";
 
 const environment = loadBetterAuthEnvironment();
 
@@ -21,6 +22,7 @@ export const auth = betterAuth({
   baseURL: environment.baseUrl,
   secret: environment.secret,
   trustedOrigins: [environment.baseUrl],
+  emailAndPassword: emailAndPasswordConfiguration,
   database: {
     dialect: new PostgresDialect({ pool }),
     type: "postgres",
