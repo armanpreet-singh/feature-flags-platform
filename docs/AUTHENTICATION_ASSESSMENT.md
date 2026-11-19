@@ -147,4 +147,4 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 - [Prisma adapter](https://better-auth.com/docs/adapters/prisma)
 - [Email verification and password reset](https://better-auth.com/docs/concepts/email)
 
-Documentation checked on 2026-11-19. Recheck these integration and compatibility details during AUTH-002 before pinning dependencies or making implementation decisions.
+Official documentation was checked on 2026-11-19 and integration/compatibility details were rechecked during AUTH-002 before dependency pinning and implementation.
