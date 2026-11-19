@@ -1,5 +1,5 @@
 import { betterAuth } from "better-auth";
-import { jwt } from "better-auth/plugins";
+import { jwt, organization } from "better-auth/plugins";
 import { PostgresDialect } from "kysely";
 import { Pool } from "pg";
 
@@ -28,6 +28,11 @@ export const auth = betterAuth({
     schemaName: "auth",
   },
   plugins: [
+    organization({
+      // Organization lifecycle is provisioned by trusted server-side work only.
+      allowUserToCreateOrganization: false,
+      disableOrganizationDeletion: true,
+    }),
     jwt({
       jwks: {
         keyPairConfig: { alg: "EdDSA" },

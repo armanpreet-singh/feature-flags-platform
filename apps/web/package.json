@@ -12,7 +12,8 @@
     "typecheck": "next typegen && tsc6 --noEmit",
     "test:auth": "node --test ./tooling/auth-environment.test.mjs ./tooling/principal-mapping.test.mjs ./tooling/auth-entry-points.test.mjs",
     "auth:migrate": "pnpm dlx auth@1.7.25 migrate --config ./lib/auth-config.ts --yes",
-    "auth:check-schema": "pnpm dlx auth@1.7.25 check schema --config ./lib/auth-config.ts"
+    "auth:check-schema": "pnpm dlx auth@1.7.25 check schema --config ./lib/auth-config.ts",
+    "auth:apply-organization-constraints": "node ./tooling/apply-organization-constraints.mjs"
   },
   "dependencies": {
     "better-auth": "1.7.25",

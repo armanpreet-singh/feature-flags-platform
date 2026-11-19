@@ -4,7 +4,7 @@ Last updated: 2026-11-19
 
 ## Current state
 
-The repository has a minimal Next.js web app and NestJS/Fastify API with Better Auth configured through Kysely/pg in the dedicated `auth` schema. The pinned migration/check and live account/session/JWT/profile/sign-out integration are verified in CI against isolated PostgreSQL 18.7. The developer-managed Compose database is not automatically migrated: run the checked-in `auth:migrate` and `auth:check-schema` scripts before local registration/sign-in/profile use. There is still no Prisma client or API database connection.
+The repository has a minimal Next.js web app and NestJS/Fastify API with Better Auth configured through Kysely/pg in the dedicated `auth` schema. The pinned migration/check and live account/session/JWT/profile/sign-out integration are verified in CI against isolated PostgreSQL 18.7. The developer-managed Compose database is not automatically migrated: run the checked-in `auth:migrate`, `auth:apply-organization-constraints` and `auth:check-schema` scripts before local account/organization use. There is still no Prisma client or API database connection.
 
 The root [`.env.example`](../.env.example) is the safe local development template used by [`docker-compose.yml`](../docker-compose.yml). Copy it to a Git-ignored root `.env` file and replace the development-only password placeholder before starting PostgreSQL. The API has a separate safe template at [`apps/api/.env.example`](../apps/api/.env.example); copy it to `apps/api/.env` only when you need a local API port override. Neither template contains credentials.
 

@@ -55,6 +55,163 @@ async function assertProfileRedirectsToSignIn(cookieHeader, label) {
   assert.equal(response.headers.get("location"), "/sign-in");
 }
 
+
+async function expectPostgresError(operation, expectedCode, expectedConstraint, label) {
+  await assert.rejects(
+    operation,
+    (error) => {
+      assert.equal(error.code, expectedCode, `${label} returned an unexpected PostgreSQL error code`);
+      if (expectedConstraint) {
+        assert.equal(error.constraint, expectedConstraint, `${label} violated an unexpected constraint`);
+      }
+      return true;
+    },
+    label,
+  );
+}
+
+async function verifyOrganizationModel(userId, cookieHeader) {
+  const tableRows = await pool.query(`
+    SELECT table_name
+    FROM information_schema.tables
+    WHERE table_schema = 'auth'
+      AND table_name IN ('organization', 'member', 'invitation')
+  `);
+  assert.deepEqual(
+    tableRows.rows.map((row) => row.table_name).sort(),
+    ["invitation", "member", "organization"],
+    "Better Auth organization plugin did not create its canonical tables in the auth schema",
+  );
+
+  const duplicateDomainTables = await pool.query(`
+    SELECT
+      to_regclass('public.organization') AS organization_table,
+      to_regclass('public.member') AS member_table,
+      to_regclass('public.user') AS user_table
+  `);
+  assert.equal(duplicateDomainTables.rows[0].organization_table, null);
+  assert.equal(duplicateDomainTables.rows[0].member_table, null);
+  assert.equal(duplicateDomainTables.rows[0].user_table, null);
+
+  const integrity = await pool.query(`
+    SELECT
+      EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'auth.member'::regclass
+          AND conname = 'member_organization_user_unique'
+          AND contype = 'u'
+      ) AS membership_unique,
+      to_regclass('auth.member_user_id_idx') IS NOT NULL AS user_lookup_index
+  `);
+  assert.equal(integrity.rows[0].membership_unique, true, "Membership pair uniqueness is not installed");
+  assert.equal(integrity.rows[0].user_lookup_index, true, "Membership user lookup index is not installed");
+
+  const firstOrganizationId = randomUUID();
+  const secondOrganizationId = randomUUID();
+  const firstSlug = `org-${randomUUID()}`;
+  const secondSlug = `org-${randomUUID()}`;
+  await pool.query(
+    'INSERT INTO auth.organization ("id", "name", "slug", "createdAt") VALUES ($1, $2, $3, NOW())',
+    [firstOrganizationId, "Organization One", firstSlug],
+  );
+  await pool.query(
+    'INSERT INTO auth.organization ("id", "name", "slug", "createdAt") VALUES ($1, $2, $3, NOW())',
+    [secondOrganizationId, "Organization Two", secondSlug],
+  );
+
+  await pool.query(
+    'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
+    [randomUUID(), firstOrganizationId, userId, "owner"],
+  );
+  // A user may belong to more than one organization.
+  await pool.query(
+    'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
+    [randomUUID(), secondOrganizationId, userId, "member"],
+  );
+
+  await expectPostgresError(
+    () => pool.query(
+      'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
+      [randomUUID(), firstOrganizationId, userId, "member"],
+    ),
+    "23505",
+    "member_organization_user_unique",
+    "Duplicate user/organization membership",
+  );
+  await expectPostgresError(
+    () => pool.query(
+      'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
+      [randomUUID(), randomUUID(), userId, "member"],
+    ),
+    "23503",
+    null,
+    "Membership with a missing organization",
+  );
+  await expectPostgresError(
+    () => pool.query(
+      'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
+      [randomUUID(), firstOrganizationId, randomUUID(), "member"],
+    ),
+    "23503",
+    null,
+    "Membership with a missing user",
+  );
+  await expectPostgresError(
+    () => pool.query(
+      'INSERT INTO auth.organization ("id", "name", "slug", "createdAt") VALUES ($1, $2, $3, NOW())',
+      [randomUUID(), "Duplicate slug", firstSlug],
+    ),
+    "23505",
+    null,
+    "Duplicate organization slug",
+  );
+
+  const deniedCreate = await authFetch("organization/create", {
+    method: "POST",
+    headers: {
+      cookie: cookieHeader,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      name: "User Created Organization",
+      slug: `user-create-${randomUUID()}`,
+      // A client-supplied identity must not override the authenticated session.
+      userId,
+    }),
+  });
+  assert.equal(
+    deniedCreate.status,
+    403,
+    "Authenticated users must not create organizations through the public Better Auth endpoint",
+  );
+  const organizationCount = await pool.query(
+    'SELECT COUNT(*)::integer AS count FROM auth.organization WHERE "slug" LIKE $1',
+    ["user-create-%"],
+  );
+  assert.equal(organizationCount.rows[0].count, 0, "A denied organization request persisted a row");
+
+  // The plugin is also configured to prevent removal until the product has a
+  // controlled lifecycle service. A valid owner session must not bypass it.
+  const deniedDelete = await authFetch("organization/delete", {
+    method: "POST",
+    headers: {
+      cookie: cookieHeader,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ organizationId: firstOrganizationId }),
+  });
+  assert.equal(
+    deniedDelete.status,
+    404,
+    "Organization deletion must remain disabled until lifecycle services are implemented",
+  );
+  const organizationAfterDeniedDelete = await pool.query(
+    'SELECT COUNT(*)::integer AS count FROM auth.organization WHERE "id" = $1',
+    [firstOrganizationId],
+  );
+  assert.equal(organizationAfterDeniedDelete.rows[0].count, 1, "A denied organization deletion removed a row");
+}
+
 async function main() {
   try {
     // Auto sign-in is disabled. A new registration must not create an
@@ -104,6 +261,8 @@ async function main() {
     });
     const sessionData = await readJson(sessionResponse, "Cookie session");
     assert.equal(sessionData.user?.id, user.id, "Cookie session resolved a different user");
+
+    await verifyOrganizationModel(user.id, cookieHeader);
 
     const profileResponse = await profileFetch(cookieHeader);
     assert.equal(
@@ -176,7 +335,7 @@ async function main() {
 
     await assertProfileRedirectsToSignIn(cookieHeader, "Signed-out after sign-out");
 
-    console.log("Better Auth registration, profile/session resolution, sign-out revocation, and API JWT/JWKS verification passed.");
+    console.log("Better Auth registration, organization/membership integrity, profile/session resolution, sign-out revocation, and API JWT/JWKS verification passed.");
   } finally {
     await pool.end();
   }

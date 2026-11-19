@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-11-19  
 Chunk: AUTH-001 — Inspect current authentication requirements and integration options  
-Status: AUTH-001 assessment and AUTH-002 selection complete; AUTH-003 through AUTH-008 are implemented. **Better Auth is the selected provider.** Clerk is not installed. Email delivery, account recovery, organization authorization and tenant isolation remain incomplete.
+Status: AUTH-001 assessment and AUTH-002 selection complete; AUTH-003 through AUTH-008 and ORG-001 are implemented. **Better Auth is the selected provider.** Clerk is not installed. Email delivery, account recovery, organization management and tenant authorization remain incomplete.
 
 ## 1. Scope and current application
 
@@ -160,9 +160,18 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 - Added a protected Next.js server-rendered `/profile` route. It calls the server-only `getCurrentPrincipal()`, redirects signed-out requests to `/sign-in`, and renders only allowlisted profile details; session tokens and provider-specific account records are not exposed.
 - Added a browser sign-out control using the Better Auth React client. It disables while pending, displays a generic error if sign-out fails, and navigates to sign-in after success. The homepage links to the profile route.
 - Final PR #13 CI [#44573729636](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44573729636) and post-merge `main` CI [#44574122347](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44574122347) passed. PR #13 was squash-merged as `f7d7e1a22122fb20b0af7e9050f739f5478013e4`. The disposable-PostgreSQL integration starts the real Next.js app and verifies anonymous profile redirection, authenticated profile HTML, sign-out, deletion of the persisted session row, and redirection when the old cookie is reused. Strict typechecks, focused web/API auth tests, production builds, HTTP smoke and Compose validation all passed.
-- This is the current browser session only. It does not add account editing, multi-device session management, password recovery, transactional email, mandatory email verification, organization membership, RBAC or tenant authorization.
+- This is the current browser session only. It does not add account editing, multi-device session management, password recovery, transactional email, mandatory email verification, organization-management UI/services, RBAC or tenant authorization.
 
-## 13. Security and tenancy rules whichever provider is selected
+## 13. ORG-001 canonical organization and membership ownership
+
+- Enabled Better Auth 1.7.25's Organization plugin in the same server-side `auth-config.ts` used by the runtime and pinned CLI. The plugin tables `auth.organization` and `auth.member` are the canonical organization and membership records; its `auth.invitation` table is part of the installed plugin schema, but invitation delivery/flows are not implemented.
+- `auth.member.userId` is a foreign key to `auth.user.id`. That user ID is unchanged from the authentication identity and equals `ApplicationPrincipal.subject`; no second application-user table, organization mirror or membership mapping table is created.
+- The default plugin schema has a global unique organization slug and foreign-key references from member to organization and user. The pinned release does not define a composite unique user/organization membership key, so ORG-001 adds `UNIQUE ("organizationId", "userId")` and a separate `userId` lookup index as an app-owned SQL migration.
+- Public self-service organization creation is disabled and organization deletion is disabled until trusted lifecycle services and authorization are implemented. The session's active organization field is a selection hint only; it is not proof of membership. The API JWT remains subject-only.
+- No organization client/UI, management controller, invitation email, teams, dynamic organization-role access control, RBAC guards or tenant query enforcement are added. These remain separate future chunks. A valid principal must be matched against a canonical membership row before resource access is granted.
+- The local operator must run `auth:migrate`, `auth:apply-organization-constraints`, then `auth:check-schema` against the configured local `AUTH_DATABASE_URL`. CI applies these only to its disposable PostgreSQL instance.
+
+## 14. Security and tenancy rules whichever provider is selected
 
 - Verify every API bearer token cryptographically and validate issuer, audience, expiry and key/algorithm expectations. Reject missing, malformed, expired and wrong-audience tokens.
 - Do not trust decoded-but-unverified JWT claims or a client-supplied organization ID.
@@ -174,16 +183,16 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 - Store provider keys only in server-side environment/secret facilities. Keep real credentials out of Git and browser bundles.
 - Define token rotation, JWKS cache refresh, session revocation, account deletion and organization lifecycle behavior in the implementation/design chunks.
 
-## 14. Questions to resolve before later authentication chunks
+## 15. Questions to resolve before later authentication chunks
 
 1. Should social login, passkeys or MFA be added after the initial email/password flow?
 2. Which transactional email provider will be configured so email verification and password recovery can be enabled before production?
 3. Which transactional email provider and local development strategy will be used?
-4. Are organizations and memberships the same canonical entities used by the product domain, or is a mapping table needed?
+4. Resolved in ORG-001: Better Auth Organization records are canonical in `auth`; product-domain resources will reference their organization IDs rather than mirror organizations or membership.
 5. Which roles/permissions are required initially (for example owner/admin/member) and which are project-specific application permissions?
 6. What are the required session lifetime, refresh, revocation and API token expiry semantics?
 7. Which production origin will host the auth/JWKS endpoint, and how will the API reach it securely?
-## 15. Official documentation reviewed
+## 16. Official documentation reviewed
 
 ### Clerk
 - [Next.js App Router quickstart](https://clerk.com/docs/nextjs/getting-started/quickstart)
