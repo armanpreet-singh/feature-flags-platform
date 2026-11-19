@@ -10,10 +10,10 @@
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
     "typecheck": "next typegen && tsc6 --noEmit",
-    "test:auth-config": "node --experimental-strip-types --test ./tooling/auth-environment.test.mjs"
+    "test:auth-config": "node --test ./tooling/auth-environment.test.mjs"
   },
   "dependencies": {
-    "better-auth": "1.7.26",
+    "better-auth": "1.7.25",
     "kysely": "0.29.9",
     "next": "16.4.6",
     "pg": "8.23.1",
