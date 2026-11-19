@@ -28,10 +28,12 @@ The root [`.env.example`](../.env.example) is the safe local development templat
 | `BETTER_AUTH_SECRET` | Web / Better Auth | Required by auth server configuration | Secret | Generate a unique value with `openssl rand -base64 32`; minimum 32 characters; no insecure fallback. Never expose to browser code. |
 | `BETTER_AUTH_URL` | Web / Better Auth | Required by auth server configuration | Non-secret | Absolute origin (`http` or `https`); production requires HTTPS. Must match the externally visible auth origin used by the API/JWKS verifier. |
 | `AUTH_DATABASE_URL` | Web / Better Auth | Required by auth server configuration | Secret-bearing | PostgreSQL connection URI for the Better Auth Kysely/pg pool. Local template uses the same PostgreSQL service as Compose but does not reuse the API's planned `DATABASE_URL` variable. |
-| `AUTH_JWT_AUDIENCE` | Web / Better Auth JWT plugin | Required by auth server configuration | Non-secret | Expected audience identifier for API JWTs; set a stable value that the NestJS verifier will enforce. |
+| `AUTH_JWT_AUDIENCE` | Web / Better Auth JWT plugin and API verifier | Required by both services | Non-secret | One exact audience string; configure the same value in the web and API environments. |
+| `AUTH_JWT_ISSUER` | API / Better Auth JWT verifier | Required by API startup | Non-secret | Origin-only URL matching `BETTER_AUTH_URL`; production requires HTTPS. |
+| `AUTH_JWKS_URL` | API / Better Auth JWT verifier | Required by API startup | Non-secret | Absolute URL to the same-origin `/api/auth/jwks` endpoint; production requires HTTPS. |
 | `PORT` | API application | Optional; defaults to `4000` | Non-secret | Integer from `1` through `65535`; parsed at API startup by Zod. API listens on `127.0.0.1`. |
 
-The Compose service requires `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`; `POSTGRES_PORT` has a safe local default of `5432`. `DATABASE_URL` remains reserved for future API/domain persistence. The web auth module consumes `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AUTH_DATABASE_URL` and `AUTH_JWT_AUDIENCE`; the API currently consumes only `PORT` and does not verify auth tokens.
+The Compose service requires `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`; `POSTGRES_PORT` has a safe local default of `5432`. `DATABASE_URL` remains reserved for future API/domain persistence. The web auth module consumes `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AUTH_DATABASE_URL` and `AUTH_JWT_AUDIENCE`. The API consumes `PORT`, `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL`; its AUTH-004 verifier validates Better Auth bearer JWTs when invoked, but no application route is wired to it yet.
 
 ## Local PostgreSQL lifecycle
 
@@ -117,7 +119,8 @@ The API implementation uses Zod in `apps/api/src/config/environment.ts` to valid
 2. Copy `apps/web/.env.example` to `apps/web/.env.local`.
 3. Replace the Better Auth secret placeholder with a fresh value from `openssl rand -base64 32`.
 4. Set the password in `AUTH_DATABASE_URL` to match the local PostgreSQL password, percent-encoding URI-reserved characters.
-5. Keep `BETTER_AUTH_URL` aligned with the exact externally visible web origin and choose a stable `AUTH_JWT_AUDIENCE` that the future API verifier will require.
+5. Keep `BETTER_AUTH_URL` aligned with the exact externally visible web origin and set the stable `AUTH_JWT_AUDIENCE` value.
+6. Copy `apps/api/.env.example` to `apps/api/.env`. Set `AUTH_JWT_ISSUER` to the same origin as `BETTER_AUTH_URL`, `AUTH_JWKS_URL` to `<origin>/api/auth/jwks`, and `AUTH_JWT_AUDIENCE` to exactly the same audience configured in the web environment. The API parser enforces the expected JWKS path, shared origin and HTTPS for production.
 
 This provides server configuration only. Better Auth's `auth` schema and tables have not yet been migrated, so sign-up/sign-in flows are not ready to use. Never commit the populated `.env.local` file.
 

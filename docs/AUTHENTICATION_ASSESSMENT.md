@@ -112,9 +112,20 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 - The required `subject` is the Better Auth user ID. Optional email, display name and email-verification state are profile context only and must not be used for authorization.
 - `apps/web/lib/principal-mapping.ts` maps only the allowlisted Better Auth user fields into the shared contract; plugin extensions, role-like data and organization IDs are not copied.
 - `apps/web/lib/current-principal.ts` is server-only. It obtains the current Next.js request headers, calls `auth.api.getSession` to validate the cookie-backed Better Auth session, and returns either the mapped principal or `null`.
-- This resolver is not an API bearer-token verifier. AUTH-004 must verify the Better Auth JWT through JWKS and derive the same `subject` from the verified `sub` claim. Because AUTH-002 deliberately excludes profile fields from API JWTs, the API may construct a principal with only `subject`.
+- This resolver is the web cookie-session path only. AUTH-004 separately implements API JWT verification through the configured Better Auth JWKS and derives the same `subject` from the verified `sub` claim. Because AUTH-002 deliberately excludes profile fields from API JWTs, the API principal contains only `subject`.
 - No application user table, organization/membership record, Better Auth schema or migration was added. No sign-in UI, API guard or authorization behavior was added.
-## 8. Security and tenancy rules whichever provider is selected
+## 8. AUTH-004 API JWT verification boundary
+
+- Added `apps/api/src/auth/auth-token-verifier.ts` using direct dependency `jose@6.2.17` and Better Auth's same-origin `/api/auth/jwks` endpoint.
+- Pinned Better Auth JWT signing to EdDSA. The verifier rejects unsupported algorithms and missing/empty `kid`, verifies the signature, exact configured issuer and audience, expiry, and required `sub`/`exp`/`iat` claims.
+- Remote JWKS keys are cached for ten minutes. An unknown key ID triggers refresh subject to a 30-second cooldown; the fetch timeout is five seconds.
+- Only the cryptographically verified `sub` is mapped to `ApplicationPrincipal.subject`. Email, profile, role and organization claims are deliberately ignored.
+- Added typed API configuration for `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL`, with same-origin/path validation and production HTTPS requirements.
+- Added focused positive/negative token and environment tests and included them in permanent CI.
+- This is not yet a NestJS guard: no route extracts bearer credentials or injects the principal. Route protection and authenticated/unauthenticated route tests remain AUTH-006.
+- Better Auth schema migration, login UI, transactional email, organizations and tenant authorization remain incomplete.
+
+## 9. Security and tenancy rules whichever provider is selected
 
 - Verify every API bearer token cryptographically and validate issuer, audience, expiry and key/algorithm expectations. Reject missing, malformed, expired and wrong-audience tokens.
 - Do not trust decoded-but-unverified JWT claims or a client-supplied organization ID.
@@ -126,7 +137,7 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 - Store provider keys only in server-side environment/secret facilities. Keep real credentials out of Git and browser bundles.
 - Define token rotation, JWKS cache refresh, session revocation, account deletion and organization lifecycle behavior in the implementation/design chunks.
 
-## 9. Questions to resolve before later authentication chunks
+## 10. Questions to resolve before later authentication chunks
 
 1. Which sign-in methods are required for the first milestone (email/password, social login, passkeys or MFA)?
 2. Must email verification be mandatory before an account can access the dashboard?
@@ -135,7 +146,7 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 5. Which roles/permissions are required initially (for example owner/admin/member) and which are project-specific application permissions?
 6. What are the required session lifetime, refresh, revocation and API token expiry semantics?
 7. Which production origin will host the auth/JWKS endpoint, and how will the API reach it securely?
-## 10. Official documentation reviewed
+## 11. Official documentation reviewed
 
 ### Clerk
 - [Next.js App Router quickstart](https://clerk.com/docs/nextjs/getting-started/quickstart)
