@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-11-19  
 Chunk: AUTH-001 — Inspect current authentication requirements and integration options  
-Status: AUTH-001 assessment complete; AUTH-002 selection and initial configuration complete. **The user selected Better Auth.** Clerk is not installed. Full authentication remains incomplete.
+Status: AUTH-001 assessment and AUTH-002 selection complete; AUTH-003 through AUTH-006 are implemented. **Better Auth is the selected provider.** Clerk is not installed. Email delivery, API route protection and tenant authorization remain incomplete.
 
 ## 1. Scope and current application
 
@@ -12,7 +12,7 @@ The current repository has:
 - A Next.js 16.4.6 App Router web application in `apps/web`.
 - A separately runnable NestJS 12.5.1 API using the Fastify adapter in `apps/api`.
 - A local PostgreSQL 18.7 development service.
-- No Prisma schema/client/migrations, API database connection, user model, migrated Better Auth tables, sign-in UI, email delivery, API token verifier or authorization boundary.
+- No Prisma schema/client/migrations or API database connection. Better Auth owns its auth-schema migration and has email/password pages, a web session resolver, a JWT verifier, pinned migration/check commands, and a live PostgreSQL account-flow test in CI. Transactional email and API route authorization remain unimplemented; the persistent developer database is migrated explicitly by its operator.
 
 The web and API are separate processes. The chosen design therefore needs both a Next.js sign-in/session integration and a supported way for the API to establish a trusted principal from each request. Organization membership must be checked server-side. A request-supplied organization ID is a selector, not proof of access.
 
@@ -132,11 +132,21 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 - Enabled `emailAndPassword` on the server with a 12-character minimum and 128-character maximum. Browser-side validation also checks name, email length, password confirmation and required values.
 - Set `autoSignIn: false` to use Better Auth's generic sign-up response behavior for already-registered email addresses, and keep failure messages generic rather than showing raw provider/server errors.
 - Email verification remains disabled because no transactional email provider or verification sender has been selected. This must be revisited before public/production release.
-- **Migration blocker:** the repository still has no committed Better Auth schema migration, and this chunk did not connect to or migrate a PostgreSQL database. The auth tables in schema `auth` are not known to exist, so registration/sign-in cannot complete until AUTH-006 applies and verifies the pinned Better Auth schema.
-- CI covers typechecking, static auth policy/form validation tests, production builds and app smoke checks. It does not exercise live registration or sign-in against PostgreSQL.
+- AUTH-006 adds a CLI-loadable copy of the existing Better Auth configuration and pins the migration CLI to `auth@1.7.25`, matching the runtime. The `auth:migrate` command applies the built-in Kysely schema to PostgreSQL schema `auth`; `auth:check-schema` validates the configured live schema without modifying it. This uses Better Auth’s own migration definitions, including the active JWT/JWKS plugin schema, rather than a separately maintained SQL snapshot.
+- CI provisions disposable PostgreSQL 18.7, applies the migration, runs the read-only schema check, then performs actual registration, user/session persistence checks, sign-in, cookie-session retrieval, JWT/JWKS issuance and token verification with the existing API verifier. PR #10 CI [#44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) passed all workflow steps.
+- CI does not mutate a developer’s persistent Compose database. Local operators must explicitly run `pnpm --filter @feature-flags/web auth:migrate` and `pnpm --filter @feature-flags/web auth:check-schema` against their configured `AUTH_DATABASE_URL` before expecting local account operations to work.
 - No NestJS guard, API route protection, organization plugin/flow or tenant authorization was added. API bearer guard work remains AUTH-007.
 
-## 10. Security and tenancy rules whichever provider is selected
+## 10. AUTH-006 schema migration and live account integration
+
+- Extracted the Better Auth instance into `apps/web/lib/auth-config.ts`, with `apps/web/lib/auth.ts` remaining the server-only runtime entry point. This lets the CLI load exactly the same configuration as the application.
+- Added scripts pinned to the matching Better Auth release: `auth:migrate` invokes `auth@1.7.25 migrate`; `auth:check-schema` invokes the read-only `auth@1.7.25 check schema`. The configured `database.schemaName: "auth"` scopes both CLI migration and application queries to the dedicated schema.
+- The built-in Kysely PostgreSQL migrator is the schema source of truth. It provisions core email/password tables and the active JWT plugin `jwks` table; no independent SQL migration snapshot is maintained.
+- Persistent CI now runs a disposable PostgreSQL 18.7 service. It applies the migration, validates schema, and executes the actual sign-up, sign-in, cookie session and JWT/JWKS flow. The API's existing EdDSA verifier fetches the test JWKS and verifies the issued token; the resulting principal contains only the verified subject.
+- PR #10 was squash-merged as `509412c651b3d63caa6af5806e08c121ce637158`; final PR CI [#44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) passed the complete workflow.
+- The CI database is ephemeral. The persistent developer Compose database is not migrated automatically; local operators must run the two scripts above after configuring `AUTH_DATABASE_URL` and granting the role permission to create schema `auth`.
+- This chunk does not add an API guard, protected route, email sender, mandatory email verification, organization plugin or tenant authorization.
+## 11. Security and tenancy rules whichever provider is selected
 
 - Verify every API bearer token cryptographically and validate issuer, audience, expiry and key/algorithm expectations. Reject missing, malformed, expired and wrong-audience tokens.
 - Do not trust decoded-but-unverified JWT claims or a client-supplied organization ID.
@@ -148,7 +158,7 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 - Store provider keys only in server-side environment/secret facilities. Keep real credentials out of Git and browser bundles.
 - Define token rotation, JWKS cache refresh, session revocation, account deletion and organization lifecycle behavior in the implementation/design chunks.
 
-## 11. Questions to resolve before later authentication chunks
+## 12. Questions to resolve before later authentication chunks
 
 1. Should social login, passkeys or MFA be added after the initial email/password flow?
 2. Which transactional email provider will be configured so email verification and password recovery can be enabled before production?
