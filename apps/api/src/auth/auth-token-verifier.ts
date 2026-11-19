@@ -7,6 +7,8 @@ import {
 } from "jose";
 import type { ApplicationPrincipal } from "@feature-flags/contracts/auth";
 
+export const AUTH_TOKEN_VERIFIER = Symbol("AUTH_TOKEN_VERIFIER");
+
 export interface AuthTokenVerifierConfiguration {
   readonly authJwksUrl: string;
   readonly authJwtIssuer: string;
