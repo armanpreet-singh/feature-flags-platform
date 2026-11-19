@@ -38,7 +38,7 @@ Build a maintainable LaunchDarkly-inspired feature flags and experimentation pla
 
 AUTH-002 — Select and configure Better Auth.
 
-The user selected Better Auth; Clerk is not installed. The initial implementation adds `better-auth@1.7.25`, a server-only config using PostgreSQL/Kysely in schema `auth`, the JWT/JWKS plugin (15-minute API token expiry and explicit audience), the Next.js `/api/auth/[...all]` handler, typed environment validation, a safe `.env.example`, and focused config tests. The DB schema remains unmigrated. No sign-in UI, email delivery, principal mapping, NestJS token verification/guard, organization plugin/flows or tenant authorization is implemented. See `docs/DEVELOPMENT_HANDOFF.md`, `docs/PROJECT_ARCHITECTURE.md`, `docs/DECISIONS.md` and `docs/AUTHENTICATION_ASSESSMENT.md`.
+The user selected Better Auth; Clerk is not installed. The initial implementation adds `better-auth@1.7.25`, a server-only config using PostgreSQL/Kysely in schema `auth`, the JWT/JWKS plugin (15-minute API token expiry and explicit audience), the Next.js `/api/auth/[...all]` handler, typed environment validation, a safe `.env.example`, and focused config tests. PR #3 was squash-merged to `main` as `1d07023240cd1dc6fa5ad1ba1e7cf2baf2697914`. Final PR CI [#44540538988](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44540538988) and post-merge `main` CI [#44540706762](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44540706762) both passed. The DB schema remains unmigrated. No sign-in UI, email delivery, principal mapping, NestJS token verification/guard, organization plugin/flows or tenant authorization is implemented. See `docs/DEVELOPMENT_HANDOFF.md`, `docs/PROJECT_ARCHITECTURE.md`, `docs/DECISIONS.md` and `docs/AUTHENTICATION_ASSESSMENT.md`.
 
 ### Assessment findings
 
@@ -50,7 +50,7 @@ The user selected Better Auth; Clerk is not installed. The initial implementatio
 
 - FOUND-001 through FOUND-007: see the completed registry in docs/DEVELOPMENT_HANDOFF.md.
 - AUTH-001: official Clerk/Better Auth comparison. PR #2 merged as 83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3.
-- AUTH-002: Better Auth selected and configured. See `docs/DEVELOPMENT_HANDOFF.md` for the AUTH-002 PR and CI evidence after merge.
+- AUTH-002: Better Auth selected and configured; PR #3 merged as `1d07023240cd1dc6fa5ad1ba1e7cf2baf2697914`; PR CI [#44540538988](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44540538988) and post-merge main CI [#44540706762](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44540706762) passed. See `docs/DEVELOPMENT_HANDOFF.md` for the full evidence and current repo status.
 
 ## Current status: AUTH-002 complete; authentication remains partial
 
