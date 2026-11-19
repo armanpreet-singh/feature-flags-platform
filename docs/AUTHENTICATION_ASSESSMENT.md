@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-11-19  
 Chunk: AUTH-001 — Inspect current authentication requirements and integration options  
-Status: Assessment complete. **Better Auth is recommended provisionally; neither provider is selected or installed.** AUTH-002 requires separate user approval.
+Status: AUTH-001 assessment complete; AUTH-002 selection and initial configuration complete. **The user selected Better Auth.** Clerk is not installed. Full authentication remains incomplete.
 
 ## 1. Scope and current application
 
@@ -12,7 +12,7 @@ The current repository has:
 - A Next.js 16.4.6 App Router web application in `apps/web`.
 - A separately runnable NestJS 12.5.1 API using the Fastify adapter in `apps/api`.
 - A local PostgreSQL 18.7 development service.
-- No Prisma schema/client/migrations, database connection, user model, authentication route, provider dependency, credential or session validation.
+- No Prisma schema/client/migrations, API database connection, user model, migrated Better Auth tables, sign-in UI, email delivery, API token verifier or authorization boundary.
 
 The web and API are separate processes. The chosen design therefore needs both a Next.js sign-in/session integration and a supported way for the API to establish a trusted principal from each request. Organization membership must be checked server-side. A request-supplied organization ID is a selector, not proof of access.
 
@@ -88,21 +88,25 @@ Better Auth requires the application to provide transactional email delivery for
 
 Better Auth gives us direct control of identity and organization records, makes custom roles part of our database-backed domain, and avoids a mandatory hosted identity dependency. The cost is more implementation and operational responsibility. The external API JWT/JWKS path is documented and framework-neutral, but the Nest guard, issuer/audience configuration, key refresh behavior and end-to-end token flow must be implemented and tested by us.
 
-## 5. Recommendation for this repository
+## 5. Provider selection
 
-**Provisional recommendation: use Better Auth, subject to explicit approval in AUTH-002.**
+**Selected provider: Better Auth.** The user approved the AUTH-001 recommendation in AUTH-002. Clerk remains the documented alternative but is not installed or configured.
 
-Reasons:
-1. The product's domain centers on organizations, memberships, invitations, projects and custom tenant-scoped permissions. Better Auth's organization plugin persists organization/member/invitation data and supports database-backed dynamic roles.
-2. PostgreSQL already exists locally and Prisma is the accepted target. Better Auth documents PostgreSQL and Prisma integration, so identity/organization data can be designed with the same relational persistence boundary rather than making Clerk the second source of tenant identity.
-3. The web/API split is compatible with Better Auth's JWT plugin: Next.js handles the browser session; the API validates a signed bearer JWT through JWKS without having to share the browser cookie or call the auth server for every request.
-4. The application is intended to be a serious full-stack engineering project. The additional responsibility for auth UI, email delivery, migrations and API verification is proportionate to the value of owning the identity/data boundary.
+The choice prioritizes ownership of user/session/organization data in PostgreSQL, the built-in Organization plugin for later membership/RBAC work and a JWKS-backed JWT path for the separate NestJS API. The implementation is intentionally staged rather than claiming that the provider setup completes authentication.
 
-Clerk remains the stronger alternative if the overriding priority is reducing authentication implementation/operations, using managed sign-in and organization administration, and accepting its hosted data model and production feature plan. Its first-party Next.js and Fastify integrations are particularly attractive for this exact app stack.
+## 6. AUTH-002 initial implementation
 
-This is a recommendation, not a final selection. No package, provider config, auth route, schema, secret or runtime behavior has been changed. AUTH-002 should begin only after the user explicitly approves Better Auth or chooses Clerk.
+- Pinned `better-auth@1.7.25` in `apps/web`. Its earlier 1.7.26 release was inside this repository's pnpm minimum-release-age window, so the project kept its supply-chain policy intact and pinned the older release. The root pnpm override pins `better-call@1.4.5` to a compatible patch outside the same age window.
+- Mounted Better Auth's documented Next.js route handler at `apps/web/app/api/auth/[...all]/route.ts`, exposing GET and POST on the Node.js runtime.
+- Added a server-only auth instance using `pg.Pool` and Kysely's `PostgresDialect`. Better Auth is configured to use PostgreSQL schema `auth`; its tables have **not** been generated or migrated yet.
+- Enabled the Better Auth JWT/JWKS plugin for the future separate API. The issuer is the configured web origin, audience is an explicit `AUTH_JWT_AUDIENCE`, token expiry is 15 minutes, and `definePayload` excludes the full default user object. Standard JWT claims remain; the API still has no verifier/guard.
+- Added typed server-side validation for `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AUTH_DATABASE_URL` and `AUTH_JWT_AUDIENCE`; validation errors identify invalid variable names without printing supplied values. The production origin must use HTTPS.
+- Added `apps/web/.env.example` and CI-only test configuration. No real provider credentials or populated environment files were committed.
 
-## 6. Security and tenancy rules whichever provider is selected
+**Deliberately deferred:** database schema generation/migration, sign-up/sign-in UI or client SDK, allowed login methods, mandatory email verification, transactional email provider, principal mapping, NestJS JWKS/token verification and guards, Organization plugin and tenant authorization. These require their own approved chunks and design decisions.
+
+The database boundary is explicit: Better Auth records belong in `auth`; future domain tables are expected to remain in `public` and continue to use the agreed Prisma persistence path unless a later evidence-based decision changes it. The application must not enable the Organization plugin until canonical ownership/mapping of organizations and memberships is decided.
+## 7. Security and tenancy rules whichever provider is selected
 
 - Verify every API bearer token cryptographically and validate issuer, audience, expiry and key/algorithm expectations. Reject missing, malformed, expired and wrong-audience tokens.
 - Do not trust decoded-but-unverified JWT claims or a client-supplied organization ID.
@@ -114,18 +118,16 @@ This is a recommendation, not a final selection. No package, provider config, au
 - Store provider keys only in server-side environment/secret facilities. Keep real credentials out of Git and browser bundles.
 - Define token rotation, JWKS cache refresh, session revocation, account deletion and organization lifecycle behavior in the implementation/design chunks.
 
-## 7. Questions to resolve before implementation
+## 8. Questions to resolve before later authentication chunks
 
-1. Is Better Auth approved, or does the user prefer the managed Clerk option?
-2. Which sign-in methods are required for the first milestone (email/password, social login, passkeys or MFA)?
-3. Must email verification be mandatory before an account can access the dashboard?
-4. Which transactional email provider and local development strategy will be used?
-5. Are organizations and memberships the same canonical entities used by the product domain, or is a mapping table needed?
-6. Which roles/permissions are required initially (for example owner/admin/member) and which are project-specific application permissions?
-7. What are the required session lifetime, refresh, revocation and API token expiry semantics?
-8. Which production origin will host the auth/JWKS endpoint, and how will the API reach it securely?
-
-## 8. Official documentation reviewed
+1. Which sign-in methods are required for the first milestone (email/password, social login, passkeys or MFA)?
+2. Must email verification be mandatory before an account can access the dashboard?
+3. Which transactional email provider and local development strategy will be used?
+4. Are organizations and memberships the same canonical entities used by the product domain, or is a mapping table needed?
+5. Which roles/permissions are required initially (for example owner/admin/member) and which are project-specific application permissions?
+6. What are the required session lifetime, refresh, revocation and API token expiry semantics?
+7. Which production origin will host the auth/JWKS endpoint, and how will the API reach it securely?
+## 9. Official documentation reviewed
 
 ### Clerk
 - [Next.js App Router quickstart](https://clerk.com/docs/nextjs/getting-started/quickstart)
