@@ -50,6 +50,9 @@ jobs:
       - name: Test Better Auth configuration and principal mapping
         run: pnpm --filter @feature-flags/web test:auth
 
+      - name: Test API JWT verification and environment configuration
+        run: pnpm --filter @feature-flags/api test:auth
+
       - name: Build web and API applications
         env:
           NEXT_TELEMETRY_DISABLED: "1"
