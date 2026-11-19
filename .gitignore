@@ -10,3 +10,4 @@ dist/
 out/
 coverage/
 *.tsbuildinfo
+apps/api/src/generated/prisma/

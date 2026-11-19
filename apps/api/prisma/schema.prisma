@@ -1,0 +1,29 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["public"]
+}
+
+// Project ownership references Better Auth's externally owned
+// auth.organization table through the SQL migration. Prisma manages only
+// this public product-domain table and intentionally does not model auth.
+model Project {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Text
+  name           String    @db.VarChar(120)
+  slug           String    @db.VarChar(63)
+  description    String?   @db.Text
+  archivedAt     DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, slug], map: "project_organization_slug_key")
+  @@index([organizationId, archivedAt], map: "project_organization_archived_idx")
+  @@map("project")
+  @@schema("public")
+}

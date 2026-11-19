@@ -3,23 +3,27 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": {
-    "node": ">=26.13.1 <27"
-  },
+  "engines": { "node": ">=26.13.1 <27" },
   "scripts": {
     "dev": "nest start --watch",
-    "build": "nest build",
+    "build": "pnpm db:generate && nest build",
     "start": "node dist/main.js",
-    "typecheck": "tsc6 --project tsconfig.json --noEmit",
-    "test:auth": "nest build && node --test ./tooling/auth-environment.test.mjs ./tooling/auth-token-verifier.test.mjs ./tooling/auth-guard-http.test.mjs"
+    "typecheck": "pnpm db:generate && tsc6 --project tsconfig.json --noEmit",
+    "db:generate": "prisma generate --config ./prisma.config.ts",
+    "db:migrate:deploy": "prisma migrate deploy --config ./prisma.config.ts",
+    "test:auth": "pnpm db:generate && nest build && node --test ./tooling/auth-environment.test.mjs ./tooling/auth-token-verifier.test.mjs ./tooling/auth-guard-http.test.mjs",
+    "test:projects": "pnpm db:generate && nest build && node --test ./tooling/project-lifecycle.integration.mjs"
   },
   "dependencies": {
     "@feature-flags/contracts": "workspace:*",
     "@nestjs/common": "12.5.1",
     "@nestjs/core": "12.5.1",
     "@nestjs/platform-fastify": "12.5.1",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "dotenv": "18.0.10",
     "jose": "6.2.17",
+    "pg": "8.23.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
     "zod": "4.6.7"
@@ -28,6 +32,7 @@
     "@nestjs/cli": "12.0.13",
     "@nestjs/schematics": "12.0.13",
     "@types/node": "26.6.6",
+    "prisma": "7.10.1",
     "typescript": "npm:@typescript/typescript6@6.0.2"
   }
 }

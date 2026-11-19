@@ -13,6 +13,9 @@ import assert from "node:assert/strict";
 
 const { loadEnvironment } = await import("./apps/api/dist/config/environment.js");
 const authEnvironment = {
+  DATABASE_URL:
+    process.env.DATABASE_URL ??
+    "postgresql://feature_flags:smoke-only@127.0.0.1:5432/feature_flags",
   AUTH_JWKS_URL: "http://127.0.0.1:3000/api/auth/jwks",
   AUTH_JWT_ISSUER: "http://127.0.0.1:3000",
   AUTH_JWT_AUDIENCE: "feature-flags-api",
