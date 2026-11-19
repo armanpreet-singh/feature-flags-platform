@@ -1,7 +1,7 @@
 # Development Roadmap
 
 Last updated: 2026-11-19  
-Status: Sequenced plan; foundation, AUTH-001 through AUTH-008, and ORG-001 are implemented. CI verifies the Better Auth Organization schema, explicit membership-integrity constraints and live membership boundary against disposable PostgreSQL; local developers must apply both the generated schema and the custom constraint migration against their own database. Project/environment lifecycle, RBAC, tenant authorization and product modules remain incomplete.
+Status: Sequenced plan; foundation, AUTH-001 through AUTH-008, and ORG-001 are implemented. CI verifies the Better Auth Organization schema, explicit membership-integrity constraints and live membership/lifecycle behavior against disposable PostgreSQL; final PR CI [#44580513369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44580513369) and post-merge main CI [#44581217975](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44581217975) passed on merged PR #14 / `c91844788a75cb5a93854b2525cba2e479d008d0`. Local developers must apply both the generated schema and custom constraint migration against their own database. Project/environment lifecycle, RBAC, tenant authorization and product modules remain incomplete.
 
 ## Delivery rules
 
@@ -42,7 +42,7 @@ Exit evidence: a migrated auth schema, working registration/sign-in/session life
 
 ## Phase 3 — Organization and project management (ORG)
 
-- ORG-001: **Complete** — Better Auth Organization plugin is the canonical organization/member model in `auth`; a PostgreSQL unique `(organizationId, userId)` constraint and user lookup index are applied separately; CI verifies foreign keys, uniqueness, multi-organization membership and disabled public organization creation.
+- ORG-001: **Complete** — Better Auth Organization plugin is the canonical organization/member model in `auth`; a PostgreSQL unique `(organizationId, userId)` constraint and user lookup index are applied separately; CI verifies foreign keys, uniqueness, multi-organization membership, public create denial (403) and disabled deletion (404 with row retained). Merged as PR #14 / `c91844788a75cb5a93854b2525cba2e479d008d0`; PR CI [#44580513369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44580513369) and main CI [#44581217975](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44581217975) passed.
 - ORG-002: add project ownership and lifecycle.
 - ORG-003: add environments under projects.
 - ORG-004: implement membership roles and authorization guards.

@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-11-19  
 Chunk: AUTH-001 — Inspect current authentication requirements and integration options  
-Status: AUTH-001 assessment and AUTH-002 selection complete; AUTH-003 through AUTH-008 and ORG-001 are implemented. **Better Auth is the selected provider.** Clerk is not installed. Email delivery, account recovery, organization management and tenant authorization remain incomplete.
+Status: AUTH-001 assessment and AUTH-002 selection complete; AUTH-003 through AUTH-008 and ORG-001 are implemented. **Better Auth is the selected provider.** Clerk is not installed. ORG-001 merged as PR #14 / `c91844788a75cb5a93854b2525cba2e479d008d0`; final PR CI [#44580513369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44580513369) and post-merge main CI [#44581217975](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44581217975) passed. Email delivery, account recovery, custom organization management and tenant authorization remain incomplete.
 
 ## 1. Scope and current application
 
@@ -168,7 +168,7 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 - `auth.member.userId` is a foreign key to `auth.user.id`. That user ID is unchanged from the authentication identity and equals `ApplicationPrincipal.subject`; no second application-user table, organization mirror or membership mapping table is created.
 - The default plugin schema has a global unique organization slug and foreign-key references from member to organization and user. The pinned release does not define a composite unique user/organization membership key, so ORG-001 adds `UNIQUE ("organizationId", "userId")` and a separate `userId` lookup index as an app-owned SQL migration.
 - Public self-service organization creation is disabled and organization deletion is disabled until trusted lifecycle services and authorization are implemented. The session's active organization field is a selection hint only; it is not proof of membership. The API JWT remains subject-only.
-- No organization client/UI, management controller, invitation email, teams, dynamic organization-role access control, RBAC guards or tenant query enforcement are added. These remain separate future chunks. A valid principal must be matched against a canonical membership row before resource access is granted.
+- The Better Auth plugin's built-in organization endpoints are mounted, but no custom product-domain management UI/service, invitation delivery, teams, dynamic organization-role access control, RBAC guards or tenant query enforcement are added. CI confirms self-service create returns 403 and deletion returns 404 without removing the row. Final PR CI [#44580513369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44580513369) and post-merge main CI [#44581217975](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44581217975) passed. These remain separate future chunks. A valid principal must be matched against a canonical membership row before resource access is granted.
 - The local operator must run `auth:migrate`, `auth:apply-organization-constraints`, then `auth:check-schema` against the configured local `AUTH_DATABASE_URL`. CI applies these only to its disposable PostgreSQL instance.
 
 ## 14. Security and tenancy rules whichever provider is selected
