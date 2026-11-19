@@ -4,7 +4,7 @@ Last updated: 2026-11-19
 
 ## Current state
 
-The repository has no application runtime, Prisma client or authentication integration. This document defines the conventions for those future application chunks. It does not claim runtime environment validation is already implemented.
+The repository has no application runtime, Prisma client or authentication integration. A local PostgreSQL 18.7 container is configured in `docker-compose.yml` and verified with Docker Compose; this is development infrastructure, not an application database integration. This document defines the conventions for future application chunks and does not claim runtime environment validation is already implemented.
 
 The root [`.env.example`](../.env.example) is the safe local development template used by [`docker-compose.yml`](../docker-compose.yml). It uses a clearly marked development-only password placeholder. Copy it to a Git-ignored `.env` file and replace the placeholder before starting PostgreSQL. Do not commit the populated file.
 
@@ -81,7 +81,7 @@ Prerequisites: Docker Engine and the Docker Compose plugin.
 
    The next startup creates a new database using the current `POSTGRES_*` initialization values. Changing `POSTGRES_PASSWORD` in `.env` alone does not rotate the password in an existing database volume; use SQL to change a role password or intentionally reset the local volume.
 
-The Compose file pins the PostgreSQL 18.7 Bookworm image and stores data in the named `postgres_data` volume at `/var/lib/postgresql`. The PostgreSQL 18 Docker Official Image moved its declared volume/PGDATA layout to this parent path; do not change it to the pre-18 `/var/lib/postgresql/data` path without revisiting the image documentation.
+The Compose file pins the PostgreSQL 18.7 Bookworm image and stores data in the named `postgres_data` volume at `/var/lib/postgresql`. The PostgreSQL 18 Docker Official Image moved its declared volume/PGDATA layout to this parent path; do not change it to the pre-18 `/var/lib/postgresql/data` path without revisiting the image documentation. GitHub Actions run [#7](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44527774502) verified Compose configuration, container health, authenticated `SELECT 1`, the loopback-only host port and persistence of a database row across container recreation.
 
 ## Local files and Git rules
 

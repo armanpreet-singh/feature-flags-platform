@@ -10,7 +10,7 @@ This file records observed gaps and unresolved risks. A missing feature in this 
 |---|---|---|---|---|
 | GAP-001 | Blocking for application work | Open | No frontend, backend or application source-code scaffold exists; only the root workspace declaration is present. | Establish minimal app skeletons in approved FOUND chunks. |
 | GAP-002 | Blocking for dependency-aware work | Resolved 2026-11-19 | Root `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, shared strict TypeScript config and the root `typecheck` script are committed; TypeScript 7.0.2 and compiler checks passed in FOUND-003. | Add environment-specific configs when the web/API app packages are scaffolded. |
-| GAP-003 | Blocking for persistence work | Open | No PostgreSQL configuration, Prisma schema or migrations exist. | Introduce the database setup and schema in focused foundation/domain chunks. |
+| GAP-003 | Blocking for application persistence work | Partially resolved 2026-11-19 | Local PostgreSQL 18.7 startup, health, connection and named-volume persistence are configured and verified. No Prisma schema, ORM setup or migrations exist. | Add Prisma configuration, schema and migrations in the approved API/persistence chunks; keep database ownership and migration history explicit. |
 | GAP-004 | Blocking for auth work | Open | No authentication provider is selected or configured. | Assess Clerk vs Better Auth and record one choice before implementation. |
 | GAP-005 | Quality gate incomplete | Open | No application unit/integration tests, lint scripts or persistent CI workflow exists. A compile-only root `pnpm typecheck` command is available and verified; no application code exists to test yet. | Add application tests, linting and persistent CI as source code is introduced in later approved chunks. |
 | GAP-006 | Operational risk | Open | The inspected `main` branch is not protected. | Consider branch protection and required checks after CI is established. |
@@ -23,12 +23,13 @@ This file records observed gaps and unresolved risks. A missing feature in this 
 
 - The recursive `main` tree at the start of FOUND-002 contained the README, original specification, continuation prompt and five project documentation files; FOUND-002 then added the root `package.json` and `pnpm-workspace.yaml`.
 - No executable application code or app-level package/dependency manifests were found. A root manifest, workspace declaration and pinned pnpm lockfile now exist; no application dependencies were introduced.
-- No test files or test framework configuration were found.
-- No persistent `.github/workflows/` CI workflow remains. One-time verification workflows for FOUND-002, FOUND-003 and FOUND-004 were removed after their recorded runs.
+- No application test files or test framework configuration were found. FOUND-005 adds a one-time infrastructure verification workflow only; no persistent CI was established.
+- No persistent `.github/workflows/` CI workflow remains. One-time verification workflows for FOUND-002 through FOUND-005 are removed after their recorded runs.
 - The initial local shell could not fetch pinned pnpm 12.21.0 from the npm registry. The lockfile was subsequently generated and verified on a GitHub Actions runner; it was not fabricated.
 - The only branch reported was `main`; branch protection was disabled.
 - GitHub Actions run [#1](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44524403168) completed successfully for the one-time workspace bootstrap. FOUND-004 run [#4](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44526417953) verified environment-file ignore rules, the placeholder-only example, frozen installation and the existing TypeScript check. This does not establish persistent CI or application build/test coverage.
-- FOUND-004 added .gitignore, .env.example and docs/ENVIRONMENT_VARIABLES.md. No populated local environment file or real credential was committed. DATABASE_URL is documented as a future API variable and is not consumed yet.
+- FOUND-004 added `.gitignore`, `.env.example` and `docs/ENVIRONMENT_VARIABLES.md`; FOUND-005 added `docker-compose.yml` and local PostgreSQL lifecycle instructions. No populated local environment file or real credential was committed. `DATABASE_URL` is documented for the future API and is not consumed by application code yet.
+- GitHub Actions run [#7](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44527774502) verified the PostgreSQL 18.7 container, health check, loopback-only port, authenticated SQL query and named-volume persistence after container recreation. This one-time run is not persistent CI.
 
 ## Known bugs
 

@@ -21,11 +21,11 @@ Status: Sequenced plan; no application features have been implemented.
 | FOUND-002 | Establish root workspace and package-manager baseline | Complete: pnpm 12.21.0 lockfile committed; Node.js 26.13.1, frozen install and workspace listing verified on GitHub Actions |
 | FOUND-003 | Configure strict TypeScript baseline | Complete: TypeScript 7.0.2 pinned; shared strict config, smoke fixture and `pnpm typecheck` passed on GitHub Actions |
 | FOUND-004 | Establish environment-variable conventions and safe example files | Complete: UPPER_SNAKE_CASE naming and fail-fast validation strategy documented; DATABASE_URL marked as planned; local .env* files ignored; safe placeholder example and rules verified on GitHub Actions run [#4](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44526417953) |
-| FOUND-005 | Add local PostgreSQL development environment | Reproducible local database startup and connection verification |
+| FOUND-005 | Add local PostgreSQL development environment | Complete: pinned PostgreSQL 18.7 Compose service, loopback-only port, health check and named volume; `docker compose config`, healthy startup, authenticated `SELECT 1` and data persistence across container recreation passed on GitHub Actions run [#7](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44527774502) |
 | FOUND-006 | Add baseline CI workflow | CI installs dependencies and executes available static checks |
 | FOUND-007 | Scaffold the minimal web and API applications | Both applications start and build; no product feature added |
 
-FOUND-001 through FOUND-004 are complete. FOUND-003 verification was recorded in [GitHub Actions run #2](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44525529886); FOUND-004 environment conventions and secret-safe file checks passed in [run #4](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44526417953). FOUND-005 is next and must not begin until separately approved by the user.
+FOUND-001 through FOUND-005 are complete. TypeScript verification passed in [GitHub Actions run #2](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44525529886), environment conventions in [run #4](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44526417953), and the local PostgreSQL startup/connection/persistence checks in [run #7](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44527774502). FOUND-006 is next and must not begin until separately approved by the user.
 
 ## Phase 2 — Authentication (AUTH)
 
