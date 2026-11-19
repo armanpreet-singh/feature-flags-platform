@@ -38,7 +38,8 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-003 PR | [PR #4](https://github.com/armanpreet-singh/feature-flags-platform/pull/4) — squash-merged |
 | AUTH-003 squash merge commit | `647fd3d339f027a7cbf793b353279351ffeb76cf` |
 | AUTH-003 final PR CI | [Run #44542611473](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44542611473) — passed on final PR head |
-| AUTH-003 post-merge main CI | [Run #44543028089](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44543028089) — passed |\n| AUTH-004 PR | [PR #5](https://github.com/armanpreet-singh/feature-flags-platform/pull/5) — squash-merged |\n| AUTH-004 squash merge commit | `caca4a45f70ea34203c111072ac20e351e114608` |\n| AUTH-004 final PR CI | [Run #44545651227](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44545651227) — passed on final PR head |\n| AUTH-004 post-merge main CI | [Run #44546402624](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44546402624) — passed |
+| AUTH-003 post-merge main CI | [Run #44543028089](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44543028089) — passed |
+| AUTH-004 PR | [PR #5](https://github.com/armanpreet-singh/feature-flags-platform/pull/5) — squash-merged |\n| AUTH-004 squash merge commit | `caca4a45f70ea34203c111072ac20e351e114608` |\n| AUTH-004 final PR CI | [Run #44545651227](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44545651227) — passed on final PR head |\n| AUTH-004 post-merge main CI | [Run #44546402624](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44546402624) — passed |
 | Last completed chunk | AUTH-004 — Implement the API session/token verification boundary |
 | Current chunk | AUTH-005 — Add login/registration entry points appropriate to Better Auth; pending explicit user approval |
 | Overall status | FOUND-001 through FOUND-007 and AUTH-001 through AUTH-004 are complete. Better Auth is selected; its Next.js handler, PostgreSQL/Kysely configuration, provider-neutral principal, web session resolver and API EdDSA/JWKS verifier are present. Auth schema migration, sign-in UI, email, NestJS guard/protected routes, organization flows and tenant authorization remain incomplete |
@@ -96,7 +97,9 @@ Do not install the whole target stack at once. Introduce a dependency only in th
 │   │   └── tsconfig.json
 │   └── api/
 │       ├── src/{app.controller.ts,app.module.ts,main.ts}
+│       ├── src/auth/auth-token-verifier.ts
 │       ├── src/config/environment.ts
+│       ├── tooling/{auth-environment.test.mjs,auth-token-verifier.test.mjs}
 │       ├── .env.example
 │       ├── nest-cli.json
 │       ├── package.json
