@@ -25,14 +25,14 @@ Status: Sequenced plan; no application features have been implemented.
 | FOUND-006 | Add baseline CI workflow | Complete: persistent workflow runs on pushes to `main` and pull requests; pinned Node/pnpm versions, frozen install, `pnpm typecheck` and Compose config validation pass in [CI run](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44528500376) |
 | FOUND-007 | Scaffold the minimal web and API applications | Complete: Next.js 16.4.6 / React 19.3.1 web shell and NestJS 12.5.1 + Fastify API shell; app typechecks, both production builds and HTTP smoke checks pass in persistent PR CI [#44530956619](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530956619) |
 
-FOUND-001 through FOUND-007 are complete. Persistent PR CI [#44530956619](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530956619) and the merged-main push CI [#44532240448](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44532240448) both passed. AUTH-001 is also complete as an assessment/documentation chunk: the official Clerk/Better Auth comparison is recorded in [AUTHENTICATION_ASSESSMENT.md](AUTHENTICATION_ASSESSMENT.md), with Better Auth provisionally recommended but not selected. No provider has been installed or configured. The next task is AUTH-002, which requires explicit approval before selecting and configuring exactly one provider.
+FOUND-001 through FOUND-007 and AUTH-001 through AUTH-003 are complete. AUTH-001 assessed Clerk and Better Auth; AUTH-002 selected and configured Better Auth; AUTH-003 added the shared provider-neutral principal contract and the server-only current-session resolver. Better Auth's auth schema remains unmigrated; registration/login UI, email delivery, API JWT/JWKS verification, NestJS guards and tenant authorization remain unimplemented.
 
 ## Phase 2 — Authentication (AUTH)
 
 - AUTH-001: **Complete** — compared Clerk and Better Auth against the current Next.js/NestJS/Fastify/PostgreSQL architecture; see [AUTHENTICATION_ASSESSMENT.md](AUTHENTICATION_ASSESSMENT.md).
 - AUTH-002: **Complete** — user selected Better Auth; added server-only configuration, PostgreSQL/Kysely adapter targeting the `auth` schema, JWT/JWKS configuration, Next.js route handler, typed environment validation and focused config tests. No auth migration or interactive sign-in flow was added.
-- AUTH-003: implement the minimal user/principal integration and define the first persisted auth/domain identity boundary; pending explicit approval.
-- AUTH-004: implement the session/token verification boundary.
+- AUTH-003: **Complete** — add the shared `ApplicationPrincipal` contract (`subject` is the Better Auth user ID), a server-side Better Auth session-to-principal resolver and allowlist mapping tests. No user table or migration is created.
+- AUTH-004: implement the API bearer-token/JWKS verification boundary and map a verified JWT `sub` to the shared principal contract; pending explicit approval.
 - AUTH-005: add login/registration entry points appropriate to the selected provider.
 - AUTH-006: protect the first API route and verify authenticated/unauthenticated behavior.
 - AUTH-007: add profile/session handling and focused integration tests.

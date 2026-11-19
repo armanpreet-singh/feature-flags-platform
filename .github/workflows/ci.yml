@@ -47,8 +47,8 @@ jobs:
       - name: Run strict TypeScript check
         run: pnpm typecheck
 
-      - name: Test Better Auth environment validation
-        run: pnpm --filter @feature-flags/web test:auth-config
+      - name: Test Better Auth configuration and principal mapping
+        run: pnpm --filter @feature-flags/web test:auth
 
       - name: Build web and API applications
         env:

@@ -10,7 +10,7 @@
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
     "typecheck": "next typegen && tsc6 --noEmit",
-    "test:auth-config": "node --test ./tooling/auth-environment.test.mjs"
+    "test:auth": "node --test ./tooling/auth-environment.test.mjs ./tooling/principal-mapping.test.mjs"
   },
   "dependencies": {
     "better-auth": "1.7.25",
@@ -18,7 +18,8 @@
     "next": "16.4.6",
     "pg": "8.23.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "@feature-flags/contracts": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "26.6.6",

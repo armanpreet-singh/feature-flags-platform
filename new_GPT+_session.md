@@ -32,13 +32,13 @@ Build a maintainable LaunchDarkly-inspired feature flags and experimentation pla
 - Local database: docker-compose.yml pins postgres:18.7-bookworm, publishes host port 5432 on 127.0.0.1, uses a health check and named postgres_data volume at /var/lib/postgresql.
 - Environment files: root .env.example is for Compose; apps/api/.env.example has optional non-secret PORT=4000; apps/web/.env.example has Better Auth placeholders. Local populated .env* files are ignored. API loads apps/api/.env if it exists. Web Better Auth consumes BETTER_AUTH_SECRET, BETTER_AUTH_URL, AUTH_DATABASE_URL and AUTH_JWT_AUDIENCE; API DATABASE_URL is not read yet.
 - Persistent CI: .github/workflows/ci.yml runs on pushes to main and pull requests with read-only contents: read and pinned actions. It checks pinned Node/pnpm, frozen install, root/web/API typechecks, both builds, API config/default/valid/invalid parsing, live API and web HTTP responses, and Compose configuration.
-- Better Auth 1.7.25 is selected and configured on the web server. The Next.js `/api/auth/[...all]` handler is mounted; PostgreSQL/Kysely storage is directed to schema `auth`; JWT/JWKS is configured with an explicit issuer/audience, 15-minute expiry and minimal payload. Server config validates four required environment variables. No auth schema migration, login UI, email delivery, user/principal mapping, NestJS token verifier/guard, organization plugin/flows, tenant authorization, Prisma schema/client/migrations, API database connection, domain modules or feature-flag product behavior exists.
+- Better Auth 1.7.25 is selected and configured on the web server. The Next.js `/api/auth/[...all]` handler is mounted; PostgreSQL/Kysely storage is directed to schema `auth`; JWT/JWKS is configured with explicit issuer/audience, 15-minute expiry and minimal payload. AUTH-003 adds the shared `ApplicationPrincipal` contract and server-only web session resolver. No auth schema migration, login UI, email delivery, NestJS token verifier/guard, organization plugin/flows, tenant authorization, Prisma schema/client/migrations, API database connection, domain modules or feature-flag product behavior exists.
 
 ## Last completed chunk
 
-AUTH-002 — Select and configure Better Auth.
+AUTH-003 — Implement the minimal user/principal integration.
 
-The user selected Better Auth; Clerk is not installed. The initial implementation adds `better-auth@1.7.25`, a server-only config using PostgreSQL/Kysely in schema `auth`, the JWT/JWKS plugin (15-minute API token expiry and explicit audience), the Next.js `/api/auth/[...all]` handler, typed environment validation, a safe `.env.example`, and focused config tests. PR #3 was squash-merged to `main` as `1d07023240cd1dc6fa5ad1ba1e7cf2baf2697914`. Final PR CI [#44540538988](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44540538988) and post-merge `main` CI [#44540706762](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44540706762) both passed. The DB schema remains unmigrated. No sign-in UI, email delivery, principal mapping, NestJS token verification/guard, organization plugin/flows or tenant authorization is implemented. See `docs/DEVELOPMENT_HANDOFF.md`, `docs/PROJECT_ARCHITECTURE.md`, `docs/DECISIONS.md` and `docs/AUTHENTICATION_ASSESSMENT.md`.
+AUTH-002 selected Better Auth; Clerk is not installed. PR #3 was squash-merged to `main` as `1d07023240cd1dc6fa5ad1ba1e7cf2baf2697914`, with passing PR and post-merge CI. AUTH-003 adds the type-only `@feature-flags/contracts` workspace package and a provider-neutral `ApplicationPrincipal` whose required `subject` is the Better Auth user ID; email, display name and email-verification state are optional profile context only. The web app now has a server-only `getCurrentPrincipal()` resolver that calls `auth.api.getSession` with the current Next.js request headers and maps only the allowlisted user fields. The auth DB schema remains unmigrated. No sign-in UI, email delivery, API JWT verification/guard, organization plugin/flows or tenant authorization is implemented. See `docs/DEVELOPMENT_HANDOFF.md`, `docs/PROJECT_ARCHITECTURE.md`, `docs/DECISIONS.md` and `docs/AUTHENTICATION_ASSESSMENT.md`.
 
 ### Assessment findings
 
@@ -50,21 +50,25 @@ The user selected Better Auth; Clerk is not installed. The initial implementatio
 
 - FOUND-001 through FOUND-007: see the completed registry in docs/DEVELOPMENT_HANDOFF.md.
 - AUTH-001: official Clerk/Better Auth comparison. PR #2 merged as 83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3.
-- AUTH-002: Better Auth selected and configured; PR #3 merged as `1d07023240cd1dc6fa5ad1ba1e7cf2baf2697914`; PR CI [#44540538988](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44540538988) and post-merge main CI [#44540706762](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44540706762) passed. See `docs/DEVELOPMENT_HANDOFF.md` for the full evidence and current repo status.
+- AUTH-002: Better Auth selected and configured; PR #3 merged as `1d07023240cd1dc6fa5ad1ba1e7cf2baf2697914`; final PR CI [#44540538988](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44540538988) and post-merge main CI [#44540706762](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44540706762) passed.
+- AUTH-003: shared `ApplicationPrincipal`, Better Auth session-to-principal mapper and server-only current-principal resolver. Current implementation is on branch `auth-003-application-principal`; PR/CI evidence will be recorded in the handoff after verification.
 
-## Current status: AUTH-002 complete; authentication remains partial
+## Current status: AUTH-003 complete; authentication remains partial
 
-Better Auth is selected and its server-side Next.js configuration is committed. Auth tables are not migrated, and the API cannot yet validate the JWTs produced by the plugin. Do not describe this as a working login system or as production-ready authentication.
+The shared application-principal contract and server-only web session resolver are implemented. Better Auth's auth schema is still unmigrated, and the separate NestJS API still cannot validate bearer JWTs. Do not describe this as a working login system or production-ready authentication.
 
-## Exact next task — AUTH-003 (pending explicit approval)
+## Exact next task — AUTH-004 (pending explicit approval)
 
-Implement the minimal user/principal integration and decide how Better Auth's persisted user identifier maps to the platform's application user/domain records. Before coding:
-1. Re-read `docs/DEVELOPMENT_HANDOFF.md`, `docs/PROJECT_ARCHITECTURE.md`, `docs/DECISIONS.md` and the current auth assessment.
-2. Respect the dedicated PostgreSQL `auth` schema and do not create duplicate organization/membership sources of truth.
-3. Keep the NestJS token/JWKS verification boundary for its own approved chunk; never trust an unverified JWT or client-supplied tenant ID.
-4. Add focused tests and update the handoff/continuation prompt.
+Implement the API session/token verification boundary for Better Auth JWTs. Before coding:
+1. Re-read `docs/DEVELOPMENT_HANDOFF.md`, `docs/PROJECT_ARCHITECTURE.md`, `docs/DECISIONS.md` and `docs/AUTHENTICATION_ASSESSMENT.md`.
+2. Verify the actual Better Auth JWT/JWKS endpoint and token claims for the pinned Better Auth version before implementing the verifier.
+3. Verify signature, expected issuer, expected audience, expiry, algorithm and `kid`; refresh the JWKS when an unknown key ID is encountered.
+4. Build the shared `ApplicationPrincipal` using only the verified JWT `sub` as `subject`; profile fields remain optional and must not be inferred from unverified data.
+5. Do not protect application routes yet; route guards and authenticated/unauthenticated route tests are reserved for AUTH-006.
+6. Add focused positive and negative verifier tests and update the handoff/continuation prompt.
 
-Do not start AUTH-003 or any later chunk without the user's approval.
+Do not start AUTH-004 or any later chunk without the user's approval.
+
 ## Engineering rules
 
 - Inspect docs/DEVELOPMENT_HANDOFF.md and the latest main head before every write.
