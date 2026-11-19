@@ -4,7 +4,7 @@ Last updated: 2026-11-19
 
 ## Current state
 
-The repository has a minimal Next.js web app and NestJS/Fastify API scaffold, with an initial Better Auth server configuration in the web app. The web server validates Better Auth configuration at auth initialization. The auth database connection uses the local PostgreSQL service directly through Kysely/pg and targets the dedicated `auth` schema. No Better Auth schema/tables have been migrated; there is still no Prisma client or API database connection.
+The repository has a minimal Next.js web app and NestJS/Fastify API scaffold, with Better Auth configured through Kysely/pg in the dedicated `auth` schema. The pinned Better Auth CLI migration and live account-flow integration are verified in CI against an isolated PostgreSQL 18.7 service. The developer-managed Compose database is not automatically migrated: run the checked-in `auth:migrate` and `auth:check-schema` scripts against it before using local registration/sign-in. There is still no Prisma client or API database connection.
 
 The root [`.env.example`](../.env.example) is the safe local development template used by [`docker-compose.yml`](../docker-compose.yml). Copy it to a Git-ignored root `.env` file and replace the development-only password placeholder before starting PostgreSQL. The API has a separate safe template at [`apps/api/.env.example`](../apps/api/.env.example); copy it to `apps/api/.env` only when you need a local API port override. Neither template contains credentials.
 
@@ -122,8 +122,20 @@ The API implementation uses Zod in `apps/api/src/config/environment.ts` to valid
 5. Keep `BETTER_AUTH_URL` aligned with the exact externally visible web origin and set the stable `AUTH_JWT_AUDIENCE` value.
 6. Copy `apps/api/.env.example` to `apps/api/.env`. Set `AUTH_JWT_ISSUER` to the same origin as `BETTER_AUTH_URL`, `AUTH_JWKS_URL` to `<origin>/api/auth/jwks`, and `AUTH_JWT_AUDIENCE` to exactly the same audience configured in the web environment. The API parser enforces the expected JWKS path, shared origin and HTTPS for production.
 
-The Better Auth server and the `/sign-in` and `/sign-up` entry pages are configured, but Better Auth's `auth` schema and tables have not yet been migrated. Registration and sign-in requests therefore cannot complete until AUTH-006 applies and verifies the schema. No live account operation has been tested against PostgreSQL in this chunk. Never commit the populated `.env.local` file.
+The Better Auth server and `/sign-in` and `/sign-up` entry pages are configured. AUTH-006 adds a pinned CLI migration and read-only schema check; CI has successfully migrated and validated core plus JWT/JWKS tables in a disposable PostgreSQL 18.7 service, then exercised real registration, sign-in, cookie sessions and JWT/JWKS verification. The developer-managed Compose database remains a separate data store and must be migrated explicitly with the commands below before local account operations can complete. Never commit the populated `.env.local` file.
 
+## Local Better Auth schema migration
+
+The Better Auth configuration and CLI share `apps/web/lib/auth-config.ts`. Both scripts use the application’s pinned Better Auth 1.7.25 runtime schema and explicitly select PostgreSQL schema `auth`; the CLI package is pinned to the matching `auth@1.7.25` release. The migrator is the built-in Kysely PostgreSQL migrator, so no separately maintained SQL file can drift from plugin schema. The JWT plugin’s `jwks` table is included because the same configured Better Auth instance is loaded by the CLI.
+
+After starting PostgreSQL and populating `apps/web/.env.local`, expose the four Better Auth variables to the command shell (source the file using your normal local secret-handling process; do not commit it). Then run:
+
+```sh
+pnpm --filter @feature-flags/web auth:migrate
+pnpm --filter @feature-flags/web auth:check-schema
+```
+
+`AUTH_DATABASE_URL` must identify the intended database and a role allowed to create schema `auth` and its tables. The migration command uses `database.schemaName` to target only `auth`, creating that schema if necessary; it does not target the application’s future `public` domain schema. The schema-check command reads the configured live PostgreSQL schema and does not modify it. Never point the migration at production without an independently reviewed deployment/backup procedure. The CI migration runs only against a disposable service container and does not modify a developer or production database.
 ## Adding a variable in a future chunk
 
 When a service needs a new variable, update that service's example file and this register in the same change. The API-local safe template is `apps/api/.env.example`; copy it to the ignored `apps/api/.env` for local use. Record its owner, purpose, required/optional status, sensitivity, format, safe local placeholder and validation rule. Add an appropriate test for missing, malformed and valid values when runtime validation is implemented. Keep real developer and production values out of Git.
