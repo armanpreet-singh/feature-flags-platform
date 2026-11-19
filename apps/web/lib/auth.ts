@@ -1,0 +1,40 @@
+import "server-only";
+
+import { betterAuth } from "better-auth";
+import { jwt } from "better-auth/plugins";
+import { PostgresDialect } from "kysely";
+import { Pool } from "pg";
+
+import { loadBetterAuthEnvironment } from "./auth-environment";
+
+const environment = loadBetterAuthEnvironment();
+
+const pool = new Pool({
+  connectionString: environment.databaseUrl,
+  max: 10,
+  connectionTimeoutMillis: 5_000,
+  idleTimeoutMillis: 30_000,
+});
+
+export const auth = betterAuth({
+  appName: "Feature Flags Platform",
+  baseURL: environment.baseUrl,
+  secret: environment.secret,
+  trustedOrigins: [environment.baseUrl],
+  database: {
+    dialect: new PostgresDialect({ pool }),
+    type: "postgres",
+    schemaName: "auth",
+  },
+  plugins: [
+    jwt({
+      jwt: {
+        issuer: environment.baseUrl,
+        audience: environment.jwtAudience,
+        expirationTime: "15m",
+        // Keep API tokens to standard JWT claims; the default user object is intentionally excluded.
+        definePayload: () => ({}),
+      },
+    }),
+  ],
+});
