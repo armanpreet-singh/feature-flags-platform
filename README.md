@@ -4,7 +4,7 @@ A full-stack feature flag management and experimentation platform inspired by La
 
 ## Project status
 
-**FOUND-001 through FOUND-007 complete.** The Node.js/pnpm workspace, shared strict TypeScript baseline, local PostgreSQL development service, minimal Next.js web app, NestJS/Fastify API scaffold and persistent application CI are committed.
+**FOUND-001 through FOUND-007 and AUTH-001 through AUTH-002 complete.** The Node.js/pnpm workspace, shared strict TypeScript baseline, local PostgreSQL development service, minimal Next.js web app, NestJS/Fastify API scaffold and persistent application CI are committed.
 
 The workspace pins Node.js 26.13.1 and pnpm 12.21.0. The root strictness smoke project continues to use TypeScript 7.0.2; each app uses the compatibility alias @typescript/typescript6@6.0.2 and its tsc6 executable. Both app compiler configs extend the shared strict base but use framework-specific module settings.
 
@@ -12,9 +12,11 @@ The workspace pins Node.js 26.13.1 and pnpm 12.21.0. The root strictness smoke p
 - **API:** NestJS 12.5.1 with the Fastify adapter, a minimal GET /health route and Zod-backed PORT validation at startup.
 - **CI:** .github/workflows/ci.yml verifies the pinned toolchain, frozen install, root and app typechecks, both production builds, API configuration and live HTTP smoke checks, and Docker Compose configuration.
 
-The scaffold contains no authentication, Prisma integration, database access, feature flag operations, SDK, analytics, experiment behavior, application unit/integration test framework, lint tooling or deployment configuration. AUTH-001 has completed the provider assessment; Better Auth is provisionally recommended but awaits explicit approval in AUTH-002. The API DATABASE_URL remains planned and is not read by code. Do not interpret the scaffold or green CI as production readiness.
+The web app now has an initial Better Auth server configuration and `/api/auth/[...all]` handler, with PostgreSQL auth storage configured for a separate `auth` schema. The provider's tables have not yet been created or migrated; no registration/login UI, email delivery, NestJS token verification/guard, organization flows or tenant authorization are implemented. `DATABASE_URL` remains the planned API/Prisma connection and is not read by the API. Do not interpret the setup or green CI as production readiness.
 
 ## Local application development
+
+For the initial Better Auth server configuration, create `apps/web/.env.local` from `apps/web/.env.example`, generate a unique secret with `openssl rand -base64 32`, and align `AUTH_DATABASE_URL` with the local PostgreSQL credentials in the root `.env`. The auth schema/tables still require the separate, planned database-migration step; this setup is not yet a usable sign-up flow.
 
 Prerequisites: Node.js 26.13.1, pnpm 12.21.0, and (for the local database) Docker Engine with the Docker Compose plugin.
 
@@ -68,7 +70,7 @@ Stop while preserving database data with docker compose -f docker-compose.yml do
 - [Development roadmap](docs/DEVELOPMENT_ROADMAP.md) — phased implementation sequence.
 - [Architecture decisions](docs/DECISIONS.md) — accepted constraints, provisional choices and open decisions.
 - [Environment variables](docs/ENVIRONMENT_VARIABLES.md) — naming, safe local examples, secret handling, PostgreSQL lifecycle and API runtime configuration.
-- [Authentication assessment](docs/AUTHENTICATION_ASSESSMENT.md) — Clerk vs Better Auth comparison, provisional recommendation and implementation constraints.
+- [Authentication assessment](docs/AUTHENTICATION_ASSESSMENT.md) — Clerk vs Better Auth comparison, selected Better Auth configuration and remaining implementation constraints.
 - [Known issues and gaps](docs/KNOWN_ISSUES.md) — current blockers, risks and verification limitations.
 - [Original project specification](Starting_prompt.md) — full requirements and engineering rules.
 - [Next-session continuation prompt](new_GPT+_session.md) — maintained in the repository after each development chunk.
@@ -77,4 +79,4 @@ Stop while preserving database data with docker compose -f docker-compose.yml do
 
 Work in one small, independently reviewable chunk at a time. Inspect the latest handoff before changing code, preserve existing work, run the relevant checks, record evidence and update the handoff. Prefer one focused Git commit per chunk. Stop after each chunk and wait for approval.
 
-The next planned task is **AUTH-002 — Select and configure exactly one authentication provider**. AUTH-001 is complete; Better Auth is the provisional recommendation, but provider selection awaits explicit approval.
+The next planned task is **AUTH-003 — Implement the minimal user/principal integration** (pending explicit approval). Better Auth is selected and its server-side configuration is mounted; database migration, sign-in UI, email delivery, NestJS JWT/JWKS verification and tenant authorization remain incomplete.

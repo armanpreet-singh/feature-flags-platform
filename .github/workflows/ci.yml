@@ -47,12 +47,24 @@ jobs:
       - name: Run strict TypeScript check
         run: pnpm typecheck
 
+      - name: Test Better Auth environment validation
+        run: pnpm --filter @feature-flags/web test:auth-config
+
       - name: Build web and API applications
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+          BETTER_AUTH_SECRET: "ci-only-secret-not-used-outside-build-and-smoke-tests-0001"
+          BETTER_AUTH_URL: "https://auth.example.test"
+          AUTH_DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags"
+          AUTH_JWT_AUDIENCE: "feature-flags-api"
         run: pnpm build
 
       - name: Smoke test API configuration and application servers
+        env:
+          BETTER_AUTH_SECRET: "ci-only-secret-not-used-outside-build-and-smoke-tests-0001"
+          BETTER_AUTH_URL: "https://auth.example.test"
+          AUTH_DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags"
+          AUTH_JWT_AUDIENCE: "feature-flags-api"
         run: pnpm smoke
 
       - name: Validate local Docker Compose configuration

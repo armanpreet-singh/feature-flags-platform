@@ -198,18 +198,17 @@ When configuration changes, clients with an authorized SSE subscription receive 
 
 ## 12. Authentication and authorization
 
-The original specification permits exactly one provider: Clerk or Better Auth. AUTH-001 completed the current official-documentation comparison; [AUTHENTICATION_ASSESSMENT.md](AUTHENTICATION_ASSESSMENT.md) records the findings.
+The project selected **Better Auth** as its sole authentication provider in AUTH-002. Clerk is not installed or configured.
 
-**Better Auth is the provisional recommendation, not a final selection.** Its PostgreSQL-backed organization/member/invitation model and dynamic roles fit the platform's relational, tenant-scoped domain. Its JWT plugin can issue API tokens and publish JWKS so the separate NestJS API can verify bearer tokens. The implementation still needs a Nest guard, a minimal JWT claim contract, issuer/audience checks, JWKS rotation behavior, email delivery and deliberate schema/migration integration.
+The Next.js 16 App Router hosts the Better Auth server at `/api/auth/[...all]`. The server-only configuration uses Better Auth 1.7.25, a PostgreSQL Kysely dialect backed by `pg.Pool`, and a dedicated PostgreSQL schema named `auth`. It also enables the JWT/JWKS plugin with issuer derived from `BETTER_AUTH_URL`, the explicit `AUTH_JWT_AUDIENCE`, a 15-minute token lifetime and an intentionally empty custom user payload (standard JWT claims such as subject, issuer, audience and expiry remain). The normal Better Auth session cookie and API JWT are distinct credential forms.
 
-Clerk remains the lower-effort managed alternative. Its Next.js App Router integration and backend verification are first-party, including a documented Fastify example, but identity and organization membership live in the hosted service. Production custom organization roles require the B2B Authentication add-on; its system permissions are not present in session claims.
+Runtime configuration is validated before the auth instance is created. `BETTER_AUTH_SECRET` is server-only and must contain at least 32 characters; production auth origins must use HTTPS. Safe placeholders are in `apps/web/.env.example`.
 
-**No provider is installed or configured.** The user must explicitly approve Better Auth or choose Clerk in AUTH-002. Whichever provider is chosen:
-- The API must verify identity/session credentials server-side and construct a small trusted principal.
-- Organization membership and project/environment authorization must be checked for every management operation.
-- Domain data must have explicit tenant ownership; client-supplied organization IDs are never authorization.
-- Management sessions and future SDK evaluation credentials must remain separate trust domains.
-- Provider credentials must stay server-side; tokens must contain only the minimum required claims.
+**Persistence boundary:** auth tables belong in the dedicated `auth` PostgreSQL schema. AUTH-002 does not create the schema or run Better Auth migrations; those require a separately approved persistence step. This isolates Better Auth-owned user/session/JWKS records from the future application-domain Prisma schema in `public`, and avoids coupling the current setup to the Prisma adapter's version constraints. The API's planned `DATABASE_URL` remains independent; the web app currently uses `AUTH_DATABASE_URL`.
+
+**Not yet implemented:** no client auth SDK, sign-up/sign-in or profile UI, email delivery, principal mapping, API JWT/JWKS verifier, NestJS guard, protected routes, Organization plugin, tenant authorization or end-to-end auth tests exist. An auth route being mounted does not make the application production-ready or a functional login system until the schema is migrated and subsequent auth chunks are complete.
+
+Future API verification must validate signature, expected issuer and audience, expiry and key ID/JWKS refresh, then establish a small trusted principal. Every management operation must check organization membership and project/environment ownership against authoritative records; a client-supplied organization ID is never proof of authorization. Keep management credentials separate from future SDK evaluation keys.
 
 ## 13. Frontend principles
 

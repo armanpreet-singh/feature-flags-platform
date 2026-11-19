@@ -30,17 +30,15 @@ Build a maintainable LaunchDarkly-inspired feature flags and experimentation pla
 - API: NestJS 12.5.1 + Fastify 12.5.1; one GET /health route; Zod parses optional PORT at startup (default 4000, integer range 1–65535). API listens on loopback.
 - Root commands: pnpm dev:web, pnpm dev:api, pnpm typecheck, pnpm build and pnpm smoke (run smoke after building).
 - Local database: docker-compose.yml pins postgres:18.7-bookworm, publishes host port 5432 on 127.0.0.1, uses a health check and named postgres_data volume at /var/lib/postgresql.
-- Environment files: root .env.example is for Compose; apps/api/.env.example has optional non-secret PORT=4000. Local populated .env* files are ignored. API loads apps/api/.env if it exists. DATABASE_URL is not read by app code yet.
+- Environment files: root .env.example is for Compose; apps/api/.env.example has optional non-secret PORT=4000; apps/web/.env.example has Better Auth placeholders. Local populated .env* files are ignored. API loads apps/api/.env if it exists. Web Better Auth consumes BETTER_AUTH_SECRET, BETTER_AUTH_URL, AUTH_DATABASE_URL and AUTH_JWT_AUDIENCE; API DATABASE_URL is not read yet.
 - Persistent CI: .github/workflows/ci.yml runs on pushes to main and pull requests with read-only contents: read and pinned actions. It checks pinned Node/pnpm, frozen install, root/web/API typechecks, both builds, API config/default/valid/invalid parsing, live API and web HTTP responses, and Compose configuration.
-- No auth provider, auth routes/session verification, Prisma schema/client/migrations, database connection, domain modules, flag features, SDK, analytics, experiments, full app test framework, lint or deployment exists.
+- Better Auth 1.7.25 is selected and configured on the web server. The Next.js `/api/auth/[...all]` handler is mounted; PostgreSQL/Kysely storage is directed to schema `auth`; JWT/JWKS is configured with an explicit issuer/audience, 15-minute expiry and minimal payload. Server config validates four required environment variables. No auth schema migration, login UI, email delivery, user/principal mapping, NestJS token verifier/guard, organization plugin/flows, tenant authorization, Prisma schema/client/migrations, API database connection, domain modules or feature-flag product behavior exists.
 
 ## Last completed chunk
 
-AUTH-001 — Inspect current authentication requirements and integration options.
+AUTH-002 — Select and configure Better Auth.
 
-PR #2 was squash-merged into main as commit 83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3. The PR CI run 44534147853 and post-merge main CI run 44534309576 both passed.
-
-The original specification permits exactly one of Clerk or Better Auth. The current official-doc comparison is in docs/AUTHENTICATION_ASSESSMENT.md and DEC-018. **Better Auth is provisionally recommended**, not selected or installed. Clerk remains a viable managed alternative with first-party Next.js and Fastify integration. No dependencies, credentials, auth routes, schemas, middleware or runtime behavior were changed by AUTH-001.
+The user selected Better Auth; Clerk is not installed. The initial implementation adds `better-auth@1.7.25`, a server-only config using PostgreSQL/Kysely in schema `auth`, the JWT/JWKS plugin (15-minute API token expiry and explicit audience), the Next.js `/api/auth/[...all]` handler, typed environment validation, a safe `.env.example`, and focused config tests. The DB schema remains unmigrated. No sign-in UI, email delivery, principal mapping, NestJS token verification/guard, organization plugin/flows or tenant authorization is implemented. See `docs/DEVELOPMENT_HANDOFF.md`, `docs/PROJECT_ARCHITECTURE.md`, `docs/DECISIONS.md` and `docs/AUTHENTICATION_ASSESSMENT.md`.
 
 ### Assessment findings
 
@@ -48,26 +46,25 @@ The original specification permits exactly one of Clerk or Better Auth. The curr
 - Better Auth is the stronger provisional fit for application-owned relational data: database-backed users/sessions/orgs/members/invitations, dynamic organization roles, and a JWT/JWKS plugin for the separate API. It requires more application work (UI, migrations, email provider, API guard/JWKS verification).
 - Whichever provider is selected, the NestJS API must verify tokens, create a trusted principal and enforce membership/tenant/project authorization server-side. Never trust an unverified token or client-supplied organization ID.
 
-## Completed foundation/auth assessment chunks
+## Completed foundation/auth chunks
 
 - FOUND-001 through FOUND-007: see the completed registry in docs/DEVELOPMENT_HANDOFF.md.
-- AUTH-001: official Clerk/Better Auth comparison, provisional recommendation Better Auth, no provider selected. PR #2 merged as 83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3. See docs/AUTHENTICATION_ASSESSMENT.md and docs/DECISIONS.md.
+- AUTH-001: official Clerk/Better Auth comparison. PR #2 merged as 83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3.
+- AUTH-002: Better Auth selected and configured. See `docs/DEVELOPMENT_HANDOFF.md` for the AUTH-002 PR and CI evidence after merge.
 
-## Current status: AUTH-001 complete; AUTH-002 awaits approval
+## Current status: AUTH-002 complete; authentication remains partial
 
-The platform has runnable but minimal web and API shells. Authentication is still entirely unimplemented. Better Auth is a recommendation, not a selection.
+Better Auth is selected and its server-side Next.js configuration is committed. Auth tables are not migrated, and the API cannot yet validate the JWTs produced by the plugin. Do not describe this as a working login system or as production-ready authentication.
 
-## Exact next task — AUTH-002 (do not start without approval)
+## Exact next task — AUTH-003 (pending explicit approval)
 
-Select and configure exactly one provider after explicit user approval. The recommendation is Better Auth. The user may instead select Clerk. Before changing code:
-1. Confirm the selected provider; never install both.
-2. Recheck current provider integration docs and framework/runtime compatibility.
-3. Decide how provider identity and organization/member records map to PostgreSQL domain entities before adding schema/migrations.
-4. Define the minimal environment variables, add safe examples and keep real secrets out of Git.
-5. Implement only the provider's initial configuration and basic setup verification. Keep login UI, profile, principal mapping, API guards/protected routes and end-to-end flow for subsequent approved chunks.
+Implement the minimal user/principal integration and decide how Better Auth's persisted user identifier maps to the platform's application user/domain records. Before coding:
+1. Re-read `docs/DEVELOPMENT_HANDOFF.md`, `docs/PROJECT_ARCHITECTURE.md`, `docs/DECISIONS.md` and the current auth assessment.
+2. Respect the dedicated PostgreSQL `auth` schema and do not create duplicate organization/membership sources of truth.
+3. Keep the NestJS token/JWKS verification boundary for its own approved chunk; never trust an unverified JWT or client-supplied tenant ID.
+4. Add focused tests and update the handoff/continuation prompt.
 
-Do not begin AUTH-002 until the user explicitly approves it.
-
+Do not start AUTH-003 or any later chunk without the user's approval.
 ## Engineering rules
 
 - Inspect docs/DEVELOPMENT_HANDOFF.md and the latest main head before every write.
