@@ -4,7 +4,7 @@ Last updated: 2026-11-19
 
 ## Current state
 
-The repository has a minimal Next.js web app and NestJS/Fastify API scaffold, with Better Auth configured through Kysely/pg in the dedicated `auth` schema. The pinned Better Auth CLI migration and live account-flow integration are verified in CI against an isolated PostgreSQL 18.7 service. The developer-managed Compose database is not automatically migrated: run the checked-in `auth:migrate` and `auth:check-schema` scripts against it before using local registration/sign-in. There is still no Prisma client or API database connection.
+The repository has a minimal Next.js web app and NestJS/Fastify API with Better Auth configured through Kysely/pg in the dedicated `auth` schema. The pinned migration/check and live account/session/JWT/profile/sign-out integration are verified in CI against isolated PostgreSQL 18.7. The developer-managed Compose database is not automatically migrated: run the checked-in `auth:migrate` and `auth:check-schema` scripts before local registration/sign-in/profile use. There is still no Prisma client or API database connection.
 
 The root [`.env.example`](../.env.example) is the safe local development template used by [`docker-compose.yml`](../docker-compose.yml). Copy it to a Git-ignored root `.env` file and replace the development-only password placeholder before starting PostgreSQL. The API has a separate safe template at [`apps/api/.env.example`](../apps/api/.env.example); copy it to `apps/api/.env` only when you need a local API port override. Neither template contains credentials.
 
@@ -33,7 +33,7 @@ The root [`.env.example`](../.env.example) is the safe local development templat
 | `AUTH_JWKS_URL` | API / Better Auth JWT verifier | Required by API startup | Non-secret | Absolute URL to the same-origin `/api/auth/jwks` endpoint; production requires HTTPS. |
 | `PORT` | API application | Optional; defaults to `4000` | Non-secret | Integer from `1` through `65535`; parsed at API startup by Zod. API listens on `127.0.0.1`. |
 
-The Compose service requires `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`; `POSTGRES_PORT` has a safe local default of `5432`. `DATABASE_URL` remains reserved for future API/domain persistence. The web auth module consumes `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AUTH_DATABASE_URL` and `AUTH_JWT_AUDIENCE`. The API consumes `PORT`, `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL`; its AUTH-004 verifier validates Better Auth bearer JWTs when invoked, but no application route is wired to it yet.
+The Compose service requires `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`; `POSTGRES_PORT` has a safe local default of `5432`. `DATABASE_URL` remains reserved for future API/domain persistence. The web auth module consumes `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AUTH_DATABASE_URL` and `AUTH_JWT_AUDIENCE`. The API consumes `PORT`, `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL`; the AUTH-004 verifier is wired through `BearerAuthGuard` to GET `/auth/me`. The web `/profile` route resolves the Better Auth cookie session. AUTH-008 adds no new environment variables.
 
 ## Local PostgreSQL lifecycle
 
@@ -122,7 +122,7 @@ The API implementation uses Zod in `apps/api/src/config/environment.ts` to valid
 5. Keep `BETTER_AUTH_URL` aligned with the exact externally visible web origin and set the stable `AUTH_JWT_AUDIENCE` value.
 6. Copy `apps/api/.env.example` to `apps/api/.env`. Set `AUTH_JWT_ISSUER` to the same origin as `BETTER_AUTH_URL`, `AUTH_JWKS_URL` to `<origin>/api/auth/jwks`, and `AUTH_JWT_AUDIENCE` to exactly the same audience configured in the web environment. The API parser enforces the expected JWKS path, shared origin and HTTPS for production.
 
-The Better Auth server and `/sign-in` and `/sign-up` entry pages are configured. AUTH-006 adds a pinned CLI migration and read-only schema check; CI has successfully migrated and validated core plus JWT/JWKS tables in a disposable PostgreSQL 18.7 service, then exercised real registration, sign-in, cookie sessions and JWT/JWKS verification. The developer-managed Compose database remains a separate data store and must be migrated explicitly with the commands below before local account operations can complete. Never commit the populated `.env.local` file.
+The Better Auth server, `/sign-in`, `/sign-up` and cookie-session-protected `/profile` are configured. AUTH-006 adds the pinned CLI migration and read-only schema check; AUTH-008 extends CI through profile rendering, sign-out and session revocation against disposable PostgreSQL 18.7. The developer-managed Compose database remains separate and must be migrated explicitly with the commands below before local account operations can complete. Never commit the populated `.env.local` file.
 
 ## Local Better Auth schema migration
 

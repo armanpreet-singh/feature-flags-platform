@@ -1,7 +1,7 @@
 # Development Roadmap
 
 Last updated: 2026-11-19  
-Status: Sequenced plan; foundation and AUTH-001 through AUTH-007 are implemented. The Better Auth schema migration, live account/JWT integration and first protected NestJS/Fastify API route are verified in CI; local developers must run the pinned migration commands against their own database. Organization/tenant authorization and product modules remain incomplete.
+Status: Sequenced plan; foundation and AUTH-001 through AUTH-008 are implemented. The Better Auth schema migration, live account/JWT flow, first protected NestJS/Fastify API route and cookie-session profile/sign-out lifecycle are verified in CI; local developers must run the pinned migration commands against their own database. Organization/tenant authorization and product modules remain incomplete.
 
 ## Delivery rules
 
@@ -25,7 +25,7 @@ Status: Sequenced plan; foundation and AUTH-001 through AUTH-007 are implemented
 | FOUND-006 | Add baseline CI workflow | Complete: persistent workflow runs on pushes to `main` and pull requests; pinned Node/pnpm versions, frozen install, `pnpm typecheck` and Compose config validation pass in [CI run](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44528500376) |
 | FOUND-007 | Scaffold the minimal web and API applications | Complete: Next.js 16.4.6 / React 19.3.1 web shell and NestJS 12.5.1 + Fastify API shell; app typechecks, both production builds and HTTP smoke checks pass in persistent PR CI [#44530956619](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530956619) |
 
-FOUND-001 through FOUND-007 and AUTH-001 through AUTH-007 are complete. AUTH-001 assessed Clerk and Better Auth; AUTH-002 selected and configured Better Auth; AUTH-003 added the shared provider-neutral principal contract and server-only current-session resolver; AUTH-004 added the API JWT verifier; AUTH-005 added email/password pages; AUTH-006 added a version-pinned schema migration/check and verified the real account/session/JWT flow against disposable PostgreSQL 18.7 in CI; AUTH-007 added the NestJS/Fastify bearer guard and protected GET `/auth/me`. The persistent local database needs explicit migration; email delivery, organization authorization and tenant isolation remain unimplemented.
+FOUND-001 through FOUND-007 and AUTH-001 through AUTH-008 are complete. AUTH-001 assessed Clerk and Better Auth; AUTH-002 selected Better Auth; AUTH-003 added the shared provider-neutral principal and cookie-session resolver; AUTH-004 added the API JWT verifier; AUTH-005 added email/password entry pages; AUTH-006 added pinned schema migration/check and verified the real account/session/JWT flow against disposable PostgreSQL 18.7; AUTH-007 added the NestJS/Fastify bearer guard and protected GET `/auth/me`; AUTH-008 added a protected web profile page and current-session sign-out with persisted session revocation tests. The persistent local database needs explicit migration; email delivery, organization authorization and tenant isolation remain unimplemented.
 
 ## Phase 2 — Authentication (AUTH)
 
@@ -36,7 +36,7 @@ FOUND-001 through FOUND-007 and AUTH-001 through AUTH-007 are complete. AUTH-001
 - AUTH-005: **Complete** — add Better Auth email/password sign-in and registration entry points at `/sign-in` and `/sign-up`; set 12–128 character passwords, disable auto sign-in to reduce account-enumeration signals, and defer mandatory email verification until a sender exists. The pages cannot complete account operations until the auth schema is migrated.
 - AUTH-006: **Complete** — extract a migration-safe Better Auth config; pin the CLI at `auth@1.7.25` to match the runtime; add `auth:migrate` and read-only `auth:check-schema` commands targeting PostgreSQL schema `auth`; run both against disposable PostgreSQL 18.7 in CI; then verify registration, persisted user/session records, sign-in cookie, cookie session retrieval, JWT/JWKS issuance, persisted signing keys and verification through the existing API token verifier. The developer-managed Compose database is not mutated by CI; run the documented commands locally before using account flows against that database.
 - AUTH-007: **Complete** — connect the existing EdDSA/JWKS verifier to a dependency-injected `BearerAuthGuard`; protect GET `/auth/me`; keep GET `/health` public; prove missing/malformed/invalid credentials return 401 and a valid signed JWT produces only `{ subject }` through real NestJS/Fastify HTTP tests.
-- AUTH-008: add profile/session handling and focused integration tests.
+- AUTH-008: **Complete** — add a server-rendered `/profile` page protected by the Better Auth cookie-session resolver; redirect signed-out requests to `/sign-in`; display only allowlisted profile fields; add client sign-out; verify anonymous redirect, authenticated profile rendering, sign-out and persisted session deletion through the actual Next.js app and disposable PostgreSQL CI.
 
 Exit evidence: a migrated auth schema, working registration/sign-in/session lifecycle, cryptographically verified API identity, and server-side route protection are demonstrated; no second auth system is installed.
 

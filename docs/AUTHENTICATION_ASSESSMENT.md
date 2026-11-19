@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-11-19  
 Chunk: AUTH-001 — Inspect current authentication requirements and integration options  
-Status: AUTH-001 assessment and AUTH-002 selection complete; AUTH-003 through AUTH-007 are implemented. **Better Auth is the selected provider.** Clerk is not installed. Email delivery, organization authorization and tenant isolation remain incomplete.
+Status: AUTH-001 assessment and AUTH-002 selection complete; AUTH-003 through AUTH-008 are implemented. **Better Auth is the selected provider.** Clerk is not installed. Email delivery, account recovery, organization authorization and tenant isolation remain incomplete.
 
 ## 1. Scope and current application
 
@@ -154,7 +154,15 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 - PR #12 CI [#44566585069](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44566585069) passed. The HTTP integration test starts the real NestJS/Fastify application and serves a deterministic EdDSA JWKS fixture. It tests missing/malformed authorization, valid signed token, malformed JWT, expired token, wrong issuer, wrong audience and unknown key ID. Existing verifier tests cover JWKS key refresh/rotation.
 - This is an identity boundary only. It does not validate organization membership, roles, permissions, project/environment ownership or tenant scope. Those checks are mandatory before exposing management operations.
 
-## 12. Security and tenancy rules whichever provider is selected
+## 12. AUTH-008 profile and cookie-session lifecycle
+
+- Added `sessionToApplicationPrincipal()` as the explicit boundary for an optional, already-validated Better Auth session. An absent session maps to `null`; a present session maps only subject, email, display name and email-verification status. Provider extensions such as role, organization ID and permissions are excluded.
+- Added a protected Next.js server-rendered `/profile` route. It calls the server-only `getCurrentPrincipal()`, redirects signed-out requests to `/sign-in`, and renders only allowlisted profile details; session tokens and provider-specific account records are not exposed.
+- Added a browser sign-out control using the Better Auth React client. It disables while pending, displays a generic error if sign-out fails, and navigates to sign-in after success. The homepage links to the profile route.
+- Final PR #13 CI [#44570544461](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44570544461) passed. The disposable-PostgreSQL integration starts the real Next.js app and verifies anonymous profile redirection, authenticated profile HTML, sign-out, deletion of the persisted session row, and redirection when the old cookie is reused. Strict typechecks, focused web/API auth tests, production builds, HTTP smoke and Compose validation all passed.
+- This is the current browser session only. It does not add account editing, multi-device session management, password recovery, transactional email, mandatory email verification, organization membership, RBAC or tenant authorization.
+
+## 13. Security and tenancy rules whichever provider is selected
 
 - Verify every API bearer token cryptographically and validate issuer, audience, expiry and key/algorithm expectations. Reject missing, malformed, expired and wrong-audience tokens.
 - Do not trust decoded-but-unverified JWT claims or a client-supplied organization ID.
@@ -166,7 +174,7 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 - Store provider keys only in server-side environment/secret facilities. Keep real credentials out of Git and browser bundles.
 - Define token rotation, JWKS cache refresh, session revocation, account deletion and organization lifecycle behavior in the implementation/design chunks.
 
-## 13. Questions to resolve before later authentication chunks
+## 14. Questions to resolve before later authentication chunks
 
 1. Should social login, passkeys or MFA be added after the initial email/password flow?
 2. Which transactional email provider will be configured so email verification and password recovery can be enabled before production?
@@ -175,7 +183,7 @@ The database boundary is explicit: Better Auth records belong in `auth`; future 
 5. Which roles/permissions are required initially (for example owner/admin/member) and which are project-specific application permissions?
 6. What are the required session lifetime, refresh, revocation and API token expiry semantics?
 7. Which production origin will host the auth/JWKS endpoint, and how will the API reach it securely?
-## 14. Official documentation reviewed
+## 15. Official documentation reviewed
 
 ### Clerk
 - [Next.js App Router quickstart](https://clerk.com/docs/nextjs/getting-started/quickstart)
