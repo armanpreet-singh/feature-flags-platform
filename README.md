@@ -4,7 +4,7 @@ A full-stack feature flag management and experimentation platform inspired by La
 
 ## Project status
 
-**FOUND-001 through FOUND-007 complete.** The Node.js/pnpm workspace, shared strict TypeScript baseline, local PostgreSQL development service, minimal Next.js web app, NestJS/Fastify API scaffold and persistent application CI are committed.
+**FOUND-001 through FOUND-007 and AUTH-001 through AUTH-002 complete.** The Node.js/pnpm workspace, shared strict TypeScript baseline, local PostgreSQL development service, minimal Next.js web app, NestJS/Fastify API scaffold and persistent application CI are committed.
 
 The workspace pins Node.js 26.13.1 and pnpm 12.21.0. The root strictness smoke project continues to use TypeScript 7.0.2; each app uses the compatibility alias @typescript/typescript6@6.0.2 and its tsc6 executable. Both app compiler configs extend the shared strict base but use framework-specific module settings.
 
