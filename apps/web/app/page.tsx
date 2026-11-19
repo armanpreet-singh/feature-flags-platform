@@ -16,6 +16,9 @@ export default function HomePage() {
           <Link className="home-secondary-link" href="/sign-up">
             Create an account
           </Link>
+          <Link className="home-secondary-link" href="/profile">
+            My profile
+          </Link>
         </nav>
       </section>
     </main>

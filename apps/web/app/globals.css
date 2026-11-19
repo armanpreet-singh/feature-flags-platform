@@ -209,3 +209,29 @@ h1 {
 .auth-back {
   margin-top: 0.9rem;
 }
+
+
+.profile-details {
+  display: grid;
+  gap: 0.85rem;
+  margin: 1.5rem 0;
+}
+
+.profile-details > div {
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.profile-details dt {
+  color: #526078;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.profile-details dd {
+  margin: 0.3rem 0 0;
+  color: #172033;
+  overflow-wrap: anywhere;
+}
