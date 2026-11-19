@@ -41,7 +41,7 @@ Module 1 — Project foundation is complete through FOUND-007.
 
 FOUND-007 — Scaffold the minimal web and API applications.
 
-Implementation PR: https://github.com/armanpreet-singh/feature-flags-platform/pull/1
+Implementation PR: https://github.com/armanpreet-singh/feature-flags-platform/pull/1 (merged into main by squash commit 878d514d09167e108382d0b8a618e764cf724fdb)
 
 Important implementation commits on branch found-007-app-scaffold:
 - 273c33e1fe1d8ac95440653e542996e93559c07b — app scaffold.
@@ -53,6 +53,8 @@ Important implementation commits on branch found-007-app-scaffold:
 ### FOUND-007 verification
 
 The corrected persistent PR workflow run passed: https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530956619
+
+The post-merge push on main also passed the full persistent workflow: https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44532240448
 
 It verified:
 - Node.js v26.13.1 and pnpm 12.21.0.

@@ -79,7 +79,7 @@ The TypeScript handbook recommends selecting module settings per runtime/bundler
 
 .github/workflows/ci.yml runs on pushes to main and pull requests with read-only contents: read permissions. Checkout and Node setup actions are pinned to reviewed commit SHAs. The workflow verifies Node.js 26.13.1 and pnpm 12.21.0, performs a frozen install, runs root and app typechecks, builds both applications, runs API configuration and live HTTP smoke checks, and validates local Compose configuration. It does not start PostgreSQL and does not claim unit/integration test, lint, browser automation, security scanning or deployment coverage.
 
-The first complete application check exposed a working-directory error in the smoke script; it was corrected. The final persistent PR run passed: [CI run #44530956619](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530956619).
+The first complete application check exposed a working-directory error in the smoke script; it was corrected. The final persistent PR run passed: [CI run #44530956619](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530956619). The squash-merged main push also passed: [CI run #44532240448](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44532240448).
 
 ## 5. Environment and local database configuration
 
