@@ -134,7 +134,7 @@ test("project ownership, uniqueness, update and soft-archive lifecycle use the c
         pool.query('DELETE FROM auth.organization WHERE "id" = $1', [
           organizationIds[0],
         ]),
-      (error) => error.code === "23503",
+      /project_organization_id_fkey/,
       "The cross-schema FK must prevent deleting an organization that still owns projects",
     );
   } finally {
