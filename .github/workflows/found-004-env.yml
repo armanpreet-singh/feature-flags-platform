@@ -1,0 +1,83 @@
+name: FOUND-004 one-time environment conventions verification
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/found-004-env.yml
+      - .gitignore
+      - .env.example
+      - docs/ENVIRONMENT_VARIABLES.md
+
+permissions:
+  contents: read
+
+concurrency:
+  group: found-004-one-time-env-verification
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up Node.js 26.13.1
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 26.13.1
+          package-manager-cache: false
+
+      - name: Install pinned pnpm
+        run: npm install --global pnpm@12.21.0
+
+      - name: Verify pinned toolchain and frozen install
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(node --version)" = "v26.13.1"
+          test "$(pnpm --version)" = "12.21.0"
+          node --version
+          pnpm --version
+          pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Run existing strict TypeScript regression check
+        run: pnpm typecheck
+
+      - name: Verify environment files are safely ignored
+        shell: bash
+        run: |
+          set -euo pipefail
+          for candidate in .env .env.local .env.production .env.test apps/api/.env apps/api/.env.local; do
+            if ! git check-ignore --no-index -q "$candidate"; then
+              echo "Expected a Git ignore rule for $candidate" >&2
+              exit 1
+            fi
+          done
+          if git check-ignore --no-index -q .env.example; then
+            echo ".env.example must remain committable" >&2
+            exit 1
+          fi
+          git check-ignore --no-index -v .env
+          git check-ignore --no-index -v apps/api/.env.local
+
+      - name: Verify example contains only the documented placeholder
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected='DATABASE_URL="postgresql://feature_flags:replace-with-local-password@localhost:5432/feature_flags?schema=public"'
+          grep -Fqx "$expected" .env.example
+          assignments="$(grep -Ev '^[[:space:]]*(#|$)' .env.example)"
+          test "$assignments" = "$expected"
+          grep -Fq "No application currently reads this variable" .env.example
+          grep -Fq "Fail startup with a clear error" docs/ENVIRONMENT_VARIABLES.md
+          git diff HEAD^ HEAD --check
+
+      - name: Report environment baseline
+        run: |
+          echo "Environment-variable naming and validation conventions are documented."
+          echo "Only the safe placeholder template is tracked; local .env files are ignored."
+          echo "No runtime dependency or application code was added."
