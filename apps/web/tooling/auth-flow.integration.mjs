@@ -21,6 +21,11 @@ const pool = new Pool({
 });
 
 const apiUrl = (path) => new URL(`/api/auth/${path}`, baseUrl);
+const authFetch = (path, options = {}) => {
+  const headers = new Headers(options.headers);
+  headers.set("origin", authOrigin.origin);
+  return fetch(apiUrl(path), { ...options, headers });
+};
 const email = `auth-flow-${randomUUID()}@example.test`;
 const password = "ci-only-strong-password-006";
 const name = "Auth Flow Test";
@@ -38,7 +43,7 @@ async function readJson(response, label) {
 
 async function main() {
   try {
-    const signup = await fetch(apiUrl("sign-up/email"), {
+    const signup = await authFetch("sign-up/email", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name, email, password }),
@@ -55,7 +60,7 @@ async function main() {
     assert.equal(user.email, email);
     assert.equal(typeof user.id, "string");
 
-    const signin = await fetch(apiUrl("sign-in/email"), {
+    const signin = await authFetch("sign-in/email", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ email, password, rememberMe: true }),
@@ -71,7 +76,7 @@ async function main() {
       .join("; ");
     assert.match(cookieHeader, /(?:__Secure-)?better-auth\.session_token=/, "Sign-in did not issue the Better Auth session cookie");
 
-    const sessionResponse = await fetch(apiUrl("get-session"), {
+    const sessionResponse = await authFetch("get-session", {
       headers: { cookie: cookieHeader },
     });
     const sessionData = await readJson(sessionResponse, "Cookie session");
@@ -83,14 +88,14 @@ async function main() {
     );
     assert.ok(sessionRows.rowCount >= 1, "Sign-in did not persist a session row");
 
-    const tokenResponse = await fetch(apiUrl("token"), {
+    const tokenResponse = await authFetch("token", {
       headers: { cookie: cookieHeader },
     });
     const tokenData = await readJson(tokenResponse, "JWT token endpoint");
     assert.equal(typeof tokenData.token, "string");
     assert.ok(tokenData.token.split(".").length === 3, "JWT token is not a compact signed JWT");
 
-    const jwksResponse = await fetch(apiUrl("jwks"));
+    const jwksResponse = await authFetch("jwks");
     const jwks = await readJson(jwksResponse, "JWKS endpoint");
     assert.ok(Array.isArray(jwks.keys) && jwks.keys.length >= 1, "JWKS endpoint did not return a public key");
     assert.ok(jwks.keys.some((key) => key.kty === "OKP" && key.crv === "Ed25519" && typeof key.kid === "string"), "JWKS did not expose the configured EdDSA key");
