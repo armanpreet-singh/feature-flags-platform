@@ -4,11 +4,15 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import type { ApplicationPrincipal } from "@feature-flags/contracts/auth";
 import { z } from "zod";
 
+import {
+  MembershipAuthorizationService,
+  type OrganizationPermission,
+} from "../organizations/membership-authorization.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 
-const organizationIdSchema = z.string().trim().min(1).max(255);
 const projectIdSchema = z.string().uuid();
 const environmentIdSchema = z.string().uuid();
 const environmentNameSchema = z.string().trim().min(1).max(120);
@@ -22,8 +26,6 @@ const environmentKeySchema = z
 
 const createEnvironmentSchema = z
   .object({
-    organizationId: organizationIdSchema,
-    projectId: projectIdSchema,
     name: environmentNameSchema,
     key: environmentKeySchema,
     description: z.string().trim().max(2_000).nullable().optional(),
@@ -77,22 +79,48 @@ function scopedProjectWhere(organizationId: string) {
 
 @Injectable()
 export class EnvironmentService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly membershipAuthorization: MembershipAuthorizationService,
+  ) {}
 
   /**
-   * The organization ID must come from a trusted caller. Every operation
-   * scopes the environment through its parent project; a project ID alone
-   * is never treated as evidence of organization ownership.
+   * Resolve permission for every operation from the verified principal and
+   * canonical auth.member. Use only the returned organization ID in queries.
    */
-  async createEnvironment(input: unknown) {
+  private async authorizedOrganizationId(
+    principal: ApplicationPrincipal,
+    organizationId: string,
+    permission: OrganizationPermission,
+  ): Promise<string> {
+    const membership = await this.membershipAuthorization.requirePermission(
+      principal,
+      organizationId,
+      permission,
+    );
+    return membership.organizationId;
+  }
+
+  async createEnvironment(
+    principal: ApplicationPrincipal,
+    organizationId: string,
+    projectId: string,
+    input: unknown,
+  ) {
+    const trustedOrganizationId = await this.authorizedOrganizationId(
+      principal,
+      organizationId,
+      "environment:create",
+    );
+    const parentProjectId = parseInput(projectIdSchema, projectId);
     const parsed = parseInput(createEnvironmentSchema, input);
 
     try {
       return await this.prisma.$transaction(async (transaction) => {
         const project = await transaction.project.findFirst({
           where: {
-            id: parsed.projectId,
-            organizationId: parsed.organizationId,
+            id: parentProjectId,
+            organizationId: trustedOrganizationId,
             archivedAt: null,
           },
           select: { id: true },
@@ -116,10 +144,15 @@ export class EnvironmentService {
     }
   }
 
-  async listEnvironments(organizationId: string, projectId: string) {
-    const trustedOrganizationId = parseInput(
-      organizationIdSchema,
+  async listEnvironments(
+    principal: ApplicationPrincipal,
+    organizationId: string,
+    projectId: string,
+  ) {
+    const trustedOrganizationId = await this.authorizedOrganizationId(
+      principal,
       organizationId,
+      "environment:read",
     );
     const parentProjectId = parseInput(projectIdSchema, projectId);
 
@@ -134,13 +167,15 @@ export class EnvironmentService {
   }
 
   async getEnvironment(
+    principal: ApplicationPrincipal,
     organizationId: string,
     projectId: string,
     environmentId: string,
   ) {
-    const trustedOrganizationId = parseInput(
-      organizationIdSchema,
+    const trustedOrganizationId = await this.authorizedOrganizationId(
+      principal,
       organizationId,
+      "environment:read",
     );
     const parentProjectId = parseInput(projectIdSchema, projectId);
     const id = parseInput(environmentIdSchema, environmentId);
@@ -156,14 +191,16 @@ export class EnvironmentService {
   }
 
   async updateEnvironment(
+    principal: ApplicationPrincipal,
     organizationId: string,
     projectId: string,
     environmentId: string,
     input: unknown,
   ) {
-    const trustedOrganizationId = parseInput(
-      organizationIdSchema,
+    const trustedOrganizationId = await this.authorizedOrganizationId(
+      principal,
       organizationId,
+      "environment:update",
     );
     const parentProjectId = parseInput(projectIdSchema, projectId);
     const id = parseInput(environmentIdSchema, environmentId);
@@ -210,13 +247,15 @@ export class EnvironmentService {
    * reserved within the parent project; no physical delete is exposed.
    */
   async archiveEnvironment(
+    principal: ApplicationPrincipal,
     organizationId: string,
     projectId: string,
     environmentId: string,
   ) {
-    const trustedOrganizationId = parseInput(
-      organizationIdSchema,
+    const trustedOrganizationId = await this.authorizedOrganizationId(
+      principal,
       organizationId,
+      "environment:archive",
     );
     const parentProjectId = parseInput(projectIdSchema, projectId);
     const id = parseInput(environmentIdSchema, environmentId);
