@@ -8,7 +8,9 @@ import {
 import { BearerAuthGuard } from "./auth/bearer-auth.guard.js";
 import { loadEnvironment } from "./config/environment.js";
 import { EnvironmentService } from "./environments/environment.service.js";
+import { FeatureFlagService } from "./flags/feature-flag.service.js";
 import { EnvironmentsController } from "./environments/environments.controller.js";
+import { FeatureFlagsController } from "./flags/feature-flags.controller.js";
 import { PrismaService } from "./prisma/prisma.service.js";
 import { ProjectService } from "./projects/project.service.js";
 import { ProjectsController } from "./projects/projects.controller.js";
@@ -16,7 +18,7 @@ import { MembershipAuthorizationService } from "./organizations/membership-autho
 import { OrganizationPermissionGuard } from "./organizations/organization-permission.guard.js";
 
 @Module({
-  controllers: [AppController, ProjectsController, EnvironmentsController],
+  controllers: [AppController, ProjectsController, EnvironmentsController, FeatureFlagsController],
   providers: [
     {
       provide: AUTH_TOKEN_VERIFIER,
@@ -29,6 +31,7 @@ import { OrganizationPermissionGuard } from "./organizations/organization-permis
     PrismaService,
     ProjectService,
     EnvironmentService,
+    FeatureFlagService,
     MembershipAuthorizationService,
     OrganizationPermissionGuard,
   ],

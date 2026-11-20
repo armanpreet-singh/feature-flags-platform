@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-20  
-Status: ORG-001 through ORG-008, Neon + Prisma integration and FLAG-001 are merged on `main`. FLAG-002 is in [PR #24](https://github.com/armanpreet-singh/feature-flags-platform/pull/24); final PR-head CI [#44746449510](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44746449510) passed on `151a4e9ff07fc7c116b3cc4498c6a561a2670e55`. The migration, Prisma composite relations and database integration test all passed against disposable PostgreSQL. No Neon or production migration is applied.
+Status: ORG-001 through ORG-008, Neon + Prisma integration, FLAG-001 and FLAG-002 are merged on `main`. FLAG-002 PR #24 squash-merged as `1e94179d532362b147e8df26502768410a6b894a`; final PR CI [#44747012128](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44747012128) and post-merge main CI [#44747728805](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44747728805) passed. FLAG-003 create/read is implemented in [PR #25](https://github.com/armanpreet-singh/feature-flags-platform/pull/25); source implementation CI [#44749260730](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44749260730) passed. No Neon/production migration has been applied.
 
 ## 1. Architectural goals
 
@@ -52,11 +52,12 @@ The main repository has the root workspace, a Neon-managed development database,
 │       │   ├── prisma/prisma.service.ts
 │       │   ├── projects/project.service.ts
 │       │   ├── environments/environment.service.ts
+│       │   ├── flags/{feature-flag.service.ts,feature-flags.controller.ts}
 │       │   ├── organizations/{membership-authorization.service.ts,organization-permission.guard.ts}
 │       │   ├── app.controller.ts
 │       │   ├── app.module.ts
 │       │   └── main.ts
-│       ├── tooling/{auth-environment.test.mjs,auth-token-verifier.test.mjs,auth-guard-http.test.mjs,project-lifecycle.integration.mjs,environment-lifecycle.integration.mjs,organization-authorization.integration.mjs}
+│       ├── tooling/{auth-environment.test.mjs,auth-token-verifier.test.mjs,auth-guard-http.test.mjs,project-lifecycle.integration.mjs,environment-lifecycle.integration.mjs,organization-authorization.integration.mjs,feature-flags-api.integration.mjs}
 │       ├── .env.example
 │       ├── nest-cli.json
 │       ├── package.json
@@ -119,7 +120,7 @@ Next.js 16.4.6 App Router with React/React DOM 19.3.1. The app contains Better A
 
 ### API — apps/api
 
-NestJS 12.5.1 using @nestjs/platform-fastify. The API listens on 127.0.0.1:4000 by default. GET `/health` is public; GET `/auth/me` is bearer-protected. Project routes: GET/POST `/organizations/:organizationId/projects` and GET/PATCH/DELETE `/organizations/:organizationId/projects/:projectId`. Nested environment routes: GET/POST `/organizations/:organizationId/projects/:projectId/environments` and GET/PATCH/DELETE `/organizations/:organizationId/projects/:projectId/environments/:environmentId`. Each management handler applies bearer authentication then `OrganizationPermissionGuard` for the exact operation and passes only the verified principal plus route identifiers to the service. ProjectService and EnvironmentService independently repeat canonical membership/permission checks and tenant/parent-scoped Prisma predicates. Body schemas reject ownership overrides. Null tenant-scoped operations return 404, input validation returns 400, permission failures return 403 and uniqueness conflicts return 409. Archive is soft/idempotent; environment archival remains possible after parent project archive. The API loads apps/api/.env with dotenv when present; Zod configuration validation executes before the server listens.
+NestJS 12.5.1 using @nestjs/platform-fastify. The API listens on 127.0.0.1:4000 by default. GET `/health` is public; GET `/auth/me` is bearer-protected. Project routes: GET/POST `/organizations/:organizationId/projects` and GET/PATCH/DELETE `/organizations/:organizationId/projects/:projectId`. Nested environment routes: GET/POST `/organizations/:organizationId/projects/:projectId/environments` and GET/PATCH/DELETE `/organizations/:organizationId/projects/:projectId/environments/:environmentId`. Each management handler applies bearer authentication then `OrganizationPermissionGuard` for the exact operation and passes only the verified principal plus route identifiers to the service. ProjectService and EnvironmentService independently repeat canonical membership/permission checks and tenant/parent-scoped Prisma predicates. FLAG-003 adds POST, collection GET and detail GET at `/organizations/:organizationId/projects/:projectId/flags`; its FeatureFlagService independently repeats membership checks, and all flag predicates retain the verified organization and parent project scope. Body schemas reject ownership overrides. Null tenant-scoped operations return 404, input validation returns 400, permission failures return 403 and uniqueness conflicts return 409. Archive is soft/idempotent; environment archival remains possible after parent project archive. The API loads apps/api/.env with dotenv when present; Zod configuration validation executes before the server listens.
 
 ### Workspace commands
 
@@ -273,8 +274,16 @@ See [DECISIONS.md](DECISIONS.md). In particular: exact workspace package boundar
 
 - `FeatureFlag` is owned by one `Project`. Its key is unique within that project; metadata includes name, optional description, timestamps and soft-archive metadata. Archiving preserves the key reservation.
 - `FlagEnvironmentConfig` is a project/flag/environment link with one row per `(flagId, environmentId)`. The `enabled` Boolean defaults to false.
-- FLAG-001 established the Prisma models and composite parent unique keys. FLAG-002 adds the physical schema and makes project equality a database invariant: `(flag_id, project_id)` references a flag in that project and `(environment_id, project_id)` references an environment in the same project. CI proves the defaults, validation, per-project and per-environment uniqueness, cross-project denial and restrictive deletion against disposable PostgreSQL. See PR #24 and DEC-036.
+- FLAG-001 established the Prisma models and composite parent unique keys. FLAG-002 adds the physical tables and makes project equality a database invariant: `(flag_id, project_id)` references a flag in that project and `(environment_id, project_id)` references an environment in the same project. PR #24 is merged; PR-head CI [#44747012128](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44747012128) and post-merge main CI [#44747728805](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44747728805) passed. DEC-036 records the constraint choice.
 - Flag keys use lowercase kebab-case and names must be non-empty. Flag, project, environment and configuration rows use restrictive delete behavior where referenced; the supported lifecycle uses soft archive rather than physical deletion.
-- Migration tests cover project-scoped key uniqueness, flag/environment pair uniqueness, disabled defaults, invalid key/name checks, cross-project link rejection and restrictive deletes. They run only against the disposable PostgreSQL service in CI. No Neon/production migration is triggered by this PR.
+- Migration tests cover project-scoped key uniqueness, flag/environment pair uniqueness, disabled defaults, invalid key/name checks, cross-project link rejection and restrictive deletes. They run only against the disposable PostgreSQL service in CI. Neon and production remain unmigrated.
 - Rollouts, targeting rules, multivariate values, evaluation defaults/contracts and SDK behavior belong to later chunks.
 
+## 19. Feature flag management API (FLAG-003)
+
+- Routes: `POST /organizations/:organizationId/projects/:projectId/flags`, `GET` on the collection and `GET /:flagId`.
+- `flag:create` is granted to owners/admins. `flag:read` is granted to owners/admins/members. Controllers authenticate bearer JWTs and apply the operation-specific organization permission; the service independently queries canonical `auth.member` and repeats authorization.
+- Create accepts only key, name and optional description. The server normalizes a lowercase kebab-case key, validates a non-empty bounded name and rejects organization/project/configuration/enablement fields from the request.
+- Flag creation checks the active project in the verified organization and runs in one transaction: create the flag, insert one disabled config for every currently active project environment, then return the flag with active environment configuration summaries. Archived environments are excluded.
+- List/detail reads are scoped by project and verified organization and hide archived flags, archived parent projects and archived environments. Project-scoped list misses yield an empty collection; detail and create misses yield 404.
+- CI [#44749260730](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44749260730) verifies signed-EdDSA HTTP behavior, authorization, validation and project isolation against disposable PostgreSQL. This is not an evaluation API; update/enable-disable, archive/delete, rollout, targeting and UI behavior remain later chunks.
