@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-20  
-Status: Foundation, AUTH-001 through AUTH-008, ORG-001 through ORG-008, Neon + Prisma integration and FLAG-001 are merged on `main`. FLAG-001 PR #23 squash-merged as `3541a8f62c9db18c304c79b149f1f2b5480c5299`; CI [#44744328710](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44744328710) passed on the final PR head. FLAG-002 is in progress on `feat/flag-002-flag-schema-migration`; migration/constraint verification is pending.
+Status: Foundation, AUTH-001 through AUTH-008, ORG-001 through ORG-008, Neon + Prisma integration and FLAG-001 are merged on `main`. FLAG-001 PR #23 merged as `3541a8f62c9db18c304c79b149f1f2b5480c5299`; CI [#44744328710](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44744328710) passed. FLAG-002 is in [PR #24](https://github.com/armanpreet-singh/feature-flags-platform/pull/24); final PR-head CI [#44746449510](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44746449510) passed on `151a4e9ff07fc7c116b3cc4498c6a561a2670e55`. No Neon/production migration has been applied.
 
 ## Delivery rules
 
@@ -63,7 +63,7 @@ Exit evidence: in addition to the existing tenant/management/invitation coverage
 ## Phase 4 — Feature flag management (FLAG)
 
 - FLAG-001: **Complete** — adds `FeatureFlag` and `FlagEnvironmentConfig` Prisma models, project-scoped key uniqueness, one config per flag/environment, disabled-by-default behavior and composite parent unique keys. PR #23 merged as `3541a8f62c9db18c304c79b149f1f2b5480c5299`; PR CI [#44744328710](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44744328710) passed. It intentionally added no physical migration.
-- FLAG-002 (in progress): add the migration for `feature_flag` and `flag_environment_config`, extend `environment` with the composite `(id, project_id)` unique key, and enforce format/name checks, project-unique keys, one config per flag/environment, restrictive deletion and composite same-project foreign keys. Verify positive and negative database cases on disposable PostgreSQL.
+- FLAG-002: **Complete implementation; PR review pending** — adds the physical `feature_flag` and `flag_environment_config` tables, the environment `(id, project_id)` unique key, same-project composite foreign keys, key/name checks, unique constraints, restrictive deletion and supporting indexes. The integration suite verifies valid cross-environment configs, disabled defaults, scoped uniqueness, invalid input rejection, cross-project rejection and restrictive deletes. PR #24 final CI [#44746449510](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44746449510) passed every step against disposable PostgreSQL. No Neon or production database was changed.
 - FLAG-003: implement create/read operations.
 - FLAG-004: implement update and enable/disable operations.
 - FLAG-005: implement deletion/archive semantics and validation.

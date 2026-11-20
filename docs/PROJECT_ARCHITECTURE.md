@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-20  
-Status: ORG-001 through ORG-008, Neon + Prisma integration and FLAG-001 are merged on `main`; FLAG-001 PR #23 merged as `3541a8f62c9db18c304c79b149f1f2b5480c5299` and CI [#44744328710](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44744328710) passed. FLAG-002 is in progress on `feat/flag-002-flag-schema-migration`: it adds physical flag/configuration tables, checks, and composite same-project foreign keys. CI uses disposable PostgreSQL; no Neon migration is applied.
+Status: ORG-001 through ORG-008, Neon + Prisma integration and FLAG-001 are merged on `main`. FLAG-002 is in [PR #24](https://github.com/armanpreet-singh/feature-flags-platform/pull/24); final PR-head CI [#44746449510](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44746449510) passed on `151a4e9ff07fc7c116b3cc4498c6a561a2670e55`. The migration, Prisma composite relations and database integration test all passed against disposable PostgreSQL. No Neon or production migration is applied.
 
 ## 1. Architectural goals
 
@@ -273,7 +273,7 @@ See [DECISIONS.md](DECISIONS.md). In particular: exact workspace package boundar
 
 - `FeatureFlag` is owned by one `Project`. Its key is unique within that project; metadata includes name, optional description, timestamps and soft-archive metadata. Archiving preserves the key reservation.
 - `FlagEnvironmentConfig` is a project/flag/environment link with one row per `(flagId, environmentId)`. The `enabled` Boolean defaults to false.
-- FLAG-001 established the Prisma models and composite parent unique keys. FLAG-002 adds the physical schema and makes project equality a database invariant: `(flag_id, project_id)` must reference a flag in that project and `(environment_id, project_id)` must reference an environment in that same project.
+- FLAG-001 established the Prisma models and composite parent unique keys. FLAG-002 adds the physical schema and makes project equality a database invariant: `(flag_id, project_id)` references a flag in that project and `(environment_id, project_id)` references an environment in the same project. CI proves the defaults, validation, per-project and per-environment uniqueness, cross-project denial and restrictive deletion against disposable PostgreSQL. See PR #24 and DEC-036.
 - Flag keys use lowercase kebab-case and names must be non-empty. Flag, project, environment and configuration rows use restrictive delete behavior where referenced; the supported lifecycle uses soft archive rather than physical deletion.
 - Migration tests cover project-scoped key uniqueness, flag/environment pair uniqueness, disabled defaults, invalid key/name checks, cross-project link rejection and restrictive deletes. They run only against the disposable PostgreSQL service in CI. No Neon/production migration is triggered by this PR.
 - Rollouts, targeting rules, multivariate values, evaluation defaults/contracts and SDK behavior belong to later chunks.
