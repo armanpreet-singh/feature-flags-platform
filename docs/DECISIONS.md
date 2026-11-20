@@ -293,7 +293,7 @@ This log distinguishes repository facts, requirements from the project specifica
 
 ## DEC-033 — Historical decision: use Neon PostgreSQL for managed development persistence with Prisma
 
-- **Status:** Accepted; repository connection integration is in the approved infrastructure chunk.
+- **Status:** Historical decision; superseded by DEC-040 for the product-domain ORM selection. The Neon PostgreSQL project, region and database choice remain in force; Prisma is retained only as the current transitional implementation until PERSIST-001.
 - **Context:** The application already uses PostgreSQL, Prisma ORM 7.10.1 and Better Auth's native Kysely/pg PostgreSQL integration. The project needs a managed development database without replacing its established ORM or identity provider.
 - **Decision:** Use Neon project `feature-flags-platform-dev` (project ID `hidden-rice-94345029`), AWS region `aws-ap-southeast-1`, PostgreSQL 18.7, default branch `main`, database `feature_flags`. Keep Prisma ORM as the only product-domain ORM; do not add Drizzle. Keep Better Auth as the existing identity provider and its records in schema `auth`; Prisma manages only product records in schema `public`.
 - **Connection policy:** API and Better Auth runtimes use pooled Neon connections (`DATABASE_URL` and `AUTH_DATABASE_URL`). Prisma CLI schema operations use direct/unpooled `DIRECT_URL`. Better Auth CLI migration and organization-constraint migration use `AUTH_DATABASE_URL_DIRECT`. Existing Prisma `@prisma/adapter-pg` runtime driver and Better Auth `pg.Pool` are retained.
