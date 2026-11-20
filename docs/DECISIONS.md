@@ -328,3 +328,13 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Validation:** The database enforces a lowercase kebab-case flag key and non-empty trimmed flag name. Project/key uniqueness applies to archived flags too, preserving identifiers after soft archive.
 - **Indexing:** Keep project/environment lookup indexing and add child-side composite indexes for the flag and environment foreign keys.
 - **Migration and test boundary:** Use a forward-only Prisma migration; CI applies it to the ephemeral PostgreSQL 18.7 service and tests successful inserts, invalid names/keys, duplicate keys/configs, cross-project spoofing and restrictive deletion. No automatic Neon or production migration is allowed.
+
+
+## DEC-037 — Create flags with disabled configurations for active project environments
+
+- **Status:** Accepted for FLAG-003.
+- **Context:** FLAG-001/002 establish a project-owned Boolean flag and one configuration per flag/environment. The management API needs a safe initial state without allowing the browser to select an arbitrary project, environment or enabled value.
+- **Decision:** Expose project-nested flag create, list and detail routes. Owners/admins may create; owners/admins/members may read. The controller applies bearer and organization permission guards, and the service independently checks canonical `auth.member` membership and the required permission on every operation.
+- **Creation semantics:** Accept only key, name and optional description. Normalize the key to lowercase kebab-case and enforce the database-compatible key/name limits. Within one transaction, check that the parent project is active under the authorized organization, create the flag, and create one `enabled = false` configuration for each environment active at that time. Archived environments are excluded. Environments added later have no config row until a later configuration operation; an absent configuration is treated as disabled by the future evaluation layer.
+- **Read semantics:** Scope list/detail queries to the route project and verified organization; hide archived flags, archived projects and archived environments. A scoped collection query returns an empty list when the selected project does not belong to that organization; item/create misses return 404.
+- **Consequences and boundary:** Flag update, enable/disable, archive/delete, evaluation, rollouts, targeting and dashboard UI are not included. No migration or dependency is added. CI uses disposable PostgreSQL only; Neon/production migration remains an explicit operator action.
