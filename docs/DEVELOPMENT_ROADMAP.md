@@ -1,5 +1,12 @@
 # Development Roadmap
 
+## Managed database infrastructure
+
+- **Neon development project:** `feature-flags-platform-dev` (`hidden-rice-94345029`), AWS Singapore, PostgreSQL 18.7, branch `main`, database `feature_flags`.
+- **Persistence boundary:** Prisma ORM 7.10.1 remains the product-domain ORM; Better Auth keeps native PostgreSQL/Kysely persistence. Runtime uses pooled Neon connections; schema operations use direct connections.
+- **Migration state:** Project and connection are provisioned/verified, but no Better Auth or Prisma migrations have been applied to Neon. CI remains isolated on disposable PostgreSQL.
+
+
 Last updated: 2026-11-20  
 Status: Foundation, AUTH-001 through AUTH-008 and ORG-001 through ORG-007 are merged on `main`. ORG-007 PR #20 squash-merged as `0cb020365da5425f5bc64f1e9a14acac24ab4176`; PR-head CI [#44731769984](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44731769984) and post-merge main CI [#44732088937](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44732088937) passed every step, including HTTP project/environment lifecycle and tenant-authorization integration. Organization lifecycle/admin UI and invitation administration remain separate work.
 
