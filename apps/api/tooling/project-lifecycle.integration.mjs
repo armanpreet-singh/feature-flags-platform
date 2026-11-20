@@ -24,13 +24,15 @@ test("project ownership, uniqueness, update and soft-archive lifecycle use the c
   let app;
   let prisma;
   const organizationIds = [randomUUID(), randomUUID()];
+  const principal = { subject: randomUUID() };
+  const otherPrincipal = { subject: randomUUID() };
+  const userIds = [principal.subject, otherPrincipal.subject];
 
   try {
     app = await NestFactory.createApplicationContext(AppModule, {
       logger: false,
     });
     prisma = app.get(PrismaService);
-    const projects = app.get(ProjectService);
 
     await pool.query(
       'INSERT INTO auth.organization ("id", "name", "slug", "createdAt") VALUES ($1, $2, $3, NOW()), ($4, $5, $6, NOW())',
@@ -44,6 +46,37 @@ test("project ownership, uniqueness, update and soft-archive lifecycle use the c
       ],
     );
 
+    for (const [index, userId] of userIds.entries()) {
+      await pool.query(
+        'INSERT INTO auth."user" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt") VALUES ($1, $2, $3, false, NOW(), NOW())',
+        [userId, `Project User ${index}`, `project-user-${index}-${userId}@example.test`],
+      );
+    }
+    for (const [userId, organizationId, role] of [
+      [principal.subject, organizationIds[0], "owner"],
+      [principal.subject, organizationIds[1], "member"],
+      [otherPrincipal.subject, organizationIds[1], "owner"],
+    ]) {
+      await pool.query(
+        'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
+        [randomUUID(), organizationId, userId, role],
+      );
+    }
+
+    const projectService = app.get(ProjectService);
+    const projects = {
+      createProject: ({ organizationId, ...input }) =>
+        projectService.createProject(principal, organizationId, input),
+      listProjects: (organizationId) =>
+        projectService.listProjects(principal, organizationId),
+      getProject: (organizationId, projectId) =>
+        projectService.getProject(principal, organizationId, projectId),
+      updateProject: (organizationId, projectId, input) =>
+        projectService.updateProject(principal, organizationId, projectId, input),
+      archiveProject: (organizationId, projectId) =>
+        projectService.archiveProject(principal, organizationId, projectId),
+    };
+
     const first = await projects.createProject({
       organizationId: organizationIds[0],
       name: "Billing",
@@ -55,11 +88,11 @@ test("project ownership, uniqueness, update and soft-archive lifecycle use the c
     assert.equal(first.archivedAt, null);
 
     // The slug namespace is an organization, not a global project namespace.
-    const secondOrganizationProject = await projects.createProject({
-      organizationId: organizationIds[1],
-      name: "Billing",
-      slug: "billing",
-    });
+    const secondOrganizationProject = await projectService.createProject(
+      otherPrincipal,
+      organizationIds[1],
+      { name: "Billing", slug: "billing" },
+    );
     assert.equal(secondOrganizationProject.organizationId, organizationIds[1]);
 
     await assert.rejects(
@@ -89,7 +122,7 @@ test("project ownership, uniqueness, update and soft-archive lifecycle use the c
           name: "Orphan",
           slug: "orphan",
         }),
-      (error) => error.getStatus?.() === 404,
+      (error) => error.getStatus?.() === 403,
     );
 
     const found = await projects.getProject(organizationIds[0], first.id);
@@ -98,6 +131,60 @@ test("project ownership, uniqueness, update and soft-archive lifecycle use the c
       await projects.getProject(organizationIds[1], first.id),
       null,
       "A project lookup scoped to another organization must not return the row",
+    );
+    assert.equal(
+      (await projectService.getProject(principal, organizationIds[1], secondOrganizationProject.id))?.id,
+      secondOrganizationProject.id,
+      "The same user can read the organization where they hold the member role",
+    );
+    assert.deepEqual(
+      (await projectService.listProjects(principal, organizationIds[1])).map((project) => project.id),
+      [secondOrganizationProject.id],
+    );
+    assert.equal(
+      await projectService.updateProject(
+        otherPrincipal,
+        organizationIds[1],
+        first.id,
+        { name: "Cross-tenant project mutation" },
+      ),
+      null,
+    );
+    assert.equal(
+      await projectService.archiveProject(
+        otherPrincipal,
+        organizationIds[1],
+        first.id,
+      ),
+      null,
+    );
+
+    await assert.rejects(
+      () => projectService.createProject(principal, organizationIds[1], {
+        name: "Member cannot create",
+        slug: "member-cannot-create",
+      }),
+      (error) => error.getStatus?.() === 403,
+      "A member cannot create projects even when the user is an owner elsewhere",
+    );
+    await assert.rejects(
+      () => projectService.updateProject(principal, organizationIds[1], secondOrganizationProject.id, {
+        name: "Member cannot update",
+      }),
+      (error) => error.getStatus?.() === 403,
+    );
+    await assert.rejects(
+      () => projectService.archiveProject(principal, organizationIds[1], secondOrganizationProject.id),
+      (error) => error.getStatus?.() === 403,
+    );
+    await assert.rejects(
+      () => projectService.createProject(principal, organizationIds[0], {
+        organizationId: organizationIds[1],
+        name: "Spoofed organization",
+        slug: "spoofed-organization",
+      }),
+      (error) => error.getStatus?.() === 400,
+      "The create payload cannot override the authorized organization",
     );
 
     const updated = await projects.updateProject(organizationIds[0], first.id, {
@@ -144,8 +231,16 @@ test("project ownership, uniqueness, update and soft-archive lifecycle use the c
       });
     }
     await pool.query(
+      'DELETE FROM auth.member WHERE "userId" = ANY($1::text[])',
+      [userIds],
+    );
+    await pool.query(
       'DELETE FROM auth.organization WHERE "id" = ANY($1::text[])',
       [organizationIds],
+    );
+    await pool.query(
+      'DELETE FROM auth."user" WHERE "id" = ANY($1::text[])',
+      [userIds],
     );
     await pool.end();
     if (app) await app.close();

@@ -26,6 +26,9 @@ test("environment ownership, per-project keys, scoped access and soft-archive li
   let prisma;
   const organizationIds = [randomUUID(), randomUUID()];
   const projectIds = [randomUUID(), randomUUID(), randomUUID()];
+  const principal = { subject: randomUUID() };
+  const otherPrincipal = { subject: randomUUID() };
+  const userIds = [principal.subject, otherPrincipal.subject];
 
   try {
     await pool.query(
@@ -44,8 +47,43 @@ test("environment ownership, per-project keys, scoped access and soft-archive li
       logger: false,
     });
     prisma = app.get(PrismaService);
-    const projects = app.get(ProjectService);
-    const environments = app.get(EnvironmentService);
+    for (const [index, userId] of userIds.entries()) {
+      await pool.query(
+        'INSERT INTO auth."user" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt") VALUES ($1, $2, $3, false, NOW(), NOW())',
+        [userId, `Environment User ${index}`, `environment-user-${index}-${userId}@example.test`],
+      );
+    }
+    for (const [userId, organizationId, role] of [
+      [principal.subject, organizationIds[0], "owner"],
+      [principal.subject, organizationIds[1], "member"],
+      [otherPrincipal.subject, organizationIds[1], "owner"],
+    ]) {
+      await pool.query(
+        'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
+        [randomUUID(), organizationId, userId, role],
+      );
+    }
+
+    const projectService = app.get(ProjectService);
+    const projects = {
+      createProject: ({ organizationId, ...input }) =>
+        projectService.createProject(principal, organizationId, input),
+      archiveProject: (organizationId, projectId) =>
+        projectService.archiveProject(principal, organizationId, projectId),
+    };
+    const environmentService = app.get(EnvironmentService);
+    const environments = {
+      createEnvironment: ({ organizationId, projectId, ...input }) =>
+        environmentService.createEnvironment(principal, organizationId, projectId, input),
+      listEnvironments: (organizationId, projectId) =>
+        environmentService.listEnvironments(principal, organizationId, projectId),
+      getEnvironment: (organizationId, projectId, environmentId) =>
+        environmentService.getEnvironment(principal, organizationId, projectId, environmentId),
+      updateEnvironment: (organizationId, projectId, environmentId, input) =>
+        environmentService.updateEnvironment(principal, organizationId, projectId, environmentId, input),
+      archiveEnvironment: (organizationId, projectId, environmentId) =>
+        environmentService.archiveEnvironment(principal, organizationId, projectId, environmentId),
+    };
 
     const [firstProject, secondProject, otherOrganizationProject] =
       await Promise.all([
@@ -59,8 +97,7 @@ test("environment ownership, per-project keys, scoped access and soft-archive li
           name: "Application Two",
           slug: `application-two-${randomUUID().slice(0, 8)}`,
         }),
-        projects.createProject({
-          organizationId: organizationIds[1],
+        projectService.createProject(otherPrincipal, organizationIds[1], {
           name: "Other Organization",
           slug: `other-organization-${randomUUID().slice(0, 8)}`,
         }),
@@ -96,12 +133,12 @@ test("environment ownership, per-project keys, scoped access and soft-archive li
       name: "Development",
       key: "development",
     });
-    const sameKeyInAnotherOrganization = await environments.createEnvironment({
-      organizationId: organizationIds[1],
-      projectId: otherOrganizationProject.id,
-      name: "Development",
-      key: "development",
-    });
+    const sameKeyInAnotherOrganization = await environmentService.createEnvironment(
+      otherPrincipal,
+      organizationIds[1],
+      otherOrganizationProject.id,
+      { name: "Development", key: "development" },
+    );
     assert.equal(sameKeyInSecondProject.key, development.key);
     assert.equal(sameKeyInAnotherOrganization.key, development.key);
 
@@ -140,12 +177,12 @@ test("environment ownership, per-project keys, scoped access and soft-archive li
 
     await assert.rejects(
       () =>
-        environments.createEnvironment({
-          organizationId: organizationIds[1],
-          projectId: firstProject.id,
-          name: "Wrong organization",
-          key: "wrong-organization",
-        }),
+        environmentService.createEnvironment(
+          otherPrincipal,
+          organizationIds[1],
+          firstProject.id,
+          { name: "Wrong organization", key: "wrong-organization" },
+        ),
       (error) => error.getStatus?.() === 404,
     );
 
@@ -163,7 +200,93 @@ test("environment ownership, per-project keys, scoped access and soft-archive li
         development.id,
       ),
       null,
-      "A different organization must not retrieve the environment",
+      "The same user cannot read an environment through the organization where they are only a member",
+    );
+    assert.deepEqual(
+      await environmentService.listEnvironments(
+        principal,
+        organizationIds[1],
+        firstProject.id,
+      ),
+      [],
+      "A foreign parent project yields no environments even for a member in the requested organization",
+    );
+    assert.deepEqual(
+      (await environmentService.listEnvironments(
+        principal,
+        organizationIds[1],
+        otherOrganizationProject.id,
+      )).map((row) => row.id),
+      [sameKeyInAnotherOrganization.id],
+    );
+    await assert.rejects(
+      () => environmentService.createEnvironment(
+        principal,
+        organizationIds[1],
+        otherOrganizationProject.id,
+        { name: "Member write", key: "member-write" },
+      ),
+      (error) => error.getStatus?.() === 403,
+      "A member cannot create an environment even when they are an owner in another organization",
+    );
+    await assert.rejects(
+      () => environmentService.updateEnvironment(
+        principal,
+        organizationIds[1],
+        otherOrganizationProject.id,
+        sameKeyInAnotherOrganization.id,
+        { name: "Member update" },
+      ),
+      (error) => error.getStatus?.() === 403,
+    );
+    await assert.rejects(
+      () => environmentService.archiveEnvironment(
+        principal,
+        organizationIds[1],
+        otherOrganizationProject.id,
+        sameKeyInAnotherOrganization.id,
+      ),
+      (error) => error.getStatus?.() === 403,
+    );
+
+    assert.equal(
+      await environmentService.getEnvironment(
+        otherPrincipal,
+        organizationIds[1],
+        otherOrganizationProject.id,
+        development.id,
+      ),
+      null,
+      "An organization owner cannot retrieve an environment through another project scope",
+    );
+    assert.equal(
+      await environmentService.updateEnvironment(
+        otherPrincipal,
+        organizationIds[1],
+        otherOrganizationProject.id,
+        development.id,
+        { name: "Cross-tenant mutation" },
+      ),
+      null,
+    );
+    assert.equal(
+      await environmentService.archiveEnvironment(
+        otherPrincipal,
+        organizationIds[1],
+        otherOrganizationProject.id,
+        development.id,
+      ),
+      null,
+    );
+    await assert.rejects(
+      () => environmentService.createEnvironment(
+        principal,
+        organizationIds[0],
+        firstProject.id,
+        { projectId: otherOrganizationProject.id, name: "Spoofed parent", key: "spoofed-parent" },
+      ),
+      (error) => error.getStatus?.() === 400,
+      "The create payload cannot override its authorized parent project",
     );
     assert.equal(
       await environments.getEnvironment(
@@ -290,8 +413,16 @@ test("environment ownership, per-project keys, scoped access and soft-archive li
     }
     if (projectIds.length > 0) {
       await pool.query(
+        'DELETE FROM auth.member WHERE "userId" = ANY($1::text[])',
+        [userIds],
+      );
+      await pool.query(
         'DELETE FROM auth.organization WHERE "id" = ANY($1::text[])',
         [organizationIds],
+      );
+      await pool.query(
+        'DELETE FROM auth."user" WHERE "id" = ANY($1::text[])',
+        [userIds],
       );
     }
     await pool.end();

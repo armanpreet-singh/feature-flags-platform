@@ -4,11 +4,15 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import type { ApplicationPrincipal } from "@feature-flags/contracts/auth";
 import { z } from "zod";
 
+import {
+  MembershipAuthorizationService,
+  type OrganizationPermission,
+} from "../organizations/membership-authorization.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 
-const organizationIdSchema = z.string().trim().min(1).max(255);
 const projectIdSchema = z.string().uuid();
 const projectNameSchema = z.string().trim().min(1).max(120);
 const projectSlugSchema = z
@@ -21,7 +25,6 @@ const projectSlugSchema = z
 
 const createProjectSchema = z
   .object({
-    organizationId: organizationIdSchema,
     name: projectNameSchema,
     slug: projectSlugSchema,
     description: z.string().trim().max(2_000).nullable().optional(),
@@ -62,20 +65,45 @@ function getPrismaErrorCode(error: unknown): string | undefined {
 
 @Injectable()
 export class ProjectService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly membershipAuthorization: MembershipAuthorizationService,
+  ) {}
 
   /**
-   * The organization ID must come from a trusted caller. HTTP controllers must
-   * verify membership before invoking this service; that authorization layer
-   * is intentionally deferred to later ORG chunks.
+   * Every operation authorizes the verified principal against canonical
+   * auth.member. The organization ID is only a target selector; Prisma always
+   * uses the organization ID returned by the membership check.
    */
-  async createProject(input: unknown) {
+  private async authorizedOrganizationId(
+    principal: ApplicationPrincipal,
+    organizationId: string,
+    permission: OrganizationPermission,
+  ): Promise<string> {
+    const membership = await this.membershipAuthorization.requirePermission(
+      principal,
+      organizationId,
+      permission,
+    );
+    return membership.organizationId;
+  }
+
+  async createProject(
+    principal: ApplicationPrincipal,
+    organizationId: string,
+    input: unknown,
+  ) {
+    const trustedOrganizationId = await this.authorizedOrganizationId(
+      principal,
+      organizationId,
+      "project:create",
+    );
     const parsed = parseInput(createProjectSchema, input);
 
     try {
       return await this.prisma.project.create({
         data: {
-          organizationId: parsed.organizationId,
+          organizationId: trustedOrganizationId,
           name: parsed.name,
           slug: parsed.slug,
           description: parsed.description ?? null,
@@ -86,10 +114,14 @@ export class ProjectService {
     }
   }
 
-  async listProjects(organizationId: string) {
-    const trustedOrganizationId = parseInput(
-      organizationIdSchema,
+  async listProjects(
+    principal: ApplicationPrincipal,
+    organizationId: string,
+  ) {
+    const trustedOrganizationId = await this.authorizedOrganizationId(
+      principal,
       organizationId,
+      "project:read",
     );
 
     return this.prisma.project.findMany({
@@ -101,10 +133,15 @@ export class ProjectService {
     });
   }
 
-  async getProject(organizationId: string, projectId: string) {
-    const trustedOrganizationId = parseInput(
-      organizationIdSchema,
+  async getProject(
+    principal: ApplicationPrincipal,
+    organizationId: string,
+    projectId: string,
+  ) {
+    const trustedOrganizationId = await this.authorizedOrganizationId(
+      principal,
       organizationId,
+      "project:read",
     );
     const id = parseInput(projectIdSchema, projectId);
 
@@ -118,13 +155,15 @@ export class ProjectService {
   }
 
   async updateProject(
+    principal: ApplicationPrincipal,
     organizationId: string,
     projectId: string,
     input: unknown,
   ) {
-    const trustedOrganizationId = parseInput(
-      organizationIdSchema,
+    const trustedOrganizationId = await this.authorizedOrganizationId(
+      principal,
       organizationId,
+      "project:update",
     );
     const id = parseInput(projectIdSchema, projectId);
     const changes: UpdateProjectInput = parseInput(updateProjectSchema, input);
@@ -159,10 +198,15 @@ export class ProjectService {
    * Archiving is idempotent. Archived rows and their slugs remain reserved;
    * this lifecycle service never physically deletes projects.
    */
-  async archiveProject(organizationId: string, projectId: string) {
-    const trustedOrganizationId = parseInput(
-      organizationIdSchema,
+  async archiveProject(
+    principal: ApplicationPrincipal,
+    organizationId: string,
+    projectId: string,
+  ) {
+    const trustedOrganizationId = await this.authorizedOrganizationId(
+      principal,
       organizationId,
+      "project:archive",
     );
     const id = parseInput(projectIdSchema, projectId);
 
