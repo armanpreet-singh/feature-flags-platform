@@ -252,3 +252,131 @@ h1 {
   gap: 0.25rem;
   margin-top: 1.25rem;
 }
+
+
+.organization-panel {
+  width: min(100%, 48rem);
+}
+
+.organization-manager {
+  display: grid;
+  gap: 2rem;
+  margin-top: 1.5rem;
+}
+
+.organization-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.organization-section-heading h2,
+.organization-create h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+
+.organization-section-heading > span {
+  display: inline-grid;
+  min-width: 1.8rem;
+  min-height: 1.8rem;
+  place-items: center;
+  border: 1px solid #dbe2ea;
+  border-radius: 999px;
+  color: #526078;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.organization-list ul {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.organization-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.95rem;
+  border: 1px solid #dbe2ea;
+  border-radius: 0.8rem;
+  background: #fff;
+}
+
+.organization-card-copy {
+  min-width: 0;
+}
+
+.organization-card-copy h3 {
+  margin: 0;
+  color: #172033;
+  font-size: 1rem;
+}
+
+.organization-card-copy p {
+  margin: 0.25rem 0 0;
+  color: #64748b;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.organization-active,
+.organization-switch {
+  flex: 0 0 auto;
+  min-height: 2.4rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.6rem;
+  font: inherit;
+  font-size: 0.83rem;
+  font-weight: 700;
+}
+
+.organization-active {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #24466f;
+}
+
+.organization-switch {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #243b61;
+  cursor: pointer;
+}
+
+.organization-switch:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.organization-empty,
+.organization-help {
+  margin: 0.8rem 0 0;
+  color: #64748b;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.organization-create {
+  padding-top: 1.5rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+.organization-help {
+  margin-bottom: 1rem;
+}
+
+@media (max-width: 34rem) {
+  .organization-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

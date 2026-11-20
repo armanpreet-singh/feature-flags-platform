@@ -19,6 +19,9 @@ export default function HomePage() {
           <Link className="home-secondary-link" href="/profile">
             My profile
           </Link>
+          <Link className="home-secondary-link" href="/organizations">
+            Organizations
+          </Link>
         </nav>
       </section>
     </main>
