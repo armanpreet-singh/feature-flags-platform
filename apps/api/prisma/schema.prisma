@@ -23,7 +23,6 @@ model Project {
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
   environments   Environment[]
   featureFlags    FeatureFlag[]
-  flagEnvironmentConfigs FlagEnvironmentConfig[]
 
   @@unique([organizationId, slug], map: "project_organization_slug_key")
   @@index([organizationId, archivedAt], map: "project_organization_archived_idx")
@@ -61,7 +60,7 @@ model FeatureFlag {
   archivedAt        DateTime?               @map("archived_at") @db.Timestamptz(6)
   createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
-  project           Project                 @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  project           Project                 @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "feature_flag_project_id_fkey")
   environmentConfigs FlagEnvironmentConfig[]
 
   // Composite uniqueness supports same-project references from environment configs.
@@ -80,12 +79,13 @@ model FlagEnvironmentConfig {
   enabled       Boolean     @default(false)
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
-  project       Project     @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  flag          FeatureFlag @relation(fields: [flagId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  environment   Environment @relation(fields: [environmentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  flag          FeatureFlag @relation(fields: [flagId, projectId], references: [id, projectId], onDelete: Restrict, onUpdate: Cascade, map: "flag_environment_config_flag_project_fkey")
+  environment   Environment @relation(fields: [environmentId, projectId], references: [id, projectId], onDelete: Restrict, onUpdate: Cascade, map: "flag_environment_config_environment_project_fkey")
 
   @@unique([flagId, environmentId], map: "flag_environment_config_flag_environment_key")
   @@index([projectId, environmentId], map: "flag_environment_config_project_environment_idx")
+  @@index([flagId, projectId], map: "flag_environment_config_flag_project_idx")
+  @@index([environmentId, projectId], map: "flag_environment_config_environment_project_idx")
   @@map("flag_environment_config")
   @@schema("public")
 }

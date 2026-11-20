@@ -16,7 +16,8 @@
     "test:auth": "pnpm db:generate && nest build && node --test ./tooling/auth-environment.test.mjs ./tooling/auth-token-verifier.test.mjs ./tooling/auth-guard-http.test.mjs",
     "test:projects": "pnpm db:generate && nest build && node --test ./tooling/project-lifecycle.integration.mjs ./tooling/environment-lifecycle.integration.mjs",
     "test:organizations": "pnpm db:generate && nest build && node --test ./tooling/organization-authorization.integration.mjs",
-    "test:management": "pnpm db:generate && nest build && node --test ./tooling/management-api.integration.mjs"
+    "test:management": "pnpm db:generate && nest build && node --test ./tooling/management-api.integration.mjs",
+    "test:flags-schema": "node --test ./tooling/feature-flag-schema.integration.mjs"
   },
   "dependencies": {
     "@feature-flags/contracts": "workspace:*",
