@@ -23,6 +23,7 @@ export const ORGANIZATION_PERMISSIONS = [
   "environment:archive",
   "flag:read",
   "flag:create",
+  "flag:update",
 ] as const;
 
 export type OrganizationPermission =

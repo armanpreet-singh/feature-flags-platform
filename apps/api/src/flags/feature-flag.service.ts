@@ -32,6 +32,24 @@ const createFlagSchema = z
   })
   .strict();
 
+const updateFlagSchema = z
+  .object({
+    name: flagNameSchema.optional(),
+    description: z.string().trim().max(2_000).nullable().optional(),
+  })
+  .strict()
+  .refine(
+    (value) => value.name !== undefined || value.description !== undefined,
+  );
+
+const setEnvironmentEnabledSchema = z
+  .object({
+    enabled: z.boolean(),
+  })
+  .strict();
+
+type UpdateFlagInput = z.infer<typeof updateFlagSchema>;
+
 function parseInput<T>(schema: z.ZodType<T>, input: unknown): T {
   const result = schema.safeParse(input);
   if (!result.success) {
@@ -232,6 +250,137 @@ export class FeatureFlagService {
           },
         },
       },
+    });
+  }
+
+  async updateFlag(
+    principal: ApplicationPrincipal,
+    organizationId: string,
+    projectId: string,
+    flagId: string,
+    input: unknown,
+  ) {
+    const trustedOrganizationId = await this.authorizedOrganizationId(
+      principal,
+      organizationId,
+      "flag:update",
+    );
+    const parentProjectId = parseInput(projectIdSchema, projectId);
+    const id = parseInput(flagIdSchema, flagId);
+    const changes: UpdateFlagInput = parseInput(updateFlagSchema, input);
+    const data = {
+      ...(changes.name !== undefined ? { name: changes.name } : {}),
+      ...(changes.description !== undefined
+        ? { description: changes.description }
+        : {}),
+    };
+    const where = {
+      id,
+      projectId: parentProjectId,
+      archivedAt: null,
+      project: {
+        is: {
+          organizationId: trustedOrganizationId,
+          archivedAt: null,
+        },
+      },
+    };
+
+    const result = await this.prisma.featureFlag.updateMany({
+      where,
+      data,
+    });
+    if (result.count === 0) return null;
+
+    return this.prisma.featureFlag.findFirst({
+      where,
+      include: {
+        environmentConfigs: {
+          where: { environment: { is: { archivedAt: null } } },
+          orderBy: [{ environmentId: "asc" }],
+          include: {
+            environment: {
+              select: { id: true, key: true, name: true },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  /**
+   * Update one environment's Boolean state. The parent flag and target
+   * environment are resolved under the verified organization/project before
+   * the unique config is upserted. Upsert also supports environments created
+   * after the flag, while preserving a disabled default for every new row.
+   */
+  async setEnvironmentEnabled(
+    principal: ApplicationPrincipal,
+    organizationId: string,
+    projectId: string,
+    flagId: string,
+    environmentId: string,
+    input: unknown,
+  ) {
+    const trustedOrganizationId = await this.authorizedOrganizationId(
+      principal,
+      organizationId,
+      "flag:update",
+    );
+    const parentProjectId = parseInput(projectIdSchema, projectId);
+    const id = parseInput(flagIdSchema, flagId);
+    const targetEnvironmentId = parseInput(flagIdSchema, environmentId);
+    const parsed = parseInput(setEnvironmentEnabledSchema, input);
+
+    return this.prisma.$transaction(async (transaction) => {
+      const flag = await transaction.featureFlag.findFirst({
+        where: {
+          id,
+          projectId: parentProjectId,
+          archivedAt: null,
+          project: {
+            is: {
+              organizationId: trustedOrganizationId,
+              archivedAt: null,
+            },
+          },
+        },
+        select: { id: true, projectId: true },
+      });
+      if (!flag) return null;
+
+      const environment = await transaction.environment.findFirst({
+        where: {
+          id: targetEnvironmentId,
+          projectId: flag.projectId,
+          archivedAt: null,
+        },
+        select: { id: true },
+      });
+      if (!environment) return null;
+
+      return transaction.flagEnvironmentConfig.upsert({
+        where: {
+          flagId_environmentId: {
+            flagId: flag.id,
+            environmentId: environment.id,
+          },
+        },
+        create: {
+          projectId: flag.projectId,
+          flagId: flag.id,
+          environmentId: environment.id,
+          enabled: parsed.enabled,
+        },
+        update: {
+          enabled: parsed.enabled,
+        },
+        include: {
+          environment: {
+            select: { id: true, key: true, name: true },
+          },
+        },
+      });
     });
   }
 

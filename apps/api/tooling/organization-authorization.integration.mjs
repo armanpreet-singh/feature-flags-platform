@@ -80,6 +80,18 @@ test("maps Better Auth default membership roles to product permissions", async (
     permissionsForOrganizationRoles("admin").includes("project:create"),
     true,
   );
+  assert.equal(
+    permissionsForOrganizationRoles("owner").includes("flag:update"),
+    true,
+  );
+  assert.equal(
+    permissionsForOrganizationRoles("admin").includes("flag:update"),
+    true,
+  );
+  assert.equal(
+    permissionsForOrganizationRoles("member").includes("flag:update"),
+    false,
+  );
   assert.deepEqual(permissionsForOrganizationRoles("member"), [
     "organization:read",
     "project:read",
@@ -214,6 +226,10 @@ test("database-backed authorization checks user and organization membership toge
     );
     assert.deepEqual(ownerMembership.roles, ["owner"]);
     assert.ok(ownerMembership.permissions.includes("environment:archive"));
+    assert.ok(
+      ownerMembership.permissions.includes("flag:update"),
+      "owners may update flag metadata and environment configurations",
+    );
 
     const adminContext = executionContext({
       handler: createProjectsHandler,
@@ -224,6 +240,12 @@ test("database-backed authorization checks user and organization membership toge
     assert.deepEqual(adminContext.request.organizationMembership.roles, [
       "admin",
     ]);
+    const adminFlagUpdate = await authorization.requirePermission(
+      { subject: users.admin },
+      organizationIds[0],
+      "flag:update",
+    );
+    assert.ok(adminFlagUpdate.permissions.includes("flag:update"));
     await assert.rejects(
       () =>
         authorization.requirePermission(
@@ -240,6 +262,15 @@ test("database-backed authorization checks user and organization membership toge
       organizationId: organizationIds[0],
     });
     assert.equal(await guard.canActivate(memberContext), true);
+    await assert.rejects(
+      () =>
+        authorization.requirePermission(
+          { subject: users.member },
+          organizationIds[0],
+          "flag:update",
+        ),
+      (error) => error.getStatus?.() === 403,
+    );
     await assert.rejects(
       () =>
         guard.canActivate(

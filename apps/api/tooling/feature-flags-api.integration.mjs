@@ -54,9 +54,11 @@ test("feature flag create/read HTTP routes enforce membership, role and project 
     randomUUID(),
     randomUUID(),
     randomUUID(),
+    randomUUID(),
   ];
   const users = {
     owner: randomUUID(),
+    admin: randomUUID(),
     reader: randomUUID(),
     secondOrganizationOwner: randomUUID(),
     outsider: randomUUID(),
@@ -102,6 +104,7 @@ test("feature flag create/read HTTP routes enforce membership, role and project 
 
     const memberships = [
       [users.owner, organizationIds[0], "owner"],
+      [users.admin, organizationIds[0], "admin"],
       [users.reader, organizationIds[0], "member"],
       [users.owner, organizationIds[1], "member"],
       [users.secondOrganizationOwner, organizationIds[1], "owner"],
@@ -181,6 +184,7 @@ test("feature flag create/read HTTP routes enforce membership, role and project 
 
     const tokens = {
       owner: await issueToken(users.owner),
+      admin: await issueToken(users.admin),
       reader: await issueToken(users.reader),
       secondOrganizationOwner: await issueToken(users.secondOrganizationOwner),
       outsider: await issueToken(users.outsider),
@@ -224,6 +228,23 @@ test("feature flag create/read HTTP routes enforce membership, role and project 
         403,
         "organization members may read flags but cannot create them",
       );
+      assert.equal(
+        (await request("PATCH", flagsPathA + "/" + randomUUID(), tokens.reader, {
+          name: "Member cannot update",
+        })).status,
+        403,
+        "organization members may not update flag metadata",
+      );
+      assert.equal(
+        (await request(
+          "PATCH",
+          flagsPathA + "/" + randomUUID() + "/environments/" + environmentIds[0],
+          tokens.reader,
+          { enabled: true },
+        )).status,
+        403,
+        "organization members may not change environment flag state",
+      );
     });
 
     let createdFlag;
@@ -264,6 +285,79 @@ test("feature flag create/read HTTP routes enforce membership, role and project 
       );
     });
 
+    await t.test("owner/admin update metadata without changing the immutable flag key", async () => {
+      const memberUpdate = await request(
+        "PATCH",
+        flagsPathA + "/" + createdFlag.id,
+        tokens.reader,
+        { name: "Member update attempt" },
+      );
+      assert.equal(memberUpdate.status, 403);
+
+      const adminUpdate = await request(
+        "PATCH",
+        flagsPathA + "/" + createdFlag.id,
+        tokens.admin,
+        { name: "  Checkout rollout  ", description: "  Admin-managed text  " },
+      );
+      assert.equal(adminUpdate.status, 200);
+      const adminFlag = await adminUpdate.json();
+      assert.equal(adminFlag.name, "Checkout rollout");
+      assert.equal(adminFlag.description, "Admin-managed text");
+      assert.equal(adminFlag.key, "checkout-flow");
+
+      const ownerUpdate = await request(
+        "PATCH",
+        flagsPathA + "/" + createdFlag.id,
+        tokens.owner,
+        { name: "Checkout experience", description: null },
+      );
+      assert.equal(ownerUpdate.status, 200);
+      const updatedFlag = await ownerUpdate.json();
+      assert.equal(updatedFlag.name, "Checkout experience");
+      assert.equal(updatedFlag.description, null);
+      assert.equal(updatedFlag.key, "checkout-flow");
+
+      assert.equal(
+        (await request("PATCH", flagsPathA + "/" + createdFlag.id, tokens.owner, {})).status,
+        400,
+        "empty metadata updates are rejected",
+      );
+      assert.equal(
+        (await request("PATCH", flagsPathA + "/" + createdFlag.id, tokens.owner, {
+          key: "new-key",
+        })).status,
+        400,
+        "flag keys remain immutable",
+      );
+      assert.equal(
+        (await request("PATCH", flagsPathA + "/" + createdFlag.id, tokens.owner, {
+          name: "   ",
+        })).status,
+        400,
+      );
+      assert.equal(
+        (await request("PATCH", flagsPathA + "/" + createdFlag.id, tokens.owner, {
+          name: "Forged project",
+          projectId: projectB,
+        })).status,
+        400,
+        "metadata payloads cannot override project ownership",
+      );
+      assert.equal(
+        (await request("PATCH", flagsPathA + "/not-a-uuid", tokens.owner, {
+          name: "Invalid route",
+        })).status,
+        400,
+      );
+      assert.equal(
+        (await request("PATCH", flagsPathA + "/" + randomUUID(), tokens.owner, {
+          name: "Missing flag",
+        })).status,
+        404,
+      );
+    });
+
     await t.test("member can list and read flags but cannot escape the project scope", async () => {
       const listResponse = await request("GET", flagsPathA, tokens.reader);
       assert.equal(listResponse.status, 200);
@@ -295,6 +389,123 @@ test("feature flag create/read HTTP routes enforce membership, role and project 
           tokens.reader,
         )).status,
         404,
+      );
+    });
+
+    await t.test("owner/admin can toggle environment state and create configs for later environments", async () => {
+      const configPath =
+        flagsPathA + "/" + createdFlag.id + "/environments/" + environmentIds[0];
+
+      assert.equal(
+        (await request("PATCH", configPath, tokens.reader, { enabled: true })).status,
+        403,
+      );
+
+      const enabledResponse = await request(
+        "PATCH",
+        configPath,
+        tokens.owner,
+        { enabled: true },
+      );
+      assert.equal(enabledResponse.status, 200);
+      const enabledConfig = await enabledResponse.json();
+      assert.equal(enabledConfig.flagId, createdFlag.id);
+      assert.equal(enabledConfig.environmentId, environmentIds[0]);
+      assert.equal(enabledConfig.enabled, true);
+      assert.equal(enabledConfig.environment.id, environmentIds[0]);
+
+      const disabledResponse = await request(
+        "PATCH",
+        configPath,
+        tokens.admin,
+        { enabled: false },
+      );
+      assert.equal(disabledResponse.status, 200);
+      assert.equal((await disabledResponse.json()).enabled, false);
+
+      assert.equal(
+        (await request(
+          "PATCH",
+          flagsPathA + "/" + createdFlag.id + "/environments/" + environmentIds[2],
+          tokens.owner,
+          { enabled: true },
+        )).status,
+        404,
+        "archived environments cannot be configured",
+      );
+      assert.equal(
+        (await request(
+          "PATCH",
+          flagsPathA + "/" + createdFlag.id + "/environments/" + environmentIds[3],
+          tokens.owner,
+          { enabled: true },
+        )).status,
+        404,
+        "an environment from another project cannot be configured",
+      );
+      assert.equal(
+        (await request(
+          "PATCH",
+          flagsPathA + "/" + randomUUID() + "/environments/" + environmentIds[0],
+          tokens.owner,
+          { enabled: true },
+        )).status,
+        404,
+      );
+      assert.equal(
+        (await request(
+          "PATCH",
+          flagsPathA + "/" + createdFlag.id + "/environments/not-a-uuid",
+          tokens.owner,
+          { enabled: true },
+        )).status,
+        400,
+      );
+      assert.equal(
+        (await request("PATCH", configPath, tokens.owner, { enabled: "true" })).status,
+        400,
+      );
+      assert.equal(
+        (await request("PATCH", configPath, tokens.owner, {
+          enabled: true,
+          environmentId: environmentIds[3],
+        })).status,
+        400,
+        "configuration payloads cannot override environment ownership",
+      );
+
+      await prisma.environment.create({
+        data: {
+          id: environmentIds[4],
+          projectId: projectA,
+          name: "Quality assurance",
+          key: "quality-assurance",
+        },
+      });
+      const laterEnvironmentResponse = await request(
+        "PATCH",
+        flagsPathA + "/" + createdFlag.id + "/environments/" + environmentIds[4],
+        tokens.owner,
+        { enabled: true },
+      );
+      assert.equal(laterEnvironmentResponse.status, 200);
+      const laterConfig = await laterEnvironmentResponse.json();
+      assert.equal(laterConfig.enabled, true);
+      assert.equal(laterConfig.environment.id, environmentIds[4]);
+
+      const refreshed = await request(
+        "GET",
+        flagsPathA + "/" + createdFlag.id,
+        tokens.reader,
+      );
+      assert.equal(refreshed.status, 200);
+      const refreshedFlag = await refreshed.json();
+      assert.equal(refreshedFlag.environmentConfigs.length, 3);
+      assert.equal(
+        refreshedFlag.environmentConfigs.find(
+          (config) => config.environmentId === environmentIds[4],
+        )?.enabled,
+        true,
       );
     });
 
