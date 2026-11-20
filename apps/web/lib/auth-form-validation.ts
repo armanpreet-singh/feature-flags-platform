@@ -83,8 +83,8 @@ export function normalizeAuthCallbackURL(value: string | null | undefined): stri
     !value.startsWith("/") ||
     value.startsWith("//") ||
     value.startsWith("/\\") ||
-    value.includes("\\\\") ||
-    /[\\u0000-\\u001f\\u007f]/.test(value)
+    value.includes("\\") ||
+    /[\u0000-\u001f\u007f]/.test(value)
   ) {
     return "/";
   }

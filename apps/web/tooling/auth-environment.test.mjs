@@ -140,6 +140,7 @@ test("permits the stub delivery adapter in development and CI only", () => {
     loadBetterAuthEnvironment({
       ...validEnvironment,
       ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+      BETTER_AUTH_URL: "https://auth.example.test",
       NODE_ENV: "production",
       CI: "true",
     }).invitationEmailMode,
@@ -151,6 +152,7 @@ test("permits the stub delivery adapter in development and CI only", () => {
       loadBetterAuthEnvironment({
         ...validEnvironment,
         ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+        BETTER_AUTH_URL: "https://auth.example.test",
         NODE_ENV: "production",
         CI: "false",
       }),

@@ -117,7 +117,7 @@ test("keeps same-origin callback paths including invitation query parameters", (
 test("rejects external, protocol-relative and backslash callback URLs", () => {
   assert.equal(normalizeAuthCallbackURL("https://attacker.example"), "/");
   assert.equal(normalizeAuthCallbackURL("//attacker.example/path"), "/");
-  assert.equal(normalizeAuthCallbackURL("/\\\\attacker.example"), "/");
+  assert.equal(normalizeAuthCallbackURL("/\\attacker.example"), "/");
   assert.equal(normalizeAuthCallbackURL("javascript:alert(1)"), "/");
   assert.equal(normalizeAuthCallbackURL(undefined), "/");
 });
