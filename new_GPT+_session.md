@@ -69,7 +69,7 @@ AUTH-008 adds `sessionToApplicationPrincipal()` to return `null` when no validat
 
 ## Current status: ORG-005 implemented; final PR verification pending
 
-FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001, ORG-002 and ORG-003 are merged. ORG-002 merged as `8015ff6b86ec75e1d849a7c6b6fcbe7144f84fe9`; final PR CI [#44589888963](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44589888963) and post-merge main CI [#44590253961](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44590253961) passed all steps.
+FOUND-001 through FOUND-007, AUTH-001 through AUTH-008 and ORG-001 through ORG-004 are merged on `main`. ORG-004 merged as `a044226d13f287bbc1284d14cb81e65858307ec4`; final PR-head CI [#44702657372](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44702657372) and post-merge main CI [#44703000521](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44703000521) passed all steps. ORG-005 implementation is in PR #18 at `95f3ac8dbc45b9ae663800a082aec6cf68882ded`; code CI [#44714425547](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44714425547) passed, and the docs-inclusive run [#44715593982](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44715593982) is pending. No developer or production database was accessed or migrated.
 
 ORG-003 adds Prisma-managed `public.environment` with project-scoped keys and soft archive. ORG-004 adds the reusable owner/admin/member membership/permission guard. ORG-005 enforces canonical membership and mapped permissions within every project/environment service method, with parent-project and returned-organization predicates; management controllers remain unimplemented.
 

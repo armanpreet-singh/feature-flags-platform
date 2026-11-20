@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at ORG-004 merge `a044226d13f287bbc1284d14cb81e65858307ec4`; ORG-005 code branch `org-005-tenant-scoped-services`, PR #18 draft at code head `c5546b40fa42f5e55bb4f1d169f2f11e5df56f2d`. Implementation CI [#44714425547](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44714425547) passed all workflow steps; final docs-inclusive CI, merge and post-merge main verification pending. |
+| Branch inspected | `main` at ORG-004 merge `a044226d13f287bbc1284d14cb81e65858307ec4`; ORG-005 code branch `org-005-tenant-scoped-services`, PR #18 draft at docs-inclusive head `95f3ac8dbc45b9ae663800a082aec6cf68882ded`. Implementation CI [#44714425547](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44714425547) passed all workflow steps; final docs-inclusive CI, merge and post-merge main verification pending. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -244,7 +244,7 @@ The completed chunk is documented in Git history as one focused documentation co
 ORG-004 — membership roles and authorization guards. PR #17 squash-merged to `main` as `a044226d13f287bbc1284d14cb81e65858307ec4`. Final PR-head CI [#44702657372](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44702657372) and post-merge `main` CI [#44703000521](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44703000521) passed every workflow step.
 
 ### Current in-progress chunk
-ORG-005 — service-level tenant enforcement. PR #18 is open on `org-005-tenant-scoped-services` at code head `c5546b40fa42f5e55bb4f1d169f2f11e5df56f2d`; implementation CI [#44714425547](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44714425547) passed every workflow step. Final docs-inclusive CI, merge and post-merge verification pending.
+ORG-005 — service-level tenant enforcement. PR #18 is open on `org-005-tenant-scoped-services` at docs-inclusive head `95f3ac8dbc45b9ae663800a082aec6cf68882ded`; implementation CI [#44714425547](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44714425547) passed every workflow step. Final docs-inclusive CI, merge and post-merge verification pending.
 
 ### Current module and next chunk
 - Module: 3 — Organization and project management.
