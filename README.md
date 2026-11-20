@@ -6,7 +6,7 @@ A full-stack feature flag management and experimentation platform inspired by La
 
 **FOUND-001 through FOUND-007, AUTH-001 through AUTH-008 and ORG-001 through ORG-008 are merged.** ORG-008 PR #22 squash-merged as `45224a97388264ebde99d682932593a51dc66a64`; post-merge CI [#44742284625](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44742284625) passed.
 
-The managed Neon + Prisma connection integration is merged as PR #21, commit `b0bb578ac192b5d6c58e4ebc1a07ce8359d9eeb0`. Post-merge CI [#44739077909](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44739077909) passed all steps. Neon is the default development database; CI continues to use disposable PostgreSQL.
+The Neon development database connection integration entered the repository in PR #21, commit `b0bb578ac192b5d6c58e4ebc1a07ce8359d9eeb0`; its post-merge CI [#44739077909](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44739077909) passed. The API's product persistence was implemented with Prisma at that stage; DEC-040 now selects Drizzle as the target ORM. Neon remains the default development database, and CI uses disposable PostgreSQL.
 
 **FLAG-001 merged** in [PR #23](https://github.com/armanpreet-singh/feature-flags-platform/pull/23) as `3541a8f62c9db18c304c79b149f1f2b5480c5299`; its PR CI [#44744328710](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44744328710) passed. It introduced project-owned Boolean flag metadata and per-environment configuration declarations.
 
