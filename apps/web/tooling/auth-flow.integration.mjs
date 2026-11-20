@@ -228,7 +228,7 @@ async function signInWithCookie(emailAddress, accountPassword, label) {
     .map((value) => value.split(";", 1)[0])
     .filter((value) => value.length > 0)
     .join("; ");
-  assert.match(cookieHeader, /(?:__Secure-)?better-auth\\.session_token=/, label + " did not issue a Better Auth session cookie");
+  assert.match(cookieHeader, /(?:__Secure-)?better-auth\.session_token=/, label + " did not issue a Better Auth session cookie");
   return cookieHeader;
 }
 
