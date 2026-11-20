@@ -139,6 +139,7 @@ jobs:
           AUTH_JWKS_URL: "https://auth.example.test/api/auth/jwks"
           AUTH_FLOW_INTEGRATION: "true"
           AUTH_TEST_BASE_URL: "http://127.0.0.1:4317"
+          ORGANIZATION_INVITATION_EMAIL_MODE: "stub"
         run: pnpm smoke
 
       - name: Validate local Docker Compose configuration

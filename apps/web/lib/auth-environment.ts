@@ -1,8 +1,13 @@
+export type InvitationEmailMode = "disabled" | "resend" | "stub";
+
 export interface BetterAuthEnvironment {
   secret: string;
   baseUrl: string;
   databaseUrl: string;
   jwtAudience: string;
+  invitationEmailMode: InvitationEmailMode;
+  resendApiKey?: string;
+  resendFromEmail?: string;
 }
 
 type EnvironmentSource = Record<string, string | undefined>;
@@ -27,6 +32,12 @@ export function loadBetterAuthEnvironment(
   const baseUrl = parseUrl(source.BETTER_AUTH_URL);
   const databaseUrl = parseUrl(source.AUTH_DATABASE_URL);
   const jwtAudience = source.AUTH_JWT_AUDIENCE;
+  const resendApiKey = source.RESEND_API_KEY;
+  const resendFromEmail = source.RESEND_FROM_EMAIL;
+  const configuredEmailMode = source.ORGANIZATION_INVITATION_EMAIL_MODE;
+  const invitationEmailMode =
+    configuredEmailMode ??
+    (resendApiKey || resendFromEmail ? "resend" : "disabled");
 
   if (
     !secret ||
@@ -67,6 +78,40 @@ export function loadBetterAuthEnvironment(
     invalidFields.add("AUTH_JWT_AUDIENCE");
   }
 
+  if (!["disabled", "resend", "stub"].includes(invitationEmailMode)) {
+    invalidFields.add("ORGANIZATION_INVITATION_EMAIL_MODE");
+  }
+
+  if (Boolean(resendApiKey) !== Boolean(resendFromEmail)) {
+    if (!resendApiKey) invalidFields.add("RESEND_API_KEY");
+    if (!resendFromEmail) invalidFields.add("RESEND_FROM_EMAIL");
+  }
+
+  if (invitationEmailMode === "resend") {
+    if (!resendApiKey || resendApiKey.trim() !== resendApiKey) {
+      invalidFields.add("RESEND_API_KEY");
+    }
+    const fromAddress = resendFromEmail?.match(/<([^<>]+)>/)?.[1] ?? resendFromEmail;
+    if (
+      !resendFromEmail ||
+      resendFromEmail.trim() !== resendFromEmail ||
+      resendFromEmail.length > 320 ||
+      /[\r\n]/.test(resendFromEmail) ||
+      !fromAddress ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromAddress)
+    ) {
+      invalidFields.add("RESEND_FROM_EMAIL");
+    }
+  }
+
+  if (
+    invitationEmailMode === "stub" &&
+    source.NODE_ENV === "production" &&
+    source.CI !== "true"
+  ) {
+    invalidFields.add("ORGANIZATION_INVITATION_EMAIL_MODE");
+  }
+
   if (invalidFields.size > 0) {
     throw new Error(
       `Invalid web authentication environment: ${[...invalidFields].join(", ")}. Configuration values are not included in this error.`,
@@ -78,5 +123,9 @@ export function loadBetterAuthEnvironment(
     baseUrl: baseUrl!.origin,
     databaseUrl: source.AUTH_DATABASE_URL!,
     jwtAudience: jwtAudience!,
+    invitationEmailMode: invitationEmailMode as InvitationEmailMode,
+    ...(invitationEmailMode === "resend"
+      ? { resendApiKey: resendApiKey!, resendFromEmail: resendFromEmail! }
+      : {}),
   };
 }

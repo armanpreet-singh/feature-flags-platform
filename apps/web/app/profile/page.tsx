@@ -10,8 +10,16 @@ export const metadata: Metadata = {
   description: "View your signed-in account profile.",
 };
 
-export default async function ProfilePage() {
+interface ProfilePageProps {
+  readonly searchParams: Promise<{
+    readonly joined?: string | string[];
+  }>;
+}
+
+export default async function ProfilePage({ searchParams }: ProfilePageProps) {
   const principal = await getCurrentPrincipal();
+  const params = await searchParams;
+  const joinedNotice = params.joined === "1";
 
   if (!principal) {
     redirect("/sign-in");
@@ -30,6 +38,12 @@ export default async function ProfilePage() {
           You are signed in. These details come from your verified account
           session.
         </p>
+
+        {joinedNotice ? (
+          <p className="auth-notice" role="status">
+            You have joined the organization.
+          </p>
+        ) : null}
 
         <dl className="profile-details">
           <div>

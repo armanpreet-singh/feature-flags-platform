@@ -7,6 +7,7 @@ import { useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
 import {
   authRequestErrorMessage,
+  normalizeAuthCallbackURL,
   normalizeAuthEmail,
   validateRegistrationInput,
   validateSignInInput,
@@ -16,6 +17,7 @@ import {
 interface AuthFormProps {
   readonly mode: AuthFormMode;
   readonly registrationNotice?: boolean;
+  readonly callbackURL?: string;
 }
 
 interface FormMessage {
@@ -26,6 +28,7 @@ interface FormMessage {
 export function AuthForm({
   mode,
   registrationNotice = false,
+  callbackURL: requestedCallbackURL,
 }: AuthFormProps) {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -36,6 +39,9 @@ export function AuthForm({
   const [message, setMessage] = useState<FormMessage | null>(null);
 
   const isSignUp = mode === "sign-up";
+  const callbackURL = normalizeAuthCallbackURL(requestedCallbackURL);
+  const callbackQuery =
+    callbackURL === "/" ? "" : "?callbackURL=" + encodeURIComponent(callbackURL);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,7 +64,7 @@ export function AuthForm({
           name: name.trim(),
           email: normalizeAuthEmail(email),
           password,
-          callbackURL: "/",
+          callbackURL,
         });
 
         if (result.error) {
@@ -71,7 +77,7 @@ export function AuthForm({
 
         // Auto sign-in is disabled to reduce account-enumeration signals.
         // The same neutral confirmation is shown for an accepted request.
-        router.replace("/sign-in?registered=1");
+        router.replace("/sign-in?registered=1" + (callbackQuery ? "&" + callbackQuery.slice(1) : ""));
         router.refresh();
         return;
       }
@@ -80,7 +86,7 @@ export function AuthForm({
         email: normalizeAuthEmail(email),
         password,
         rememberMe: true,
-        callbackURL: "/",
+        callbackURL,
       });
 
       if (result.error) {
@@ -91,7 +97,7 @@ export function AuthForm({
         return;
       }
 
-      router.replace("/");
+      router.replace(callbackURL);
       router.refresh();
     } catch {
       setMessage({
@@ -208,7 +214,7 @@ export function AuthForm({
 
         <p className="auth-switch">
           {isSignUp ? "Already have an account?" : "New to the platform?"}{" "}
-          <Link href={isSignUp ? "/sign-in" : "/sign-up"}>
+          <Link href={(isSignUp ? "/sign-in" : "/sign-up") + callbackQuery}>
             {isSignUp ? "Sign in" : "Create an account"}
           </Link>
         </p>
