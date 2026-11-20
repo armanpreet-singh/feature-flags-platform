@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at Neon + Prisma squash merge `b0bb578ac192b5d6c58e4ebc1a07ce8359d9eeb0`; ORG-008 implementation branch `feat/org-008-organization-lifecycle` at `d50f54d0e67745bd9c2704b837e0025e06c58df4`. |
+| Branch inspected | `main` at ORG-008 squash merge `45224a97388264ebde99d682932593a51dc66a64`; current feature branch `feat/flag-001-data-model`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | Disabled on the inspected `main` branch |
-| Current phase | Module 3 — Organization and project management; initial authentication/profile/session lifecycle is implemented |
+| Current phase | Module 4 — Feature flag management; organization/project/environment management is merged |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,9 +54,9 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | ORG-007 — project/environment management HTTP controllers; PR #20 squash-merged as `0cb020365da5425f5bc64f1e9a14acac24ab4176`; PR-head CI [#44731769984](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44731769984) and post-merge main CI [#44732088937](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44732088937) passed all steps. |
-| Current chunk | ORG-008 implementation is in PR #22: https://github.com/armanpreet-singh/feature-flags-platform/pull/22. CI [#44741164750](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44741164750) passed on head `cc292f6f6d65dc6b34e008699126a4f7c34dc194`; PR is open and awaiting review. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-007 and Neon + Prisma connection integration are merged to `main`. PR #21 merged as `b0bb578ac192b5d6c58e4ebc1a07ce8359d9eeb0`; post-merge CI [#44739077909](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44739077909) passed. ORG-008 is under implementation on `feat/org-008-organization-lifecycle`; CI uses disposable PostgreSQL. Neon remains unmigrated pending operator setup. |
+| Last completed chunk | ORG-008 — trusted organization creation, owner assignment, membership-scoped listing and active switching; PR #22 squash-merged as `45224a97388264ebde99d682932593a51dc66a64`; post-merge main CI [#44742284625](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44742284625) passed. |
+| Current chunk | FLAG-001 schema model implementation is on `feat/flag-001-data-model`; branch PR and CI verification are pending. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008 and Neon + Prisma connection integration are merged on `main`. ORG-008 post-merge CI [#44742284625](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44742284625) passed. FLAG-001 is schema-only in review; no flag migration has been applied. CI uses disposable PostgreSQL; Neon remains unmigrated pending operator setup. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -245,10 +245,14 @@ The completed chunk is documented in Git history as one focused documentation co
 ## E. Current development state
 
 ### Last completed chunk
+ORG-008 — trusted organization create/list/switch lifecycle. PR #22 squash-merged to `main` as `45224a97388264ebde99d682932593a51dc66a64`; post-merge main CI [#44742284625](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44742284625) passed.
 ORG-007 — project/environment management HTTP controllers. PR #20 squash-merged to `main` as `0cb020365da5425f5bc64f1e9a14acac24ab4176`. Final PR-head CI [#44731769984](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44731769984) and post-merge main CI [#44732088937](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44732088937) passed every workflow step.
 ### Current in-progress chunk
+FLAG-001 — initial feature-flag data model declarations in Prisma. Work is on `feat/flag-001-data-model`; the chunk adds `FeatureFlag` and `FlagEnvironmentConfig`, without a migration or runtime management behavior.
 ORG-008 — organization lifecycle and administration. The approved implementation slice is a session-verified web provisioning route, initial owner assignment, membership-scoped organization list, and active-organization selection. Public Better Auth create/delete remain blocked. No invitation admin/re-send, role editing, organization edit/delete, new Prisma model or migration in this slice.
 ### Current module and next chunk
+- Module: 4 — Feature flag management.
+- FOUND-001 through FOUND-007, AUTH-001 through AUTH-008 and ORG-001 through ORG-008 are merged on `main`. ORG-008 merged as `45224a97388264ebde99d682932593a51dc66a64`; post-merge CI [#44742284625](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44742284625) passed.
 - Module: 3 — Organization and project management.
 - FOUND-001 through FOUND-007, AUTH-001 through AUTH-008 and ORG-001 through ORG-007 are merged on `main`. ORG-007 merged as `0cb020365da5425f5bc64f1e9a14acac24ab4176`; final PR CI [#44731769984](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44731769984) and post-merge main CI [#44732088937](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44732088937) passed.
 - AUTH-003 defines the provider-neutral `ApplicationPrincipal`; its `subject` is the stable Better Auth user ID. Optional profile fields are not authorization inputs.
@@ -277,9 +281,9 @@ ORG-008 — organization lifecycle and administration. The approved implementati
 - ORG-006 verified invitation creation/cancellation/acceptance, member-only roles, mandatory verified email for acceptance, Resend adapter and compensation after delivery failure.
 - ORG-007 verified real-HTTP project/environment create/list/get/update/archive endpoints with bearer+membership/permission guards and cross-tenant negative tests.
 ### Not implemented
-No password recovery, social login, MFA, account editing, multi-device session UI, invitation administration/re-send UI, role editing, organization update/deletion, feature flags, evaluation, SDK, analytics, experiments, lint configuration or deployment exists. ORG-008 adds trusted organization creation with initial owner, membership-scoped listing and active switching on its feature branch; branch CI/PR verification is pending. Public Better Auth creation/deletion remain disabled. Resend is integrated but disabled until configured; invitation acceptance requires verified email, while global sign-up verification remains disabled. Project/environment management routes exist, but there is no product dashboard UI.
+No password recovery, social login, MFA, account editing, multi-device session UI, invitation administration/re-send UI, role editing, organization update/deletion, feature-flag migrations/CRUD/evaluation, SDK, analytics, experiments, lint configuration or deployment exists. FLAG-001 currently declares the initial feature-flag models on a review branch; no migration or flag API is active. Public Better Auth creation/deletion remain disabled. Resend is integrated but disabled until configured; invitation acceptance requires verified email, while global sign-up verification remains disabled. Project/environment management routes exist, but there is no product dashboard UI.
 ### Known bugs and limitations
-No confirmed defect is currently recorded. ORG-007, Neon integration, and ORG-008 PR-head CI passed. CI uses disposable PostgreSQL and stub email; no live email or production database is used. Neon app migrations remain a developer/operator action. Resend deployment secrets and sender configuration are absent. Branch protection remains disabled on `main`.
+No confirmed defect is currently recorded. ORG-008 post-merge CI passed; FLAG-001 Prisma schema generation/typecheck/build verification is pending. CI uses disposable PostgreSQL and stub email; no live email or production database is used. Neon app migrations remain a developer/operator action. Resend deployment secrets and sender configuration are absent. Branch protection remains disabled on `main`.
 ### Unresolved decisions
 - Configure the Resend key and verified sender in the intended deployment; decide when global sign-up verification and password recovery become required.
 - Password recovery, account editing, session lifetime/revocation and multi-device management UX.
@@ -287,25 +291,23 @@ No confirmed defect is currently recorded. ORG-007, Neon integration, and ORG-00
 - Organization lifecycle/admin UI, invitation administration/re-send and role-management UI.
 - Additional product-domain schema expansion as future approved models are introduced.
 - Browser-test framework, lint/security tooling, hosting/deployment target and whether Redis is justified.
-## F. Current task — ORG-008 in progress
+## F. Current task — FLAG-001 in progress
 
-### ORG-008 — Trusted organization provisioning and organization selection
+### FLAG-001 — Feature flag and environment configuration data model
 
-**Status:** Approved by the user after PR #21 was merged; implementation is on `feat/org-008-organization-lifecycle`. PR/CI review is pending.
+**Status:** Approved after ORG-008 PR #22 merged. Implementation is on `feat/flag-001-data-model`; the review PR and CI verification are being prepared.
 
-**Implemented on the branch:**
-- Protected `/organizations` server-rendered page that redirects anonymous users to sign-in.
-- `GET /api/organizations` lists only Better Auth organizations for the validated cookie session and returns organization metadata only.
-- `POST /api/organizations` requires the configured same-origin Origin, a valid Better Auth cookie session, and a strict name/slug payload. It calls Better Auth's trusted server provisioning path using only the session-derived user ID. The browser cannot provide userId, organizationId or role.
-- Better Auth explicitly sets `creatorRole: "owner"`; public `allowUserToCreateOrganization: false` and `disableOrganizationDeletion: true` restrictions remain enabled.
-- Organization selection uses Better Auth's existing membership-checked active-organization endpoint; the active organization is session/UI context only, never tenant authorization evidence.
-- Adds slug/input unit tests and extends live auth-flow integration to check anonymous/cross-origin denial, forged ownership rejection, unique slug conflict, owner membership, membership-scoped list and active switching.
+**Implemented in the code commit:**
+- Add Prisma `FeatureFlag` as a child of `Project`, with project-scoped `key`, name/description, timestamps and soft-archive metadata.
+- Add `FlagEnvironmentConfig` as a project-, flag- and environment-associated record. Each `(flagId, environmentId)` pair is unique; `enabled` defaults to `false`.
+- Add composite parent uniqueness declarations on `FeatureFlag(id, projectId)` and `Environment(id, projectId)`. The configuration stores `projectId` explicitly so FLAG-002 can enforce same-project flag/environment links with composite foreign keys.
+- Keep the first model Boolean-only. Do not add rollout, targeting, variant JSON or evaluation fields in this chunk.
 
-**Deferred:** organization update/delete, member/role administration, invitation administration/re-send, global email verification and password recovery. No schema migration or dependency is introduced.
+**Scope boundary:** This is the Prisma data-model declaration only. It does not add a SQL migration, create tables on Neon, alter a live database, expose CRUD routes, implement evaluation or add dashboard UI. FLAG-002 owns the physical migration, format/check constraints, restrictive/composite foreign keys and disposable-PostgreSQL migration verification.
 
-**Verification state:** PR #22 is open, CI [#44741164750](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44741164750) passed all steps on head `cc292f6f6d65dc6b34e008699126a4f7c34dc194`, and the branch is awaiting review. The PR is not merged.
+**Verification plan:** CI must successfully generate Prisma Client from the schema, run strict TypeScript checks and build both applications. No claim is made about runtime flag persistence before FLAG-002 is merged and its migration is applied to an explicitly selected development database.
 
-Stop after ORG-008 is reviewed and merged. FLAG-001 requires a separate approval.
+**Next chunk:** FLAG-002 — add the feature-flag schema migration and database constraints. Start only after FLAG-001 is reviewed/merged and separately approved.
 
 ## G. Important continuation context
 

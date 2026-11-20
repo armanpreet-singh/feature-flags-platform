@@ -4,11 +4,11 @@ A full-stack feature flag management and experimentation platform inspired by La
 
 ## Project status
 
-**FOUND-001 through FOUND-007, AUTH-001 through AUTH-008 and ORG-001 through ORG-007 are merged.** ORG-007 exposes tenant-authorized project and environment lifecycle endpoints through membership-enforcing services. PR #20 merged as `0cb020365da5425f5bc64f1e9a14acac24ab4176`; its PR and post-merge CI passed.
+**FOUND-001 through FOUND-007, AUTH-001 through AUTH-008 and ORG-001 through ORG-008 are merged.** ORG-008 PR #22 squash-merged as `45224a97388264ebde99d682932593a51dc66a64`; post-merge CI [#44742284625](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44742284625) passed.
 
 The managed Neon + Prisma connection integration is merged as PR #21, commit `b0bb578ac192b5d6c58e4ebc1a07ce8359d9eeb0`. Post-merge CI [#44739077909](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44739077909) passed all steps. Neon is the default development database; CI continues to use disposable PostgreSQL.
 
-**ORG-008 is in review in [PR #22](https://github.com/armanpreet-singh/feature-flags-platform/pull/22) from `feat/org-008-organization-lifecycle`. CI [#44741164750](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44741164750) passed on the current PR head. The slice adds a signed-in organization management page, trusted creation with the creator assigned as owner, and membership-scoped listing/active switching. Invitation administration, role editing and organization deletion remain deferred. No database migration or dependency is introduced.
+**FLAG-001 is in progress** on `feat/flag-001-data-model`: it declares project-owned feature flags and one disabled-by-default configuration per flag/environment pair in the Prisma schema. No migration or live database change is included; FLAG-002 owns the physical migration and database constraints.
 
 The workspace pins Node.js 26.13.1 and pnpm 12.21.0. The root strictness smoke project uses TypeScript 7.0.2; each app uses the compatibility alias @typescript/typescript6@6.0.2 and its tsc6 executable.
 
@@ -101,4 +101,4 @@ Stop while preserving database data with docker compose -f docker-compose.yml do
 
 Work in one small, independently reviewable chunk at a time. Inspect the latest handoff before changing code, preserve existing work, run the relevant checks, record evidence and update the handoff. Prefer one focused Git commit per chunk. Stop after each chunk and wait for approval.
 
-ORG-001 through ORG-007 and Neon + Prisma integration PR #21 are merged. ORG-008 is open in PR #22 and its current CI run passed against disposable PostgreSQL. No live email, Neon migration or production database change was used for this chunk.
+ORG-001 through ORG-008 and Neon + Prisma integration are merged. FLAG-001 is schema-only on its review branch; CI uses disposable PostgreSQL, and no Neon or production migration has been applied.

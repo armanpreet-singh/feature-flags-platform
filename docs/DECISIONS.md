@@ -1,6 +1,6 @@
 # Architecture and Engineering Decisions
 
-Last updated: 2026-11-19
+Last updated: 2026-11-20
 
 This log distinguishes repository facts, requirements from the project specification, provisional architecture proposals and decisions still needing approval. A target technology listed here is not evidence that it has been installed.
 
@@ -310,3 +310,12 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Listing and switching:** The signed-in organization page reads the user's organizations through Better Auth's canonical membership-aware list operation. Active-organization switching uses Better Auth's membership-checked endpoint; active organization state is not an authorization input to project/environment services.
 - **Retained restrictions:** `allowUserToCreateOrganization: false` and `disableOrganizationDeletion: true` remain enabled for public Better Auth calls. Invitation acceptance keeps its verified-recipient guard. Invitation administration/re-send, role editing, organization update and deletion are not part of this slice.
 - **Consequences:** No duplicate organization/member table, Prisma model, migration, or dependency is added. Integration tests use disposable PostgreSQL and exercise anonymous/cross-origin denial, forged ownership rejection, initial owner membership, membership-scoped listing, slug conflict and active-organization switching.
+
+## DEC-035 — Scope flags to projects and store environment-specific Boolean state
+
+- **Status:** Accepted for FLAG-001.
+- **Context:** A logical feature flag should have one stable key across all environments in a project, while its enabled state can vary by environment. Project and environment ownership are already represented by `public.project` and `public.environment`.
+- **Decision:** Model `FeatureFlag` as a child of `Project`, with `UNIQUE (project_id, key)`, soft-archive metadata and a composite `UNIQUE (id, project_id)` key for same-project references. Model `FlagEnvironmentConfig` as a row scoped to a project, flag and environment, with `UNIQUE (flag_id, environment_id)` and `enabled BOOLEAN NOT NULL DEFAULT FALSE`. Keep Boolean flags as the first supported flag type; do not add JSON variants, rollout percentages or targeting fields in this chunk.
+- **Integrity boundary:** The Prisma schema declares ordinary ownership relations and the composite parent uniqueness needed for stronger constraints. FLAG-002 must add composite foreign keys from each configuration's `(flag_id, project_id)` and `(environment_id, project_id)` to the matching parent rows, plus key/name format checks and restrictive delete behavior. This prevents a configuration from linking a flag in one project to an environment in another.
+- **Migration boundary:** FLAG-001 is a schema-definition chunk only. It does not apply or create a SQL migration. FLAG-002 owns the migration and disposable-PostgreSQL constraint verification. No Neon or production database is touched.
+- **Consequences:** Missing environment configuration is interpreted as disabled by future evaluation behavior; created configuration rows also default to disabled. Archive semantics reserve the flag key. Rollout, targeting, evaluation, CRUD endpoints and dashboard UI remain later chunks.
