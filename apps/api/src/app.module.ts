@@ -7,6 +7,7 @@ import {
 } from "./auth/auth-token-verifier.js";
 import { BearerAuthGuard } from "./auth/bearer-auth.guard.js";
 import { loadEnvironment } from "./config/environment.js";
+import { EnvironmentService } from "./environments/environment.service.js";
 import { PrismaService } from "./prisma/prisma.service.js";
 import { ProjectService } from "./projects/project.service.js";
 
@@ -23,6 +24,7 @@ import { ProjectService } from "./projects/project.service.js";
     BearerAuthGuard,
     PrismaService,
     ProjectService,
+    EnvironmentService,
   ],
 })
 export class AppModule {}

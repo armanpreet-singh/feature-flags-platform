@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=26.13.1 <27" },
+  "engines": {
+    "node": ">=26.13.1 <27"
+  },
   "scripts": {
     "dev": "nest start --watch",
     "build": "pnpm db:generate && nest build",
@@ -12,7 +14,7 @@
     "db:generate": "prisma generate --config ./prisma.config.ts",
     "db:migrate:deploy": "prisma migrate deploy --config ./prisma.config.ts",
     "test:auth": "pnpm db:generate && nest build && node --test ./tooling/auth-environment.test.mjs ./tooling/auth-token-verifier.test.mjs ./tooling/auth-guard-http.test.mjs",
-    "test:projects": "pnpm db:generate && nest build && node --test ./tooling/project-lifecycle.integration.mjs"
+    "test:projects": "pnpm db:generate && nest build && node --test ./tooling/project-lifecycle.integration.mjs ./tooling/environment-lifecycle.integration.mjs"
   },
   "dependencies": {
     "@feature-flags/contracts": "workspace:*",
