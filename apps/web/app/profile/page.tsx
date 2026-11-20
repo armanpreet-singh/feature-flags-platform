@@ -60,6 +60,10 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
           </div>
         </dl>
 
+        <p className="auth-back">
+          <Link href="/organizations">Manage organizations</Link>
+        </p>
+
         <SignOutButton />
 
         <p className="auth-back">

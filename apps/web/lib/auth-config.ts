@@ -66,6 +66,7 @@ export const auth = betterAuth({
     organization({
       // Organization lifecycle is provisioned by trusted server-side work only.
       allowUserToCreateOrganization: false,
+      creatorRole: "owner",
       disableOrganizationDeletion: true,
       invitationExpiresIn: 60 * 60 * 24 * 7,
       requireEmailVerificationOnInvitation: true,
