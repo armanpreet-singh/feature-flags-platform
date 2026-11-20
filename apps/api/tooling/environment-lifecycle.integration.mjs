@@ -254,12 +254,31 @@ test("environment ownership, per-project keys, scoped access and soft-archive li
       [],
       "Environments under an archived project are not listed as active",
     );
+    assert.equal(
+      await environments.createEnvironment({
+        organizationId: organizationIds[0],
+        projectId: secondProject.id,
+        name: "Cannot create",
+        key: "cannot-create",
+      }).catch((error) => error.getStatus?.()),
+      404,
+      "An archived project cannot accept new environments",
+    );
 
+    const archivedChild = await environments.archiveEnvironment(
+      organizationIds[0],
+      secondProject.id,
+      sameKeyInSecondProject.id,
+    );
+    assert.ok(
+      archivedChild?.archivedAt instanceof Date,
+      "An environment can still be archived after its parent project is archived",
+    );
     const storedEnvironment = await prisma.environment.findUnique({
       where: { id: sameKeyInSecondProject.id },
     });
     assert.ok(storedEnvironment, "Archiving a project must retain its environments");
-    assert.equal(storedEnvironment.archivedAt, null);
+    assert.ok(storedEnvironment.archivedAt instanceof Date);
   } finally {
     if (prisma) {
       await prisma.environment.deleteMany({

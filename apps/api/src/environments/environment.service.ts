@@ -226,7 +226,9 @@ export class EnvironmentService {
         id,
         projectId: parentProjectId,
         archivedAt: null,
-        project: scopedProjectWhere(trustedOrganizationId),
+        // Archiving remains possible after the parent project is archived.
+        // The organization predicate still prevents cross-tenant access.
+        project: { is: { organizationId: trustedOrganizationId } },
       },
       data: { archivedAt: new Date() },
     });
