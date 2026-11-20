@@ -12,7 +12,7 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { AppModule } from "../dist/app.module.js";
 import { PrismaService } from "../dist/prisma/prisma.service.js";
 
-test("feature flag create/read HTTP routes enforce membership, role and project scope", async (t) => {
+test("feature flag management HTTP routes enforce membership, role and project scope", async (t) => {
   const connectionString = process.env.DATABASE_URL;
   assert.ok(
     connectionString,
@@ -245,9 +245,15 @@ test("feature flag create/read HTTP routes enforce membership, role and project 
         403,
         "organization members may not change environment flag state",
       );
+      assert.equal(
+        (await request("DELETE", flagsPathA + "/" + randomUUID(), tokens.reader)).status,
+        403,
+        "organization members may not archive flags",
+      );
     });
 
     let createdFlag;
+    let secondProjectFlag;
     await t.test("owner creates a flag with safe configurations for active environments", async () => {
       const response = await request("POST", flagsPathA, tokens.owner, {
         key: "Checkout-Flow",
@@ -509,6 +515,93 @@ test("feature flag create/read HTTP routes enforce membership, role and project 
       );
     });
 
+    await t.test("owner/admin archive flags idempotently without deleting configuration or freeing the key", async () => {
+      const createResponse = await request("POST", flagsPathA, tokens.owner, {
+        key: "archive-lifecycle-target",
+        name: "Archive lifecycle target",
+      });
+      assert.equal(createResponse.status, 201);
+      const archiveTarget = await createResponse.json();
+      const configCountBefore = await prisma.flagEnvironmentConfig.count({
+        where: { flagId: archiveTarget.id },
+      });
+      assert.equal(configCountBefore, 3);
+
+      assert.equal(
+        (await request("DELETE", flagsPathA + "/not-a-uuid", tokens.owner)).status,
+        400,
+      );
+      assert.equal(
+        (await request("DELETE", flagsPathA + "/" + randomUUID(), tokens.owner)).status,
+        404,
+      );
+      assert.equal(
+        (await request("DELETE", flagsPathA + "/" + archiveTarget.id, tokens.reader)).status,
+        403,
+      );
+
+      const archiveResponse = await request(
+        "DELETE",
+        flagsPathA + "/" + archiveTarget.id,
+        tokens.admin,
+      );
+      assert.equal(archiveResponse.status, 200);
+      const archived = await archiveResponse.json();
+      assert.equal(archived.id, archiveTarget.id);
+      assert.ok(archived.archivedAt);
+      assert.equal(archived.environmentConfigs.length, configCountBefore);
+      const firstArchivedAt = archived.archivedAt;
+
+      const repeatedArchive = await request(
+        "DELETE",
+        flagsPathA + "/" + archiveTarget.id,
+        tokens.owner,
+      );
+      assert.equal(repeatedArchive.status, 200);
+      const repeatedArchived = await repeatedArchive.json();
+      assert.equal(repeatedArchived.archivedAt, firstArchivedAt);
+
+      assert.equal(
+        (await request("GET", flagsPathA + "/" + archiveTarget.id, tokens.reader)).status,
+        404,
+      );
+      assert.equal(
+        (await request("PATCH", flagsPathA + "/" + archiveTarget.id, tokens.owner, {
+          name: "Cannot update archived flag",
+        })).status,
+        404,
+      );
+      assert.equal(
+        (await request(
+          "PATCH",
+          flagsPathA + "/" + archiveTarget.id + "/environments/" + environmentIds[0],
+          tokens.owner,
+          { enabled: true },
+        )).status,
+        404,
+      );
+      const listed = await request("GET", flagsPathA, tokens.reader);
+      assert.equal(listed.status, 200);
+      assert.ok(!(await listed.json()).some((flag) => flag.id === archiveTarget.id));
+      assert.equal(
+        (await request("POST", flagsPathA, tokens.owner, {
+          key: "archive-lifecycle-target",
+          name: "Attempt to reuse archived key",
+        })).status,
+        409,
+        "archived keys remain reserved by the project-scoped unique constraint",
+      );
+      const retained = await prisma.featureFlag.findUnique({
+        where: { id: archiveTarget.id },
+      });
+      assert.ok(retained?.archivedAt);
+      assert.equal(
+        await prisma.flagEnvironmentConfig.count({ where: { flagId: archiveTarget.id } }),
+        configCountBefore,
+        "archiving retains environment configuration rows",
+      );
+    });
+
     await t.test("create validates strict input and reports project-scoped key conflicts", async () => {
       assert.equal(
         (await request("POST", flagsPathA, tokens.owner, {
@@ -589,7 +682,7 @@ test("feature flag create/read HTTP routes enforce membership, role and project 
         { key: "checkout-flow", name: "Checkout flow in project two" },
       );
       assert.equal(secondProjectResponse.status, 201);
-      const secondProjectFlag = await secondProjectResponse.json();
+      secondProjectFlag = await secondProjectResponse.json();
       assert.equal(secondProjectFlag.key, createdFlag.key);
       assert.equal(secondProjectFlag.projectId, projectB);
       assert.equal(secondProjectFlag.environmentConfigs.length, 1);
@@ -616,6 +709,25 @@ test("feature flag create/read HTTP routes enforce membership, role and project 
       );
       assert.equal(archivedList.status, 200);
       assert.deepEqual(await archivedList.json(), []);
+
+      assert.equal(
+        (await request(
+          "DELETE",
+          flagsPathA + "/" + secondProjectFlag.id,
+          tokens.owner,
+        )).status,
+        404,
+        "a flag owned by another project/organization cannot be archived through this route",
+      );
+      const archiveAfterParent = await request(
+        "DELETE",
+        flagsPathB + "/" + secondProjectFlag.id,
+        tokens.secondOrganizationOwner,
+      );
+      assert.equal(archiveAfterParent.status, 200);
+      const archivedChild = await archiveAfterParent.json();
+      assert.equal(archivedChild.id, secondProjectFlag.id);
+      assert.ok(archivedChild.archivedAt, "child flags remain archivable after parent project archive");
     });
   } finally {
     if (app && prisma) {

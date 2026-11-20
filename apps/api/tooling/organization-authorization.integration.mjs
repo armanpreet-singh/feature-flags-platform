@@ -85,11 +85,23 @@ test("maps Better Auth default membership roles to product permissions", async (
     true,
   );
   assert.equal(
+    permissionsForOrganizationRoles("owner").includes("flag:archive"),
+    true,
+  );
+  assert.equal(
     permissionsForOrganizationRoles("admin").includes("flag:update"),
     true,
   );
   assert.equal(
+    permissionsForOrganizationRoles("admin").includes("flag:archive"),
+    true,
+  );
+  assert.equal(
     permissionsForOrganizationRoles("member").includes("flag:update"),
+    false,
+  );
+  assert.equal(
+    permissionsForOrganizationRoles("member").includes("flag:archive"),
     false,
   );
   assert.deepEqual(permissionsForOrganizationRoles("member"), [
@@ -230,6 +242,12 @@ test("database-backed authorization checks user and organization membership toge
       ownerMembership.permissions.includes("flag:update"),
       "owners may update flag metadata and environment configurations",
     );
+    assert.ok(ownerMembership.permissions.includes("flag:archive"));
+    await authorization.requirePermission(
+      { subject: users.owner },
+      organizationIds[0],
+      "flag:archive",
+    );
 
     const adminContext = executionContext({
       handler: createProjectsHandler,
@@ -246,6 +264,12 @@ test("database-backed authorization checks user and organization membership toge
       "flag:update",
     );
     assert.ok(adminFlagUpdate.permissions.includes("flag:update"));
+    const adminFlagArchive = await authorization.requirePermission(
+      { subject: users.admin },
+      organizationIds[0],
+      "flag:archive",
+    );
+    assert.ok(adminFlagArchive.permissions.includes("flag:archive"));
     await assert.rejects(
       () =>
         authorization.requirePermission(
@@ -268,6 +292,15 @@ test("database-backed authorization checks user and organization membership toge
           { subject: users.member },
           organizationIds[0],
           "flag:update",
+        ),
+      (error) => error.getStatus?.() === 403,
+    );
+    await assert.rejects(
+      () =>
+        authorization.requirePermission(
+          { subject: users.member },
+          organizationIds[0],
+          "flag:archive",
         ),
       (error) => error.getStatus?.() === 403,
     );
