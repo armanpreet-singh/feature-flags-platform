@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `org-004-membership-authorization` at docs-inclusive head `b28760d0bbc28fd2cdce66bbda287cc3b18577ad`; PR #17 is open as draft. ORG-004 code CI [#44699818789](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44699818789) passed. Final docs-head CI, merge and post-merge `main` verification pending. Base `main`: `99ff4e73a3ce794bfb85c4a63a9328502d6736dd` |
+| Branch inspected | `org-004-membership-authorization` at final docs-inclusive head `98f226c28d90c04ced71a44a98d99f3b389956de`; PR #17 is open as draft. ORG-004 code CI [#44699818789](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44699818789) passed. Final docs-head CI, merge and post-merge `main` verification pending. Base `main`: `99ff4e73a3ce794bfb85c4a63a9328502d6736dd` |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -55,7 +55,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
 | Last completed chunk | ORG-003 — Add environments under projects; PR #16 squash-merged as `45e2e3f8b637b7eef6f0acd2a519bad11af03189`; final PR CI #44694930839 and post-merge `main` CI #44695220756 passed |
-| Current chunk | ORG-004 implementation and docs are in PR #17 on `org-004-membership-authorization`; code commit `7abb98d783fb72844baa10180f6df151b1bb33f2`, latest docs commit `b28760d0bbc28fd2cdce66bbda287cc3b18577ad`. Code CI passed; final docs-head CI, merge and post-merge `main` CI pending |
+| Current chunk | ORG-004 implementation and docs in PR #17 on `org-004-membership-authorization`; code commit `7abb98d783fb72844baa10180f6df151b1bb33f2`, latest docs commit `98f226c28d90c04ced71a44a98d99f3b389956de`. Code CI passed; final docs-head CI, merge and post-merge `main` CI pending |
 | Overall status | ORG-001 through ORG-003 are merged on `main`. ORG-004 implementation is in PR #17; code CI [#44699818789](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44699818789) passed migrations, strict types, auth/project/environment tests, the new membership authorization integration, builds, smoke and Compose validation. Final docs-head CI, merge and post-merge verification pending. CI used disposable PostgreSQL only; no developer/production DB was touched. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
@@ -244,7 +244,7 @@ The completed chunk is documented in Git history as one focused documentation co
 ORG-003 — Add environments under projects. PR #16 squash-merged to `main` as `45e2e3f8b637b7eef6f0acd2a519bad11af03189`. Final PR-head CI [#44694930839](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44694930839) and post-merge `main` CI [#44695220756](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44695220756) passed every workflow step.
 
 ### Current in-progress chunk
-ORG-004 — membership roles and authorization guards. PR #17 is open on `org-004-membership-authorization` at docs-inclusive head `b28760d0bbc28fd2cdce66bbda287cc3b18577ad`; code CI [#44699818789](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44699818789) passed. Docs-head CI, merge and post-merge verification pending.
+ORG-004 — membership roles and authorization guards. PR #17 is open on `org-004-membership-authorization` at docs-inclusive head `98f226c28d90c04ced71a44a98d99f3b389956de`; implementation CI [#44699818789](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44699818789) passed. Final docs-head CI [#44702442716](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44702442716) is pending.
 
 ### Current module and next chunk
 - Module: 3 — Organization and project management.
@@ -257,9 +257,9 @@ ORG-004 — membership roles and authorization guards. PR #17 is open on `org-00
 - ORG-001 selects Better Auth Organization as the single source for `auth.organization` and `auth.member`. `auth.member.userId` references `auth.user.id`, the same value exposed as `ApplicationPrincipal.subject`. No duplicate application user, organization or membership tables exist.
 - ORG-002 adds Prisma ORM 7.10.1 with `@prisma/adapter-pg` and `pg`. Prisma manages only `public.project`; its `organization_id TEXT` FK references Better Auth's `auth.organization.id` with `ON DELETE RESTRICT` and `ON UPDATE CASCADE`. Project slug uniqueness is per organization; archive is soft and idempotent.
 - ORG-003 adds `public.environment` under `public.project`. The environment FK uses `ON DELETE RESTRICT`; key uniqueness is scoped to `(project_id, key)`, and archived keys remain reserved. Names/keys are validated in service and database. `EnvironmentService` implements create/list/get/update/soft-archive and scopes every operation using the parent project plus a trusted organization ID. Active environment create/list/get/update are blocked when the parent project is archived; archiving an existing child remains possible after parent archive. No default environments are seeded.
- - ORG-004 provides a reusable membership/permission guard, but no project/environment controller currently uses it. Service-level membership context and systematic tenant query/mutation enforcement are reserved for ORG-005; client-supplied organization/project identifiers remain untrusted.
+- ORG-004 provides a reusable membership/permission guard, but no project/environment controller currently uses it. Service-level membership context and systematic tenant query/mutation enforcement are reserved for ORG-005; client-supplied organization/project identifiers remain untrusted.
 - **Local database operations:** no developer or production database was accessed or migrated. Configure `apps/web/.env.local` and `apps/api/.env`. Run Better Auth `auth:migrate`, `auth:apply-organization-constraints`, `auth:check-schema`, then Prisma `db:generate` and `db:migrate:deploy`. Prisma applies the project migration before the environment migration; Better Auth `auth.organization` must exist first.
- - ORG-003 final PR-head CI [#44694930839](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44694930839) and post-merge `main` CI [#44695220756](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44695220756) passed; both used disposable PostgreSQL 18.7 only.
+- ORG-003 final PR-head CI [#44694930839](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44694930839) and post-merge `main` CI [#44695220756](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44695220756) passed; both used disposable PostgreSQL 18.7 only.
 
 ### Implemented
 - Original product specification, strict workspace, PostgreSQL Compose service and persistent CI.

@@ -43,7 +43,7 @@ ORG-003 — Add environments under projects. PR #16 merged to `main` as `45e2e3f
 
 ## Current approved chunk — ORG-004
 
-PR #17 is open on `org-004-membership-authorization` at docs-inclusive head `b28760d0bbc28fd2cdce66bbda287cc3b18577ad` (implementation commit `7abb98d783fb72844baa10180f6df151b1bb33f2`). Code CI [#44699818789](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44699818789) passed; final docs-head CI, merge and post-merge verification pending.
+PR #17 is open on `org-004-membership-authorization` at final docs-inclusive head `98f226c28d90c04ced71a44a98d99f3b389956de` (implementation commit `7abb98d783fb72844baa10180f6df151b1bb33f2`). Code CI [#44699818789](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44699818789) passed; final docs-head CI [#44702442716](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44702442716) is pending.
 
 ## Next planned chunk — ORG-005 (requires separate approval)
 
@@ -89,7 +89,7 @@ PR #16 merged as `45e2e3f8b637b7eef6f0acd2a519bad11af03189`; final PR-head CI [#
 
 Local operators must configure Better Auth and API connection strings, run Better Auth migrations/constraints/schema check, then Prisma `db:generate` and `db:migrate:deploy`. Prisma applies the project migration before the environment migration. Email verification remains disabled pending transactional email; account recovery remains incomplete.
 
-## ORG-004 design notes
+## ORG-004 design and verification notes
 
 Better Auth 1.7.25 remains the sole membership source in `auth.member`. The service checks the verified subject and requested organization using a parameterized query. The decorator composes bearer authentication before the membership guard, which only reads `params.organizationId`. `activeOrganizationId`, body and query values are never authorization evidence. ORG-004 code CI [#44699818789](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44699818789) passed. Do not start ORG-005 until ORG-004 is merged and the user separately approves it.
 
