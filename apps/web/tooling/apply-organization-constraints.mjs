@@ -1,9 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
 
-const connectionString = process.env.AUTH_DATABASE_URL;
+const connectionString =
+  process.env.AUTH_DATABASE_URL_DIRECT ?? process.env.AUTH_DATABASE_URL;
 if (!connectionString) {
-  throw new Error("AUTH_DATABASE_URL must be set");
+  throw new Error("AUTH_DATABASE_URL_DIRECT or AUTH_DATABASE_URL must be set");
 }
 
 const migration = await readFile(
