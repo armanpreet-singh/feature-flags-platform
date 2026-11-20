@@ -497,11 +497,23 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   );
   assert.equal(repeatedAcceptance.status, 400, "A consumed invitation must not be accepted twice");
 
-  const expiredEmail = "expired-" + randomUUID() + "@example.test";
+  // Use a separate disposable organization so the same already verified
+  // recipient session can exercise expiry without another sign-in request.
+  const expiryOrganizationId = randomUUID();
+  const expiryOrganizationSlug = "expiry-" + expiryOrganizationId;
+  await pool.query(
+    'INSERT INTO auth.organization ("id", "name", "slug", "createdAt") VALUES ($1, $2, $3, NOW())',
+    [expiryOrganizationId, "Invitation Expiry " + expiryOrganizationId, expiryOrganizationSlug],
+  );
+  await pool.query(
+    'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
+    [randomUUID(), expiryOrganizationId, ownerUserId, "owner"],
+  );
+
   const expiredResponse = await postInvitationAction(
     "organization/invite-member",
     ownerCookie,
-    { email: expiredEmail, role: "member", organizationId },
+    { email: recipientEmail, role: "member", organizationId: expiryOrganizationId },
   );
   const expiredInvitation = await readJson(expiredResponse, "Create invitation to expire");
   await pool.query(
@@ -509,30 +521,30 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     [expiredInvitation.id],
   );
 
-  const expiredPassword = "ci-only-expired-account-password-006";
-  await registerAccount(expiredEmail, expiredPassword, "Register expired recipient");
-  const expiredCookie = await signInWithCookie(
-    expiredEmail,
-    expiredPassword,
-    "Sign in as expired recipient",
-  );
   const expiredAcceptance = await postInvitationAction(
     "organization/accept-invitation",
-    expiredCookie,
+    verifiedRecipientCookie,
     { invitationId: expiredInvitation.id },
   );
   assert.equal(expiredAcceptance.status, 400, "An expired invitation must not be accepted");
   const expiredMembership = await pool.query(
-    'SELECT "id" FROM auth.member WHERE "organizationId" = $1 AND "userId" = (SELECT "id" FROM auth."user" WHERE "email" = $2)',
-    [organizationId, expiredEmail],
+    'SELECT "id" FROM auth.member WHERE "organizationId" = $1 AND "userId" = $2',
+    [expiryOrganizationId, acceptedUser.rows[0].id],
   );
   assert.equal(expiredMembership.rowCount, 0, "An expired invitation created a membership");
+
+  await pool.query('DELETE FROM auth.invitation WHERE "id" = $1', [expiredInvitation.id]);
+  await pool.query(
+    'DELETE FROM auth.member WHERE "organizationId" = $1 AND "userId" = $2',
+    [expiryOrganizationId, ownerUserId],
+  );
+  await pool.query('DELETE FROM auth.organization WHERE "id" = $1', [expiryOrganizationId]);
 
   const pendingRows = await pool.query(
     'SELECT COUNT(*)::integer AS count FROM auth.invitation WHERE "organizationId" = $1 AND "status" = $2',
     [organizationId, "pending"],
   );
-  assert.ok(pendingRows.rows[0].count >= 1, "Expected the still-open and expired invitation rows to be retained for lifecycle audit");
+  assert.ok(pendingRows.rows[0].count >= 1, "Expected the still-open invitation row to be retained for lifecycle audit");
 }
 
 async function main() {
