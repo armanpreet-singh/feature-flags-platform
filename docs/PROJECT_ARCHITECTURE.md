@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-20  
-Status: ORG-001 through ORG-007 are merged on `main`; the dedicated Neon development project is provisioned and connection-verified, and the approved pooled-runtime/direct-migration Prisma integration is under review on `infra/neon-prisma-connections`. CI remains isolated on disposable PostgreSQL. Better Auth owns identity/organization/member/invitation records in `auth`; Prisma owns product tables in `public`. Organization lifecycle/admin UI remains unimplemented.
+Status: ORG-001 through ORG-007 and Neon + Prisma integration PR #21 are merged on `main`; post-merge CI [#44739077909](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44739077909) passed. ORG-008 is in progress on `feat/org-008-organization-lifecycle`: trusted organization creation with an initial owner, membership-scoped listing and active-organization switching are implemented in the branch. Better Auth owns canonical identity/organization/member/invitation records in `auth`; Prisma owns product tables in `public`. Invitation/role administration and organization edit/delete flows remain outstanding.
 
 ## 1. Architectural goals
 
@@ -30,15 +30,17 @@ The main repository has the root workspace, a Neon-managed development database,
 │   ├── web/
 │   │   ├── app/
 │   │   │   ├── api/auth/[...all]/route.ts
+│   │   │   ├── api/organizations/route.ts
+│   │   │   ├── organizations/page.tsx
 │   │   │   ├── sign-in/page.tsx
 │   │   │   ├── sign-up/page.tsx
 │   │   │   ├── profile/page.tsx
 │   │   │   ├── globals.css
 │   │   │   ├── layout.tsx
 │   │   │   └── page.tsx
-│   │   ├── components/{auth-form.tsx,sign-out-button.tsx}
-│   │   ├── lib/{auth-client.ts,auth-config.ts,auth-environment.ts,auth-form-validation.ts,auth-methods.ts,auth.ts,current-principal.ts,principal-mapping.ts}
-│   │   ├── migrations/0001_organization_membership_constraints.sql\n│   │   ├── tooling/{apply-organization-constraints.mjs,auth-environment.test.mjs,auth-entry-points.test.mjs,auth-flow.integration.mjs,principal-mapping.test.mjs}
+│   │   ├── components/{auth-form.tsx,sign-out-button.tsx,organization-manager.tsx}
+│   │   ├── lib/{auth-client.ts,auth-config.ts,auth-environment.ts,auth-form-validation.ts,auth-methods.ts,auth.ts,current-principal.ts,principal-mapping.ts,organization-input.mjs}
+│   │   ├── migrations/0001_organization_membership_constraints.sql\n│   │   ├── tooling/{apply-organization-constraints.mjs,auth-environment.test.mjs,auth-entry-points.test.mjs,auth-flow.integration.mjs,organization-input.test.mjs,principal-mapping.test.mjs}
 │   │   ├── next-env.d.ts
 │   │   ├── package.json
 │   │   └── tsconfig.json
@@ -103,6 +105,7 @@ Environment naming, ownership and secret policies are documented in [ENVIRONMENT
 - apps/api/.env.example documents pooled `DATABASE_URL` for Prisma-owned public product tables and direct `DIRECT_URL` for Prisma CLI schema operations, PORT=4000 and required `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL`; copy it to apps/api/.env and keep auth values aligned with the web Better Auth origin and audience. API startup requires pooled database and JWT/JWKS values.
 - apps/api/src/config/environment.ts uses Zod to parse PORT as an integer in the inclusive range 1–65535. Invalid values fail startup with a field-level error that does not echo the supplied value.
 - Better Auth in the web app consumes `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, pooled `AUTH_DATABASE_URL` and `AUTH_JWT_AUDIENCE`. Its runtime and pinned CLI share `apps/web/lib/auth-config.ts`; `auth:migrate` and `auth:check-schema` run through a wrapper that prefers direct `AUTH_DATABASE_URL_DIRECT` for schema operations. `auth-environment.ts` also validates `ORGANIZATION_INVITATION_EMAIL_MODE`, `RESEND_API_KEY` and `RESEND_FROM_EMAIL`; the server-side Resend adapter defaults to disabled. See [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md) for safe local instructions.
+- ORG-008's `/api/organizations` route checks the Better Auth cookie session and same-origin mutation before invoking the trusted server-side organization provisioner. It derives the initial owner from the validated session user ID; the browser cannot submit user/organization IDs or a role. `/organizations` lists only canonical memberships and switches the active organization through Better Auth's membership-checked endpoint.
 - The API runtime continues to use Prisma 7.10.1 and `@prisma/adapter-pg` with pooled `DATABASE_URL`; `apps/api/prisma.config.ts` loads direct `DIRECT_URL` for Prisma CLI schema operations. Prisma schema lists only `public` and manages `public.project` and `public.environment`; it intentionally does not model or migrate Better Auth's externally owned `auth` schema. The project SQL migration creates an FK from `public.project.organization_id` to `auth.organization.id`, with `ON DELETE RESTRICT` and `ON UPDATE CASCADE`. The environment migration creates an FK from `public.environment.project_id` to `public.project.id`, also with `ON DELETE RESTRICT` and `ON UPDATE CASCADE`. CI applies Better Auth schema and ORG-001 constraints first, generates Prisma Client and applies the project/environment migrations against the same disposable PostgreSQL service. No Drizzle dependency or schema is introduced.
 - Never expose secrets to browser bundles or log their values.
 
