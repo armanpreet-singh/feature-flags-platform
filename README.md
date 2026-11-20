@@ -18,24 +18,36 @@ Final ORG-002 verification: PR #15 merged as `8015ff6b86ec75e1d849a7c6b6fcbe7144
 
 Resend is integrated for invitation and email-verification messages but remains disabled until `RESEND_API_KEY` and a verified `RESEND_FROM_EMAIL` are configured. Invitation acceptance requires a verified recipient; global sign-up verification remains disabled. Password recovery, organization lifecycle/admin UI, invitation resend/admin UI, role administration UI, flags/evaluation, SDK, analytics and experiments remain outstanding. Resend remains disabled until deployment secrets and a verified sender are configured. Green CI is not a production-readiness claim.
 
-## Local application development
+## Managed development database (Neon)
 
-For Better Auth, create `apps/web/.env.local` from `apps/web/.env.example`, generate a unique secret with `openssl rand -base64 32`, and align `AUTH_DATABASE_URL` with the local PostgreSQL credentials in the root `.env`. After exporting the four Better Auth variables from that file in your local shell, run `pnpm --filter @feature-flags/web auth:migrate`, then `pnpm --filter @feature-flags/web auth:apply-organization-constraints`, and finally `pnpm --filter @feature-flags/web auth:check-schema`. This migrates and verifies the local `auth` schema; CI migrations run only against disposable PostgreSQL and do not change your local data. Invitation/verification email is disabled by default; enable it only by configuring `ORGANIZATION_INVITATION_EMAIL_MODE=resend`, `RESEND_API_KEY` and a Resend-verified `RESEND_FROM_EMAIL` in the local web environment. Never commit the API key. Built-in invitation re-send is currently rejected. For the API, create `apps/api/.env` from `apps/api/.env.example`; set `DATABASE_URL` to the local PostgreSQL database with `?schema=public`, keep `AUTH_JWT_ISSUER` equal to `BETTER_AUTH_URL`, `AUTH_JWKS_URL` equal to `<BETTER_AUTH_URL>/api/auth/jwks`, and `AUTH_JWT_AUDIENCE` identical in both services. After the Better Auth schema/constraint commands above, run `pnpm --filter @feature-flags/api db:generate` and `pnpm --filter @feature-flags/api db:migrate:deploy` to apply the project and environment migrations. Prisma manages `public.project` and `public.environment` only; projects reference Better Auth's canonical `auth.organization.id`, and environments reference their parent project. Both FKs use `ON DELETE RESTRICT`.
+The default development database is the dedicated Neon project [feature-flags-platform-dev](https://console.neon.tech/app/projects/hidden-rice-94345029/branches/br-dark-truth-az4hx42i), in AWS Singapore (`aws-ap-southeast-1`), PostgreSQL 18.7. Both applications connect to database `feature_flags`: Better Auth owns schema `auth`, and Prisma owns product tables in schema `public`. These are separate schema and migration owners within the same PostgreSQL database.
 
-Prerequisites: Node.js 26.13.1, pnpm 12.21.0, and (for the local database) Docker Engine with the Docker Compose plugin.
+Install the pinned workspace dependencies, then copy the service templates and replace the password placeholder with the credentials from Neon Console **Connect** for branch `main`, database `feature_flags`, role `feature_flags_owner`:
 
 ~~~sh
 pnpm install --frozen-lockfile
-
-# Configure the API database connection in the safe template before startup.
+cp apps/web/.env.example apps/web/.env.local
 cp apps/api/.env.example apps/api/.env
-
-# Run each application in its own terminal.
-pnpm dev:web
-pnpm dev:api
+openssl rand -base64 32
 ~~~
 
-The web app listens on http://127.0.0.1:3000; the API listens on http://127.0.0.1:4000 and exposes public GET /health plus protected GET /auth/me (send `Authorization: Bearer <JWT>` to the latter). The API defaults to port 4000 when no PORT is set, but requires `DATABASE_URL`, `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL` before startup. A populated local `apps/api/.env` is Git-ignored.
+Use the **pooled** Neon URL (hostname contains `-pooler`) for runtime `DATABASE_URL` and `AUTH_DATABASE_URL`. Use the **direct/unpooled** URL (no `-pooler`) for `DIRECT_URL` and `AUTH_DATABASE_URL_DIRECT`. Keep the same database, role and password in both URLs. Put the generated value in `BETTER_AUTH_SECRET`; set `AUTH_JWT_ISSUER` equal to `BETTER_AUTH_URL`, `AUTH_JWKS_URL` to `<BETTER_AUTH_URL>/api/auth/jwks`, and keep `AUTH_JWT_AUDIENCE` identical in both service files. Never commit populated environment files.
+
+After configuring both files and exporting Better Auth variables into the command shell, apply the development schema in this order:
+
+~~~sh
+pnpm --filter @feature-flags/web auth:migrate
+pnpm --filter @feature-flags/web auth:apply-organization-constraints
+pnpm --filter @feature-flags/web auth:check-schema
+pnpm --filter @feature-flags/api db:generate
+pnpm --filter @feature-flags/api db:migrate:deploy
+~~~
+
+The Better Auth CLI/constraint script and Prisma CLI use direct connections for schema operations. Runtime requests use pooled connections. These commands modify the selected Neon development branch; do not point them at production without a reviewed migration and backup/recovery procedure. The Neon project is provisioned and connection-verified, but these application migrations have not yet been applied.
+
+The web app listens on http://127.0.0.1:3000; the API listens on http://127.0.0.1:4000 and exposes public GET /health plus protected GET /auth/me (send `Authorization: Bearer <JWT>` to the latter). Start each app in a separate terminal with `pnpm dev:web` and `pnpm dev:api`.
+
+Prerequisites: Node.js 26.13.1 and pnpm 12.21.0. Docker Engine and the Docker Compose plugin are optional when using Neon; they are needed only for the isolated local PostgreSQL fallback below.
 
 ## Verification commands
 
@@ -47,7 +59,9 @@ pnpm smoke
 
 Run pnpm build before pnpm smoke. The smoke command checks API port/auth configuration parsing and starts both built applications to verify the API health response and web homepage. The API auth suite compiles the Nest app and runs verifier tests plus HTTP-level tests against a real NestJS/Fastify app and a deterministic EdDSA JWKS fixture. It verifies public health, 401 responses for missing/malformed/invalid credentials, and the subject-only principal for a valid bearer token. The app smoke script remains a scaffold check, not a replacement for broader domain, tenancy or browser tests.
 
-## Local development database
+## Optional local PostgreSQL fallback
+
+Neon is the default application database. The Compose PostgreSQL service remains available for offline development or isolated local work; it is not required when using the managed Neon project. To use this fallback, set `DATABASE_URL`, `DIRECT_URL`, `AUTH_DATABASE_URL` and `AUTH_DATABASE_URL_DIRECT` to the same loopback PostgreSQL URI in the appropriate service environment files.
 
 Prerequisites: Docker Engine and the Docker Compose plugin.
 
@@ -73,7 +87,7 @@ Stop while preserving database data with docker compose -f docker-compose.yml do
 - [Project architecture](docs/PROJECT_ARCHITECTURE.md) — observed repository state and proposed system boundaries.
 - [Development roadmap](docs/DEVELOPMENT_ROADMAP.md) — phased implementation sequence.
 - [Architecture decisions](docs/DECISIONS.md) — accepted constraints, provisional choices and open decisions.
-- [Environment variables](docs/ENVIRONMENT_VARIABLES.md) — naming, safe local examples, secret handling, PostgreSQL lifecycle and API runtime configuration.
+- [Environment variables](docs/ENVIRONMENT_VARIABLES.md) — Neon pooled/direct connection variables, optional local PostgreSQL fallback, migration order and secret handling.
 - [Authentication assessment](docs/AUTHENTICATION_ASSESSMENT.md) — Clerk vs Better Auth comparison, selected Better Auth configuration and remaining implementation constraints.
 - [Known issues and gaps](docs/KNOWN_ISSUES.md) — current blockers, risks and verification limitations.
 - [Original project specification](Starting_prompt.md) — full requirements and engineering rules.
