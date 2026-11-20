@@ -319,3 +319,12 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Integrity boundary:** The Prisma schema declares ordinary ownership relations and the composite parent uniqueness needed for stronger constraints. FLAG-002 must add composite foreign keys from each configuration's `(flag_id, project_id)` and `(environment_id, project_id)` to the matching parent rows, plus key/name format checks and restrictive delete behavior. This prevents a configuration from linking a flag in one project to an environment in another.
 - **Migration boundary:** FLAG-001 is a schema-definition chunk only. It does not apply or create a SQL migration. FLAG-002 owns the migration and disposable-PostgreSQL constraint verification. No Neon or production database is touched.
 - **Consequences:** Missing environment configuration is interpreted as disabled by future evaluation behavior; created configuration rows also default to disabled. Archive semantics reserve the flag key. Rollout, targeting, evaluation, CRUD endpoints and dashboard UI remain later chunks.
+
+## DEC-036 — Enforce flag/environment project consistency in PostgreSQL
+
+- **Status:** Accepted for FLAG-002.
+- **Context:** FLAG-001 stores one logical feature flag under a project and environment-specific configuration rows. A normal foreign key from `flag_id` and another from `environment_id` would still permit a configuration to point to an environment owned by a different project.
+- **Decision:** Add `UNIQUE (id, project_id)` to `public.environment` and `public.feature_flag`. Add `public.flag_environment_config` with `UNIQUE (flag_id, environment_id)`, `enabled BOOLEAN NOT NULL DEFAULT FALSE`, and composite foreign keys `(flag_id, project_id) -> feature_flag(id, project_id)` and `(environment_id, project_id) -> environment(id, project_id)`. Both composite relationships use `ON DELETE RESTRICT ON UPDATE CASCADE`.
+- **Validation:** The database enforces a lowercase kebab-case flag key and non-empty trimmed flag name. Project/key uniqueness applies to archived flags too, preserving identifiers after soft archive.
+- **Indexing:** Keep project/environment lookup indexing and add child-side composite indexes for the flag and environment foreign keys.
+- **Migration and test boundary:** Use a forward-only Prisma migration; CI applies it to the ephemeral PostgreSQL 18.7 service and tests successful inserts, invalid names/keys, duplicate keys/configs, cross-project spoofing and restrictive deletion. No automatic Neon or production migration is allowed.
