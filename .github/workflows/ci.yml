@@ -136,7 +136,7 @@ jobs:
           AUTH_JWKS_URL: "https://auth.example.test/api/auth/jwks"
         run: pnpm --filter @feature-flags/api test:management
 
-      - name: Test feature-flag create/read HTTP endpoints against disposable PostgreSQL
+      - name: Test feature-flag management HTTP endpoints against disposable PostgreSQL
         env:
           DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
           AUTH_JWT_ISSUER: "https://auth.example.test"

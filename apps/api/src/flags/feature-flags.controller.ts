@@ -5,6 +5,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
   Param,
+  Patch,
   Post,
   Req,
 } from "@nestjs/common";
@@ -64,6 +65,52 @@ export class FeatureFlagsController {
     );
     if (!flag) throw new NotFoundException("Feature flag not found.");
     return flag;
+  }
+
+  @Patch(":flagId")
+  @RequireOrganizationPermission("flag:update")
+  async updateFlag(
+    @Req() request: AuthenticatedRequest,
+    @Param("organizationId") organizationId: string,
+    @Param("projectId") projectId: string,
+    @Param("flagId") flagId: string,
+    @Body() body: unknown,
+  ) {
+    const flag = await this.flags.updateFlag(
+      this.requirePrincipal(request),
+      organizationId,
+      projectId,
+      flagId,
+      body,
+    );
+    if (!flag) throw new NotFoundException("Feature flag not found.");
+    return flag;
+  }
+
+  @Patch(":flagId/environments/:environmentId")
+  @RequireOrganizationPermission("flag:update")
+  async setEnvironmentEnabled(
+    @Req() request: AuthenticatedRequest,
+    @Param("organizationId") organizationId: string,
+    @Param("projectId") projectId: string,
+    @Param("flagId") flagId: string,
+    @Param("environmentId") environmentId: string,
+    @Body() body: unknown,
+  ) {
+    const configuration = await this.flags.setEnvironmentEnabled(
+      this.requirePrincipal(request),
+      organizationId,
+      projectId,
+      flagId,
+      environmentId,
+      body,
+    );
+    if (!configuration) {
+      throw new NotFoundException(
+        "Feature flag or active project environment not found.",
+      );
+    }
+    return configuration;
   }
 
   private requirePrincipal(
