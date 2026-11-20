@@ -43,7 +43,7 @@ ORG-003 — Add environments under projects. PR #16 merged to `main` as `45e2e3f
 
 ## Current approved chunk — ORG-004
 
-PR #17 is open on `org-004-membership-authorization` at implementation head `7abb98d783fb72844baa10180f6df151b1bb33f2`. Code CI [#44699818789](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44699818789) passed strict types, auth/project/environment tests, membership-role integration, builds, app smoke and Compose. Final documentation-head CI, merge and post-merge verification pending.
+PR #17 is open on `org-004-membership-authorization` at docs-inclusive head `b28760d0bbc28fd2cdce66bbda287cc3b18577ad` (implementation commit `7abb98d783fb72844baa10180f6df151b1bb33f2`). Code CI [#44699818789](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44699818789) passed; final docs-head CI, merge and post-merge verification pending.
 
 ## Next planned chunk — ORG-005 (requires separate approval)
 
