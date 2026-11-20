@@ -43,7 +43,7 @@ openssl rand -base64 32
 
 Use the **pooled** Neon URL (hostname contains `-pooler`) for runtime `DATABASE_URL` and `AUTH_DATABASE_URL`. Use the **direct/unpooled** URL (no `-pooler`) for `DIRECT_URL` and `AUTH_DATABASE_URL_DIRECT`. Keep the same database, role and password in both URLs. Put the generated value in `BETTER_AUTH_SECRET`; set `AUTH_JWT_ISSUER` equal to `BETTER_AUTH_URL`, `AUTH_JWKS_URL` to `<BETTER_AUTH_URL>/api/auth/jwks`, and keep `AUTH_JWT_AUDIENCE` identical in both service files. Never commit populated environment files.
 
-After configuring both files and exporting Better Auth variables into the command shell, the following commands apply/check only the Better Auth-owned `auth` schema on the development Neon branch:
+After configuring both files and confirming that the direct URLs target the development Neon branch, run the following commands in order: Better Auth creates and checks its `auth` schema first, then Prisma generates its client and applies the product migrations:
 
 ~~~sh
 pnpm --filter @feature-flags/web auth:migrate

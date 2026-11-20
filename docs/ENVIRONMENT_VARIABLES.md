@@ -24,8 +24,8 @@ The API template [`apps/api/.env.example`](../apps/api/.env.example) and web tem
 | `POSTGRES_USER` | Local Docker Compose / PostgreSQL initialization | Active for local database setup | Non-secret | Initial database role; default `feature_flags`. |
 | `POSTGRES_PASSWORD` | Local Docker Compose / PostgreSQL initialization | Active for local database setup | Secret | Local-only password; replace the example placeholder. It initializes a new data directory and does not rotate an already-initialized database role password. |
 | `POSTGRES_PORT` | Optional local Docker Compose fallback | Optional; defaults to `5432` | Non-secret | Host loopback port mapped to container port `5432`; not needed when using Neon. |
-| `DATABASE_URL` | API / current Prisma 7 runtime (transitional) |
-| `DIRECT_URL` | API / current Prisma 7 CLI (transitional) |
+| `DATABASE_URL` | API / Prisma 7 runtime | Required by API startup | Secret-bearing: contains database credentials | Pooled PostgreSQL URI for `public` product-domain queries. For Neon, hostname must include `-pooler`; keep `?schema=public` and TLS parameters. Percent-encode reserved characters in URI credentials. |
+| `DIRECT_URL` | API / Prisma 7 CLI | Required by Prisma CLI commands loading `prisma.config.ts` | Secret-bearing: contains database credentials | Direct/unpooled PostgreSQL URI for Prisma migrations and schema operations. Hostname must not include `-pooler`. The CLI reads this variable; runtime Prisma adapter continues to consume `DATABASE_URL`. |
 | `BETTER_AUTH_SECRET` | Web / Better Auth | Required by auth server configuration | Secret | Generate a unique value with `openssl rand -base64 32`; minimum 32 characters; no insecure fallback. Never expose to browser code. |
 | `BETTER_AUTH_URL` | Web / Better Auth | Required by auth server configuration | Non-secret | Absolute origin (`http` or `https`); production requires HTTPS. Must match the externally visible auth origin used by the API/JWKS verifier. |
 | `AUTH_DATABASE_URL` | Web / Better Auth runtime | Required by auth server configuration | Secret-bearing | Pooled PostgreSQL URI for the Better Auth Kysely/pg pool. For Neon, use the pooled hostname containing `-pooler`. |
@@ -106,7 +106,7 @@ The API uses Zod in `apps/api/src/config/environment.ts` to validate pooled `DAT
 
 ## Apply the development schema
 
-The Better Auth-owned `auth` schema can be migrated independently, after the operator has checked the target Neon branch and configured the direct connection:
+To bootstrap the Neon development database, check the target branch and configure both direct connections first. Run the Better Auth schema and constraints commands before the Prisma product migration commands:
 
 ```sh
 pnpm --filter @feature-flags/web auth:migrate
