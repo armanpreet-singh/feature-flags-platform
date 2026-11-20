@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-20  
-Status: ORG-001 through ORG-004 are merged on `main`. ORG-005 service-level tenant enforcement is implemented in PR #18; code CI [#44714425547](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44714425547) passed strict TypeScript, disposable-PostgreSQL project/environment membership integration, authorization tests, builds, app smoke and Compose validation. Final docs-head CI, merge and post-merge `main` verification remain pending. Better Auth owns identity/organization/membership in `auth`; Prisma owns product tables in `public`. Project/environment management HTTP controllers are not implemented.
+Status: ORG-001 through ORG-005 are merged on `main`. ORG-005 PR #18 squash-merged as `85ff1d5039a396972f874537b06aa6d57e7df788`; final PR-head CI [#44715808948](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44715808948) and post-merge main CI [#44716202330](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44716202330) passed all steps, including disposable-PostgreSQL service-level tenant/permission integration. Better Auth owns identity/organization/membership in `auth`; Prisma owns product tables in `public`. Project/environment management HTTP controllers are not implemented.
 
 ## 1. Architectural goals
 

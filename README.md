@@ -4,7 +4,7 @@ A full-stack feature flag management and experimentation platform inspired by La
 
 ## Project status
 
-**FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, and ORG-001 through ORG-004 are merged. ORG-005 implementation is in PR #18; implementation CI [#44714425547](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44714425547) passed all workflow steps.** ORG-005 moves canonical membership/permission checks into every project/environment service operation. Project/environment management HTTP routes have not been added.
+**FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, and ORG-001 through ORG-005 are merged.** ORG-005 enforces canonical membership and per-operation permissions inside every project/environment service operation. PR #18 squash-merged as `85ff1d5039a396972f874537b06aa6d57e7df788`; final PR-head CI [#44715808948](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44715808948) and post-merge main CI [#44716202330](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44716202330) passed all workflow steps. Project/environment management HTTP routes have not been added.
 
 The workspace pins Node.js 26.13.1 and pnpm 12.21.0. The root strictness smoke project uses TypeScript 7.0.2; each app uses the compatibility alias @typescript/typescript6@6.0.2 and its tsc6 executable.
 
@@ -83,4 +83,4 @@ Stop while preserving database data with docker compose -f docker-compose.yml do
 
 Work in one small, independently reviewable chunk at a time. Inspect the latest handoff before changing code, preserve existing work, run the relevant checks, record evidence and update the handoff. Prefer one focused Git commit per chunk. Stop after each chunk and wait for approval.
 
-ORG-001 through ORG-004 are merged. ORG-005 is in [PR #18](https://github.com/armanpreet-singh/feature-flags-platform/pull/18) on `org-005-tenant-scoped-services`; code CI [#44714425547](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44714425547) passed strict TypeScript, project/environment membership integration on disposable PostgreSQL, role authorization tests, builds, smoke and Compose validation. Final docs-head CI, merge and post-merge verification are pending. ORG-006 invitations are next, pending separate explicit approval.
+ORG-001 through ORG-005 are merged. ORG-005 PR #18 squash-merged to `main` as `85ff1d5039a396972f874537b06aa6d57e7df788`; final PR-head CI [#44715808948](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44715808948) and post-merge main CI [#44716202330](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44716202330) passed every workflow step, including project/environment tenant isolation integration against disposable PostgreSQL. ORG-006 invitations remain planned and require separate explicit approval.
