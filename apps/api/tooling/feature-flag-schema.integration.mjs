@@ -193,7 +193,7 @@ test("feature flag schema enforces project ownership, per-environment uniqueness
     await assert.rejects(
       () => pool.query("DELETE FROM public.feature_flag WHERE id = $1", [flagIds[0]]),
       (error) => {
-        assert.equal(error.code, "23503", "flag delete should fail with a foreign-key violation");
+        assert.equal(error.code, "23001", "flag delete should fail with a referential restriction violation");
         return true;
       },
       "a flag with environment configurations cannot be physically deleted",
@@ -201,7 +201,7 @@ test("feature flag schema enforces project ownership, per-environment uniqueness
     await assert.rejects(
       () => pool.query("DELETE FROM public.environment WHERE id = $1", [environmentIds[0]]),
       (error) => {
-        assert.equal(error.code, "23503", "environment delete should fail with a foreign-key violation");
+        assert.equal(error.code, "23001", "environment delete should fail with a referential restriction violation");
         return true;
       },
       "an environment with flag configurations cannot be physically deleted",
@@ -209,7 +209,7 @@ test("feature flag schema enforces project ownership, per-environment uniqueness
     await assert.rejects(
       () => pool.query("DELETE FROM public.project WHERE id = $1", [projectIds[1]]),
       (error) => {
-        assert.equal(error.code, "23503", "project delete should fail with a foreign-key violation");
+        assert.equal(error.code, "23001", "project delete should fail with a referential restriction violation");
         return true;
       },
       "a project with flags cannot be physically deleted",
