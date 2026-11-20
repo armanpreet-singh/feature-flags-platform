@@ -102,7 +102,7 @@ jobs:
           DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
         run: pnpm --filter @feature-flags/api test:auth
 
-      - name: Test project ownership and lifecycle against disposable PostgreSQL
+      - name: Test project and environment ownership/lifecycle against disposable PostgreSQL
         env:
           DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
           AUTH_JWT_ISSUER: "https://auth.example.test"

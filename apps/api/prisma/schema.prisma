@@ -13,17 +13,35 @@ datasource db {
 // auth.organization table through the SQL migration. Prisma manages only
 // this public product-domain table and intentionally does not model auth.
 model Project {
-  id             String    @id @default(uuid()) @db.Uuid
-  organizationId String    @map("organization_id") @db.Text
-  name           String    @db.VarChar(120)
-  slug           String    @db.VarChar(63)
-  description    String?   @db.Text
-  archivedAt     DateTime? @map("archived_at") @db.Timestamptz(6)
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @map("organization_id") @db.Text
+  name           String        @db.VarChar(120)
+  slug           String        @db.VarChar(63)
+  description    String?       @db.Text
+  archivedAt     DateTime?     @map("archived_at") @db.Timestamptz(6)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  environments   Environment[]
 
   @@unique([organizationId, slug], map: "project_organization_slug_key")
   @@index([organizationId, archivedAt], map: "project_organization_archived_idx")
   @@map("project")
+  @@schema("public")
+}
+
+model Environment {
+  id          String    @id @default(uuid()) @db.Uuid
+  projectId   String    @map("project_id") @db.Uuid
+  name        String    @db.VarChar(120)
+  key         String    @db.VarChar(63)
+  description String?   @db.Text
+  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([projectId, key], map: "environment_project_key_key")
+  @@index([projectId, archivedAt], map: "environment_project_archived_idx")
+  @@map("environment")
   @@schema("public")
 }
