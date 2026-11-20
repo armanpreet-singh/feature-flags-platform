@@ -255,7 +255,7 @@ FLAG-005 — feature flag archive lifecycle. PR #27 merged into `main` using reg
 FLAG-003 — project-scoped flag create/list/detail API. PR #25 merged as `f5de3c3fd199495b1ef3c65894cb01fb5dee6ee3`; final PR-head CI [#44750324972](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44750324972) and post-merge main CI [#44750912960](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44750912960) passed.
 
 ### Current in-progress chunk
-None. FLAG-005 is merged and its implementation CI plus post-merge `main` CI are green. The only current activity is this documentation synchronization; no application code is being changed.
+None. FLAG-005 is merged and verified. No product-engineering chunk is currently in progress; PERSIST-001 is the next proposed engineering prerequisite and awaits separate approval.
 
 ### Current module and next chunks
 - Module 4 — Feature flag management. FLAG-001 through FLAG-005 are merged.
