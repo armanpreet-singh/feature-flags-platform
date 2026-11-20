@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` base `bd06f76eb3e6fd4c53796f160f069d6d0aa99934`; approved Neon integration branch `infra/neon-prisma-connections` is being prepared for review. |
+| Branch inspected | `main` at Neon + Prisma squash merge `b0bb578ac192b5d6c58e4ebc1a07ce8359d9eeb0`; ORG-008 implementation branch `feat/org-008-organization-lifecycle` at `d50f54d0e67745bd9c2704b837e0025e06c58df4`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -55,8 +55,8 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
 | Last completed chunk | ORG-007 — project/environment management HTTP controllers; PR #20 squash-merged as `0cb020365da5425f5bc64f1e9a14acac24ab4176`; PR-head CI [#44731769984](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44731769984) and post-merge main CI [#44732088937](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44732088937) passed all steps. |
-| Current chunk | Neon + Prisma connection integration is implemented on `infra/neon-prisma-connections`; PR #21 is open and CI run [#44738293120](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44738293120) passed on head `06192623d62d4035b8f2cbcdaa482995a6560a04`. PR is not merged. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008 and ORG-001 through ORG-007 are merged to `main`. Neon development project `feature-flags-platform-dev` is provisioned and connection-verified; Prisma/Better Auth repository connection integration is in review. No migrations have been applied to Neon; CI remains on disposable PostgreSQL. |
+| Current chunk | ORG-008 — trusted organization provisioning, membership-scoped listing and active-organization switching. In progress on `feat/org-008-organization-lifecycle`; implementation and integration tests are committed, documentation and CI review are in progress. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-007 and Neon + Prisma connection integration are merged to `main`. PR #21 merged as `b0bb578ac192b5d6c58e4ebc1a07ce8359d9eeb0`; post-merge CI [#44739077909](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44739077909) passed. ORG-008 is under implementation on `feat/org-008-organization-lifecycle`; CI uses disposable PostgreSQL. Neon remains unmigrated pending operator setup. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -247,7 +247,7 @@ The completed chunk is documented in Git history as one focused documentation co
 ### Last completed chunk
 ORG-007 — project/environment management HTTP controllers. PR #20 squash-merged to `main` as `0cb020365da5425f5bc64f1e9a14acac24ab4176`. Final PR-head CI [#44731769984](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44731769984) and post-merge main CI [#44732088937](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44732088937) passed every workflow step.
 ### Current in-progress chunk
-Approved Neon + Prisma connection integration on branch `infra/neon-prisma-connections`. Scope: preserve Prisma and Better Auth, use pooled runtime URLs and direct schema-operation URLs, update CI and operator documentation. Do not apply Neon schema migrations in this repository-integration chunk.
+ORG-008 — organization lifecycle and administration. The approved implementation slice is a session-verified web provisioning route, initial owner assignment, membership-scoped organization list, and active-organization selection. Public Better Auth create/delete remain blocked. No invitation admin/re-send, role editing, organization edit/delete, new Prisma model or migration in this slice.
 ### Current module and next chunk
 - Module: 3 — Organization and project management.
 - FOUND-001 through FOUND-007, AUTH-001 through AUTH-008 and ORG-001 through ORG-007 are merged on `main`. ORG-007 merged as `0cb020365da5425f5bc64f1e9a14acac24ab4176`; final PR CI [#44731769984](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44731769984) and post-merge main CI [#44732088937](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44732088937) passed.
@@ -277,9 +277,9 @@ Approved Neon + Prisma connection integration on branch `infra/neon-prisma-conne
 - ORG-006 verified invitation creation/cancellation/acceptance, member-only roles, mandatory verified email for acceptance, Resend adapter and compensation after delivery failure.
 - ORG-007 verified real-HTTP project/environment create/list/get/update/archive endpoints with bearer+membership/permission guards and cross-tenant negative tests.
 ### Not implemented
-No password recovery, social login, MFA, account editing, multi-device session UI, organization lifecycle/admin UI, invitation administration/resend UI, role administration UI, feature flags, evaluation, SDK, analytics, experiments, lint configuration or deployment exists. Resend is integrated but disabled until configured; built-in re-send is deliberately rejected. Invitation acceptance requires verified email, but global sign-up verification remains disabled. Organization creation/deletion remain disabled. Project/environment management routes exist, but there is no dashboard UI.
+No password recovery, social login, MFA, account editing, multi-device session UI, invitation administration/re-send UI, role editing, organization update/deletion, feature flags, evaluation, SDK, analytics, experiments, lint configuration or deployment exists. ORG-008 adds trusted organization creation with initial owner, membership-scoped listing and active switching on its feature branch; branch CI/PR verification is pending. Public Better Auth creation/deletion remain disabled. Resend is integrated but disabled until configured; invitation acceptance requires verified email, while global sign-up verification remains disabled. Project/environment management routes exist, but there is no product dashboard UI.
 ### Known bugs and limitations
-No confirmed application defect remains after the passing ORG-007 PR-head and post-merge CI. CI covers project/environment service lifecycle and real HTTP routes with signed EdDSA tokens against disposable PostgreSQL; invitation email remains stubbed, no live email was sent, and no developer/production DB was migrated. Resend deployment secrets and sender configuration are absent from the repository. Branch protection remains disabled on `main`.
+No confirmed defect is currently recorded. ORG-007 and Neon integration CI passed; ORG-008 CI has not yet completed. CI uses disposable PostgreSQL and stub email; no live email or production database is used. Neon app migrations remain a developer/operator action. Resend deployment secrets and sender configuration are absent. Branch protection remains disabled on `main`.
 ### Unresolved decisions
 - Configure the Resend key and verified sender in the intended deployment; decide when global sign-up verification and password recovery become required.
 - Password recovery, account editing, session lifetime/revocation and multi-device management UX.
@@ -287,18 +287,25 @@ No confirmed application defect remains after the passing ORG-007 PR-head and po
 - Organization lifecycle/admin UI, invitation administration/re-send and role-management UI.
 - Additional product-domain schema expansion as future approved models are introduced.
 - Browser-test framework, lint/security tooling, hosting/deployment target and whether Redis is justified.
-## F. Next task — pending user approval
-### ORG-008 — Organization lifecycle and administration surfaces (proposed)
+## F. Current task — ORG-008 in progress
 
-**Status: Candidate only; not started and not approved. ORG-007 is the last completed/merged chunk (PR #20).**
+### ORG-008 — Trusted organization provisioning and organization selection
 
-**Current foundation:** Better Auth 1.7.25 owns canonical organization, member and invitation records. Public organization creation/deletion remain disabled. ORG-004 supplies owner/admin/member permissions; ORG-006 provides guarded invitations and verified-recipient acceptance; ORG-007 exposes project/environment management routes protected by bearer and operation-specific organization permissions, with independent service-level tenant checks.
+**Status:** Approved by the user after PR #21 was merged; implementation is on `feat/org-008-organization-lifecycle`. PR/CI review is pending.
 
-**Candidate scope to define when approved:** decide the trusted organization creation/lifecycle flow and the smallest organization selection/administration UI or API surface. Preserve canonical Better Auth records, explicit owner assignment, the existing role model and server-side permission checks. Decide whether invitation or role administration belongs in this chunk or a later one.
+**Implemented on the branch:**
+- Protected `/organizations` server-rendered page that redirects anonymous users to sign-in.
+- `GET /api/organizations` lists only Better Auth organizations for the validated cookie session and returns organization metadata only.
+- `POST /api/organizations` requires the configured same-origin Origin, a valid Better Auth cookie session, and a strict name/slug payload. It calls Better Auth's trusted server provisioning path using only the session-derived user ID. The browser cannot provide userId, organizationId or role.
+- Better Auth explicitly sets `creatorRole: "owner"`; public `allowUserToCreateOrganization: false` and `disableOrganizationDeletion: true` restrictions remain enabled.
+- Organization selection uses Better Auth's existing membership-checked active-organization endpoint; the active organization is session/UI context only, never tenant authorization evidence.
+- Adds slug/input unit tests and extends live auth-flow integration to check anonymous/cross-origin denial, forged ownership rejection, unique slug conflict, owner membership, membership-scoped list and active switching.
 
-**Guardrails:** this is not approval to begin. Do not enable public organization creation/deletion or invitation re-send without explicit authorization rules, failure semantics and disposable-PostgreSQL coverage. Do not add broad dashboard or flag-management behavior to this slice.
+**Deferred:** organization update/delete, member/role administration, invitation administration/re-send, global email verification and password recovery. No schema migration or dependency is introduced.
 
-Stop before ORG-008 implementation and wait for separate explicit user approval.
+**Verification state:** code and integration tests are committed through `d50f54d0e67745bd9c2704b837e0025e06c58df4`; docs/PR and CI results remain pending.
+
+Stop after ORG-008 is reviewed and merged. FLAG-001 requires a separate approval.
 
 ## G. Important continuation context
 
