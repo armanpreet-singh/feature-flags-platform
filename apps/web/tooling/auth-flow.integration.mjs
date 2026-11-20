@@ -214,6 +214,164 @@ async function verifyOrganizationModel(userId, cookieHeader) {
 }
 
 
+async function organizationApiRequest(method, cookieHeader, body, origin = authOrigin.origin) {
+  const headers = new Headers();
+  if (origin) headers.set("origin", origin);
+  if (cookieHeader) headers.set("cookie", cookieHeader);
+  if (body !== undefined) headers.set("content-type", "application/json");
+  return fetch(new URL("/api/organizations", baseUrl), {
+    method,
+    headers,
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+}
+
+async function verifyOrganizationManagement(userId, cookieHeader, existingOrganizations) {
+  const anonymousList = await organizationApiRequest("GET");
+  assert.equal(anonymousList.status, 401, "Organization listing must require a session");
+
+  const anonymousCreate = await organizationApiRequest("POST", undefined, {
+    name: "Anonymous Organization",
+    slug: "anonymous-organization",
+  });
+  assert.equal(anonymousCreate.status, 401, "Organization creation must require a session");
+
+  const crossOriginCreate = await organizationApiRequest(
+    "POST",
+    cookieHeader,
+    { name: "Cross Origin", slug: "cross-origin" },
+    "https://untrusted.example.test",
+  );
+  assert.equal(crossOriginCreate.status, 403, "Organization creation must reject cross-origin requests");
+
+  for (const invalidBody of [
+    { name: "Invalid Slug", slug: "Invalid-Slug" },
+    { name: "Missing Slug" },
+    { name: "Forged Owner", slug: "forged-owner", userId: "attacker-user" },
+    { name: "Forged Tenant", slug: "forged-tenant", organizationId: "attacker-org" },
+  ]) {
+    const invalidResponse = await organizationApiRequest(
+      "POST",
+      cookieHeader,
+      invalidBody,
+    );
+    assert.equal(invalidResponse.status, 400, "Organization creation must reject invalid or caller-owned fields");
+  }
+
+  const userRow = await pool.query(
+    'SELECT "emailVerified" FROM auth."user" WHERE "id" = $1',
+    [userId],
+  );
+  assert.equal(userRow.rowCount, 1);
+  assert.equal(
+    userRow.rows[0].emailVerified,
+    false,
+    "This fixture deliberately has an unverified email; organization creation does not require invitation verification",
+  );
+
+  const slug = "created-" + randomUUID().slice(0, 12);
+  const createResponse = await organizationApiRequest(
+    "POST",
+    cookieHeader,
+    { name: "Created Organization", slug },
+  );
+  assert.equal(
+    createResponse.status,
+    201,
+    `Trusted organization provisioning returned HTTP ${createResponse.status}`,
+  );
+  const created = await createResponse.json();
+  assert.equal(typeof created.id, "string");
+  assert.equal(created.name, "Created Organization");
+  assert.equal(created.slug, slug);
+  assert.equal("members" in created, false, "The route returns organization metadata only");
+
+  const ownerMembership = await pool.query(
+    'SELECT "role" FROM auth.member WHERE "organizationId" = $1 AND "userId" = $2',
+    [created.id, userId],
+  );
+  assert.equal(ownerMembership.rowCount, 1, "Trusted creation must create one canonical membership");
+  assert.equal(ownerMembership.rows[0].role, "owner", "The creator must become the initial owner");
+
+  const duplicateResponse = await organizationApiRequest(
+    "POST",
+    cookieHeader,
+    { name: "Duplicate Organization", slug },
+  );
+  assert.equal(duplicateResponse.status, 409, "A duplicate organization slug must return a conflict");
+
+  const listResponse = await organizationApiRequest("GET", cookieHeader);
+  assert.equal(listResponse.status, 200);
+  const listed = await listResponse.json();
+  assert.ok(Array.isArray(listed));
+  const listedIds = listed.map((organization) => organization.id);
+  assert.ok(listedIds.includes(existingOrganizations.firstOrganizationId));
+  assert.ok(listedIds.includes(existingOrganizations.secondOrganizationId));
+  assert.ok(listedIds.includes(created.id));
+  assert.equal(listed.some((organization) => "members" in organization || "invitations" in organization), false);
+
+  const anonymousPage = await fetch(new URL("/organizations", baseUrl), {
+    redirect: "manual",
+  });
+  assert.ok([302, 303, 307, 308].includes(anonymousPage.status));
+  assert.match(anonymousPage.headers.get("location") ?? "", /^\/sign-in/);
+
+  const page = await fetch(new URL("/organizations", baseUrl), {
+    headers: { cookie: cookieHeader },
+    redirect: "manual",
+  });
+  assert.equal(page.status, 200);
+  const pageHtml = await page.text();
+  assert.ok(pageHtml.includes("Your organizations"));
+  assert.ok(pageHtml.includes("Created Organization"));
+  assert.ok(pageHtml.includes(slug));
+  assert.ok(pageHtml.includes("Create an organization"));
+  assert.ok(pageHtml.includes("Use organization"));
+
+  const activateCreated = await authFetch("organization/set-active", {
+    method: "POST",
+    headers: {
+      cookie: cookieHeader,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ organizationId: created.id }),
+  });
+  assert.equal(activateCreated.status, 200, "The organization switcher must use Better Auth's membership-checked endpoint");
+  const activeSession = await readJson(
+    await authFetch("get-session", { headers: { cookie: cookieHeader } }),
+    "Session after switching organizations",
+  );
+  assert.equal(activeSession.session?.activeOrganizationId, created.id);
+
+  const activePage = await fetch(new URL("/organizations", baseUrl), {
+    headers: { cookie: cookieHeader },
+    redirect: "manual",
+  });
+  assert.equal(activePage.status, 200);
+  const activePageHtml = await activePage.text();
+  assert.ok(activePageHtml.includes("Active"));
+
+  const switchBack = await authFetch("organization/set-active", {
+    method: "POST",
+    headers: {
+      cookie: cookieHeader,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ organizationId: existingOrganizations.firstOrganizationId }),
+  });
+  assert.equal(switchBack.status, 200);
+  const restoredSession = await readJson(
+    await authFetch("get-session", { headers: { cookie: cookieHeader } }),
+    "Session after switching back",
+  );
+  assert.equal(
+    restoredSession.session?.activeOrganizationId,
+    existingOrganizations.firstOrganizationId,
+  );
+
+  return { createdOrganizationId: created.id };
+}
+
 async function signInWithCookie(emailAddress, accountPassword, label) {
   const response = await authFetch("sign-in/email", {
     method: "POST",
@@ -490,6 +648,25 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   assert.equal(acceptedMembership.rowCount, 1, "Accepting an invitation did not create exactly one canonical membership");
   assert.equal(acceptedMembership.rows[0].role, "member");
 
+  const recipientOrganizationResponse = await organizationApiRequest(
+    "GET",
+    verifiedRecipientCookie,
+  );
+  assert.equal(recipientOrganizationResponse.status, 200);
+  const recipientOrganizations = await recipientOrganizationResponse.json();
+  assert.deepEqual(
+    recipientOrganizations.map((organization) => organization.id),
+    [organizationId],
+    "Organization listing must be limited to the signed-in user's canonical memberships",
+  );
+  assert.equal(
+    recipientOrganizations.some(
+      (organization) => organization.id === organizations.createdOrganizationId,
+    ),
+    false,
+    "A member of one organization must not see another organization's listing",
+  );
+
   const repeatedAcceptance = await postInvitationAction(
     "organization/accept-invitation",
     recipientCookie,
@@ -598,7 +775,15 @@ async function main() {
     assert.equal(sessionData.user?.id, user.id, "Cookie session resolved a different user");
 
     const organizations = await verifyOrganizationModel(user.id, cookieHeader);
-    await verifyInvitationLifecycle(user.id, cookieHeader, organizations);
+    const organizationManagement = await verifyOrganizationManagement(
+      user.id,
+      cookieHeader,
+      organizations,
+    );
+    await verifyInvitationLifecycle(user.id, cookieHeader, {
+      ...organizations,
+      ...organizationManagement,
+    });
 
     const profileResponse = await profileFetch(cookieHeader);
     assert.equal(

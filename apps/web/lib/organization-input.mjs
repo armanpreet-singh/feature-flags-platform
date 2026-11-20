@@ -10,7 +10,7 @@
 export function slugifyOrganizationName(value) {
   return value
     .normalize("NFKD")
-    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
@@ -50,13 +50,13 @@ export function parseOrganizationInput(value) {
     return { success: false, message: "Organization name and slug are required." };
   }
 
-  const name = record.name.trim().replace(/\\s+/g, " ");
+  const name = record.name.trim().replace(/\s+/g, " ");
   const slug = record.slug.trim();
 
   if (
     name.length < 2 ||
     name.length > 100 ||
-    /[\\u0000-\\u001f\\u007f]/.test(name)
+    /[\u0000-\u001f\u007f]/.test(name)
   ) {
     return {
       success: false,
