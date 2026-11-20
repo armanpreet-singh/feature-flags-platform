@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at ORG-003 squash merge `45e2e3f8b637b7eef6f0acd2a519bad11af03189`; PR #16 is closed/merged. Final PR-head CI [#44694930839](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44694930839) and post-merge `main` CI [#44695220756](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44695220756) passed every workflow step |
+| Branch inspected | `main` at `66dbc9192ce076ae121b55212cf0a8e9ee9cf2ba`, after ORG-003 PR #16 squash merge `45e2e3f8b637b7eef6f0acd2a519bad11af03189`; final PR CI #44694930839, post-merge CI #44695220756 and latest main CI #44695716363 passed |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -55,7 +55,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
 | Last completed chunk | ORG-003 — Add environments under projects; PR #16 squash-merged as `45e2e3f8b637b7eef6f0acd2a519bad11af03189`; final PR CI #44694930839 and post-merge `main` CI #44695220756 passed |
-| Current chunk | ORG-003 complete and merged to `main` as `45e2e3f8b637b7eef6f0acd2a519bad11af03189`; final PR CI [#44694930839](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44694930839) and post-merge CI [#44695220756](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44695220756) passed |
+| Current chunk | None. ORG-003 is complete and merged; next chunk ORG-004 is pending explicit user approval. Latest main documentation follow-up `66dbc9192ce076ae121b55212cf0a8e9ee9cf2ba` passed CI [#44695716363](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44695716363) |
 | Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001, ORG-002 and ORG-003 are implemented on `main`. ORG-003 merged as PR #16 / `45e2e3f8b637b7eef6f0acd2a519bad11af03189`: Prisma manages `public.environment` under `public.project` with per-project key uniqueness and a restrictive parent FK. EnvironmentService scopes each operation through project and trusted organization context. Final PR-head CI [#44694930839](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44694930839) and post-merge `main` CI [#44695220756](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44695220756) passed all steps, including migrations, strict typechecks, authentication tests, project/environment integration, builds, smoke and Compose validation. All CI DB writes used disposable PostgreSQL; no developer or production DB was modified. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
@@ -84,10 +84,11 @@ Do not install the whole target stack at once. Introduce a dependency only in th
 
 ## C. Architecture and repository snapshot
 
-### Current committed tree after AUTH-008 implementation
+### Current committed tree after ORG-003 implementation
 
 ~~~text
 .
+├── .github/workflows/ci.yml
 ├── .env.example
 ├── .gitignore
 ├── README.md
@@ -103,34 +104,38 @@ Do not install the whole target stack at once. Introduce a dependency only in th
 │   ├── web/
 │   │   ├── app/api/auth/[...all]/route.ts
 │   │   ├── app/{globals.css,layout.tsx,page.tsx}
-│   │   ├── app/sign-in/page.tsx
-│   │   ├── app/sign-up/page.tsx
-│   │   ├── app/profile/page.tsx
+│   │   ├── app/{sign-in,sign-up,profile}/page.tsx
 │   │   ├── components/{auth-form.tsx,sign-out-button.tsx}
 │   │   ├── lib/{auth-client.ts,auth-config.ts,auth-environment.ts,auth-form-validation.ts,auth-methods.ts,auth.ts,current-principal.ts,principal-mapping.ts}
-│   │   ├── tooling/{auth-environment.test.mjs,auth-entry-points.test.mjs,auth-flow.integration.mjs,principal-mapping.test.mjs}
+│   │   ├── migrations/0001_organization_membership_constraints.sql
+│   │   ├── tooling/{apply-organization-constraints.mjs,auth-environment.test.mjs,auth-entry-points.test.mjs,auth-flow.integration.mjs,principal-mapping.test.mjs}
 │   │   ├── .env.example
-│   │   ├── next-env.d.ts
 │   │   ├── package.json
 │   │   └── tsconfig.json
 │   └── api/
-│       ├── src/{app.controller.ts,app.module.ts,main.ts}
-│       ├── src/auth/{auth-token-verifier.ts,bearer-auth.guard.ts}
-│       ├── src/config/environment.ts
-│       ├── tooling/{auth-environment.test.mjs,auth-token-verifier.test.mjs,auth-guard-http.test.mjs}
+│       ├── prisma.config.ts
+│       ├── prisma/
+│       │   ├── schema.prisma
+│       │   └── migrations/
+│       │       ├── 20261119190000_create_project/migration.sql
+│       │       ├── 20261120120000_create_environment/migration.sql
+│       │       └── migration_lock.toml
+│       ├── src/
+│       │   ├── auth/{auth-token-verifier.ts,bearer-auth.guard.ts}
+│       │   ├── config/environment.ts
+│       │   ├── environments/environment.service.ts
+│       │   ├── prisma/prisma.service.ts
+│       │   ├── projects/project.service.ts
+│       │   ├── app.controller.ts
+│       │   └── main.ts
+│       ├── tooling/{auth-environment.test.mjs,auth-guard-http.test.mjs,auth-token-verifier.test.mjs,environment-lifecycle.integration.mjs,project-lifecycle.integration.mjs}
 │       ├── .env.example
-│       ├── nest-cli.json
 │       ├── package.json
-│       ├── tsconfig.json
-│       └── tsconfig.build.json
-├── packages/
-│   └── contracts/
-│       ├── package.json
-│       └── src/auth/{application-principal.ts,index.ts}
-├── tooling/
-│   ├── typecheck-smoke.ts
-│   └── smoke-apps.sh
-├── .github/workflows/ci.yml
+│       └── tsconfig.json
+├── packages/contracts/
+│   ├── package.json
+│   └── src/auth/{application-principal.ts,index.ts}
+├── tooling/{typecheck-smoke.ts,smoke-apps.sh}
 └── docs/
     ├── DECISIONS.md
     ├── DEVELOPMENT_HANDOFF.md
@@ -145,13 +150,13 @@ The root manifest remains private and pins Node.js >=26.13.1 <27, pnpm 12.21.0 a
 ### Current implementation facts
 
 - apps/web is a minimal Next.js 16.4.6 App Router application using React 19.3.1. It has a root layout, homepage account links, `/sign-in` and `/sign-up` routes and a shared client auth form. AUTH-008 adds a server-rendered `/profile` route requiring the verified Better Auth cookie session and rendering allowlisted profile details, plus a client sign-out control that navigates only after successful revocation. There is no dashboard or product UI.
-- apps/api is a minimal NestJS 12.5.1 application using the Fastify adapter. It binds to loopback, exposes public GET `/health` and protects GET `/auth/me` with `BearerAuthGuard`. AUTH-004's reusable Better Auth JWT verifier (`jose@6.2.17`, EdDSA/remote JWKS) is injected through `AUTH_TOKEN_VERIFIER`; AUTH-007 attaches only the verified subject-only `ApplicationPrincipal` after successful validation. Invalid or missing bearer credentials receive generic HTTP 401 responses. There are still no domain modules, database client, Prisma schema or migrations.
+- apps/api is a NestJS 12.5.1 application using the Fastify adapter. It exposes public GET `/health` and protects GET `/auth/me` with `BearerAuthGuard`. AUTH-004's reusable Better Auth JWT verifier (`jose@6.2.17`, EdDSA/remote JWKS) is injected through `AUTH_TOKEN_VERIFIER`; AUTH-007 attaches only the verified subject-only `ApplicationPrincipal` after successful validation. Prisma ORM 7.10.1 uses `@prisma/adapter-pg` and `pg`; Prisma owns `public.project` and `public.environment` through checked-in migrations. `ProjectService` and `EnvironmentService` implement internal create/list/get/update/soft-archive operations with organization-scoped parent predicates. No project/environment HTTP management controllers exist.
 - API startup loads apps/api/.env when present and validates PORT (integer 1–65535, default 4000), AUTH_JWT_ISSUER, AUTH_JWT_AUDIENCE and AUTH_JWKS_URL with Zod and explicit URL/origin/path checks. Production issuer/JWKS URLs must use HTTPS. Validation errors name fields but do not echo values.
 - Root scripts pnpm dev:web, pnpm dev:api, pnpm typecheck, pnpm build and pnpm smoke provide workspace entry points. Build and smoke commands expect dependencies installed; smoke expects the apps to have been built.
 - .gitignore ignores dependency folders, build output and local environment files. apps/api/.env.example documents non-secret PORT, issuer, audience and JWKS endpoint values; no populated environment file is committed.
-- docker-compose.yml still defines PostgreSQL 18.7 with loopback-only host binding, health check and named persistent volume. The API does not connect to it; DATABASE_URL remains planned.
-- Persistent .github/workflows/ci.yml verifies the pinned toolchain, frozen install, root and app typechecks, seven web auth tests, thirteen API auth/environment tests, both production builds, API environment parsing, live API/web HTTP responses, and Compose configuration.
-- No application unit/integration test framework, lint configuration, deployment configuration or product functionality has been added.
+- docker-compose.yml defines PostgreSQL 18.7 with loopback-only host binding, health check and named persistent volume. API startup validates `DATABASE_URL` and `PrismaService` connects through `@prisma/adapter-pg`; local migrations remain an explicit operator action.
+- Persistent .github/workflows/ci.yml verifies the pinned toolchain and frozen install; Better Auth and Prisma schema migrations; strict root/web/API typechecks; focused authentication tests; project and environment lifecycle integration against disposable PostgreSQL 18.7; both production builds; API/web smoke; and Compose configuration.
+- Focused `.mjs` tests and disposable-PostgreSQL integration scripts cover authentication, projects and environments. A general browser/E2E test suite, lint configuration, security scan and deployment configuration have not been added; feature-flag product behavior is not implemented.
 - Starting_prompt.md remains the original specification; new_GPT+_session.md is the maintained continuation prompt.
 
 ### Target architecture beyond the current scaffold
