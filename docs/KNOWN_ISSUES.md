@@ -36,7 +36,7 @@ This file records observed gaps and unresolved risks. The minimal application sh
 
 ## Known bugs
 
-ORG-007 and Neon + Prisma integration CI passed, and ORG-008's trusted organization flow is under test on its feature branch. The integration checks are not yet complete for the current branch. Invitation re-sending remains intentionally unsupported until delivery-success verification and failure compensation can be enforced. Resend defaults to disabled until credentials and a verified sender are configured. This is not evidence that future functionality is bug-free.
+ORG-007, Neon + Prisma integration and ORG-008 PR #22 CI passed; the ORG-008 PR is open awaiting review. Invitation re-sending remains intentionally unsupported until delivery-success verification and failure compensation can be enforced. Resend defaults to disabled until credentials and a verified sender are configured. This is not evidence that future functionality is bug-free.
 
 ## Risks to manage during implementation
 
