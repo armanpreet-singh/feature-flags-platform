@@ -8,7 +8,7 @@ A full-stack feature flag management and experimentation platform inspired by La
 
 The managed Neon + Prisma connection integration is merged as PR #21, commit `b0bb578ac192b5d6c58e4ebc1a07ce8359d9eeb0`. Post-merge CI [#44739077909](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44739077909) passed all steps. Neon is the default development database; CI continues to use disposable PostgreSQL.
 
-**ORG-008 is in progress on `feat/org-008-organization-lifecycle`.** The current slice adds a signed-in organization management page, trusted creation with the creator assigned as owner, and membership-scoped listing/active switching. Invitation administration, role editing and organization deletion remain deferred. No database migration or dependency is introduced in this slice.
+**ORG-008 is in review in [PR #22](https://github.com/armanpreet-singh/feature-flags-platform/pull/22) from `feat/org-008-organization-lifecycle`. CI [#44741164750](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44741164750) passed on the current PR head. The slice adds a signed-in organization management page, trusted creation with the creator assigned as owner, and membership-scoped listing/active switching. Invitation administration, role editing and organization deletion remain deferred. No database migration or dependency is introduced.
 
 The workspace pins Node.js 26.13.1 and pnpm 12.21.0. The root strictness smoke project uses TypeScript 7.0.2; each app uses the compatibility alias @typescript/typescript6@6.0.2 and its tsc6 executable.
 
@@ -101,4 +101,4 @@ Stop while preserving database data with docker compose -f docker-compose.yml do
 
 Work in one small, independently reviewable chunk at a time. Inspect the latest handoff before changing code, preserve existing work, run the relevant checks, record evidence and update the handoff. Prefer one focused Git commit per chunk. Stop after each chunk and wait for approval.
 
-ORG-001 through ORG-007 and Neon + Prisma integration PR #21 are merged. ORG-007's HTTP integration used disposable PostgreSQL and a local JWKS fixture; no developer/production DB or live email was used. ORG-008 is isolated on `feat/org-008-organization-lifecycle`; PR and CI verification are pending. No Neon migrations or production database changes are part of ORG-008.
+ORG-001 through ORG-007 and Neon + Prisma integration PR #21 are merged. ORG-008 is open in PR #22 and its current CI run passed against disposable PostgreSQL. No live email, Neon migration or production database change was used for this chunk.
