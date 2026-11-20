@@ -348,3 +348,13 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Authorization and scope:** Both routes require bearer authentication and the operation permission at the controller, and independently check canonical `auth.member` in the FeatureFlagService. Metadata updates scope the flag to the route project, authorized organization and active project/flag. Config updates additionally require an active environment belonging to the same project.
 - **Configuration lifecycle:** Upsert the unique flag/environment row in a transaction. Existing rows are toggled; for an active environment introduced after the flag, create the row using the explicit requested state. The schema default remains false for rows created without an enabled value. An absent configuration continues to mean disabled until explicitly configured.
 - **Consequences and boundary:** Do not permit key renames because they would invalidate stable SDK/evaluation identifiers. No migration/dependency is required. Archive/delete, evaluation, rollout, targeting and UI remain future chunks. CI uses disposable PostgreSQL only; Neon/production remain unmigrated.
+
+
+## DEC-039 — Soft-archive feature flags and retain their identifiers/configuration
+
+- **Status:** Accepted for FLAG-005.
+- **Context:** Feature flags already have an `archivedAt` column, a project-scoped unique key and restrictive relationships from environment configurations. Project and environment management establish soft archive as the supported lifecycle; physical deletion would discard configuration history and conflict with restrictive references.
+- **Decision:** Expose `DELETE /organizations/:organizationId/projects/:projectId/flags/:flagId` as a soft-archive operation protected by a distinct `flag:archive` permission granted to owners/admins only. Members retain read-only flag access. Repeated archive requests are idempotent and preserve the first archive timestamp.
+- **Visibility and retention:** Archived flags are excluded from list/detail reads and cannot be updated or configured. Keep the project-scoped key reserved and retain all environment configuration rows. Do not expose physical deletion or key reuse.
+- **Authorization and tenant scope:** The controller applies bearer and organization permission guards; the service independently checks canonical `auth.member` membership and constrains the flag by verified organization, route project and ID. Child flag archival remains possible after parent project archival, matching environment lifecycle semantics.
+- **Consequences:** The existing schema supports this behavior, so no migration or dependency is introduced. CI validates behavior against disposable PostgreSQL only; Neon and production remain unmigrated.

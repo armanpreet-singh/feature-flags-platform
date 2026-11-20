@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   InternalServerErrorException,
   NotFoundException,
@@ -111,6 +112,24 @@ export class FeatureFlagsController {
       );
     }
     return configuration;
+  }
+
+  @Delete(":flagId")
+  @RequireOrganizationPermission("flag:archive")
+  async archiveFlag(
+    @Req() request: AuthenticatedRequest,
+    @Param("organizationId") organizationId: string,
+    @Param("projectId") projectId: string,
+    @Param("flagId") flagId: string,
+  ) {
+    const flag = await this.flags.archiveFlag(
+      this.requirePrincipal(request),
+      organizationId,
+      projectId,
+      flagId,
+    );
+    if (!flag) throw new NotFoundException("Feature flag not found.");
+    return flag;
   }
 
   private requirePrincipal(

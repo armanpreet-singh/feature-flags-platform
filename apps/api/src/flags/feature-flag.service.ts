@@ -384,6 +384,60 @@ export class FeatureFlagService {
     });
   }
 
+  /**
+   * Soft-archive a flag without deleting its configuration history or freeing
+   * its project-scoped key. Repeated archive requests preserve the first
+   * archivedAt timestamp. Child flags may still be archived after the parent
+   * project is archived, matching the environment lifecycle contract.
+   */
+  async archiveFlag(
+    principal: ApplicationPrincipal,
+    organizationId: string,
+    projectId: string,
+    flagId: string,
+  ) {
+    const trustedOrganizationId = await this.authorizedOrganizationId(
+      principal,
+      organizationId,
+      "flag:archive",
+    );
+    const parentProjectId = parseInput(projectIdSchema, projectId);
+    const id = parseInput(flagIdSchema, flagId);
+
+    await this.prisma.featureFlag.updateMany({
+      where: {
+        id,
+        projectId: parentProjectId,
+        archivedAt: null,
+        project: {
+          is: { organizationId: trustedOrganizationId },
+        },
+      },
+      data: { archivedAt: new Date() },
+    });
+
+    return this.prisma.featureFlag.findFirst({
+      where: {
+        id,
+        projectId: parentProjectId,
+        project: {
+          is: { organizationId: trustedOrganizationId },
+        },
+      },
+      include: {
+        environmentConfigs: {
+          where: { environment: { is: { archivedAt: null } } },
+          orderBy: [{ environmentId: "asc" }],
+          include: {
+            environment: {
+              select: { id: true, key: true, name: true },
+            },
+          },
+        },
+      },
+    });
+  }
+
   private translateDatabaseError(error: unknown): never {
     switch (getPrismaErrorCode(error)) {
       case "P2002":
