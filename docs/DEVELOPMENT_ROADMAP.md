@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-20  
-Status: Foundation, AUTH-001 through AUTH-008, ORG-001 through ORG-008 and Neon + Prisma integration are merged on `main`. ORG-008 PR #22 squash-merged as `45224a97388264ebde99d682932593a51dc66a64`; post-merge CI [#44742284625](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44742284625) passed. FLAG-001 is in PR #23 on `feat/flag-001-data-model`; PR CI [#44743904239](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44743904239) passed on head `a495796ebc9ef80d6c83973ef0321801a44501ca`. FLAG-002 owns the physical migration and constraints.
+Status: Foundation, AUTH-001 through AUTH-008, ORG-001 through ORG-008, Neon + Prisma integration and FLAG-001 are merged on `main`. FLAG-001 PR #23 squash-merged as `3541a8f62c9db18c304c79b149f1f2b5480c5299`; CI [#44744328710](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44744328710) passed on the final PR head. FLAG-002 is in progress on `feat/flag-002-flag-schema-migration`; migration/constraint verification is pending.
 
 ## Delivery rules
 
@@ -32,7 +32,7 @@ Status: Foundation, AUTH-001 through AUTH-008, ORG-001 through ORG-008 and Neon 
 | FOUND-006 | Add baseline CI workflow | Complete: persistent workflow runs on pushes to `main` and pull requests; pinned Node/pnpm versions, frozen install, `pnpm typecheck` and Compose config validation pass in [CI run](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44528500376) |
 | FOUND-007 | Scaffold the minimal web and API applications | Complete: Next.js 16.4.6 / React 19.3.1 web shell and NestJS 12.5.1 + Fastify API shell; app typechecks, both production builds and HTTP smoke checks pass in persistent PR CI [#44530956619](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530956619) |
 
-FOUND-001 through FOUND-007, AUTH-001 through AUTH-008 and ORG-001 through ORG-008 are implemented and merged. ORG-008 adds trusted creation, owner assignment, membership-scoped listing and active switching without changing Better Auth as the canonical store or allowing public client creation. FLAG-001 is defining the initial Prisma feature-flag data model; no product-domain flag migrations have been applied.
+FOUND-001 through FOUND-007, AUTH-001 through AUTH-008 and ORG-001 through ORG-008 are implemented and merged. FLAG-001's Prisma feature flag and environment configuration declarations are merged; FLAG-002 is adding the physical tables, key/name checks and cross-project integrity constraints. No Neon or production database migration has been applied.
 
 ## Phase 2 — Authentication (AUTH)
 
@@ -62,8 +62,8 @@ Exit evidence: in addition to the existing tenant/management/invitation coverage
 
 ## Phase 4 — Feature flag management (FLAG)
 
-- FLAG-001 (in progress): declare the Prisma `FeatureFlag` and `FlagEnvironmentConfig` models. A flag is project-owned with a project-unique key; each flag/environment pair has one configuration, disabled by default. Configuration carries `projectId` so FLAG-002 can enforce same-project references with composite foreign keys. This slice is schema-only; no SQL migration is applied.
-- FLAG-002: add the SQL migration, key/name format checks, restrictive foreign keys and same-project composite constraints; verify migration behavior on disposable PostgreSQL.
+- FLAG-001: **Complete** — adds `FeatureFlag` and `FlagEnvironmentConfig` Prisma models, project-scoped key uniqueness, one config per flag/environment, disabled-by-default behavior and composite parent unique keys. PR #23 merged as `3541a8f62c9db18c304c79b149f1f2b5480c5299`; PR CI [#44744328710](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44744328710) passed. It intentionally added no physical migration.
+- FLAG-002 (in progress): add the migration for `feature_flag` and `flag_environment_config`, extend `environment` with the composite `(id, project_id)` unique key, and enforce format/name checks, project-unique keys, one config per flag/environment, restrictive deletion and composite same-project foreign keys. Verify positive and negative database cases on disposable PostgreSQL.
 - FLAG-003: implement create/read operations.
 - FLAG-004: implement update and enable/disable operations.
 - FLAG-005: implement deletion/archive semantics and validation.
