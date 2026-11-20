@@ -8,7 +8,7 @@ A full-stack feature flag management and experimentation platform inspired by La
 
 The managed Neon + Prisma connection integration is merged as PR #21, commit `b0bb578ac192b5d6c58e4ebc1a07ce8359d9eeb0`. Post-merge CI [#44739077909](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44739077909) passed all steps. Neon is the default development database; CI continues to use disposable PostgreSQL.
 
-**FLAG-001 is in progress** on `feat/flag-001-data-model`: it declares project-owned feature flags and one disabled-by-default configuration per flag/environment pair in the Prisma schema. No migration or live database change is included; FLAG-002 owns the physical migration and database constraints.
+**FLAG-001 is in review in [PR #23](https://github.com/armanpreet-singh/feature-flags-platform/pull/23)** on `feat/flag-001-data-model`. CI [#44743904239](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44743904239) passed on PR head `a495796ebc9ef80d6c83973ef0321801a44501ca`, including Prisma Client generation, strict typecheck, existing API integration tests, both app builds and smoke tests. The Prisma schema declares project-owned flags and one disabled-by-default configuration per flag/environment pair. Physical migration and database constraints remain FLAG-002.
 
 The workspace pins Node.js 26.13.1 and pnpm 12.21.0. The root strictness smoke project uses TypeScript 7.0.2; each app uses the compatibility alias @typescript/typescript6@6.0.2 and its tsc6 executable.
 
@@ -101,4 +101,4 @@ Stop while preserving database data with docker compose -f docker-compose.yml do
 
 Work in one small, independently reviewable chunk at a time. Inspect the latest handoff before changing code, preserve existing work, run the relevant checks, record evidence and update the handoff. Prefer one focused Git commit per chunk. Stop after each chunk and wait for approval.
 
-ORG-001 through ORG-008 and Neon + Prisma integration are merged. FLAG-001 is schema-only on its review branch; CI uses disposable PostgreSQL, and no Neon or production migration has been applied.
+ORG-001 through ORG-008 and Neon + Prisma integration are merged. FLAG-001 is open in PR #23 and CI passed on the current PR head using disposable PostgreSQL. No Neon or production migration has been applied.

@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-20  
-Status: Foundation, AUTH-001 through AUTH-008, ORG-001 through ORG-008 and Neon + Prisma integration are merged on `main`. ORG-008 PR #22 squash-merged as `45224a97388264ebde99d682932593a51dc66a64`; post-merge CI [#44742284625](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44742284625) passed. FLAG-001 is in progress on `feat/flag-001-data-model`; physical migrations and database constraints remain for FLAG-002.
+Status: Foundation, AUTH-001 through AUTH-008, ORG-001 through ORG-008 and Neon + Prisma integration are merged on `main`. ORG-008 PR #22 squash-merged as `45224a97388264ebde99d682932593a51dc66a64`; post-merge CI [#44742284625](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44742284625) passed. FLAG-001 is in PR #23 on `feat/flag-001-data-model`; PR CI [#44743904239](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44743904239) passed on head `a495796ebc9ef80d6c83973ef0321801a44501ca`. FLAG-002 owns the physical migration and constraints.
 
 ## Delivery rules
 

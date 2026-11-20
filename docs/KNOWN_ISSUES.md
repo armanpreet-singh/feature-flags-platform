@@ -36,7 +36,7 @@ This file records observed gaps and unresolved risks. The minimal application sh
 
 ## Known bugs
 
-ORG-007, Neon + Prisma integration and ORG-008 post-merge main CI passed; FLAG-001 schema-generation/typecheck/build verification will be reported with its review PR. FLAG-001 does not create or migrate physical flag tables; those are deferred to FLAG-002. Invitation re-sending remains intentionally unsupported until delivery-success verification and failure compensation can be enforced. Resend defaults to disabled until credentials and a verified sender are configured. Green CI is not evidence that future functionality is bug-free.
+ORG-007, Neon + Prisma integration, ORG-008 post-merge CI and FLAG-001 PR-head CI [#44743904239](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44743904239) passed. FLAG-001 validates Prisma model generation/typechecking/builds but does not create or migrate physical flag tables; those are deferred to FLAG-002. Invitation re-sending remains intentionally unsupported until delivery-success verification and failure compensation can be enforced. Resend defaults to disabled until credentials and a verified sender are configured. Green CI is not evidence that future functionality is bug-free.
 
 ## Risks to manage during implementation
 

@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-20  
-Status: ORG-001 through ORG-008 and Neon + Prisma integration are merged on `main`; ORG-008 PR #22 merged as `45224a97388264ebde99d682932593a51dc66a64` and post-merge CI [#44742284625](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44742284625) passed. FLAG-001 is in progress on `feat/flag-001-data-model`, adding project-owned flag metadata and per-environment Boolean configuration declarations only. Better Auth owns canonical identity/organization/member/invitation records in `auth`; Prisma owns product tables in `public`.
+Status: ORG-001 through ORG-008 and Neon + Prisma integration are merged on `main`; ORG-008 PR #22 merged as `45224a97388264ebde99d682932593a51dc66a64` and post-merge CI [#44742284625](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44742284625) passed. FLAG-001 is in [PR #23](https://github.com/armanpreet-singh/feature-flags-platform/pull/23) on `feat/flag-001-data-model`; CI [#44743904239](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44743904239) passed on PR head `a495796ebc9ef80d6c83973ef0321801a44501ca`. The flag schema is declaration-only; FLAG-002 owns the SQL migration, checks and same-project composite foreign keys.
 
 ## 1. Architectural goals
 

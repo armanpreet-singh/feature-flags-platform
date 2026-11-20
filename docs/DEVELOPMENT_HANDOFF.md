@@ -55,8 +55,8 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
 | Last completed chunk | ORG-008 — trusted organization creation, owner assignment, membership-scoped listing and active switching; PR #22 squash-merged as `45224a97388264ebde99d682932593a51dc66a64`; post-merge main CI [#44742284625](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44742284625) passed. |
-| Current chunk | FLAG-001 schema model implementation is on `feat/flag-001-data-model`; branch PR and CI verification are pending. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008 and Neon + Prisma connection integration are merged on `main`. ORG-008 post-merge CI [#44742284625](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44742284625) passed. FLAG-001 is schema-only in review; no flag migration has been applied. CI uses disposable PostgreSQL; Neon remains unmigrated pending operator setup. |
+| Current chunk | FLAG-001 schema model implementation is in [PR #23](https://github.com/armanpreet-singh/feature-flags-platform/pull/23) on `feat/flag-001-data-model`. CI [#44743904239](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44743904239) passed on head `a495796ebc9ef80d6c83973ef0321801a44501ca`; PR remains open and unmerged. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008 and Neon + Prisma connection integration are merged on `main`. ORG-008 post-merge CI [#44742284625](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44742284625) passed. FLAG-001 is in [PR #23](https://github.com/armanpreet-singh/feature-flags-platform/pull/23); PR-head CI [#44743904239](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44743904239) passed. No flag migration has been applied; CI uses disposable PostgreSQL and Neon remains unmigrated. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -283,7 +283,7 @@ ORG-008 — organization lifecycle and administration. The approved implementati
 ### Not implemented
 No password recovery, social login, MFA, account editing, multi-device session UI, invitation administration/re-send UI, role editing, organization update/deletion, feature-flag migrations/CRUD/evaluation, SDK, analytics, experiments, lint configuration or deployment exists. FLAG-001 currently declares the initial feature-flag models on a review branch; no migration or flag API is active. Public Better Auth creation/deletion remain disabled. Resend is integrated but disabled until configured; invitation acceptance requires verified email, while global sign-up verification remains disabled. Project/environment management routes exist, but there is no product dashboard UI.
 ### Known bugs and limitations
-No confirmed defect is currently recorded. ORG-008 post-merge CI passed; FLAG-001 Prisma schema generation/typecheck/build verification is pending. CI uses disposable PostgreSQL and stub email; no live email or production database is used. Neon app migrations remain a developer/operator action. Resend deployment secrets and sender configuration are absent. Branch protection remains disabled on `main`.
+No confirmed defect is currently recorded. ORG-008 post-merge CI [#44742284625](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44742284625) and FLAG-001 PR-head CI [#44743904239](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44743904239) passed. FLAG-001 validated Prisma Client generation, strict typecheck, existing integration tests, both app builds and smoke tests. CI uses disposable PostgreSQL and stub email; no live email or production DB was used. Neon app migrations remain an operator action. Resend deployment secrets and sender configuration are absent. Branch protection remains disabled on `main`.
 ### Unresolved decisions
 - Configure the Resend key and verified sender in the intended deployment; decide when global sign-up verification and password recovery become required.
 - Password recovery, account editing, session lifetime/revocation and multi-device management UX.
@@ -291,21 +291,21 @@ No confirmed defect is currently recorded. ORG-008 post-merge CI passed; FLAG-00
 - Organization lifecycle/admin UI, invitation administration/re-send and role-management UI.
 - Additional product-domain schema expansion as future approved models are introduced.
 - Browser-test framework, lint/security tooling, hosting/deployment target and whether Redis is justified.
-## F. Current task — FLAG-001 in progress
+## F. Current task — FLAG-001 in review
 
 ### FLAG-001 — Feature flag and environment configuration data model
 
-**Status:** Approved after ORG-008 PR #22 merged. Implementation is on `feat/flag-001-data-model`; the review PR and CI verification are being prepared.
+**Status:** Implementation is in [PR #23](https://github.com/armanpreet-singh/feature-flags-platform/pull/23) from `feat/flag-001-data-model`. The current reviewed implementation/documentation head at verification was `a495796ebc9ef80d6c83973ef0321801a44501ca`; PR-head CI [#44743904239](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44743904239) completed successfully.
 
-**Implemented in the code commit:**
+**Implemented:**
 - Add Prisma `FeatureFlag` as a child of `Project`, with project-scoped `key`, name/description, timestamps and soft-archive metadata.
 - Add `FlagEnvironmentConfig` as a project-, flag- and environment-associated record. Each `(flagId, environmentId)` pair is unique; `enabled` defaults to `false`.
 - Add composite parent uniqueness declarations on `FeatureFlag(id, projectId)` and `Environment(id, projectId)`. The configuration stores `projectId` explicitly so FLAG-002 can enforce same-project flag/environment links with composite foreign keys.
-- Keep the first model Boolean-only. Do not add rollout, targeting, variant JSON or evaluation fields in this chunk.
+- Keep the first model Boolean-only. Rollout, targeting, variants, evaluation and SDK functionality remain deferred.
 
-**Scope boundary:** This is the Prisma data-model declaration only. It does not add a SQL migration, create tables on Neon, alter a live database, expose CRUD routes, implement evaluation or add dashboard UI. FLAG-002 owns the physical migration, format/check constraints, restrictive/composite foreign keys and disposable-PostgreSQL migration verification.
+**Verification passed:** frozen dependency install; Better Auth schema and membership constraints; Prisma Client generation; existing project/environment migrations and schema checks on isolated PostgreSQL; strict TypeScript checks; auth, project/environment lifecycle, organization authorization and management HTTP tests; web/API production builds; application smoke tests; Docker Compose validation; runner container cleanup. All steps were green in CI run [#44743904239](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44743904239).
 
-**Verification plan:** CI must successfully generate Prisma Client from the schema, run strict TypeScript checks and build both applications. No claim is made about runtime flag persistence before FLAG-002 is merged and its migration is applied to an explicitly selected development database.
+**Scope boundary:** This PR adds Prisma schema declarations only. It does not add a SQL migration, create tables on Neon, alter a live database, expose CRUD routes, implement evaluation or add dashboard UI. FLAG-002 owns the physical migration, format/check constraints, restrictive/composite foreign keys and disposable-PostgreSQL migration verification.
 
 **Next chunk:** FLAG-002 — add the feature-flag schema migration and database constraints. Start only after FLAG-001 is reviewed/merged and separately approved.
 
