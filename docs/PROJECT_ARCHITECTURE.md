@@ -103,11 +103,11 @@ The first complete application check exposed a working-directory error in the sm
 Environment naming, ownership and secret policies are documented in [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md).
 
 - The root .env.example is for Docker Compose PostgreSQL initialization.
-apps/api/.env.example currently documents pooled `DATABASE_URL` for Prisma-owned public product tables and direct `DIRECT_URL` for Prisma CLI schema operations; these are transitional until the Drizzle conversion
+- `apps/api/.env.example` currently documents pooled `DATABASE_URL` for Prisma-owned public product tables and direct `DIRECT_URL` for Prisma CLI schema operations. These are transitional settings; PERSIST-001 must replace them with verified Drizzle runtime and migration configuration.
 - apps/api/src/config/environment.ts uses Zod to parse PORT as an integer in the inclusive range 1–65535. Invalid values fail startup with a field-level error that does not echo the supplied value.
 - Better Auth in the web app consumes `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, pooled `AUTH_DATABASE_URL` and `AUTH_JWT_AUDIENCE`. Its runtime and pinned CLI share `apps/web/lib/auth-config.ts`; `auth:migrate` and `auth:check-schema` run through a wrapper that prefers direct `AUTH_DATABASE_URL_DIRECT` for schema operations. `auth-environment.ts` also validates `ORGANIZATION_INVITATION_EMAIL_MODE`, `RESEND_API_KEY` and `RESEND_FROM_EMAIL`; the server-side Resend adapter defaults to disabled. See [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md) for safe local instructions.
 - ORG-008's `/api/organizations` route checks the Better Auth cookie session and same-origin mutation before invoking the trusted server-side organization provisioner. It derives the initial owner from the validated session user ID; the browser cannot submit user/organization IDs or a role. `/organizations` lists only canonical memberships and switches the active organization through Better Auth's membership-checked endpoint.
-The current API runtime still uses Prisma 7.10.1
+- The current API runtime uses Prisma 7.10.1 and `@prisma/adapter-pg` with pooled `DATABASE_URL`; `apps/api/prisma.config.ts` loads direct `DIRECT_URL` for current Prisma CLI schema operations. This is transitional. DEC-040 selects Drizzle for product-domain records in `public`; Better Auth continues to own `auth` through native Kysely/PostgreSQL persistence.
 - Never expose secrets to browser bundles or log their values.
 
 The Neon development project `feature-flags-platform-dev` (ID `hidden-rice-94345029`) is the default application database. The root docker-compose.yml remains an optional fallback, pins postgres:18.7-bookworm, binds host port 5432 to loopback, checks readiness with pg_isready and persists to the named postgres_data volume at /var/lib/postgresql. Compose config, healthy startup, authenticated SQL and data persistence were previously verified in [run #7](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44527774502). The auth integration CI starts its own disposable PostgreSQL 18.7 service. It does not mount or mutate the persistent developer Compose volume; the Compose service is also validated separately.
@@ -165,7 +165,7 @@ packages/
 └── sdk/                       # introduced after evaluation API stabilizes
 ~~~
 
-Do not create every planned boundary at once. Keep the Drizzle schema and query layer close to the API initially;
+Do not create every planned boundary at once. Keep the Drizzle schema and query layer close to the API initially; extract a database package only if concrete reuse or deployment constraints emerge. The existing Prisma implementation remains current until PERSIST-001 is implemented.
 
 ## 9. Backend module responsibilities
 
@@ -274,7 +274,7 @@ See [DECISIONS.md](DECISIONS.md). Neon PostgreSQL and Drizzle ORM for product-do
 
 - `FeatureFlag` is owned by one `Project`. Its key is unique within that project; metadata includes name, optional description, timestamps and soft-archive metadata. Archiving preserves the key reservation.
 - `FlagEnvironmentConfig` is a project/flag/environment link with one row per `(flagId, environmentId)`. The `enabled` Boolean defaults to false.
-- FLAG-001 established the current Prisma models and composite parent unique keys.
+- FLAG-001 established the current Prisma models and composite parent unique keys. FLAG-002 added the physical tables and makes project equality a database invariant: `(flag_id, project_id)` references a flag in that project and `(environment_id, project_id)` references an environment in the same project. PR #24 is merged; PR-head CI [#44747012128](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44747012128) and post-merge `main` CI [#44747728805](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44747728805) passed. DEC-036 records the constraint choice.
 - Flag keys use lowercase kebab-case and names must be non-empty. Flag, project, environment and configuration rows use restrictive delete behavior where referenced; the supported lifecycle uses soft archive rather than physical deletion.
 - Migration tests cover project-scoped key uniqueness, flag/environment pair uniqueness, disabled defaults, invalid key/name checks, cross-project link rejection and restrictive deletes. They currently run through Prisma against disposable PostgreSQL in CI. PERSIST-001 must port these checks to Drizzle. Neon and production remain unmigrated.
 - Rollouts, targeting rules, multivariate values, evaluation defaults/contracts and SDK behavior belong to later chunks.
@@ -304,4 +304,4 @@ See [DECISIONS.md](DECISIONS.md). Neon PostgreSQL and Drizzle ORM for product-do
 - Route: `DELETE /organizations/:organizationId/projects/:projectId/flags/:flagId` performs a soft archive. A valid scoped flag is returned with its `archivedAt` timestamp. Repeated requests are idempotent and preserve the original timestamp.
 - Tenant boundary: the mutation and returned row are constrained by the verified organization, route project and flag ID. Archiving remains possible after the parent project is archived, consistent with environment archival.
 - Archived flags disappear from collection/detail reads and existing metadata/configuration mutations return 404. The project-scoped key remains reserved by the existing unique constraint; environment configuration rows remain stored. No physical delete or migration is added.
-- PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) both passed and cover owner/admin permission
+- PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. They cover owner/admin permission, member denial, idempotence, validation/not-found behavior, hidden archived flags, blocked post-archive writes, key reservation and retained configuration rows, cross-project isolation, and archival under an archived parent. Both runs use disposable PostgreSQL only; Neon and production were not migrated.
