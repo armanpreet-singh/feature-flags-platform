@@ -291,7 +291,7 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Consequences:** Project/environment lifecycle routes are available, but organization lifecycle/admin UI, role administration UI, invitation administration/re-send, password recovery, flag/evaluation APIs and broader product UI remain future work. Keep service-layer authorization mandatory for any future non-HTTP caller as well.
 
 
-## DEC-033 — Use Neon PostgreSQL for managed development persistence with Prisma
+## DEC-033 — Historical decision: use Neon PostgreSQL for managed development persistence with Prisma
 
 - **Status:** Accepted; repository connection integration is in the approved infrastructure chunk.
 - **Context:** The application already uses PostgreSQL, Prisma ORM 7.10.1 and Better Auth's native Kysely/pg PostgreSQL integration. The project needs a managed development database without replacing its established ORM or identity provider.
@@ -358,3 +358,12 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Visibility and retention:** Archived flags are excluded from list/detail reads and cannot be updated or configured. Keep the project-scoped key reserved and retain all environment configuration rows. Do not expose physical deletion or key reuse.
 - **Authorization and tenant scope:** The controller applies bearer and organization permission guards; the service independently checks canonical `auth.member` membership and constrains the flag by verified organization, route project and ID. Child flag archival remains possible after parent project archival, matching environment lifecycle semantics.
 - **Consequences:** The existing schema supports this behavior, so no migration or dependency is introduced. CI validates behavior against disposable PostgreSQL only; Neon and production remain unmigrated.
+
+## DEC-040 — Use Drizzle ORM for product-domain persistence on Neon
+
+- **Status:** Accepted direction; implementation pending. This decision supersedes DEC-033 only where DEC-033 selected Prisma as the product-domain ORM. The Neon database choice and Better Auth ownership of schema `auth` remain unchanged.
+- **Context:** DEC-033 established Neon PostgreSQL for managed development persistence and selected Prisma for product tables. The project owner has since directed that the product database use Neon with Drizzle ORM.
+- **Decision:** Keep Neon PostgreSQL as the managed database and use Drizzle ORM as the product-domain ORM for tables in schema `public`. Keep Better Auth as the identity/organization provider with its existing native Kysely/PostgreSQL persistence in schema `auth`; do not duplicate Better Auth records or migrate its persistence to Drizzle as part of this decision.
+- **Transition state:** The checked-in API still uses Prisma 7.10.1, `@prisma/adapter-pg`, `prisma.config.ts` and Prisma migrations. Drizzle is not yet installed or wired into the API. PERSIST-001 must port product models, constraints, repositories/queries, transactions, migrations, environment configuration and disposable-PostgreSQL CI. Until that conversion is implemented and reviewed, do not treat the existing Prisma product migrations as the final Neon migration path.
+- **Database safety:** No Neon or production application migration is authorized by this documentation decision. CI must remain isolated on disposable PostgreSQL. Preserve existing relational constraints, project/tenant isolation, unique keys, restrictive foreign keys and soft-archive semantics during conversion. Plan forward migrations and any data-preservation/backfill requirements before applying changes to the Neon development branch.
+- **Connection handling:** Keep pooled Neon URLs for runtime and direct/unpooled URLs for schema operations. PERSIST-001 must define and document the actual Drizzle migration command/variables based on the chosen Drizzle Kit configuration; do not invent new variable names in advance.
