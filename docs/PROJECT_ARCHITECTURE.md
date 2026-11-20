@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-20  
-Status: ORG-001 through ORG-007 and Neon + Prisma integration PR #21 are merged on `main`; post-merge CI [#44739077909](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44739077909) passed. ORG-008 is in progress on `feat/org-008-organization-lifecycle`: trusted organization creation with an initial owner, membership-scoped listing and active-organization switching are implemented in the branch. Better Auth owns canonical identity/organization/member/invitation records in `auth`; Prisma owns product tables in `public`. Invitation/role administration and organization edit/delete flows remain outstanding.
+Status: ORG-001 through ORG-007 and Neon + Prisma integration PR #21 are merged on `main`; post-merge CI [#44739077909](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44739077909) passed. ORG-008 is in PR #22 on `feat/org-008-organization-lifecycle`; CI [#44741164750](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44741164750) passed. The branch implements trusted organization creation with an initial owner, membership-scoped listing and active-organization switching. Better Auth owns canonical identity/organization/member/invitation records in `auth`; Prisma owns product tables in `public`. Invitation/role administration and organization edit/delete flows remain outstanding.
 
 ## 1. Architectural goals
 
