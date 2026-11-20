@@ -250,38 +250,35 @@ The completed chunk is documented in Git history as one focused documentation co
 ## E. Current development state
 
 ### Last completed chunk
-FLAG-003 — project-scoped feature flag create/read API. PR #25 squash-merged to `main` as `f5de3c3fd199495b1ef3c65894cb01fb5dee6ee3`. Final PR-head CI [#44750324972](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44750324972) and post-merge main CI [#44750912960](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44750912960) passed.
+FLAG-004 — flag metadata update and environment enable/disable. PR #26 merged into `main` with regular two-parent merge commit `64f0479355129ea6ad07734c800b0d50d1019d2d`. Final PR-head CI [#44753277264](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44753277264) and post-merge main CI [#44755965868](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44755965868) passed.
 
-FLAG-002 — physical feature flag/configuration schema migration and project-integrity constraints. PR #24 squash-merged as `1e94179d532362b147e8df26502768410a6b894a`; final PR-head CI [#44747012128](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44747012128) and post-merge main CI [#44747728805](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44747728805) passed.
+FLAG-003 — project-scoped flag create/list/detail API. PR #25 merged as `f5de3c3fd199495b1ef3c65894cb01fb5dee6ee3`; final PR-head CI [#44750324972](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44750324972) and post-merge main CI [#44750912960](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44750912960) passed.
 
 ### Current in-progress chunk
-FLAG-004 — flag metadata update and environment-specific enable/disable. Implementation is on `feat/flag-004-flag-update-config` in [PR #26](https://github.com/armanpreet-singh/feature-flags-platform/pull/26). Source implementation commit: `aa529a220cf5259b89b2a048896121ca0a10996e`. CI [#44751724572](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44751724572) passed all workflow steps. PR #26 remains open and unmerged pending review.
+FLAG-005 — feature flag archive lifecycle. Implemented on `feat/flag-005-flag-archive` in [PR #27](https://github.com/armanpreet-singh/feature-flags-platform/pull/27), source commit `7f878dd7e8039b31537b3da5a1b323a75c909c54`. Full PR-head CI [#44756863313](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44756863313) passed all workflow steps.
 
 ### Current module and next chunk
-- Module 4 — Feature flag management. FLAG-001 through FLAG-003 are merged; FLAG-004 is implemented in PR #26; FLAG-005 archive/delete semantics is next after PR #26 is reviewed, merged and separately approved.
+- Module 4 — Feature flag management. FLAG-001 through FLAG-004 are merged; FLAG-005 is implemented in PR #27 and pending review. Do not merge PR #27 until explicitly approved.
+- Next chunk after FLAG-005: FLAG-006 — basic flag-management dashboard flows. Continue to preserve the one-chunk-at-a-time approval boundary.
 - FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008 and Neon + Prisma integration are merged on `main`.
-- FLAG-003 added `flag:create` and `flag:read`; FLAG-004 adds `flag:update`. Owners/admins can create and mutate flags/configurations; members can read only. Every operation repeats canonical `auth.member` membership checks inside the service.
-- Flag metadata updates are restricted to name and description; the flag key is immutable. Environment state updates are project/organization scoped and only target active flags/environments. A config row is upserted atomically so an environment added after a flag can be configured without a schema change.
+- `flag:create`, `flag:update` and `flag:archive` are owner/admin permissions; `flag:read` remains available to members. Every operation independently checks canonical `auth.member` membership in the service.
+- Flag keys are immutable after creation and remain reserved after archive. Archiving is soft, idempotent and retains environment configuration rows; archived flags are hidden from read routes and cannot be updated or configured. Physical deletion is not exposed.
+- Flag metadata updates are restricted to name/description. Environment state changes are scoped to the verified organization/project and an active same-project environment; later-created environments are supported by config upsert.
 - Better Auth 1.7.25 remains the canonical owner of `auth.user`, `auth.organization` and `auth.member`. Prisma 7.10.1 manages product tables in `public`.
-- **Database operations:** Neon project `feature-flags-platform-dev` was provisioned, but no Neon app migrations have been applied. CI runs Better Auth/Prisma migrations and integration fixtures only against disposable PostgreSQL 18.7. Operators explicitly configure pooled runtime and direct schema-operation URLs before applying migrations to a development database.
-- FLAG-003 post-merge CI [#44750912960](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44750912960) and FLAG-004 PR CI [#44751724572](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44751724572) passed all workflow steps, including feature-flag database-backed HTTP integration, role authorization, strict typechecks, both builds, app smoke, Compose validation and container cleanup.
+- **Database boundary:** Neon project `feature-flags-platform-dev` is provisioned, but no Neon app migrations have been applied. CI migrations/fixtures use disposable PostgreSQL 18.7 only.
 
 ### Implemented
-- Original product specification, strict workspace, PostgreSQL Compose service and persistent CI.
-- Next.js/Better Auth sign-in/sign-up, server-side cookie session resolver, protected profile and sign-out.
-- NestJS/Fastify API, public health route, bearer-protected `/auth/me`, Better Auth EdDSA/JWKS verifier/guard.
-- Canonical Better Auth organization/membership schema, ORG-001 membership integrity constraints, invitation/acceptance lifecycle and trusted organization provisioning.
-- Prisma-managed `public.project` and `public.environment` with restrictive ownership FKs and lifecycle operations.
-- Project/environment REST lifecycle routes with bearer and operation-specific organization guards plus independent service-level membership/tenant authorization.
-- `FeatureFlag` and `FlagEnvironmentConfig` Prisma models and the physical database migration. Composite FKs enforce that every environment config's flag and environment belong to the same project.
-- Feature flag create/list/detail routes. Creation provisions one disabled config for each active project environment in the same database transaction.
-- Feature flag metadata `PATCH` for name/description only, with immutable keys, and environment-state `PATCH` for strict Boolean enabled values. Owner/admin only; project-scoped, service-authorized writes. Config upsert handles environments created after flags.
+- Original specification, strict workspace, PostgreSQL Compose service and persistent CI.
+- Next.js/Better Auth authentication pages, server-side cookie session, protected profile/sign-out and trusted organization provisioning/list/switch.
+- NestJS/Fastify API, bearer/JWKS verification, project/environment lifecycle and service-level organization/tenant authorization.
+- Prisma feature flag/configuration models, physical migration, create/list/detail routes, owner/admin metadata and environment-state updates, and owner/admin soft archive.
+- Database-backed API integration covers authorization, strict validation, project/environment scope, config lifecycle, archive idempotence, retained configurations and archived-key reservation.
 
 ### Not implemented
-Flag archive/delete, evaluation API, rollouts, targeting, SDK, dashboard UI, analytics, experiments, audit history, lint configuration and deployment. A flag created before a future environment is added has no config row until an authorized environment-state update creates it; absent config remains disabled in evaluation semantics. Public Better Auth organization create/delete remain restricted to the trusted server route. Resend is integrated but disabled until configured; global sign-up verification remains disabled. Neon app migrations remain an explicit operator action.
+Physical flag deletion, evaluation API, rollouts, targeting, SDK, dashboard UI, analytics, experiments, audit history, lint configuration and deployment. An absent environment config remains disabled in evaluation semantics. Public Better Auth organization create/delete remain restricted to the trusted server route. Resend remains disabled until configured; global sign-up verification remains disabled. Neon app migrations remain an explicit operator action.
 
 ### Known bugs and limitations
-No confirmed unresolved FLAG-004 defect is recorded. The final source implementation revision passed [CI #44751724572](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44751724572), including role authorization, flag metadata/configuration HTTP integration, strict typecheck, builds, smoke and Compose validation. The run used disposable PostgreSQL 18.7 and no Neon/production DB. Branch protection remains disabled on `main`; Resend deployment secrets and a verified sender remain absent.
+No confirmed unresolved FLAG-005 defect is recorded. CI [#44756863313](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44756863313) passed the full workflow, including flag archive HTTP integration, strict typecheck, both builds, app smoke and Compose validation. The run used disposable PostgreSQL 18.7 only. Branch protection remains disabled on `main`; Resend deployment secrets and a verified sender remain absent.
 
 ### Unresolved decisions
 - Configure the Resend key and verified sender in the intended deployment; decide when global sign-up verification and password recovery become required.
@@ -289,26 +286,25 @@ No confirmed unresolved FLAG-004 defect is recorded. The final source implementa
 - Organization lifecycle/admin UI, invitation administration/re-send and role-management UI.
 - Browser-test framework, lint/security tooling, hosting/deployment target and whether Redis is justified.
 
-## F. Current task — FLAG-004 in review
+## F. Current task — FLAG-005 in review
 
-### FLAG-004 — Flag metadata updates and environment enable/disable
+### FLAG-005 — Feature flag archive lifecycle
 
-**Status:** Implemented on `feat/flag-004-flag-update-config` in [PR #26](https://github.com/armanpreet-singh/feature-flags-platform/pull/26). Source implementation commit: `aa529a220cf5259b89b2a048896121ca0a10996e`. CI [#44751724572](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44751724572) completed successfully on that commit. PR #26 is open and unmerged; do not proceed to FLAG-005 until PR #26 is reviewed, merged and separately approved.
+**Status:** Implemented on `feat/flag-005-flag-archive` in [PR #27](https://github.com/armanpreet-singh/feature-flags-platform/pull/27). Source commit: `7f878dd7e8039b31537b3da5a1b323a75c909c54`. Full PR-head CI [#44756863313](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44756863313) passed. PR #27 remains open and unmerged; do not merge without explicit approval.
 
 **Implemented:**
-- Add the owner/admin-only `flag:update` permission. Members retain `flag:read` but cannot mutate flag metadata or environment state.
-- Expose `PATCH /organizations/:organizationId/projects/:projectId/flags/:flagId` for name/description updates. Strict body validation requires at least one field; empty names are rejected; description may be cleared with `null`; key and ownership fields are immutable/rejected.
-- Expose `PATCH /organizations/:organizationId/projects/:projectId/flags/:flagId/environments/:environmentId` with a strict `{ enabled: boolean }` body.
-- Controllers authenticate and apply `flag:update`; both service methods independently check canonical `auth.member` membership before any operation.
-- Metadata updates require an active flag and active parent project owned by the authorized organization. Environment config updates resolve the flag under that same organization/project and require an active environment belonging to the same project.
-- Upsert the unique `(flagId, environmentId)` configuration in a transaction. Existing rows are toggled; if an environment was created after the flag, the route creates a config row with the explicitly requested state. Archived/cross-project environments and unknown flags return 404.
-- No migration or new dependency is introduced.
+- Add `flag:archive` to the owner/admin organization permissions. Members retain read access but cannot archive flags.
+- Expose `DELETE /organizations/:organizationId/projects/:projectId/flags/:flagId` as a soft-archive action. The route authenticates and applies the operation permission; FeatureFlagService independently checks canonical membership.
+- Scope the archive and returned flag to the authorized organization, route project and flag ID. Child flag archival remains possible after its parent project has been archived, matching environment behavior.
+- Archive is idempotent: repeated requests return the archived row and preserve the first `archivedAt` timestamp.
+- Archived flags disappear from list/detail; metadata updates and environment-state changes return 404. Keys remain reserved and existing environment config rows are retained. No physical deletion is exposed.
+- Add role-mapping, database-backed authorization and real NestJS/Fastify HTTP integration for owner/admin allow, member deny, invalid UUID/not-found, cross-project denial, idempotence, archived visibility, blocked writes, key reservation and retained configuration rows.
 
-**Verification passed:** CI [#44751724572](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44751724572) passed frozen install, Better Auth and Prisma migration/schema checks, strict TypeScript check, all existing unit/integration suites, updated organization role authorization, feature-flag create/read/update/config HTTP integration, both production builds, app smoke tests, Compose validation and runner cleanup. The integration verifies owner/admin allow, member deny, immutable keys, strict metadata/config payloads, enable/disable transitions, cross-project/archived environment rejection and late-environment upsert.
+**Verification passed:** CI [#44756863313](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44756863313) passed frozen install, migrations/schema integrity on disposable PostgreSQL 18.7, strict TypeScript, auth/JWT, project/environment lifecycle, organization authorization, project/environment HTTP, feature-flag management HTTP including archive, both production builds, smoke tests, Compose validation and cleanup.
 
-**Database boundary:** CI migrations and fixtures use disposable PostgreSQL 18.7 only. No Neon or production migration was applied.
+**Database boundary:** CI used disposable PostgreSQL only. No Neon or production migration, dependency or schema change was introduced.
 
-**Next chunk:** FLAG-005 — archive/delete lifecycle and validation semantics, only after PR #26 is reviewed and merged with explicit approval.
+**Next chunk:** FLAG-006 — basic feature-flag management dashboard flows, only after PR #27 is reviewed and merged with explicit approval.
 
 ## G. Important continuation context
 
