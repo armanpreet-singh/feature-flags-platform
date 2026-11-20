@@ -10,6 +10,8 @@ import { loadEnvironment } from "./config/environment.js";
 import { EnvironmentService } from "./environments/environment.service.js";
 import { PrismaService } from "./prisma/prisma.service.js";
 import { ProjectService } from "./projects/project.service.js";
+import { MembershipAuthorizationService } from "./organizations/membership-authorization.service.js";
+import { OrganizationPermissionGuard } from "./organizations/organization-permission.guard.js";
 
 @Module({
   controllers: [AppController],
@@ -25,6 +27,8 @@ import { ProjectService } from "./projects/project.service.js";
     PrismaService,
     ProjectService,
     EnvironmentService,
+    MembershipAuthorizationService,
+    OrganizationPermissionGuard,
   ],
 })
 export class AppModule {}
