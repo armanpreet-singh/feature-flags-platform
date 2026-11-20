@@ -8,13 +8,15 @@ import {
 import { BearerAuthGuard } from "./auth/bearer-auth.guard.js";
 import { loadEnvironment } from "./config/environment.js";
 import { EnvironmentService } from "./environments/environment.service.js";
+import { EnvironmentsController } from "./environments/environments.controller.js";
 import { PrismaService } from "./prisma/prisma.service.js";
 import { ProjectService } from "./projects/project.service.js";
+import { ProjectsController } from "./projects/projects.controller.js";
 import { MembershipAuthorizationService } from "./organizations/membership-authorization.service.js";
 import { OrganizationPermissionGuard } from "./organizations/organization-permission.guard.js";
 
 @Module({
-  controllers: [AppController],
+  controllers: [AppController, ProjectsController, EnvironmentsController],
   providers: [
     {
       provide: AUTH_TOKEN_VERIFIER,
