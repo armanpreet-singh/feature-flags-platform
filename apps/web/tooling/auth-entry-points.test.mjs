@@ -4,6 +4,7 @@ import test from "node:test";
 import { emailAndPasswordConfiguration } from "../lib/auth-methods.ts";
 import {
   authRequestErrorMessage,
+  normalizeAuthCallbackURL,
   normalizeAuthEmail,
   validateRegistrationInput,
   validateSignInInput,
@@ -103,4 +104,20 @@ test("returns generic error messages for sign-in and sign-up failures", () => {
   assert.match(authRequestErrorMessage("sign-up", 422), /registration could not be completed/i);
   assert.match(authRequestErrorMessage("sign-in", 500), /database schema has been migrated/i);
   assert.match(authRequestErrorMessage("sign-up"), /could not be reached/i);
+});
+
+
+test("keeps same-origin callback paths including invitation query parameters", () => {
+  assert.equal(
+    normalizeAuthCallbackURL("/accept-invitation?invitationId=invite_123"),
+    "/accept-invitation?invitationId=invite_123",
+  );
+});
+
+test("rejects external, protocol-relative and backslash callback URLs", () => {
+  assert.equal(normalizeAuthCallbackURL("https://attacker.example"), "/");
+  assert.equal(normalizeAuthCallbackURL("//attacker.example/path"), "/");
+  assert.equal(normalizeAuthCallbackURL("/\\\\attacker.example"), "/");
+  assert.equal(normalizeAuthCallbackURL("javascript:alert(1)"), "/");
+  assert.equal(normalizeAuthCallbackURL(undefined), "/");
 });

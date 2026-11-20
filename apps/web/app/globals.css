@@ -235,3 +235,20 @@ h1 {
   color: #172033;
   overflow-wrap: anywhere;
 }
+
+
+.invitation-actions {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.invitation-actions a {
+  width: 100%;
+}
+
+.invitation-account {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 1.25rem;
+}

@@ -71,3 +71,31 @@ export function authRequestErrorMessage(
     ? "Sign-in failed. Check your email and password, then try again."
     : "Registration could not be completed. Check the submitted details, then try again.";
 }
+
+
+/**
+ * Accept only a same-origin path for the post-authentication destination.
+ * Reject absolute/protocol-relative URLs and backslash-based URL confusion.
+ */
+export function normalizeAuthCallbackURL(value: string | null | undefined): string {
+  if (
+    !value ||
+    !value.startsWith("/") ||
+    value.startsWith("//") ||
+    value.startsWith("/\\") ||
+    value.includes("\\\\") ||
+    /[\\u0000-\\u001f\\u007f]/.test(value)
+  ) {
+    return "/";
+  }
+
+  try {
+    const resolved = new URL(value, "http://localhost");
+    if (resolved.origin !== "http://localhost") {
+      return "/";
+    }
+    return resolved.pathname + resolved.search + resolved.hash;
+  } catch {
+    return "/";
+  }
+}

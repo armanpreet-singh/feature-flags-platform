@@ -5,7 +5,11 @@ import { useRouter } from "next/navigation";
 
 import { authClient } from "@/lib/auth-client";
 
-export function SignOutButton() {
+export function SignOutButton({
+  redirectTo = "/sign-in",
+}: {
+  readonly redirectTo?: string;
+} = {}) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +26,7 @@ export function SignOutButton() {
         return;
       }
 
-      router.replace("/sign-in");
+      router.replace(redirectTo);
       router.refresh();
     } catch {
       setError("We couldn't sign you out. Please try again.");

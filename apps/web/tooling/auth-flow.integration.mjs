@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { Pool } from "pg";
 
 import { createAuthTokenVerifier } from "../../api/dist/auth/auth-token-verifier.js";
@@ -210,6 +210,329 @@ async function verifyOrganizationModel(userId, cookieHeader) {
     [firstOrganizationId],
   );
   assert.equal(organizationAfterDeniedDelete.rows[0].count, 1, "A denied organization deletion removed a row");
+  return { firstOrganizationId, secondOrganizationId };
+}
+
+
+async function signInWithCookie(emailAddress, accountPassword, label) {
+  const response = await authFetch("sign-in/email", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: emailAddress, password: accountPassword, rememberMe: true }),
+  });
+  await readJson(response, label);
+  const setCookies = typeof response.headers.getSetCookie === "function"
+    ? response.headers.getSetCookie()
+    : [response.headers.get("set-cookie") ?? ""];
+  const cookieHeader = setCookies
+    .map((value) => value.split(";", 1)[0])
+    .filter((value) => value.length > 0)
+    .join("; ");
+  assert.match(cookieHeader, /(?:__Secure-)?better-auth\\.session_token=/, label + " did not issue a Better Auth session cookie");
+  return cookieHeader;
+}
+
+async function registerAccount(emailAddress, accountPassword, label) {
+  const response = await authFetch("sign-up/email", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      name: "Invitation Test Account",
+      email: emailAddress,
+      password: accountPassword,
+    }),
+  });
+  await readJson(response, label);
+}
+
+async function postInvitationAction(path, cookieHeader, body) {
+  return authFetch(path, {
+    method: "POST",
+    headers: {
+      cookie: cookieHeader,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+function createVerificationToken(emailAddress, userId) {
+  const secret = process.env.BETTER_AUTH_SECRET;
+  assert.ok(secret && secret.length >= 32, "BETTER_AUTH_SECRET must be configured for verification tests");
+  const issuedAt = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: "HS256" })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({
+    email: emailAddress.toLowerCase(),
+    userId,
+    iat: issuedAt,
+    exp: issuedAt + 60 * 60,
+  })).toString("base64url");
+  const signingInput = header + "." + payload;
+  const signature = createHmac("sha256", secret).update(signingInput).digest("base64url");
+  return signingInput + "." + signature;
+}
+
+async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations) {
+  const organizationId = organizations.firstOrganizationId;
+  const memberOnlyOrganizationId = organizations.secondOrganizationId;
+  const invitedEmail = "invited-" + randomUUID() + "@example.test";
+
+  const createdResponse = await postInvitationAction(
+    "organization/invite-member",
+    ownerCookie,
+    { email: invitedEmail, role: "member", organizationId },
+  );
+  const invitation = await readJson(createdResponse, "Create organization invitation");
+  assert.equal(typeof invitation.id, "string");
+  assert.equal(invitation.email, invitedEmail);
+  assert.equal(invitation.role, "member");
+  assert.equal(invitation.organizationId, organizationId);
+  assert.equal(invitation.inviterId, ownerUserId);
+  assert.equal(invitation.status, "pending");
+
+  const persistedInvitation = await pool.query(
+    'SELECT "id", "email", "role", "organizationId", "inviterId", "status", "expiresAt" FROM auth.invitation WHERE "id" = $1',
+    [invitation.id],
+  );
+  assert.equal(persistedInvitation.rowCount, 1);
+  assert.equal(persistedInvitation.rows[0].status, "pending");
+  assert.equal(persistedInvitation.rows[0].email, invitedEmail);
+  assert.equal(persistedInvitation.rows[0].role, "member");
+  const expiryDelta = new Date(persistedInvitation.rows[0].expiresAt).getTime() - Date.now();
+  assert.ok(expiryDelta > 6 * 24 * 60 * 60 * 1000, "Invitation expires earlier than the configured seven-day window");
+  assert.ok(expiryDelta <= 7 * 24 * 60 * 60 * 1000 + 60_000, "Invitation expires later than the configured seven-day window");
+
+  const duplicateResponse = await postInvitationAction(
+    "organization/invite-member",
+    ownerCookie,
+    { email: invitedEmail, role: "member", organizationId },
+  );
+  assert.equal(duplicateResponse.status, 400, "A duplicate pending invitation must be rejected");
+
+  const resendResponse = await postInvitationAction(
+    "organization/invite-member",
+    ownerCookie,
+    { email: invitedEmail, role: "member", organizationId, resend: true },
+  );
+  assert.equal(resendResponse.status, 400, "The unsupported resend branch must be rejected at the application route");
+  const afterResendAttempt = await pool.query(
+    'SELECT "status" FROM auth.invitation WHERE "id" = $1',
+    [invitation.id],
+  );
+  assert.equal(afterResendAttempt.rows[0].status, "pending");
+
+  for (const unsupportedRole of ["admin", "owner"]) {
+    const elevatedRoleResponse = await postInvitationAction(
+      "organization/invite-member",
+      ownerCookie,
+      {
+        email: "elevated-" + unsupportedRole + "-" + randomUUID() + "@example.test",
+        role: unsupportedRole,
+        organizationId,
+      },
+    );
+    assert.equal(
+      elevatedRoleResponse.status,
+      403,
+      "Only the least-privileged member role may be invited in this chunk",
+    );
+  }
+
+  const memberCannotInvite = await postInvitationAction(
+    "organization/invite-member",
+    ownerCookie,
+    {
+      email: "cross-organization-" + randomUUID() + "@example.test",
+      role: "member",
+      organizationId: memberOnlyOrganizationId,
+    },
+  );
+  assert.equal(
+    memberCannotInvite.status,
+    403,
+    "A member in one organization must not invite users there, even when owner elsewhere",
+  );
+
+  const canceledEmail = "canceled-" + randomUUID() + "@example.test";
+  const canceledResponse = await postInvitationAction(
+    "organization/invite-member",
+    ownerCookie,
+    { email: canceledEmail, role: "member", organizationId },
+  );
+  const canceledInvitation = await readJson(canceledResponse, "Create invitation to cancel");
+  const cancelResponse = await postInvitationAction(
+    "organization/cancel-invitation",
+    ownerCookie,
+    { invitationId: canceledInvitation.id },
+  );
+  await readJson(cancelResponse, "Cancel organization invitation");
+  const canceledRow = await pool.query(
+    'SELECT "status" FROM auth.invitation WHERE "id" = $1',
+    [canceledInvitation.id],
+  );
+  assert.equal(canceledRow.rows[0].status, "canceled");
+
+  const recipientEmail = "recipient-" + randomUUID() + "@example.test";
+  const acceptInvitationResponse = await postInvitationAction(
+    "organization/invite-member",
+    ownerCookie,
+    { email: recipientEmail, role: "member", organizationId },
+  );
+  const acceptanceInvitation = await readJson(acceptInvitationResponse, "Create invitation for acceptance");
+
+  const wrongRecipientResponse = await postInvitationAction(
+    "organization/accept-invitation",
+    ownerCookie,
+    { invitationId: acceptanceInvitation.id },
+  );
+  assert.equal(
+    wrongRecipientResponse.status,
+    403,
+    "An invitation must not be accepted by an account with a different email address",
+  );
+
+  const recipientPassword = "ci-only-invited-account-password-006";
+  await registerAccount(recipientEmail, recipientPassword, "Register invited recipient");
+  const recipientCookie = await signInWithCookie(
+    recipientEmail,
+    recipientPassword,
+    "Sign in as invited recipient",
+  );
+
+  const acceptPageResponse = await fetch(
+    new URL("/accept-invitation?invitationId=" + encodeURIComponent(acceptanceInvitation.id), baseUrl),
+    { headers: { cookie: recipientCookie }, redirect: "manual" },
+  );
+  assert.equal(acceptPageResponse.status, 200, "The invitation acceptance page must render for a signed-in recipient");
+  const unverifiedPageHtml = await acceptPageResponse.text();
+  assert.ok(unverifiedPageHtml.includes("Send verification email"));
+  assert.equal(unverifiedPageHtml.includes("Accept invitation"), false);
+  const visibleInvitationText = unverifiedPageHtml
+    .replace(/<script\b[\s\S]*?<\/script>/gi, "")
+    .replace(/<[^>]+>/g, " ");
+  assert.equal(
+    visibleInvitationText.includes(acceptanceInvitation.id),
+    false,
+    "The opaque invitation ID must not appear in visible page text",
+  );
+
+  const unverifiedAcceptance = await postInvitationAction(
+    "organization/accept-invitation",
+    recipientCookie,
+    { invitationId: acceptanceInvitation.id },
+  );
+  assert.equal(unverifiedAcceptance.status, 403, "Unverified invitees must not accept invitations");
+
+  const verificationCallback = "/accept-invitation?invitationId=" + encodeURIComponent(acceptanceInvitation.id);
+  const verificationRequest = await authFetch("send-verification-email", {
+    method: "POST",
+    headers: {
+      cookie: recipientCookie,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      email: recipientEmail,
+      callbackURL: verificationCallback,
+    }),
+  });
+  const verificationResult = await readJson(verificationRequest, "Send invitee email verification");
+  assert.equal(verificationResult.status, true);
+
+  // The CI mail transport is a stub. Generate the same signed Better Auth
+  // verification JWT for this test fixture and exercise the actual callback.
+  const recipientUser = await pool.query(
+    'SELECT "id" FROM auth."user" WHERE "email" = $1',
+    [recipientEmail],
+  );
+  assert.equal(recipientUser.rowCount, 1);
+  const verificationToken = createVerificationToken(recipientEmail, recipientUser.rows[0].id);
+  const verifyPath =
+    "verify-email?token=" + encodeURIComponent(verificationToken) +
+    "&callbackURL=" + encodeURIComponent(verificationCallback);
+  const verifyResponse = await authFetch(verifyPath, { redirect: "manual" });
+  assert.ok([302, 303, 307, 308].includes(verifyResponse.status), "Email verification did not redirect to the invitation callback");
+  const verifyLocation = new URL(verifyResponse.headers.get("location") || "/", baseUrl);
+  assert.equal(verifyLocation.pathname, "/accept-invitation");
+  assert.equal(verifyLocation.searchParams.get("invitationId"), acceptanceInvitation.id);
+
+  const verifiedRecipientCookie = await signInWithCookie(
+    recipientEmail,
+    recipientPassword,
+    "Refresh session after email verification",
+  );
+  const verifiedPageResponse = await fetch(
+    new URL("/accept-invitation?invitationId=" + encodeURIComponent(acceptanceInvitation.id), baseUrl),
+    { headers: { cookie: verifiedRecipientCookie }, redirect: "manual" },
+  );
+  assert.equal(verifiedPageResponse.status, 200);
+  const verifiedPageHtml = await verifiedPageResponse.text();
+  assert.ok(verifiedPageHtml.includes("Accept invitation"));
+  assert.equal(verifiedPageHtml.includes("Send verification email"), false);
+
+  const acceptedResponse = await postInvitationAction(
+    "organization/accept-invitation",
+    verifiedRecipientCookie,
+    { invitationId: acceptanceInvitation.id },
+  );
+  const acceptedData = await readJson(acceptedResponse, "Accept organization invitation");
+  assert.equal(acceptedData.invitation.status, "accepted");
+  assert.equal(acceptedData.member.role, "member");
+
+  const acceptedUser = await pool.query(
+    'SELECT "id" FROM auth."user" WHERE "email" = $1',
+    [recipientEmail],
+  );
+  assert.equal(acceptedUser.rowCount, 1);
+  const acceptedMembership = await pool.query(
+    'SELECT "organizationId", "userId", "role" FROM auth.member WHERE "organizationId" = $1 AND "userId" = $2',
+    [organizationId, acceptedUser.rows[0].id],
+  );
+  assert.equal(acceptedMembership.rowCount, 1, "Accepting an invitation did not create exactly one canonical membership");
+  assert.equal(acceptedMembership.rows[0].role, "member");
+
+  const repeatedAcceptance = await postInvitationAction(
+    "organization/accept-invitation",
+    recipientCookie,
+    { invitationId: acceptanceInvitation.id },
+  );
+  assert.equal(repeatedAcceptance.status, 400, "A consumed invitation must not be accepted twice");
+
+  const expiredEmail = "expired-" + randomUUID() + "@example.test";
+  const expiredResponse = await postInvitationAction(
+    "organization/invite-member",
+    ownerCookie,
+    { email: expiredEmail, role: "member", organizationId },
+  );
+  const expiredInvitation = await readJson(expiredResponse, "Create invitation to expire");
+  await pool.query(
+    'UPDATE auth.invitation SET "expiresAt" = NOW() - INTERVAL \'1 minute\' WHERE "id" = $1',
+    [expiredInvitation.id],
+  );
+
+  const expiredPassword = "ci-only-expired-account-password-006";
+  await registerAccount(expiredEmail, expiredPassword, "Register expired recipient");
+  const expiredCookie = await signInWithCookie(
+    expiredEmail,
+    expiredPassword,
+    "Sign in as expired recipient",
+  );
+  const expiredAcceptance = await postInvitationAction(
+    "organization/accept-invitation",
+    expiredCookie,
+    { invitationId: expiredInvitation.id },
+  );
+  assert.equal(expiredAcceptance.status, 400, "An expired invitation must not be accepted");
+  const expiredMembership = await pool.query(
+    'SELECT "id" FROM auth.member WHERE "organizationId" = $1 AND "userId" = (SELECT "id" FROM auth."user" WHERE "email" = $2)',
+    [organizationId, expiredEmail],
+  );
+  assert.equal(expiredMembership.rowCount, 0, "An expired invitation created a membership");
+
+  const pendingRows = await pool.query(
+    'SELECT COUNT(*)::integer AS count FROM auth.invitation WHERE "organizationId" = $1 AND "status" = $2',
+    [organizationId, "pending"],
+  );
+  assert.ok(pendingRows.rows[0].count >= 1, "Expected the still-open and expired invitation rows to be retained for lifecycle audit");
 }
 
 async function main() {
@@ -262,7 +585,8 @@ async function main() {
     const sessionData = await readJson(sessionResponse, "Cookie session");
     assert.equal(sessionData.user?.id, user.id, "Cookie session resolved a different user");
 
-    await verifyOrganizationModel(user.id, cookieHeader);
+    const organizations = await verifyOrganizationModel(user.id, cookieHeader);
+    await verifyInvitationLifecycle(user.id, cookieHeader, organizations);
 
     const profileResponse = await profileFetch(cookieHeader);
     assert.equal(
@@ -335,7 +659,7 @@ async function main() {
 
     await assertProfileRedirectsToSignIn(cookieHeader, "Signed-out after sign-out");
 
-    console.log("Better Auth registration, organization/membership integrity, profile/session resolution, sign-out revocation, and API JWT/JWKS verification passed.");
+    console.log("Better Auth registration, organization membership, verified invitation lifecycle, profile/session resolution, sign-out revocation, and API JWT/JWKS verification passed.");
   } finally {
     await pool.end();
   }

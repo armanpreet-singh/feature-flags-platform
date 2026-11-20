@@ -1,3 +1,4 @@
+import { APIError } from "better-auth/api";
 import { betterAuth } from "better-auth";
 import { jwt, organization } from "better-auth/plugins";
 import { PostgresDialect } from "kysely";
@@ -5,8 +6,14 @@ import { Pool } from "pg";
 
 import { loadBetterAuthEnvironment } from "./auth-environment";
 import { emailAndPasswordConfiguration } from "./auth-methods";
+import {
+  createOrganizationInvitationEmailSender,
+  createVerificationEmailSender,
+} from "./organization-invitation-email";
 
 const environment = loadBetterAuthEnvironment();
+
+const deliveredInvitationIds = new Set<string>();
 
 const pool = new Pool({
   connectionString: environment.databaseUrl,
@@ -15,12 +22,40 @@ const pool = new Pool({
   idleTimeoutMillis: 30_000,
 });
 
+const sendVerificationEmail = createVerificationEmailSender({
+  configuration: environment,
+});
+
+const sendInvitationEmail = createOrganizationInvitationEmailSender({
+  configuration: environment,
+  cancelInvitation: async (invitationId) => {
+    const update = await pool.query(
+      'UPDATE auth.invitation SET "status" = $1 WHERE "id" = $2 AND "status" = $3',
+      ["canceled", invitationId, "pending"],
+    );
+    if ((update.rowCount ?? 0) === 1) {
+      return true;
+    }
+
+    const current = await pool.query(
+      'SELECT "status" FROM auth.invitation WHERE "id" = $1 LIMIT 1',
+      [invitationId],
+    );
+    return current.rows[0]?.status === "canceled";
+  },
+});
+
 export const auth = betterAuth({
   appName: "Feature Flags Platform",
   baseURL: environment.baseUrl,
   secret: environment.secret,
   trustedOrigins: [environment.baseUrl],
   emailAndPassword: emailAndPasswordConfiguration,
+  emailVerification: {
+    sendVerificationEmail: async ({ user, url, token }) => {
+      await sendVerificationEmail({ user, url, token });
+    },
+  },
   database: {
     dialect: new PostgresDialect({ pool }),
     type: "postgres",
@@ -32,6 +67,38 @@ export const auth = betterAuth({
       // Organization lifecycle is provisioned by trusted server-side work only.
       allowUserToCreateOrganization: false,
       disableOrganizationDeletion: true,
+      invitationExpiresIn: 60 * 60 * 24 * 7,
+      requireEmailVerificationOnInvitation: true,
+      sendInvitationEmail: async (data) => {
+        await sendInvitationEmail(data);
+        deliveredInvitationIds.add(data.id);
+      },
+      organizationHooks: {
+        beforeCreateInvitation: async ({ invitation }) => {
+          if (invitation.role.trim() !== "member") {
+            throw new APIError("FORBIDDEN", {
+              message: "Only member invitations are supported.",
+            });
+          }
+        },
+        beforeAcceptInvitation: async ({ user }) => {
+          if (!user.emailVerified) {
+            throw new APIError("FORBIDDEN", {
+              message: "Verify your email address before accepting an invitation.",
+            });
+          }
+        },
+        afterCreateInvitation: async ({ invitation }) => {
+          // Better Auth v1.7.25 catches sender callback errors. This awaited
+          // hook makes the request fail unless delivery completed in this
+          // process; the sender compensates by canceling failed deliveries.
+          if (!deliveredInvitationIds.delete(invitation.id)) {
+            throw new APIError("INTERNAL_SERVER_ERROR", {
+              message: "Invitation delivery did not complete.",
+            });
+          }
+        },
+      },
     }),
     jwt({
       jwks: {
