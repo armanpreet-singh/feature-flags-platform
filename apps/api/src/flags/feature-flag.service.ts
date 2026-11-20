@@ -117,20 +117,28 @@ export class FeatureFlagService {
           orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         });
 
-        return transaction.featureFlag.create({
+        const flag = await transaction.featureFlag.create({
           data: {
             projectId: project.id,
             key: parsed.key,
             name: parsed.name,
             description: parsed.description ?? null,
-            environmentConfigs: {
-              create: activeEnvironments.map((environment) => ({
-                projectId: project.id,
-                environmentId: environment.id,
-                enabled: false,
-              })),
-            },
           },
+        });
+
+        if (activeEnvironments.length > 0) {
+          await transaction.flagEnvironmentConfig.createMany({
+            data: activeEnvironments.map((environment) => ({
+              projectId: project.id,
+              flagId: flag.id,
+              environmentId: environment.id,
+              enabled: false,
+            })),
+          });
+        }
+
+        return transaction.featureFlag.findUniqueOrThrow({
+          where: { id: flag.id },
           include: {
             environmentConfigs: {
               where: { environment: { is: { archivedAt: null } } },

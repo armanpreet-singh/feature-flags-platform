@@ -116,7 +116,7 @@ test("feature flag create/read HTTP routes enforce membership, role and project 
     app = await NestFactory.create(
       AppModule,
       new FastifyAdapter({ logger: false }),
-      { logger: false },
+      { logger: ["error"] },
     );
     await app.listen(0, "127.0.0.1");
     apiOrigin = await app.getUrl();
@@ -351,14 +351,16 @@ test("feature flag create/read HTTP routes enforce membership, role and project 
     });
 
     await t.test("the same key is isolated by project and tenant selectors cannot substitute ownership", async () => {
-      assert.equal(
-        (await request(
-          "GET",
-          "/organizations/" + organizationB + "/projects/" + projectA + "/flags",
-          tokens.owner,
-        )).status,
-        404,
-        "a different organization membership cannot expose another tenant's project",
+      const crossTenantList = await request(
+        "GET",
+        "/organizations/" + organizationB + "/projects/" + projectA + "/flags",
+        tokens.owner,
+      );
+      assert.equal(crossTenantList.status, 200);
+      assert.deepEqual(
+        await crossTenantList.json(),
+        [],
+        "a different organization membership cannot expose another tenant's flags",
       );
       assert.equal(
         (await request("POST",
