@@ -18,12 +18,12 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Decision:** Use TypeScript throughout and enable strict type checking when the foundation is configured.
 - **Consequences:** Shared types/contracts may be introduced where useful, but avoid broad shared packages that couple unrelated modules.
 
-## DEC-003 — PostgreSQL and Prisma are the target persistence stack
+## DEC-003 — Historical persistence selection: PostgreSQL and Prisma
 
-- **Status:** Accepted target requirement; schema not designed
+- **Status:** Historical foundation decision; superseded by DEC-040 for the product-domain ORM selection.
 - **Context:** The platform needs relational organization, project, environment, membership, flag and experiment data with transactions and constraints.
-- **Decision:** Use PostgreSQL with Prisma unless repository evidence or a concrete technical constraint later justifies a change.
-- **Consequences:** Design tenant ownership, unique constraints, indexes and migrations explicitly. No database schema or migration exists yet.
+- **Historical decision:** PostgreSQL with Prisma was the original persistence target. The project has since selected Neon PostgreSQL with Drizzle ORM for product-domain records; Better Auth retains its existing native Kysely/PostgreSQL persistence in schema `auth`.
+- **Current transition:** The checked-in product API still uses Prisma until PERSIST-001 ports the existing models, constraints, queries, migrations and CI to Drizzle.
 
 ## DEC-004 — Start real-time delivery with Server-Sent Events
 
@@ -227,9 +227,9 @@ This log distinguishes repository facts, requirements from the project specifica
 
 ## DEC-027 — Use Prisma for product projects while Better Auth retains organization ownership
 
-- **Status:** Accepted and implemented in ORG-002.
+- **Status:** Accepted and implemented in ORG-002 as the historical implementation choice; superseded by DEC-040 for the future product-domain ORM.
 - **Context:** ORG-001 establishes Better Auth 1.7.25 as the only owner of user, organization and membership records in PostgreSQL schema `auth`. The API had no domain database integration. Projects belong to organizations and must not duplicate organization or user tables.
-- **Decision:** Use Prisma ORM 7.10.1 stable for API-owned product tables. Prisma 7's PostgreSQL runtime uses `@prisma/adapter-pg` and `pg`; CLI configuration lives in `apps/api/prisma.config.ts`. Prisma manages only schema `public` and model `Project`; it does not model or migrate `auth.organization` or any Better Auth table. Keep Better Auth's connection in `AUTH_DATABASE_URL`; the API consumes `DATABASE_URL`.
+- **Historical implementation decision:** Use Prisma ORM 7.10.1 for API-owned product tables. Prisma 7's PostgreSQL runtime uses `@prisma/adapter-pg` and `pg`; CLI configuration lives in `apps/api/prisma.config.ts`. Prisma manages only schema `public` and model `Project`; it does not model or migrate `auth.organization` or any Better Auth table. Keep Better Auth's connection in `AUTH_DATABASE_URL`; the API consumes `DATABASE_URL`. PERSIST-001 will replace this product-domain ORM with Drizzle.
 - **Ownership:** A hand-maintained SQL migration creates `public.project.organization_id TEXT` with FK to `auth.organization.id`, `ON DELETE RESTRICT` and `ON UPDATE CASCADE`. This preserves Better Auth as the sole organization source and prevents deleting an organization while projects still reference it. Do not create duplicate organization/user tables or mapping records.
 - **Project invariants:** Project names are trimmed/non-empty and at most 120 characters; slugs are normalized lowercase kebab-case and at most 63 characters. PostgreSQL enforces name/slug shape and uniqueness of `(organization_id, slug)`, not a global slug namespace. An index on `(organization_id, archived_at)` supports org-scoped active listing. Archive is soft and idempotent; archived rows and slugs remain reserved. No physical project delete is exposed.
 - **Service boundary:** Provide a reusable `ProjectService` for create/list/get/update/archive with organization-scoped predicates. The service requires a trusted organization ID; any future HTTP controller must derive that context from an authenticated principal and verify canonical membership before invoking it. ORG-002 intentionally adds no project HTTP controller, membership guard, RBAC or tenant-wide authorization enforcement. Environments are ORG-003.
@@ -295,7 +295,7 @@ This log distinguishes repository facts, requirements from the project specifica
 
 - **Status:** Historical decision; superseded by DEC-040 for the product-domain ORM selection. The Neon PostgreSQL project, region and database choice remain in force; Prisma is retained only as the current transitional implementation until PERSIST-001.
 - **Context:** The application already uses PostgreSQL, Prisma ORM 7.10.1 and Better Auth's native Kysely/pg PostgreSQL integration. The project needs a managed development database without replacing its established ORM or identity provider.
-- **Decision:** Use Neon project `feature-flags-platform-dev` (project ID `hidden-rice-94345029`), AWS region `aws-ap-southeast-1`, PostgreSQL 18.7, default branch `main`, database `feature_flags`. Keep Prisma ORM as the only product-domain ORM; do not add Drizzle. Keep Better Auth as the existing identity provider and its records in schema `auth`; Prisma manages only product records in schema `public`.
+- **Historical decision:** Use Neon project `feature-flags-platform-dev` (project ID `hidden-rice-94345029`), AWS region `aws-ap-southeast-1`, PostgreSQL 18.7, default branch `main`, database `feature_flags`. At the time, Prisma was retained as the only product-domain ORM. DEC-040 supersedes that choice and selects Drizzle for product records in schema `public`; Better Auth remains the identity provider and owns records in schema `auth`.
 - **Connection policy:** API and Better Auth runtimes use pooled Neon connections (`DATABASE_URL` and `AUTH_DATABASE_URL`). Prisma CLI schema operations use direct/unpooled `DIRECT_URL`. Better Auth CLI migration and organization-constraint migration use `AUTH_DATABASE_URL_DIRECT`. Existing Prisma `@prisma/adapter-pg` runtime driver and Better Auth `pg.Pool` are retained.
 - **CI and operations:** CI must keep using disposable PostgreSQL, with runtime/direct variables pointed at that test service; it must never require Neon credentials. The Neon development branch is not a production database. Repository setup does not apply migrations automatically; operators apply Better Auth schema/constraints first and Prisma migrations second after reviewing the target URL.
 - **Consequences:** Four distinct connection variables prevent pooled URLs from being used for schema changes. Checked-in examples contain placeholders, not credentials. The Neon project has been provisioned and its connection verified, but this integration task does not migrate the database.
@@ -361,7 +361,7 @@ This log distinguishes repository facts, requirements from the project specifica
 
 ## DEC-040 — Use Drizzle ORM for product-domain persistence on Neon
 
-- **Status:** Accepted direction; implementation pending. This decision supersedes DEC-033 only where DEC-033 selected Prisma as the product-domain ORM. The Neon database choice and Better Auth ownership of schema `auth` remain unchanged.
+- **Status:** Accepted direction; implementation pending. This decision supersedes DEC-003, DEC-027 and DEC-033 wherever they selected Prisma as the product-domain ORM. Their historical implementation details remain useful when migrating the existing code. The Neon database choice and Better Auth ownership of schema `auth` remain unchanged.
 - **Context:** DEC-033 established Neon PostgreSQL for managed development persistence and selected Prisma for product tables. The project owner has since directed that the product database use Neon with Drizzle ORM.
 - **Decision:** Keep Neon PostgreSQL as the managed database and use Drizzle ORM as the product-domain ORM for tables in schema `public`. Keep Better Auth as the identity/organization provider with its existing native Kysely/PostgreSQL persistence in schema `auth`; do not duplicate Better Auth records or migrate its persistence to Drizzle as part of this decision.
 - **Transition state:** The checked-in API still uses Prisma 7.10.1, `@prisma/adapter-pg`, `prisma.config.ts` and Prisma migrations. Drizzle is not yet installed or wired into the API. PERSIST-001 must port product models, constraints, repositories/queries, transactions, migrations, environment configuration and disposable-PostgreSQL CI. Until that conversion is implemented and reviewed, do not treat the existing Prisma product migrations as the final Neon migration path.
