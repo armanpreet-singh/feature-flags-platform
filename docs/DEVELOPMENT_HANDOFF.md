@@ -55,7 +55,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
 | Last completed chunk | ORG-007 — project/environment management HTTP controllers; PR #20 squash-merged as `0cb020365da5425f5bc64f1e9a14acac24ab4176`; PR-head CI [#44731769984](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44731769984) and post-merge main CI [#44732088937](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44732088937) passed all steps. |
-| Current chunk | ORG-008 — trusted organization provisioning, membership-scoped listing and active-organization switching. In progress on `feat/org-008-organization-lifecycle`; implementation and integration tests are committed, documentation and CI review are in progress. |
+| Current chunk | ORG-008 implementation is in PR #22: https://github.com/armanpreet-singh/feature-flags-platform/pull/22. CI [#44741164750](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44741164750) passed on head `cc292f6f6d65dc6b34e008699126a4f7c34dc194`; PR is open and awaiting review. |
 | Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-007 and Neon + Prisma connection integration are merged to `main`. PR #21 merged as `b0bb578ac192b5d6c58e4ebc1a07ce8359d9eeb0`; post-merge CI [#44739077909](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44739077909) passed. ORG-008 is under implementation on `feat/org-008-organization-lifecycle`; CI uses disposable PostgreSQL. Neon remains unmigrated pending operator setup. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
@@ -279,7 +279,7 @@ ORG-008 — organization lifecycle and administration. The approved implementati
 ### Not implemented
 No password recovery, social login, MFA, account editing, multi-device session UI, invitation administration/re-send UI, role editing, organization update/deletion, feature flags, evaluation, SDK, analytics, experiments, lint configuration or deployment exists. ORG-008 adds trusted organization creation with initial owner, membership-scoped listing and active switching on its feature branch; branch CI/PR verification is pending. Public Better Auth creation/deletion remain disabled. Resend is integrated but disabled until configured; invitation acceptance requires verified email, while global sign-up verification remains disabled. Project/environment management routes exist, but there is no product dashboard UI.
 ### Known bugs and limitations
-No confirmed defect is currently recorded. ORG-007 and Neon integration CI passed; ORG-008 CI has not yet completed. CI uses disposable PostgreSQL and stub email; no live email or production database is used. Neon app migrations remain a developer/operator action. Resend deployment secrets and sender configuration are absent. Branch protection remains disabled on `main`.
+No confirmed defect is currently recorded. ORG-007, Neon integration, and ORG-008 PR-head CI passed. CI uses disposable PostgreSQL and stub email; no live email or production database is used. Neon app migrations remain a developer/operator action. Resend deployment secrets and sender configuration are absent. Branch protection remains disabled on `main`.
 ### Unresolved decisions
 - Configure the Resend key and verified sender in the intended deployment; decide when global sign-up verification and password recovery become required.
 - Password recovery, account editing, session lifetime/revocation and multi-device management UX.
@@ -303,7 +303,7 @@ No confirmed defect is currently recorded. ORG-007 and Neon integration CI passe
 
 **Deferred:** organization update/delete, member/role administration, invitation administration/re-send, global email verification and password recovery. No schema migration or dependency is introduced.
 
-**Verification state:** code and integration tests are committed through `d50f54d0e67745bd9c2704b837e0025e06c58df4`; docs/PR and CI results remain pending.
+**Verification state:** PR #22 is open, CI [#44741164750](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44741164750) passed all steps on head `cc292f6f6d65dc6b34e008699126a4f7c34dc194`, and the branch is awaiting review. The PR is not merged.
 
 Stop after ORG-008 is reviewed and merged. FLAG-001 requires a separate approval.
 
