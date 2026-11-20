@@ -1,10 +1,10 @@
 # Environment Variables and Secret Handling
 
-Last updated: 2026-11-19
+Last updated: 2026-11-20
 
 ## Current state
 
-The repository has a Next.js web app and NestJS/Fastify API. Better Auth owns identity/organization records in the dedicated `auth` schema through Kysely/pg; the API uses Prisma ORM 7.10.1 with PostgreSQL driver adapter for product-domain records in `public`. ORG-002 creates `public.project` with a cross-schema FK to `auth.organization.id`. CI verifies Better Auth and project schema migrations plus account/project lifecycle against disposable PostgreSQL 18.7. The developer-managed Compose database is not automatically migrated: local operators must apply the auth schema and membership constraints, then the Prisma project migration.
+The repository has a Next.js web app and NestJS/Fastify API. Better Auth owns identity/organization records in the dedicated `auth` schema through Kysely/pg; the API uses Prisma ORM 7.10.1 with PostgreSQL driver adapter for product-domain records in `public`. ORG-002 creates `public.project` with a cross-schema FK to `auth.organization.id`; ORG-003 adds `public.environment` with an FK to `public.project.id`. CI verifies Better Auth, project and environment migrations plus lifecycle against disposable PostgreSQL 18.7. No new environment variables were introduced. The developer-managed Compose database is not automatically migrated: local operators must apply the auth schema and membership constraints, then the Prisma project/environment migrations.
 
 The root [`.env.example`](../.env.example) is the safe local development template used by [`docker-compose.yml`](../docker-compose.yml). Copy it to a Git-ignored root `.env` file and replace the development-only password placeholder before starting PostgreSQL. The API has a separate safe template at [`apps/api/.env.example`](../apps/api/.env.example); copy it to `apps/api/.env` when running the API locally, and set `DATABASE_URL` for the `public` schema. Neither template contains credentials.
 
@@ -134,7 +134,7 @@ pnpm --filter @feature-flags/api db:generate
 pnpm --filter @feature-flags/api db:migrate:deploy
 ```
 
-Prisma 7 manages only `public.project`; its checked-in migration creates the FK to the Better Auth-owned `auth.organization.id`. Do not run this migration before Better Auth has created the `auth.organization` table. CI applies both migration sets only to its disposable PostgreSQL service. A project requires a valid organization ID, slugs are unique within each organization, and organization deletion is restricted while projects exist.
+Prisma 7 manages `public.project` and `public.environment`; `db:migrate:deploy` applies both checked-in product migrations. The project migration expects Better Auth's `auth.organization` table to exist first. The environment migration expects `public.project` to exist. Project slugs are unique per organization; environment keys are unique per project. Both ownership FKs use `ON DELETE RESTRICT`. CI applies these migrations only to its disposable PostgreSQL service.
 
 ## Local Better Auth schema migration
 
