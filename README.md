@@ -22,9 +22,10 @@ Resend is integrated for invitation and email-verification messages but remains 
 
 The default development database is the dedicated Neon project [feature-flags-platform-dev](https://console.neon.tech/app/projects/hidden-rice-94345029/branches/br-dark-truth-az4hx42i), in AWS Singapore (`aws-ap-southeast-1`), PostgreSQL 18.7. Both applications connect to database `feature_flags`: Better Auth owns schema `auth`, and Prisma owns product tables in schema `public`. These are separate schema and migration owners within the same PostgreSQL database.
 
-Copy the service templates and replace the password placeholder with the credentials from Neon Console **Connect** for branch `main`, database `feature_flags`, role `feature_flags_owner`:
+Install the pinned workspace dependencies, then copy the service templates and replace the password placeholder with the credentials from Neon Console **Connect** for branch `main`, database `feature_flags`, role `feature_flags_owner`:
 
 ~~~sh
+pnpm install --frozen-lockfile
 cp apps/web/.env.example apps/web/.env.local
 cp apps/api/.env.example apps/api/.env
 openssl rand -base64 32
