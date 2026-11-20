@@ -265,8 +265,8 @@ None. FLAG-005 is merged and its implementation CI plus post-merge `main` CI are
 - `flag:create`, `flag:update` and `flag:archive` are owner/admin permissions; `flag:read` remains available to members. Every operation independently checks canonical `auth.member` membership in the service.
 - Flag keys are immutable after creation and remain reserved after archive. Archiving is soft, idempotent and retains environment configuration rows; archived flags are hidden from read routes and cannot be updated or configured. Physical deletion is not exposed.
 - Flag metadata updates are restricted to name/description. Environment state changes are scoped to the verified organization/project and an active same-project environment; later-created environments are supported by config upsert.
-- Persistence status: Neon is the selected managed PostgreSQL service. Better Auth 1.7.25 remains the canonical owner of
-- **Database boundary:** Neon project `feature-flags-platform-dev` is provisioned, but no Neon app migrations have been applied. CI migrations/fixtures use disposable PostgreSQL 18.7 only.
+- Persistence boundary: Neon is the selected managed PostgreSQL service. Better Auth 1.7.25 remains the canonical owner of user, organization, membership and invitation records in schema `auth` through its native Kysely/PostgreSQL integration. The checked-in API still uses Prisma 7.10.1 for product records in `public`; DEC-040 selects Drizzle ORM for that product-domain layer, but PERSIST-001 has not been implemented.
+- **Database boundary:** The Neon project is provisioned and connection-verified, but no Better Auth or product application migrations have been applied there. Current CI applies Better Auth and Prisma migrations only to disposable PostgreSQL 18.7. Do not run current Prisma product migrations against Neon as the final schema setup; wait for the reviewed Drizzle conversion.
 
 ### Implemented
 - Original specification, strict workspace, PostgreSQL Compose service and persistent CI.
@@ -313,7 +313,7 @@ PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/
 - Expected integration branch: `main`; inspect the latest head before every write.
 - Preserve `Starting_prompt.md` as the original specification. `new_GPT+_session.md` is the live continuation prompt; update it in the repository after each chunk rather than relying on a prompt pasted into chat.
 - The current application has working authentication, organization/project/environment management and flag-management APIs through archive; evaluation, SDK, dashboard, rollout, targeting, analytics, experiments and production operation are still incomplete.
-The permanent CI workflow currently validates Better Auth 1.7.25 migrations/schema and Prisma product migrations against a disposable PostgreSQL 18.7 service. PERSIST-001 must replace the product-domain Prisma path with Drizzle before Neon product migrations are run
+- The permanent CI workflow currently validates Better Auth 1.7.25 migrations/schema and Prisma product migrations against disposable PostgreSQL 18.7. PERSIST-001 must replace the product-domain Prisma path with Drizzle before product migrations are applied to Neon.
 - Do not claim tests, builds, linting, security scans or deployments ran unless an execution environment actually ran them.
 - One completed chunk should map to one focused commit where possible.
 - Stop after one approved chunk and wait for approval.
