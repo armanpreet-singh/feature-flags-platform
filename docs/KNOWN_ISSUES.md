@@ -2,7 +2,7 @@
 
 Last updated: 2026-11-20
 
-This file records observed gaps and unresolved risks. The minimal application shells exist after FOUND-007, but they do not yet implement product behavior.
+This file records observed gaps and unresolved risks. The repository now contains working authentication, organization/project/environment management and feature-flag management APIs through soft archival; the broader evaluation, SDK, dashboard, rollout and experimentation product is not yet complete.
 
 ## Current blockers and setup gaps
 
