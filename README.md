@@ -6,7 +6,7 @@ A full-stack feature flag management and experimentation platform inspired by La
 
 **FOUND-001 through FOUND-007, AUTH-001 through AUTH-008 and ORG-001 through ORG-008 are merged.** ORG-008 PR #22 squash-merged as `45224a97388264ebde99d682932593a51dc66a64`; post-merge CI [#44742284625](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44742284625) passed.
 
-The Neon development database connection integration entered the repository in PR #21, commit `b0bb578ac192b5d6c58e4ebc1a07ce8359d9eeb0`; its post-merge CI [#44739077909](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44739077909) passed. The API's product persistence was implemented with Prisma at that stage; DEC-040 now selects Drizzle as the target ORM. Neon remains the default development database, and CI uses disposable PostgreSQL.
+The Neon development database connection integration entered the repository in PR #21, commit `b0bb578ac192b5d6c58e4ebc1a07ce8359d9eeb0`; its post-merge CI [#44739077909](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44739077909) passed. Prisma ORM 7.10.1 remains the selected ORM for API product tables in schema `public`, with Neon PostgreSQL as the managed development database. Better Auth retains its native PostgreSQL/Kysely persistence in schema `auth`; CI uses disposable PostgreSQL.
 
 **FLAG-001 merged** in [PR #23](https://github.com/armanpreet-singh/feature-flags-platform/pull/23) as `3541a8f62c9db18c304c79b149f1f2b5480c5299`; its PR CI [#44744328710](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44744328710) passed. It introduced project-owned Boolean flag metadata and per-environment configuration declarations.
 
@@ -30,7 +30,7 @@ Resend is integrated for invitation and email-verification messages but remains 
 
 ## Managed development database (Neon)
 
-The default development database is the dedicated Neon project [feature-flags-platform-dev](https://console.neon.tech/app/projects/hidden-rice-94345029/branches/br-dark-truth-az4hx42i), in AWS Singapore (`aws-ap-southeast-1`), PostgreSQL 18.7. Better Auth owns schema `auth` through its native PostgreSQL/Kysely integration. The currently checked-in API still uses Prisma ORM 7.10.1 for product tables in schema `public`; the project direction is to migrate product-domain persistence to Drizzle ORM while retaining Neon. That conversion is not implemented yet. No application migrations have been applied to Neon, and existing Prisma product migrations must not be treated as the final Neon migration path. CI continues to use disposable PostgreSQL.
+The default development database is the dedicated Neon project [feature-flags-platform-dev](https://console.neon.tech/app/projects/hidden-rice-94345029/branches/br-dark-truth-az4hx42i), in AWS Singapore (`aws-ap-southeast-1`), PostgreSQL 18.7. Better Auth owns schema `auth` through its native PostgreSQL/Kysely integration. Prisma ORM 7.10.1 owns API product tables in schema `public` and remains the selected product-domain ORM. Neon is provisioned and connection-verified, but no Better Auth or Prisma product application migrations have been applied. CI continues to run the Better Auth and Prisma migration chains against disposable PostgreSQL.
 
 Install the pinned workspace dependencies, then copy the service templates and replace the password placeholder with the credentials from Neon Console **Connect** for branch `main`, database `feature_flags`, role `feature_flags_owner`:
 
@@ -49,9 +49,11 @@ After configuring both files and exporting Better Auth variables into the comman
 pnpm --filter @feature-flags/web auth:migrate
 pnpm --filter @feature-flags/web auth:apply-organization-constraints
 pnpm --filter @feature-flags/web auth:check-schema
+pnpm --filter @feature-flags/api db:generate
+pnpm --filter @feature-flags/api db:migrate:deploy
 ~~~
 
-**Do not run the existing API Prisma commands `db:generate` or `db:migrate:deploy` against Neon as the product-schema setup.** The API is still Prisma-backed today, but the project persistence direction has changed to Drizzle. The Drizzle conversion chunk must add the replacement schema, migration workflow and verified instructions before product tables are migrated on Neon. Keep runtime URLs pooled and schema-operation URLs direct. The Neon project is provisioned and connection-verified; no application migrations have been applied to it. Never point migration commands at production without a reviewed migration and backup/recovery procedure.
+The order above is intentional: Better Auth must create the canonical `auth.organization` table before Prisma applies the product migrations, because `public.project.organization_id` references it. `db:generate` generates the Prisma client; `db:migrate:deploy` applies the checked-in product migrations to the selected Neon development branch using direct `DIRECT_URL`. Confirm that both direct URLs target the intended Neon project/branch before running them. Keep pooled URLs for runtime traffic and direct URLs for schema operations. No application migrations have been applied to Neon yet. Never point these commands at production without an independently reviewed migration, backup and recovery procedure.
 
 The web app listens on http://127.0.0.1:3000; the API listens on http://127.0.0.1:4000 and exposes public GET /health plus protected GET /auth/me (send `Authorization: Bearer <JWT>` to the latter). Start each app in a separate terminal with `pnpm dev:web` and `pnpm dev:api`.
 
@@ -105,4 +107,4 @@ Stop while preserving database data with docker compose -f docker-compose.yml do
 
 Work in one small, independently reviewable chunk at a time. Inspect the latest handoff before changing code, preserve existing work, run the relevant checks, record evidence and update the handoff. Prefer one focused Git commit per chunk. Stop after each chunk and wait for approval.
 
-ORG-001 through ORG-008 and FLAG-001 through FLAG-005 are merged on `main`. PR #27 (FLAG-005) was merged using regular two-parent merge commit `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`; final PR-head CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. Neon remains the managed development database; conversion of the current Prisma product persistence to Drizzle is pending. No Neon application migration has been applied.
+ORG-001 through ORG-008 and FLAG-001 through FLAG-005 are merged on `main`. PR #27 (FLAG-005) was merged using regular two-parent merge commit `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`; final PR-head CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. Prisma ORM 7.10.1 + Neon PostgreSQL remain the selected persistence stack. Neon application migrations are pending a separate operator action.

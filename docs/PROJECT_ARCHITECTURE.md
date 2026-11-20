@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-20  
-Status: ORG-001 through ORG-008 and FLAG-001 through FLAG-005 are merged on `main`. FLAG-005 PR #27 merged using regular two-parent merge commit `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`; final PR-head CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. The three original PR commits are preserved. The current API still uses Prisma for product persistence; migration to Drizzle while retaining Neon is pending. No Neon/production migration has been applied.
+Status: ORG-001 through ORG-008 and FLAG-001 through FLAG-005 are merged on `main`. FLAG-005 PR #27 merged using regular two-parent merge commit `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`; final PR-head CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. The three original PR commits are preserved. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. No Neon/production migration has been applied.
 
 ## 1. Architectural goals
 
@@ -103,11 +103,11 @@ The first complete application check exposed a working-directory error in the sm
 Environment naming, ownership and secret policies are documented in [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md).
 
 - The root .env.example is for Docker Compose PostgreSQL initialization.
-- `apps/api/.env.example` currently documents pooled `DATABASE_URL` for Prisma-owned public product tables and direct `DIRECT_URL` for Prisma CLI schema operations. These are transitional settings; PERSIST-001 must replace them with verified Drizzle runtime and migration configuration.
+- `apps/api/.env.example` currently documents pooled `DATABASE_URL` for Prisma-owned public product tables and direct `DIRECT_URL` for Prisma CLI schema operations. These are the current selected Prisma runtime and migration settings.
 - apps/api/src/config/environment.ts uses Zod to parse PORT as an integer in the inclusive range 1–65535. Invalid values fail startup with a field-level error that does not echo the supplied value.
 - Better Auth in the web app consumes `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, pooled `AUTH_DATABASE_URL` and `AUTH_JWT_AUDIENCE`. Its runtime and pinned CLI share `apps/web/lib/auth-config.ts`; `auth:migrate` and `auth:check-schema` run through a wrapper that prefers direct `AUTH_DATABASE_URL_DIRECT` for schema operations. `auth-environment.ts` also validates `ORGANIZATION_INVITATION_EMAIL_MODE`, `RESEND_API_KEY` and `RESEND_FROM_EMAIL`; the server-side Resend adapter defaults to disabled. See [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md) for safe local instructions.
 - ORG-008's `/api/organizations` route checks the Better Auth cookie session and same-origin mutation before invoking the trusted server-side organization provisioner. It derives the initial owner from the validated session user ID; the browser cannot submit user/organization IDs or a role. `/organizations` lists only canonical memberships and switches the active organization through Better Auth's membership-checked endpoint.
-- The current API runtime uses Prisma 7.10.1 and `@prisma/adapter-pg` with pooled `DATABASE_URL`; `apps/api/prisma.config.ts` loads direct `DIRECT_URL` for current Prisma CLI schema operations. This is transitional. DEC-040 selects Drizzle for product-domain records in `public`; Better Auth continues to own `auth` through native Kysely/PostgreSQL persistence.
+- The current API runtime uses Prisma 7.10.1 and `@prisma/adapter-pg` with pooled `DATABASE_URL`; `apps/api/prisma.config.ts` loads direct `DIRECT_URL` for current Prisma CLI schema operations. This remains the selected stack under DEC-041. Better Auth continues to own `auth` through native Kysely/PostgreSQL persistence.
 - Never expose secrets to browser bundles or log their values.
 
 The Neon development project `feature-flags-platform-dev` (ID `hidden-rice-94345029`) is the default application database. The root docker-compose.yml remains an optional fallback, pins postgres:18.7-bookworm, binds host port 5432 to loopback, checks readiness with pg_isready and persists to the named postgres_data volume at /var/lib/postgresql. Compose config, healthy startup, authenticated SQL and data persistence were previously verified in [run #7](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44527774502). The auth integration CI starts its own disposable PostgreSQL 18.7 service. It does not mount or mutate the persistent developer Compose volume; the Compose service is also validated separately.
@@ -138,7 +138,7 @@ Adopt a **modular monolith**, not microservices.
 
 - **Web application:** Next.js App Router, React and TypeScript. It provides the team dashboard and communicates with the API over REST.
 - **API application:** NestJS with Fastify as the HTTP adapter. Keep domain logic in cohesive NestJS modules and avoid putting business rules in controllers.
-- **Persistence:** Neon PostgreSQL accessed through Drizzle for product-domain persistence (target).
+- **Persistence:** Neon PostgreSQL accessed through Prisma ORM 7.10.1 for product-domain persistence.
 - **Shared contracts:** add a small shared package only for request/response schemas or types that must be shared. Do not force all code into a generic shared package.
 - **SDK:** publishable TypeScript SDK introduced after the evaluation API contract is stable.
 - **Real time:** Server-Sent Events (SSE) for one-way configuration updates. Add WebSockets only when bidirectional communication is justified.
@@ -165,7 +165,7 @@ packages/
 └── sdk/                       # introduced after evaluation API stabilizes
 ~~~
 
-Do not create every planned boundary at once. Keep the Drizzle schema and query layer close to the API initially; extract a database package only if concrete reuse or deployment constraints emerge. The existing Prisma implementation remains current until PERSIST-001 is implemented.
+Do not create every planned boundary at once. Keep the Prisma schema and query layer close to the API initially; extract a database package only if concrete reuse or deployment constraints emerge.
 
 ## 9. Backend module responsibilities
 
@@ -268,7 +268,7 @@ Do not describe the platform as production-ready until automated tests, security
 
 ## 17. Architecture decisions still open
 
-See [DECISIONS.md](DECISIONS.md). Neon PostgreSQL and Drizzle ORM for product-domain persistence are the selected direction (DEC-040); the current Prisma implementation must be migrated. Remaining choices include hosting target, workspace package boundaries and the point at which asynchronous infrastructure is justified.
+See [DECISIONS.md](DECISIONS.md). Neon PostgreSQL and Prisma ORM 7.10.1 are the selected product-domain persistence stack (DEC-041). Remaining choices include hosting target, workspace package boundaries and the point at which asynchronous infrastructure is justified.
 
 ## 18. Feature flag persistence and integrity constraints (FLAG-001/002)
 
@@ -276,7 +276,7 @@ See [DECISIONS.md](DECISIONS.md). Neon PostgreSQL and Drizzle ORM for product-do
 - `FlagEnvironmentConfig` is a project/flag/environment link with one row per `(flagId, environmentId)`. The `enabled` Boolean defaults to false.
 - FLAG-001 established the current Prisma models and composite parent unique keys. FLAG-002 added the physical tables and makes project equality a database invariant: `(flag_id, project_id)` references a flag in that project and `(environment_id, project_id)` references an environment in the same project. PR #24 is merged; PR-head CI [#44747012128](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44747012128) and post-merge `main` CI [#44747728805](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44747728805) passed. DEC-036 records the constraint choice.
 - Flag keys use lowercase kebab-case and names must be non-empty. Flag, project, environment and configuration rows use restrictive delete behavior where referenced; the supported lifecycle uses soft archive rather than physical deletion.
-- Migration tests cover project-scoped key uniqueness, flag/environment pair uniqueness, disabled defaults, invalid key/name checks, cross-project link rejection and restrictive deletes. They currently run through Prisma against disposable PostgreSQL in CI. PERSIST-001 must port these checks to Drizzle. Neon and production remain unmigrated.
+- Migration tests cover project-scoped key uniqueness, flag/environment pair uniqueness, disabled defaults, invalid key/name checks, cross-project link rejection and restrictive deletes. They run through Prisma against disposable PostgreSQL in CI. The same checked-in migration chain is intended for Neon development after the Better Auth auth schema is established; Neon and production remain unmigrated.
 - Rollouts, targeting rules, multivariate values, evaluation defaults/contracts and SDK behavior belong to later chunks.
 
 ## 19. Feature flag management API (FLAG-003)

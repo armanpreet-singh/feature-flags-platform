@@ -55,8 +55,8 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
 | Last completed chunk | FLAG-005 — feature flag archive lifecycle. PR #27 merged as regular two-parent merge `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`; final PR-head CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. |
-| Current chunk | Documentation closeout for FLAG-005 merge and Neon + Drizzle direction; no product-engineering chunk is in progress. FLAG-006 has not started. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008 and FLAG-001 through FLAG-005 are merged to `main`. Latest main head is `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`; post-merge CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. Neon is provisioned but unmigrated; current Prisma product persistence is scheduled to move to Drizzle. |
+| Current chunk | Documentation closeout for FLAG-005 merge and the confirmed Prisma + Neon persistence choice; no product-engineering chunk is in progress. FLAG-006 has not started. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008 and FLAG-001 through FLAG-005 are merged to `main`. Latest main head is `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`; post-merge CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. Prisma ORM 7.10.1 + Neon PostgreSQL are the selected stack; Neon application migrations remain a separate operator action. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -71,7 +71,7 @@ The root Node.js/pnpm baseline is declared in `package.json` and `pnpm-lock.yaml
 | TypeScript compiler | TypeScript 7.0.2 root baseline; TypeScript 6.0.2 app compiler alias | Root smoke check and both app typechecks pass; apps use tsc6 for current framework compiler-API compatibility |
 | Frontend | Next.js App Router, React, TypeScript | Next.js 16.4.6, React/React DOM 19.3.1; homepage, `/sign-in`, `/sign-up`, protected `/profile`, `/accept-invitation` and client sign-out; Tailwind/shadcn/form library not added |
 | Backend | NestJS with Fastify adapter, TypeScript, REST APIs | NestJS 12.5.1 + Fastify adapter; public GET /health and bearer-protected GET /auth/me; Zod configuration; EdDSA/JWKS JWT verifier and bearer guard; organization membership/permission services and guard; project/environment lifecycle services enforce membership and tenant scope on every operation |
-| Database | Neon PostgreSQL 18.7 with Drizzle as the selected product-domain ORM target; Better Auth retains native Kysely | Neon project provisioned; current checked-in API still uses Prisma 7.10.1 until PERSIST-001 is implemented. Do not apply current Prisma product migrations to Neon. Better Auth owns `auth`; product data remains in `public`. CI currently uses disposable PostgreSQL. |
+| Database | Neon PostgreSQL 18.7 + Prisma ORM 7.10.1 for product tables; Better Auth retains native Kysely in `auth` | Existing Prisma schema/migrations and disposable-PostgreSQL CI are in place. Neon is provisioned but no application migrations have been applied. Runtime uses pooled Neon URLs; schema operations use direct URLs. |
 | Authentication | Better Auth 1.7.25 | Web handler, Kysely/PostgreSQL adapter, EdDSA JWT/JWKS, cookie-session/principal resolver, API bearer verifier/guard, email/password pages, protected profile/sign-out, canonical organization/member/invitation records, owner/admin/member permissions, seven-day member-only invitations, verified-recipient acceptance and Resend invitation/verification adapter (disabled by default). Password recovery, invitation resend/admin UI and organization management UI remain outstanding |
 | Infrastructure | Neon, Docker/Compose, GitHub Actions | Neon development project provisioned; Compose PostgreSQL remains optional; CI uses disposable PostgreSQL. No production deployment setup. |
 | Background work | Redis and BullMQ when a concrete asynchronous workload is introduced | None |
@@ -255,34 +255,34 @@ FLAG-005 — feature flag archive lifecycle. PR #27 merged into `main` using reg
 FLAG-003 — project-scoped flag create/list/detail API. PR #25 merged as `f5de3c3fd199495b1ef3c65894cb01fb5dee6ee3`; final PR-head CI [#44750324972](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44750324972) and post-merge main CI [#44750912960](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44750912960) passed.
 
 ### Current in-progress chunk
-None. FLAG-005 is merged and verified. No product-engineering chunk is currently in progress; PERSIST-001 is the next proposed engineering prerequisite and awaits separate approval.
+None. FLAG-005 is merged and verified. No product-engineering chunk is currently in progress; FLAG-006 is the next proposed engineering chunk and awaits separate approval.
 
 ### Current module and next chunks
 - Module 4 — Feature flag management. FLAG-001 through FLAG-005 are merged.
-- Next engineering prerequisite: PERSIST-001 — migrate the current Prisma-backed product-domain persistence to Drizzle while retaining Neon PostgreSQL and Better Auth's native Kysely auth persistence. This direction is recorded in DEC-040; implementation has not started.
-- FLAG-006 — basic flag-management dashboard flows — follows the persistence transition. Neither PERSIST-001 nor FLAG-006 has started in this documentation-only task.
+- Next engineering chunk: FLAG-006 — basic flag-management dashboard flows. Prisma remains the product ORM; no ORM conversion is required. The separate Neon schema bootstrap must be explicitly authorized before commands are run against that database.
+- FLAG-006 has not started. The Neon migration is still pending and is not bundled into this documentation or dashboard chunk.
 - FOUND-001 through FOUND-007, AUTH-001 through AUTH-008 and ORG-001 through ORG-008 are merged on `main`; Neon connection integration is present, but no Neon application migration has been applied.
 - `flag:create`, `flag:update` and `flag:archive` are owner/admin permissions; `flag:read` remains available to members. Every operation independently checks canonical `auth.member` membership in the service.
 - Flag keys are immutable after creation and remain reserved after archive. Archiving is soft, idempotent and retains environment configuration rows; archived flags are hidden from read routes and cannot be updated or configured. Physical deletion is not exposed.
 - Flag metadata updates are restricted to name/description. Environment state changes are scoped to the verified organization/project and an active same-project environment; later-created environments are supported by config upsert.
-- Persistence boundary: Neon is the selected managed PostgreSQL service. Better Auth 1.7.25 remains the canonical owner of user, organization, membership and invitation records in schema `auth` through its native Kysely/PostgreSQL integration. The checked-in API still uses Prisma 7.10.1 for product records in `public`; DEC-040 selects Drizzle ORM for that product-domain layer, but PERSIST-001 has not been implemented.
-- **Database boundary:** The Neon project is provisioned and connection-verified, but no Better Auth or product application migrations have been applied there. Current CI applies Better Auth and Prisma migrations only to disposable PostgreSQL 18.7. Do not run current Prisma product migrations against Neon as the final schema setup; wait for the reviewed Drizzle conversion.
+- Persistence boundary: Neon is the selected managed PostgreSQL service. Better Auth 1.7.25 remains the canonical owner of user, organization, membership and invitation records in schema `auth` through native Kysely/PostgreSQL. Prisma ORM 7.10.1 remains the selected product-domain ORM for records in schema `public`; its schema, migration chain, runtime adapter and CLI configuration are already implemented.
+- **Database boundary:** The Neon project is provisioned and connection-verified, but no Better Auth or Prisma product migrations have been applied there. CI applies both migration chains only to disposable PostgreSQL 18.7. The documented order is Better Auth `auth` schema/constraints first, then Prisma `db:generate` and `db:migrate:deploy` using direct URLs. Applying them to Neon remains a separate operator action; never target production without reviewed backup/recovery.
 
 ### Implemented
 - Original specification, strict workspace, PostgreSQL Compose service and persistent CI.
 - Next.js/Better Auth authentication pages, server-side cookie session, protected profile/sign-out and trusted organization provisioning/list/switch.
 - NestJS/Fastify API, bearer/JWKS verification, project/environment lifecycle and service-level organization/tenant authorization.
-- Current Prisma-backed product models and physical migrations for projects, environments and feature flags; create/list/detail routes, owner/admin metadata and environment-state updates, and owner/admin soft archive. PERSIST-001 will move product persistence to Drizzle.
+- Current Prisma-backed product models and physical migrations for projects, environments and feature flags; create/list/detail routes, owner/admin metadata and environment-state updates, and owner/admin soft archive. This remains the chosen persistence implementation.
 - Database-backed API integration covers authorization, strict validation, project/environment scope, config lifecycle, archive idempotence, retained configurations and archived-key reservation.
 
 ### Not implemented
-Drizzle conversion, physical flag deletion, evaluation API, rollouts, targeting, SDK, dashboard UI, analytics, experiments, audit history, lint configuration and deployment.
+Physical flag deletion, evaluation API, rollouts, targeting, SDK, dashboard UI, analytics, experiments, audit history, lint configuration and deployment.
 
 ### Known bugs and limitations
 PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. Both used disposable PostgreSQL 18.7; neither touched Neon or production.
 
 ### Operator-owned actions and remaining decisions
-- Configure Neon credentials in ignored local environment files and decide when to apply the Better Auth `auth` schema to the development branch; do not apply product Prisma migrations while Drizzle conversion is pending.
+- Configure Neon credentials in ignored local environment files. The Better Auth and Prisma migration commands are documented, but have not been applied to Neon; authorize and review the development-branch migration as a separate operator action.
 - Configure the Resend key and verified sender in the intended deployment; decide when global sign-up verification and password recovery become required.
 - Password recovery, account editing, session lifetime/revocation and multi-device management UX.
 - Organization lifecycle/admin UI, invitation administration/re-send and role-management UI.
@@ -305,7 +305,7 @@ PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/
 
 **Database boundary:** These CI runs used disposable PostgreSQL only. No Neon or production application migration was applied.
 
-**Next engineering prerequisite:** PERSIST-001 — migrate product-domain persistence from current Prisma to Drizzle while retaining Neon and Better Auth's native Kysely persistence. This is not implemented in this documentation task. FLAG-006 dashboard work follows the persistence transition. Do not start another engineering chunk until separately approved.
+**Next engineering chunk:** FLAG-006 — basic flag-management dashboard flows. Prisma + Neon remains the selected persistence stack. No ORM conversion is required; Neon migration remains a separate operator action. Do not start the dashboard chunk until separately approved.
 
 ## G. Important continuation context
 
@@ -313,7 +313,7 @@ PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/
 - Expected integration branch: `main`; inspect the latest head before every write.
 - Preserve `Starting_prompt.md` as the original specification. `new_GPT+_session.md` is the live continuation prompt; update it in the repository after each chunk rather than relying on a prompt pasted into chat.
 - The current application has working authentication, organization/project/environment management and flag-management APIs through archive; evaluation, SDK, dashboard, rollout, targeting, analytics, experiments and production operation are still incomplete.
-- The permanent CI workflow currently validates Better Auth 1.7.25 migrations/schema and Prisma product migrations against disposable PostgreSQL 18.7. PERSIST-001 must replace the product-domain Prisma path with Drizzle before product migrations are applied to Neon.
+- The permanent CI workflow validates Better Auth 1.7.25 and Prisma product migrations against disposable PostgreSQL 18.7. Neon migrations remain pending a separately approved operator action.
 - Do not claim tests, builds, linting, security scans or deployments ran unless an execution environment actually ran them.
 - One completed chunk should map to one focused commit where possible.
 - Stop after one approved chunk and wait for approval.
