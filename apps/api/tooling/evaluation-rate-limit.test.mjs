@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   InternalServerErrorException,
-  TooManyRequestsException,
+  HttpException,
 } from "@nestjs/common";
 
 import {
@@ -72,7 +72,7 @@ test("returns HTTP 429 with Retry-After after a validated credential exceeds its
   await assert.rejects(
     () => guard.canActivate(context),
     (error) => {
-      assert.ok(error instanceof TooManyRequestsException);
+      assert.ok(error instanceof HttpException);
       assert.equal(error.getStatus(), 429);
       return true;
     },
