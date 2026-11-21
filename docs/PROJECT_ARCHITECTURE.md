@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-21  
-Status: ORG-001 through ORG-008, FLAG-001 through FLAG-006 and EVAL-001 through EVAL-004 are merged on `main`. EVAL-004 PR #35 merged as `7e86c49d4491ff8f0e9e71c131dfc4a6f30e4bb7`; final PR-head CI [#44877939262](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44877939262) passed all 25 workflow steps. EVAL-005 is in progress in [PR #36](https://github.com/armanpreet-singh/feature-flags-platform/pull/36), adding deterministic Boolean response coverage, bounded process-local evaluation rate limiting and generic 503 storage-failure semantics. Implementation commit `20ce389a8c6aadfd5a4f7f72b5cd1ca25ac595cc` passed CI [#44880404973](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44880404973), all 26 primary workflow steps; subsequent PR changes are documentation-only. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. Neon development migrations were applied on 2026-11-21; production remains unmigrated. Render web still needs `FEATURE_FLAGS_API_URL` and a redeploy to activate dashboard calls.
+Status: ORG-001 through ORG-008, FLAG-001 through FLAG-006 and EVAL-001 through EVAL-005 are merged on `main`. EVAL-005 PR #36 squash-merged as `234feb10c167dfa2052d21eb519c1f2fdb462358`; final PR-head CI [#44880808406](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44880808406) passed all 26 primary workflow steps. ROLL-001 is in progress in [PR #37](https://github.com/armanpreet-singh/feature-flags-platform/pull/37), specifying versioned deterministic percentage-rollout hashing, unbiased 0–9999 buckets and integer allocation thresholds. The specification adds no code/schema migration. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. Neon development migrations were applied on 2026-11-21; production remains unmigrated. Render web still needs `FEATURE_FLAGS_API_URL` and a redeploy to activate dashboard calls.
 
 ## 1. Architectural goals
 
@@ -381,7 +381,7 @@ The public evaluator is `POST /evaluation`. It accepts the EVAL-003 request body
 - The matching environment-scoped DELETE route revokes a credential. Credential resolution excludes revoked records and credentials whose environment or parent project is archived.
 - The evaluation-specific guard is deliberately separate from Better Auth/JWKS management JWT verification. An evaluation credential grants only evaluation access in its one environment and no management permissions.
 - Invalid/missing/revoked credentials return generic 401. Invalid request bodies return 400. Database failures propagate as 5xx; they are not converted to default-off values. Unknown/archived flags or missing config still return the shared `false`/`DEFAULT` response.
-- The migration, service tests and NestJS/Fastify HTTP integration run against disposable PostgreSQL in CI. PR #35 has not migrated Neon or production and has not changed Render configuration/deployment. Rate limiting and deterministic assignment remain future work (EVAL-005/ROLL).
+- The migration, service tests and NestJS/Fastify HTTP integration run against disposable PostgreSQL in CI. PR #35 has not migrated Neon or production and has not changed Render configuration/deployment. The EVAL-005 process-local rate limiter is merged; rollout bucketing is specified in ROLL-001, while executable assignment and evaluation integration remain ROLL-002/003.
 
 
 ## 26. Evaluation availability and rate limits (EVAL-005)
@@ -395,3 +395,23 @@ The limiter is intentionally dependency-free and process-local. Counters are not
 Evaluation flag-query and credential-resolution storage failures return generic HTTP 503 responses. Invalid/missing/revoked credentials remain 401, malformed requests remain 400, rate-limited requests are 429, and valid missing/archived flag or configuration lookups retain the common false/`DEFAULT` response. Infrastructure errors are not converted to false values.
 
 Final EVAL-005 implementation verification passed on PR #36. Implementation commit `20ce389a8c6aadfd5a4f7f72b5cd1ca25ac595cc` passed CI [#44880404973](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44880404973), all 26 primary workflow steps; subsequent PR changes are documentation-only. CI migrations and integration fixtures use disposable PostgreSQL; this chunk adds no schema migration or runtime dependency and does not perform a Neon/production migration or Render deployment.
+
+
+## 27. Percentage-rollout bucketing specification (ROLL-001)
+
+ROLL-001 establishes the deterministic, cross-language assignment contract before executable rollout logic is introduced.
+
+- **Stable inputs:** use the immutable, canonical lowercase UUID of the feature flag and the validated, parser-trimmed `context.userId`. Do not use the flag key, environment ID, rollout percentage, attributes, timestamps, randomness, IP address, session ID or an authenticated management principal.
+- **Versioned bytes:** construct the SHA-256 preimage as ASCII `feature-flags/rollout-bucket/v1`, NUL, canonical lowercase hyphenated flag UUID in ASCII, NUL, UTF-8 bytes of `userId`, NUL, and a four-byte unsigned big-endian retry counter beginning at zero. Preserve the exact parser-returned user ID; do not lowercase or Unicode-normalize it.
+- **Uniform bucket:** compute SHA-256; interpret the first eight digest bytes as unsigned big-endian 64-bit integer `x`. Set `limit = 2^64 - (2^64 mod 10000)`. If `x >= limit`, increment the counter and hash again. Otherwise bucket is `x mod 10000`, an unbiased integer in `[0,9999]`.
+- **Threshold:** allocation is an integer whole percentage `p` in `[0,100]`; include the user exactly when `bucket < p * 100`. 0% includes none, 100% includes all, and 25% includes buckets 0–2499. Percentage changes do not change the underlying bucket.
+- **Scope:** do not include environment in the hash, so one flag/user pair receives the same bucket in every environment. Distinct flag UUIDs are independently distributed. Caller-provided user IDs are untrusted context, never authorization.
+- **Missing identity:** preserve EVAL-003 request validation. Missing/invalid `userId` is a 400; there is no anonymous, random, IP or session fallback.
+- **Version compatibility:** retain byte-for-byte v1 behavior. Any incompatible encoding/hash/mapping change requires a new version namespace. Future SDKs must implement the same encoding and conformance vectors.
+
+Conformance vectors for flag UUID `00000000-0000-4000-8000-000000000001`, retry counter 0:
+- `user-123`: SHA-256 `dcff0d631c02ffd7fea58127000b875d4da59b23e36b57a40d085d209e163943`, bucket 5207.
+- `alice`: SHA-256 `e214c888bdb3470e2c124739eda541f9bad5eca49d4c7f3fc3ec3e816a3c9c32`, bucket 7070.
+- `josé`: SHA-256 `e46e3ac0c4312162bed42dcdf1b24dc3999e06cfe937fa1e49616ad3eebb71873`, bucket 7554.
+
+ROLL-001 is specification-only: ROLL-002 implements the bucket function and tests these vectors; ROLL-003 integrates percentage allocation into evaluation. No database schema or runtime dependency is added.
