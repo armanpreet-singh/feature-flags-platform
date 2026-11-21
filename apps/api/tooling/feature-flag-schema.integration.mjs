@@ -49,6 +49,7 @@ test("feature flag schema enforces project ownership, per-environment uniqueness
       "feature_flag_name_non_empty_check",
       "feature_flag_key_format_check",
       "flag_environment_config_flag_environment_key",
+      "flag_environment_config_rollout_percentage_check",
       "flag_environment_config_flag_project_fkey",
       "flag_environment_config_environment_project_fkey",
     ]) {
@@ -136,11 +137,41 @@ test("feature flag schema enforces project ownership, per-environment uniqueness
               ($5, $2, $3, $6, NOW(), NOW())`,
       [configIds[0], projectIds[0], flagIds[0], environmentIds[0], configIds[1], environmentIds[1]],
     );
+    const rolloutColumn = await pool.query(
+      `SELECT data_type, is_nullable, column_default
+       FROM information_schema.columns
+       WHERE table_schema = 'public'
+         AND table_name = 'flag_environment_config'
+         AND column_name = 'rollout_percentage'`,
+    );
+    assert.equal(rolloutColumn.rows.length, 1);
+    assert.equal(rolloutColumn.rows[0].data_type, "smallint");
+    assert.equal(rolloutColumn.rows[0].is_nullable, "NO");
+    assert.match(rolloutColumn.rows[0].column_default, /100/);
+
     const defaultConfig = await pool.query(
-      "SELECT enabled FROM public.flag_environment_config WHERE id = $1",
+      "SELECT enabled, rollout_percentage FROM public.flag_environment_config WHERE id = $1",
       [configIds[0]],
     );
     assert.equal(defaultConfig.rows[0].enabled, false, "new environment config must default to disabled");
+    assert.equal(defaultConfig.rows[0].rollout_percentage, 100, "new environment config must default to 100% allocation");
+
+    await pool.query(
+      "UPDATE public.flag_environment_config SET rollout_percentage = 0 WHERE id = $1",
+      [configIds[0]],
+    );
+    await pool.query(
+      "UPDATE public.flag_environment_config SET rollout_percentage = 100 WHERE id = $1",
+      [configIds[0]],
+    );
+    await assert.rejects(
+      () => pool.query(
+        "UPDATE public.flag_environment_config SET rollout_percentage = 101 WHERE id = $1",
+        [configIds[0]],
+      ),
+      { code: "23514" },
+      "rollout percentage must be between 0 and 100",
+    );
 
     await assert.rejects(
       () => pool.query(

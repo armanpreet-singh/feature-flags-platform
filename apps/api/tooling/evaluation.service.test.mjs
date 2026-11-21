@@ -6,10 +6,12 @@ import { BadRequestException, ServiceUnavailableException } from "@nestjs/common
 import { EvaluationService } from "../dist/evaluation/evaluation.service.js";
 
 const ENVIRONMENT_ID = "11111111-1111-4111-8111-111111111111";
-const evaluationRequest = (flagKey = "checkout-v2") => ({
+const SECOND_ENVIRONMENT_ID = "22222222-2222-4222-8222-222222222222";
+const FLAG_ID = "00000000-0000-4000-8000-000000000001";
+const evaluationRequest = (flagKey = "checkout-v2", userId = "user-123") => ({
   flagKey,
   context: {
-    userId: "user-42",
+    userId,
     attributes: { plan: "pro", beta: true },
   },
 });
@@ -32,15 +34,13 @@ function createHarness(result) {
   };
 }
 
-test("returns the configured enabled state for the requested active environment", async () => {
+test("returns configured true at the default 100% allocation", async () => {
   const { calls, service } = createHarness({
-    environmentConfigs: [{ enabled: true }],
+    id: FLAG_ID,
+    environmentConfigs: [{ enabled: true, rolloutPercentage: 100 }],
   });
 
-  const result = await service.evaluate(
-    ENVIRONMENT_ID,
-    evaluationRequest(),
-  );
+  const result = await service.evaluate(ENVIRONMENT_ID, evaluationRequest());
 
   assert.deepEqual(result, {
     flagKey: "checkout-v2",
@@ -63,40 +63,88 @@ test("returns the configured enabled state for the requested active environment"
       },
     },
   });
-  assert.deepEqual(calls[0].select.environmentConfigs, {
-    where: {
-      environmentId: ENVIRONMENT_ID,
-      environment: {
-        is: {
-          archivedAt: null,
-        },
+  assert.deepEqual(calls[0].select, {
+    id: true,
+    environmentConfigs: {
+      where: {
+        environmentId: ENVIRONMENT_ID,
+        environment: { is: { archivedAt: null } },
       },
+      select: { enabled: true, rolloutPercentage: true },
+      take: 1,
     },
-    select: { enabled: true },
-    take: 1,
   });
-  assert.equal(JSON.stringify(calls[0]).includes("user-42"), false);
+  assert.equal(JSON.stringify(calls[0]).includes("user-123"), false);
   assert.equal(JSON.stringify(calls[0]).includes("plan"), false);
 });
 
-test("returns the same Boolean result for repeated requests independent of unused context", async () => {
+test("returns the same configured result for repeated requests when allocation is 100%", async () => {
   const { service } = createHarness({
-    environmentConfigs: [{ enabled: true }],
+    id: FLAG_ID,
+    environmentConfigs: [{ enabled: true, rolloutPercentage: 100 }],
   });
   const first = await service.evaluate(ENVIRONMENT_ID, evaluationRequest());
   const repeated = await service.evaluate(ENVIRONMENT_ID, evaluationRequest());
-  const otherContext = await service.evaluate(ENVIRONMENT_ID, {
-    ...evaluationRequest(),
-    context: { userId: "different-user", attributes: { plan: "free" } },
-  });
+  const otherContext = await service.evaluate(
+    ENVIRONMENT_ID,
+    evaluationRequest("checkout-v2", "different-user"),
+  );
 
   assert.deepEqual(repeated, first);
   assert.deepEqual(otherContext, first);
 });
 
-test("returns a configured false state as CONFIGURED rather than treating it as missing", async () => {
+test("applies integer percentage thresholds to the stable user bucket", async () => {
+  // ROLL-001 vector: this flag/user pair has bucket 5207.
+  const evaluateAt = async (rolloutPercentage) => {
+    const { service } = createHarness({
+      id: FLAG_ID,
+      environmentConfigs: [{ enabled: true, rolloutPercentage }],
+    });
+    return service.evaluate(ENVIRONMENT_ID, evaluationRequest());
+  };
+
+  assert.deepEqual(await evaluateAt(52), {
+    flagKey: "checkout-v2",
+    value: false,
+    reason: "ROLLOUT",
+  });
+  assert.deepEqual(await evaluateAt(53), {
+    flagKey: "checkout-v2",
+    value: true,
+    reason: "ROLLOUT",
+  });
+  assert.deepEqual(await evaluateAt(0), {
+    flagKey: "checkout-v2",
+    value: false,
+    reason: "ROLLOUT",
+  });
+  assert.deepEqual(await evaluateAt(100), {
+    flagKey: "checkout-v2",
+    value: true,
+    reason: "CONFIGURED",
+  });
+});
+
+test("uses the same flag/user bucket across different evaluation environments", async () => {
+  const { calls, service } = createHarness({
+    id: FLAG_ID,
+    environmentConfigs: [{ enabled: true, rolloutPercentage: 53 }],
+  });
+
+  const first = await service.evaluate(ENVIRONMENT_ID, evaluationRequest());
+  const second = await service.evaluate(SECOND_ENVIRONMENT_ID, evaluationRequest());
+
+  assert.deepEqual(first, second);
+  assert.equal(first.value, true);
+  assert.equal(calls[0].select.environmentConfigs.where.environmentId, ENVIRONMENT_ID);
+  assert.equal(calls[1].select.environmentConfigs.where.environmentId, SECOND_ENVIRONMENT_ID);
+});
+
+test("an explicitly disabled configuration overrides a nonzero rollout percentage", async () => {
   const { service } = createHarness({
-    environmentConfigs: [{ enabled: false }],
+    id: FLAG_ID,
+    environmentConfigs: [{ enabled: false, rolloutPercentage: 100 }],
   });
 
   assert.deepEqual(
@@ -124,6 +172,7 @@ test("returns the common fail-closed default for an unknown or archived flag", a
 
 test("returns the fail-closed default when an active flag has no environment configuration", async () => {
   const { service } = createHarness({
+    id: FLAG_ID,
     environmentConfigs: [],
   });
 
@@ -134,24 +183,6 @@ test("returns the fail-closed default when an active flag has no environment con
       value: false,
       reason: "DEFAULT",
     },
-  );
-});
-
-test("scopes lookup to an active environment under an active project", async () => {
-  const { calls, service } = createHarness(null);
-
-  await service.evaluate(ENVIRONMENT_ID, evaluationRequest());
-
-  const where = calls[0].where;
-  assert.equal(where.archivedAt, null);
-  assert.equal(where.project.is.archivedAt, null);
-  assert.deepEqual(where.project.is.environments.some, {
-    id: ENVIRONMENT_ID,
-    archivedAt: null,
-  });
-  assert.equal(
-    calls[0].select.environmentConfigs.where.environment.is.archivedAt,
-    null,
   );
 });
 
@@ -188,9 +219,8 @@ test("rejects malformed evaluation requests before querying persistence", async 
 });
 
 test("does not turn database failures into default false evaluations", async () => {
-  const databaseError = new Error("database unavailable");
   const { service } = createHarness(() => {
-    throw databaseError;
+    throw new Error("database unavailable");
   });
 
   await assert.rejects(

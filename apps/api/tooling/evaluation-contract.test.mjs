@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   createConfiguredEvaluationResponse,
   createDefaultEvaluationResponse,
+  createRolloutEvaluationResponse,
   EVALUATION_FLAG_KEY_MAX_LENGTH,
   isEvaluationFlagKey,
   EVALUATION_REASON,
@@ -71,4 +72,18 @@ test("default evaluations always fail closed without exposing lookup cause", () 
       reason: EVALUATION_REASON.DEFAULT,
     },
   );
+});
+
+
+test("percentage rollout outcomes use the ROLLOUT reason", () => {
+  assert.deepEqual(createRolloutEvaluationResponse("checkout-v2", true), {
+    flagKey: "checkout-v2",
+    value: true,
+    reason: EVALUATION_REASON.ROLLOUT,
+  });
+  assert.deepEqual(createRolloutEvaluationResponse("checkout-v2", false), {
+    flagKey: "checkout-v2",
+    value: false,
+    reason: EVALUATION_REASON.ROLLOUT,
+  });
 });
