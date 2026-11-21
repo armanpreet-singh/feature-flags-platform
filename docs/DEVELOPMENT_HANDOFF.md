@@ -293,7 +293,20 @@ PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/
 - Organization lifecycle/admin UI, invitation administration/re-send and role-management UI.
 - Browser-test framework, lint/security tooling, hosting/deployment target and whether Redis is justified.
 
-## F. Latest completed feature chunk — FLAG-005 merged
+## F. Latest completed feature chunk — FLAG-006 dashboard basics merged
+
+**Status:** Complete and merged in [PR #31](https://github.com/armanpreet-singh/feature-flags-platform/pull/31) by squash commit `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`. Final PR-head GitHub Actions CI [#44871476362](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44871476362) passed every workflow step.
+
+**Implemented:**
+- Signed-in, server-rendered `/dashboard` scoped to the active Better Auth organization.
+- Project list/create and selected-project flag list/create.
+- Read-only enabled/disabled state for each active environment.
+- Server-to-server API requests using a Better Auth JWT created from the validated cookie session. The browser does not receive the bearer token; NestJS continues to verify identity, membership, permission and tenant/project scope independently.
+- Input parsing tests and roadmap/handoff/README/environment documentation updates.
+
+**Deployment boundary:** No Render environment mutation was included. The Render web service still needs `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` and a redeploy before the live web deployment can call the API. No Neon or production schema change was part of this chunk.
+
+## G. Previous completed feature chunk — FLAG-005 merged
 
 ### FLAG-005 — Feature flag archive lifecycle
 
@@ -312,7 +325,7 @@ PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/
 
 **Next engineering chunk:** EVAL-001 — shared evaluation request/response contract and fail-closed defaults. FLAG-006 dashboard basics are merged in PR #31. Prisma + Neon remains the selected persistence stack; production remains unmigrated.
 
-## G. Important continuation context
+## H. Important continuation context
 
 - Repository: `armanpreet-singh/feature-flags-platform`.
 - Expected integration branch: `main`; inspect the latest head before every write.
