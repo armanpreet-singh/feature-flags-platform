@@ -366,10 +366,11 @@ PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/
 
 ## Current work — ROLL-003 percentage-rollout evaluation integration (2026-11-21)
 
-Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002 PR #38 squash merge `c14f077b79670a170b805691c8c962dae958bde7`. Review PR will be opened after implementation and verification.
+Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002 PR #38 squash merge `c14f077b79670a170b805691c8c962dae958bde7`. Review PR: [#39](https://github.com/armanpreet-singh/feature-flags-platform/pull/39).
 
 - Adds `FlagEnvironmentConfig.rolloutPercentage`, a non-null PostgreSQL `SMALLINT` defaulting to 100 with a database check constraint limiting values to 0–100. Existing rows preserve full rollout behavior.
 - The existing owner/admin-only PATCH route for one flag/environment accepts `enabled` and/or `rolloutPercentage`. At least one property is required. Percentage-only updates preserve `enabled`; creating a config through a percentage-only update remains disabled by default. New configs start at 100%.
 - Evaluation keeps `enabled=false` as a hard off switch. Enabled configurations at 100% retain the existing `CONFIGURED` response. Percentages below 100% use `getRolloutBucket(flag.id, userId)` and the v1 threshold `bucket < rolloutPercentage * 100`; those responses use reason `ROLLOUT`. Unknown/missing configurations remain false/`DEFAULT`.
 - Tests cover 0%, 52%/53% around a known bucket 5207, 100%, disabled override, cross-environment stability, configuration validation/preservation, default 100%, and the database range constraint.
+- CI run [#44903720271](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903720271) passed all 30 workflow steps on implementation commit `858e1f97d6c9ef9cdc06be40d123f53e64fe869c`. A later documentation-only commit updates this handoff and the continuation prompt; check the latest PR-head CI before merging.
 - CI migrations/integration tests use disposable PostgreSQL. No Neon/production migration or Render deployment is part of this PR.

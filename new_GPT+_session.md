@@ -126,9 +126,9 @@ Better Auth 1.7.25 remains the sole membership source in `auth.member` and invit
 
 ## Current work — ROLL-003 percentage-rollout evaluation integration (2026-11-21)
 
-- Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002 PR #38 squash merge `c14f077b79670a170b805691c8c962dae958bde7`.
+- Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002 PR #38 squash merge `c14f077b79670a170b805691c8c962dae958bde7`. Review PR: [#39](https://github.com/armanpreet-singh/feature-flags-platform/pull/39).
 - Add `FlagEnvironmentConfig.rolloutPercentage` backed by a non-null PostgreSQL `SMALLINT`, default 100 and constrained to 0–100. Existing rows retain 100% rollout.
 - Extend the existing owner/admin-only flag/environment PATCH route to accept `enabled`, `rolloutPercentage`, or both. Require at least one property; percentage-only updates preserve enabled. New percentage-only configs remain disabled; their percentage defaults to the supplied value or 100.
 - Evaluation keeps `enabled=false` as a hard off switch. Enabled 100% configurations preserve `CONFIGURED`; values below 100% use `getRolloutBucket(flag.id, userId) < rolloutPercentage * 100` and reason `ROLLOUT`. Missing/unknown configurations remain false/`DEFAULT`.
 - Tests cover known bucket 5207 at 52%/53%, 0%/100%, disabled override, cross-environment stability, API validation/preservation, default 100% and the database check constraint.
-- CI is pending. Migration/integration tests use disposable PostgreSQL; no Neon/production migration or Render deployment is in scope. Stop after the review PR is ready.
+- CI run [#44903720271](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903720271) passed all 30 workflow steps on implementation commit `858e1f97d6c9ef9cdc06be40d123f53e64fe869c`. A documentation-only follow-up updates this handoff and the continuation prompt; verify the latest PR-head CI before merging. Migration/integration tests use disposable PostgreSQL; no Neon/production migration or Render deployment is in scope. Stop after review.
