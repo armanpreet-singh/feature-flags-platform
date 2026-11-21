@@ -6,6 +6,10 @@
   "exports": {
     "./auth": {
       "types": "./src/auth/index.ts"
+    },
+    "./evaluation": {
+      "types": "./src/evaluation/index.ts",
+      "import": "./src/evaluation/index.ts"
     }
   }
 }
