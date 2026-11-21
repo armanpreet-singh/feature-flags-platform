@@ -1,6 +1,6 @@
 # Architecture and Engineering Decisions
 
-Last updated: 2026-11-20
+Last updated: 2026-11-21
 
 This log distinguishes repository facts, requirements from the project specification, provisional architecture proposals and decisions still needing approval. A target technology listed here is not evidence that it has been installed.
 
@@ -372,7 +372,7 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Context:** The API already has Prisma ORM 7.10.1 models, migrations, a PostgreSQL adapter, direct-URL CLI configuration and disposable-PostgreSQL CI coverage. Neon is already provisioned as the managed development PostgreSQL service.
 - **Decision:** Continue with Prisma ORM 7.10.1 for product-domain tables in Neon PostgreSQL schema `public`. Do not introduce Drizzle or rewrite the existing persistence layer. Better Auth remains the sole owner of user, organization, membership and invitation records in schema `auth`, using its native PostgreSQL/Kysely integration.
 - **Connection handling:** Keep pooled Neon URLs for application runtime (`DATABASE_URL` and `AUTH_DATABASE_URL`) and direct/unpooled URLs for schema operations (`DIRECT_URL` and `AUTH_DATABASE_URL_DIRECT`). Prisma continues to use `@prisma/adapter-pg` at runtime and `prisma.config.ts` for CLI operations.
-- **Migration state:** The Prisma migration chain is exercised by CI against disposable PostgreSQL. No application migrations have been applied to Neon. Apply Better Auth's `auth` schema and organization constraints before the Prisma product migrations, because the product project migration references `auth.organization`. Keep Neon changes as a separately reviewed operator action; do not run these commands against production without backup and recovery procedures.
+- **Migration state:** The Prisma migration chain is exercised by CI against disposable PostgreSQL. Render's API deployment applied Better Auth auth-schema/organization constraints and all three Prisma product migrations to Neon development branch `main` on 2026-11-21. Production remains unmigrated; any production migration requires a separate review, backup and recovery procedure.
 
 ## DEC-042 — Environment-scoped Boolean evaluation contract and fail-closed defaults
 
