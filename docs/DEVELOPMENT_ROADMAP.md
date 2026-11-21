@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-21  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006 and EVAL-001 through EVAL-005 are merged on `main`. EVAL-005 PR #36 squash-merged as `234feb10c167dfa2052d21eb519c1f2fdb462358`; final PR-head CI [#44880808406](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44880808406) passed all 26 primary workflow steps on the final PR head. ROLL-001 is in progress on `spec/roll-001-stable-bucketing-semantics` (PR #37): a versioned SHA-256 bucketing contract, unbiased 0–9999 bucket mapping, whole-percent thresholds and cross-language test vectors. No rollout execution or database schema change is included. Render web/API were last confirmed live from PR #30; the web service still needs `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` and a redeploy to activate the dashboard. No production migration or Render deployment is part of ROLL-001.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006 and EVAL-001 through EVAL-005 are merged on `main`; ROLL-001 is complete. PR #37 squash-merged as `e4261a3770681980f1565c4b2c1b7e56c458b546`; final PR-head CI [#44881669198](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44881669198) passed all 26 primary workflow steps. ROLL-002 is in progress on `feat/roll-002-deterministic-bucketing` (PR #38), implementing the versioned SHA-256 0–9999 bucket function and conformance tests. No evaluator integration or database migration is included. Render web still needs `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` and a redeploy to activate the dashboard. Production remains unmigrated.
 
 ## Delivery rules
 
@@ -84,8 +84,8 @@ Exit evidence: a documented API contract and reproducible evaluation results.
 
 ## Phase 6 — Percentage rollouts (ROLL)
 
-- ROLL-001 (in progress): specify cross-language deterministic percentage allocation using a versioned SHA-256 preimage, immutable feature-flag identity and parser-validated user ID (which must already be trimmed); use rejection sampling to derive a uniform integer bucket from 0–9999; define integer whole-percent thresholds and publish conformance vectors. PR #37 is in progress on `spec/roll-001-stable-bucketing-semantics`. This chunk is specification-only; executable assignment remains ROLL-002 and evaluation integration remains ROLL-003.
-- ROLL-002: implement deterministic user assignment.
+- ROLL-001: **Complete and merged** — specified the versioned `feature-flags/rollout-bucket/v1` SHA-256 preimage, immutable flag UUID + exact validated user ID identity, rejection sampling to 0–9999, whole-percent thresholds and three conformance vectors. PR #37 squash-merged as `e4261a3770681980f1565c4b2c1b7e56c458b546`; final PR-head CI [#44881669198](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44881669198) passed all 26 primary workflow steps.
+- ROLL-002: **In progress** in [PR #38](https://github.com/armanpreet-singh/feature-flags-platform/pull/38) on `feat/roll-002-deterministic-bucketing` — implement the API-side byte-exact bucket function, bounded retry-counter encoding, unbiased digest-to-bucket mapping and conformance/rejection-boundary tests. It does not yet change `POST /evaluation` behavior; ROLL-003 owns integration.
 - ROLL-003: integrate percentage allocation into evaluation.
 - ROLL-004: cover allocation boundaries, missing identifiers and consistency with automated tests.
 
