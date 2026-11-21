@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { BadRequestException } from "@nestjs/common";
+import { BadRequestException, ServiceUnavailableException } from "@nestjs/common";
 
 import { EvaluationService } from "../dist/evaluation/evaluation.service.js";
 
@@ -77,6 +77,21 @@ test("returns the configured enabled state for the requested active environment"
   });
   assert.equal(JSON.stringify(calls[0]).includes("user-42"), false);
   assert.equal(JSON.stringify(calls[0]).includes("plan"), false);
+});
+
+test("returns the same Boolean result for repeated requests independent of unused context", async () => {
+  const { service } = createHarness({
+    environmentConfigs: [{ enabled: true }],
+  });
+  const first = await service.evaluate(ENVIRONMENT_ID, evaluationRequest());
+  const repeated = await service.evaluate(ENVIRONMENT_ID, evaluationRequest());
+  const otherContext = await service.evaluate(ENVIRONMENT_ID, {
+    ...evaluationRequest(),
+    context: { userId: "different-user", attributes: { plan: "free" } },
+  });
+
+  assert.deepEqual(repeated, first);
+  assert.deepEqual(otherContext, first);
 });
 
 test("returns a configured false state as CONFIGURED rather than treating it as missing", async () => {
@@ -180,6 +195,11 @@ test("does not turn database failures into default false evaluations", async () 
 
   await assert.rejects(
     () => service.evaluate(ENVIRONMENT_ID, evaluationRequest()),
-    (error) => error === databaseError,
+    (error) => {
+      assert.ok(error instanceof ServiceUnavailableException);
+      assert.equal(error.getStatus(), 503);
+      assert.equal(error.message.includes("database unavailable"), false);
+      return true;
+    },
   );
 });

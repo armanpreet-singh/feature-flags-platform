@@ -3,6 +3,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import type { ApplicationPrincipal } from "@feature-flags/contracts/auth";
 import { z } from "zod";
@@ -130,19 +131,25 @@ export class EvaluationCredentialService {
     if (typeof token !== "string" || !EVALUATION_TOKEN_PATTERN.test(token)) {
       return null;
     }
-    const credential = await this.prisma.evaluationCredential.findFirst({
-      where: {
-        tokenHash: hashEvaluationCredential(token),
-        revokedAt: null,
-        environment: {
-          is: {
-            archivedAt: null,
-            project: { is: { archivedAt: null } },
+    const credential = await this.prisma.evaluationCredential
+      .findFirst({
+        where: {
+          tokenHash: hashEvaluationCredential(token),
+          revokedAt: null,
+          environment: {
+            is: {
+              archivedAt: null,
+              project: { is: { archivedAt: null } },
+            },
           },
         },
-      },
-      select: { environmentId: true },
-    });
+        select: { environmentId: true },
+      })
+      .catch(() => {
+        throw new ServiceUnavailableException(
+          "Evaluation authentication is temporarily unavailable.",
+        );
+      });
     return credential?.environmentId ?? null;
   }
 }

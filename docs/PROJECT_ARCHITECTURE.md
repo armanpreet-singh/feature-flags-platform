@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-21  
-Status: ORG-001 through ORG-008, FLAG-001 through FLAG-006 and EVAL-001 through EVAL-003 are merged on `main`. EVAL-003 PR #34 merged as `e8e14c6ef22a7fff7b3019166c857e7c619a9e52`; final PR-head CI [#44876482908](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44876482908) passed all 25 steps. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. Neon development migrations were applied on 2026-11-21; production remains unmigrated. EVAL-004 is in progress in [PR #35](https://github.com/armanpreet-singh/feature-flags-platform/pull/35); its new migration is covered only by disposable PostgreSQL CI. Render web still needs `FEATURE_FLAGS_API_URL` and a redeploy to activate dashboard calls.
+Status: ORG-001 through ORG-008, FLAG-001 through FLAG-006 and EVAL-001 through EVAL-004 are merged on `main`. EVAL-004 PR #35 merged as `7e86c49d4491ff8f0e9e71c131dfc4a6f30e4bb7`; final PR-head CI [#44877939262](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44877939262) passed all 25 workflow steps. EVAL-005 is in progress in [PR #36](https://github.com/armanpreet-singh/feature-flags-platform/pull/36), adding deterministic Boolean response coverage, bounded process-local evaluation rate limiting and generic 503 storage-failure semantics. Implementation commit `20ce389a8c6aadfd5a4f7f72b5cd1ca25ac595cc` passed CI [#44880404973](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44880404973), all 26 primary workflow steps; subsequent PR changes are documentation-only. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. Neon development migrations were applied on 2026-11-21; production remains unmigrated. Render web still needs `FEATURE_FLAGS_API_URL` and a redeploy to activate dashboard calls.
 
 ## 1. Architectural goals
 
@@ -382,3 +382,16 @@ The public evaluator is `POST /evaluation`. It accepts the EVAL-003 request body
 - The evaluation-specific guard is deliberately separate from Better Auth/JWKS management JWT verification. An evaluation credential grants only evaluation access in its one environment and no management permissions.
 - Invalid/missing/revoked credentials return generic 401. Invalid request bodies return 400. Database failures propagate as 5xx; they are not converted to default-off values. Unknown/archived flags or missing config still return the shared `false`/`DEFAULT` response.
 - The migration, service tests and NestJS/Fastify HTTP integration run against disposable PostgreSQL in CI. PR #35 has not migrated Neon or production and has not changed Render configuration/deployment. Rate limiting and deterministic assignment remain future work (EVAL-005/ROLL).
+
+
+## 26. Evaluation availability and rate limits (EVAL-005)
+
+The current Boolean evaluator is deterministic for a fixed environment, flag key and stored configuration. Configured true and false values preserve the persisted state with reason `CONFIGURED`; unknown/archived flags and missing configuration return false with reason `DEFAULT`. The validated EVAL-003 user context is not yet consumed by this Boolean lookup; deterministic percentage assignment and targeting belong to ROLL/RULE.
+
+The evaluation credential guard authenticates first and attaches a SHA-256 credential digest as the rate-limit key. A subsequent guard enforces a fixed window of 60 requests per credential per 60 seconds. Requests beyond the budget return HTTP 429 with an integer `Retry-After` header. The process-local limiter has a 10,000-credential bucket cap to bound memory.
+
+The limiter is intentionally dependency-free and process-local. Counters are not shared among API replicas and reset when a process restarts; horizontal deployments will need a shared quota implementation before treating this limit as globally enforced. Redis/BullMQ remain deferred under DEC-005 until a concrete multi-instance workload justifies that infrastructure.
+
+Evaluation flag-query and credential-resolution storage failures return generic HTTP 503 responses. Invalid/missing/revoked credentials remain 401, malformed requests remain 400, rate-limited requests are 429, and valid missing/archived flag or configuration lookups retain the common false/`DEFAULT` response. Infrastructure errors are not converted to false values.
+
+Final EVAL-005 implementation verification passed on PR #36. Implementation commit `20ce389a8c6aadfd5a4f7f72b5cd1ca25ac595cc` passed CI [#44880404973](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44880404973), all 26 primary workflow steps; subsequent PR changes are documentation-only. CI migrations and integration fixtures use disposable PostgreSQL; this chunk adds no schema migration or runtime dependency and does not perform a Neon/production migration or Render deployment.

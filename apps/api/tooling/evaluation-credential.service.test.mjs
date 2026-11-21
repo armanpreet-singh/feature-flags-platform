@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { NotFoundException } from "@nestjs/common";
+import { NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import {
   EvaluationCredentialService,
   hashEvaluationCredential,
@@ -130,11 +130,15 @@ test("resolves only well-formed active credentials and their single environment"
   assert.equal(h.calls.resolve.length, 1);
 });
 
-test("database failures propagate rather than becoming unauthorized", async () => {
-  const failure = new Error("database unavailable");
-  const h = harness({ databaseError: failure });
+test("credential lookup failures become a retryable service error, not unauthorized", async () => {
+  const h = harness({ databaseError: new Error("database unavailable") });
   await assert.rejects(
     () => h.service.resolveEnvironmentId("ff_eval_" + "A".repeat(43)),
-    (error) => error === failure,
+    (error) => {
+      assert.ok(error instanceof ServiceUnavailableException);
+      assert.equal(error.getStatus(), 503);
+      assert.equal(error.message.includes("database unavailable"), false);
+      return true;
+    },
   );
 });

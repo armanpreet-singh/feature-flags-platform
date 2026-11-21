@@ -4,13 +4,17 @@ import {
   Injectable,
   UnauthorizedException,
 } from "@nestjs/common";
-import { EvaluationCredentialService } from "./evaluation-credential.service.js";
+import {
+  EvaluationCredentialService,
+  hashEvaluationCredential,
+} from "./evaluation-credential.service.js";
 
 export interface EvaluationAuthenticatedRequest {
   readonly headers: {
     readonly authorization?: string | readonly string[];
   };
   evaluationEnvironmentId?: string;
+  evaluationCredentialRateLimitKey?: string;
 }
 
 const EVALUATION_BEARER_PATTERN = /^Bearer[ \t]+(ff_eval_[A-Za-z0-9_-]{43})$/i;
@@ -38,6 +42,7 @@ export class EvaluationCredentialGuard implements CanActivate {
       throw new UnauthorizedException("A valid evaluation credential is required.");
     }
     request.evaluationEnvironmentId = environmentId;
+    request.evaluationCredentialRateLimitKey = hashEvaluationCredential(token);
     return true;
   }
 }

@@ -12,10 +12,11 @@ import {
   EvaluationCredentialGuard,
   type EvaluationAuthenticatedRequest,
 } from "./evaluation-credential.guard.js";
+import { EvaluationRateLimitGuard } from "./evaluation-rate-limit.guard.js";
 import { EvaluationService } from "./evaluation.service.js";
 
 @Controller("evaluation")
-@UseGuards(EvaluationCredentialGuard)
+@UseGuards(EvaluationCredentialGuard, EvaluationRateLimitGuard)
 export class EvaluationController {
   constructor(private readonly evaluation: EvaluationService) {}
 
