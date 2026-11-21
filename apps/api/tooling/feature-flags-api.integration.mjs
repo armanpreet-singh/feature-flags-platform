@@ -418,7 +418,34 @@ test("feature flag management HTTP routes enforce membership, role and project s
       assert.equal(enabledConfig.flagId, createdFlag.id);
       assert.equal(enabledConfig.environmentId, environmentIds[0]);
       assert.equal(enabledConfig.enabled, true);
+      assert.equal(enabledConfig.rolloutPercentage, 100);
       assert.equal(enabledConfig.environment.id, environmentIds[0]);
+
+      const percentageResponse = await request(
+        "PATCH",
+        configPath,
+        tokens.admin,
+        { rolloutPercentage: 53 },
+      );
+      assert.equal(percentageResponse.status, 200);
+      const percentageConfig = await percentageResponse.json();
+      assert.equal(percentageConfig.enabled, true, "percentage-only updates preserve the enabled switch");
+      assert.equal(percentageConfig.rolloutPercentage, 53);
+
+      for (const invalid of [
+        { rolloutPercentage: -1 },
+        { rolloutPercentage: 101 },
+        { rolloutPercentage: 53.5 },
+        { rolloutPercentage: "53" },
+        { rolloutPercentage: null },
+        {},
+      ]) {
+        assert.equal(
+          (await request("PATCH", configPath, tokens.owner, invalid)).status,
+          400,
+          JSON.stringify(invalid),
+        );
+      }
 
       const disabledResponse = await request(
         "PATCH",
@@ -427,7 +454,9 @@ test("feature flag management HTTP routes enforce membership, role and project s
         { enabled: false },
       );
       assert.equal(disabledResponse.status, 200);
-      assert.equal((await disabledResponse.json()).enabled, false);
+      const disabledConfig = await disabledResponse.json();
+      assert.equal(disabledConfig.enabled, false);
+      assert.equal(disabledConfig.rolloutPercentage, 53, "disabling preserves the allocation percentage");
 
       assert.equal(
         (await request(
@@ -488,15 +517,29 @@ test("feature flag management HTTP routes enforce membership, role and project s
           key: "quality-assurance",
         },
       });
+      const laterEnvironmentPath =
+        flagsPathA + "/" + createdFlag.id + "/environments/" + environmentIds[4];
+      const percentageOnlyResponse = await request(
+        "PATCH",
+        laterEnvironmentPath,
+        tokens.owner,
+        { rolloutPercentage: 25 },
+      );
+      assert.equal(percentageOnlyResponse.status, 200);
+      const percentageOnlyConfig = await percentageOnlyResponse.json();
+      assert.equal(percentageOnlyConfig.enabled, false, "new percentage-only config stays disabled");
+      assert.equal(percentageOnlyConfig.rolloutPercentage, 25);
+
       const laterEnvironmentResponse = await request(
         "PATCH",
-        flagsPathA + "/" + createdFlag.id + "/environments/" + environmentIds[4],
+        laterEnvironmentPath,
         tokens.owner,
         { enabled: true },
       );
       assert.equal(laterEnvironmentResponse.status, 200);
       const laterConfig = await laterEnvironmentResponse.json();
       assert.equal(laterConfig.enabled, true);
+      assert.equal(laterConfig.rolloutPercentage, 25);
       assert.equal(laterConfig.environment.id, environmentIds[4]);
 
       const refreshed = await request(
@@ -507,12 +550,11 @@ test("feature flag management HTTP routes enforce membership, role and project s
       assert.equal(refreshed.status, 200);
       const refreshedFlag = await refreshed.json();
       assert.equal(refreshedFlag.environmentConfigs.length, 3);
-      assert.equal(
-        refreshedFlag.environmentConfigs.find(
-          (config) => config.environmentId === environmentIds[4],
-        )?.enabled,
-        true,
+      const laterEnvironmentConfig = refreshedFlag.environmentConfigs.find(
+        (config) => config.environmentId === environmentIds[4],
       );
+      assert.equal(laterEnvironmentConfig?.enabled, true);
+      assert.equal(laterEnvironmentConfig?.rolloutPercentage, 25);
     });
 
     await t.test("owner/admin archive flags idempotently without deleting configuration or freeing the key", async () => {

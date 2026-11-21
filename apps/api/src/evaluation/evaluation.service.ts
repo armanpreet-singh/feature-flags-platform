@@ -6,24 +6,25 @@ import {
 import {
   createConfiguredEvaluationResponse,
   createDefaultEvaluationResponse,
+  createRolloutEvaluationResponse,
   parseEvaluationRequest,
   type EvaluationResponse,
 } from "@feature-flags/contracts/evaluation";
 
 import { PrismaService } from "../prisma/prisma.service.js";
+import { getRolloutBucket } from "./rollout-bucketing.js";
 
 @Injectable()
 export class EvaluationService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Evaluate one Boolean flag within a trusted environment scope.
+   * Evaluate one flag within a trusted environment scope.
    *
-   * environmentId must be resolved by the server from an environment-scoped
-   * evaluation credential (EVAL-004); it must never be taken from request
-   * JSON, query parameters, or headers supplied as an environment selector.
-   * The request context is validated here for EVAL-003; rollout and targeting
-   * logic may consume it in later chunks but do not alter this Boolean lookup.
+   * environmentId is resolved by the server from an environment-scoped
+   * evaluation credential; it is never accepted from request JSON, query
+   * parameters or caller-selected headers. User context is validated before
+   * persistence access and is used only as the stable rollout identity.
    */
   async evaluate(
     environmentId: string,
@@ -53,6 +54,7 @@ export class EvaluationService {
           },
         },
         select: {
+          id: true,
           environmentConfigs: {
             where: {
               environmentId,
@@ -64,6 +66,7 @@ export class EvaluationService {
             },
             select: {
               enabled: true,
+              rolloutPercentage: true,
             },
             take: 1,
           },
@@ -80,9 +83,20 @@ export class EvaluationService {
       return createDefaultEvaluationResponse(flagKey);
     }
 
-    return createConfiguredEvaluationResponse(
+    // The Boolean switch remains an unconditional off control.
+    if (!configuration.enabled) {
+      return createConfiguredEvaluationResponse(flagKey, false);
+    }
+
+    // 100% preserves the existing configured-true result and avoids hashing.
+    if (configuration.rolloutPercentage === 100) {
+      return createConfiguredEvaluationResponse(flagKey, true);
+    }
+
+    const bucket = getRolloutBucket(flag.id, request.context.userId);
+    return createRolloutEvaluationResponse(
       flagKey,
-      configuration.enabled,
+      bucket < configuration.rolloutPercentage * 100,
     );
   }
 }

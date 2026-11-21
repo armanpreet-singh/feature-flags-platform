@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at ROLL-001 PR #37 squash merge `e4261a3770681980f1565c4b2c1b7e56c458b546`; current ROLL-002 branch: `feat/roll-002-deterministic-bucketing`. |
+| Branch inspected | `main` at ROLL-002 PR #38 squash merge `c14f077b79670a170b805691c8c962dae958bde7`; current ROLL-003 branch: `feat/roll-003-percentage-rollout-evaluation`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | Disabled on the inspected `main` branch |
-| Current phase | Module 6 — Percentage rollouts; ROLL-001 is merged and ROLL-002 is the active deterministic bucketing implementation chunk |
+| Current phase | Module 6 — Percentage rollouts; ROLL-001 and ROLL-002 are merged and ROLL-003 is the active evaluation integration chunk |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | ROLL-001 — stable SHA-256 rollout hashing and bucketing specification. PR #37 squash-merged as `e4261a3770681980f1565c4b2c1b7e56c458b546`; final PR-head CI [#44881669198](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44881669198) passed all 26 primary workflow steps. |
-| Current chunk | ROLL-002 — implement deterministic user bucketing. In progress on `feat/roll-002-deterministic-bucketing` (PR #38). |
-| Main head | `e4261a3770681980f1565c4b2c1b7e56c458b546` (PR #37 merge: ROLL-001 stable rollout bucketing specification). |
+| Last completed chunk | ROLL-002 — deterministic SHA-256 user bucketing. PR #38 squash-merged as `c14f077b79670a170b805691c8c962dae958bde7`; final PR-head CI [#44902810414](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44902810414) passed all 26 primary workflow steps. |
+| Current chunk | ROLL-003 — integrate per-environment percentage allocation into evaluation. In progress on `feat/roll-003-percentage-rollout-evaluation`. |
+| Main head | `c14f077b79670a170b805691c8c962dae958bde7` (PR #38 merge: ROLL-002 deterministic user bucketing). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005 and ROLL-001 are merged on `main`. ROLL-001 PR #37 squash-merged as `e4261a3770681980f1565c4b2c1b7e56c458b546`; final PR-head CI [#44881669198](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44881669198) passed all 26 primary steps. ROLL-002 is in progress on `feat/roll-002-deterministic-bucketing` (PR #38), implementing the deterministic SHA-256 bucket primitive and conformance tests; percentage allocation is not yet connected to `POST /evaluation` (ROLL-003). Evaluation integration tests use disposable PostgreSQL; production is unmigrated. Render web dashboard activation still awaits `FEATURE_FLAGS_API_URL` configuration and redeployment. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005 and ROLL-001 through ROLL-002 are merged on `main`. ROLL-002 PR #38 squash-merged as `c14f077b79670a170b805691c8c962dae958bde7`; final PR-head CI [#44902810414](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44902810414) passed all 26 primary steps. ROLL-003 is in progress on `feat/roll-003-percentage-rollout-evaluation`, introducing persisted per-environment 0–100 allocation and stable-bucket evaluation. CI uses disposable PostgreSQL; no Neon or production migration is part of this chunk. Render web dashboard activation still awaits `FEATURE_FLAGS_API_URL` configuration and redeployment. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -281,7 +281,7 @@ EVAL-004 — credential-protected evaluation HTTP API, merged in PR #35. It intr
 - Database-backed API integration covers authorization, strict validation, project/environment scope, config lifecycle, archive idempotence, retained configurations and archived-key reservation.
 
 ### Not implemented
-Percentage allocation is not yet integrated into `POST /evaluation` (ROLL-003); attribute targeting, TypeScript SDK, dashboard flag-edit/archive/environment-toggle controls, analytics, experiments, audit history, distributed rate limiting, lint configuration and production deployment. EVAL-005 process-local rate limiting is implemented and merged; this does not provide a shared quota across API replicas.
+ROLL-003 percentage allocation is not yet merged into `POST /evaluation`; attribute targeting, TypeScript SDK, dashboard flag-edit/archive/environment-toggle controls, analytics, experiments, audit history, distributed rate limiting, lint configuration and production deployment. EVAL-005 process-local rate limiting is implemented and merged; this does not provide a shared quota across API replicas.
 
 ### Known bugs and limitations
 PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. Both used disposable PostgreSQL 18.7; neither touched Neon or production.
@@ -364,12 +364,13 @@ PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/
 
 
 
-## Current work — ROLL-002 deterministic user bucketing (2026-11-21)
+## Current work — ROLL-003 percentage-rollout evaluation integration (2026-11-21)
 
-Working branch: `feat/roll-002-deterministic-bucketing`, based on ROLL-001 PR #37 squash merge `e4261a3770681980f1565c4b2c1b7e56c458b546`. Review PR: [#38](https://github.com/armanpreet-singh/feature-flags-platform/pull/38).
+Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002 PR #38 squash merge `c14f077b79670a170b805691c8c962dae958bde7`. Review PR: [#39](https://github.com/armanpreet-singh/feature-flags-platform/pull/39).
 
-- Adds `apps/api/src/evaluation/rollout-bucketing.ts` with the v1 SHA-256 preimage: ASCII domain/version, canonical lowercase flag UUID, exact validated user ID UTF-8 bytes and four-byte unsigned big-endian retry counter.
-- Uses the first eight digest bytes as an unsigned big-endian 64-bit value and rejection-samples values at or above `2^64 - (2^64 mod 10000)`; accepted values map to 0–9999 without modulo bias.
-- Tests all three ROLL-001 digest/bucket vectors (including Unicode `josé`), deterministic repeatability, counter byte order, acceptance/rejection boundaries and invalid UUID/user/counter inputs. The `test:evaluation` command includes the new test.
-- This chunk does not change `EvaluationService`, `POST /evaluation` response behavior, database schema, dependencies, Neon or Render. ROLL-003 will connect buckets to percentage allocation.
-- CI is pending on the PR head; do not mark this chunk complete until final-head CI passes.
+- Adds `FlagEnvironmentConfig.rolloutPercentage`, a non-null PostgreSQL `SMALLINT` defaulting to 100 with a database check constraint limiting values to 0–100. Existing rows preserve full rollout behavior.
+- The existing owner/admin-only PATCH route for one flag/environment accepts `enabled` and/or `rolloutPercentage`. At least one property is required. Percentage-only updates preserve `enabled`; creating a config through a percentage-only update remains disabled by default. New configs start at 100%.
+- Evaluation keeps `enabled=false` as a hard off switch. Enabled configurations at 100% retain the existing `CONFIGURED` response. Percentages below 100% use `getRolloutBucket(flag.id, userId)` and the v1 threshold `bucket < rolloutPercentage * 100`; those responses use reason `ROLLOUT`. Unknown/missing configurations remain false/`DEFAULT`.
+- Tests cover 0%, 52%/53% around a known bucket 5207, 100%, disabled override, cross-environment stability, configuration validation/preservation, default 100%, and the database range constraint.
+- CI run [#44903720271](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903720271) passed all 30 workflow steps on implementation commit `858e1f97d6c9ef9cdc06be40d123f53e64fe869c`. A later documentation-only commit updates this handoff and the continuation prompt; check the latest PR-head CI before merging.
+- CI migrations/integration tests use disposable PostgreSQL. No Neon/production migration or Render deployment is part of this PR.

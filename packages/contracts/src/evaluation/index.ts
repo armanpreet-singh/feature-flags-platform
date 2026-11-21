@@ -48,6 +48,7 @@ export interface EvaluationResponse {
 export const EVALUATION_REASON = {
   CONFIGURED: "CONFIGURED",
   DEFAULT: "DEFAULT",
+  ROLLOUT: "ROLLOUT",
 } as const;
 
 export type EvaluationReason =
@@ -174,5 +175,17 @@ export function createDefaultEvaluationResponse(
     flagKey,
     value: false,
     reason: EVALUATION_REASON.DEFAULT,
+  };
+}
+
+/** Return the outcome of a percentage-based user allocation decision. */
+export function createRolloutEvaluationResponse(
+  flagKey: string,
+  value: boolean,
+): EvaluationResponse {
+  return {
+    flagKey,
+    value,
+    reason: EVALUATION_REASON.ROLLOUT,
   };
 }

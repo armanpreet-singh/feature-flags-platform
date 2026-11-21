@@ -42,11 +42,16 @@ const updateFlagSchema = z
     (value) => value.name !== undefined || value.description !== undefined,
   );
 
-const setEnvironmentEnabledSchema = z
+const setEnvironmentConfigurationSchema = z
   .object({
-    enabled: z.boolean(),
+    enabled: z.boolean().optional(),
+    rolloutPercentage: z.number().int().min(0).max(100).optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (value) =>
+      value.enabled !== undefined || value.rolloutPercentage !== undefined,
+  );
 
 type UpdateFlagInput = z.infer<typeof updateFlagSchema>;
 
@@ -309,12 +314,12 @@ export class FeatureFlagService {
   }
 
   /**
-   * Update one environment's Boolean state. The parent flag and target
-   * environment are resolved under the verified organization/project before
-   * the unique config is upserted. Upsert also supports environments created
-   * after the flag, while preserving a disabled default for every new row.
+   * Update one environment's enabled switch and/or rollout percentage. Both
+   * parent records are resolved inside the trusted organization/project before
+   * the unique config is upserted. A percentage-only upsert stays disabled by
+   * default; all new configurations start at 100% allocation.
    */
-  async setEnvironmentEnabled(
+  async setEnvironmentConfiguration(
     principal: ApplicationPrincipal,
     organizationId: string,
     projectId: string,
@@ -330,7 +335,7 @@ export class FeatureFlagService {
     const parentProjectId = parseInput(projectIdSchema, projectId);
     const id = parseInput(flagIdSchema, flagId);
     const targetEnvironmentId = parseInput(flagIdSchema, environmentId);
-    const parsed = parseInput(setEnvironmentEnabledSchema, input);
+    const parsed = parseInput(setEnvironmentConfigurationSchema, input);
 
     return this.prisma.$transaction(async (transaction) => {
       const flag = await transaction.featureFlag.findFirst({
@@ -370,10 +375,14 @@ export class FeatureFlagService {
           projectId: flag.projectId,
           flagId: flag.id,
           environmentId: environment.id,
-          enabled: parsed.enabled,
+          enabled: parsed.enabled ?? false,
+          rolloutPercentage: parsed.rolloutPercentage ?? 100,
         },
         update: {
-          enabled: parsed.enabled,
+          ...(parsed.enabled !== undefined ? { enabled: parsed.enabled } : {}),
+          ...(parsed.rolloutPercentage !== undefined
+            ? { rolloutPercentage: parsed.rolloutPercentage }
+            : {}),
         },
         include: {
           environment: {
