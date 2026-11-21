@@ -95,7 +95,6 @@ Exit evidence: assignments remain stable across repeated evaluations and satisfy
 
 - RULE-001: **In progress** on `feat/rule-001-targeting-contract` — publish the atomic attribute operator vocabulary, typed operand shapes and missing/type-mismatch semantics. Predicate execution remains deferred to RULE-002.
 
-- RULE-001: define supported attribute operators and value types.
 - RULE-002: implement one attribute predicate at a time with unit tests.
 - RULE-003: add ordered targeting rules and conflict resolution.
 - RULE-004: add reusable user segments.
