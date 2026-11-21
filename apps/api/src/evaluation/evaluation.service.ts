@@ -31,9 +31,7 @@ export class EvaluationService {
     }
 
     const { flagKey } = request;
-    let flag;
-    try {
-      flag = await this.prisma.featureFlag.findFirst({
+    const flag = await this.prisma.featureFlag.findFirst({
         where: {
           key: flagKey,
           archivedAt: null,
@@ -65,12 +63,11 @@ export class EvaluationService {
             take: 1,
           },
         },
-      });
-    } catch {
+      }).catch(() => {
       throw new ServiceUnavailableException(
         "Evaluation is temporarily unavailable.",
       );
-    }
+    });
 
     const configuration = flag?.environmentConfigs[0];
     if (!configuration) {
