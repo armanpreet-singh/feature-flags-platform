@@ -47,8 +47,9 @@ test("isolates credentials and resets the fixed window at its boundary", () => {
 test("returns HTTP 429 with Retry-After after a validated credential exceeds its budget", async () => {
   const limiter = new EvaluationRateLimiter();
   const credentialKey = "sha256-digest";
+  const startedAt = Date.now();
   for (let index = 0; index < EVALUATION_RATE_LIMIT_MAX_REQUESTS; index += 1) {
-    limiter.consume(credentialKey, 10_000);
+    limiter.consume(credentialKey, startedAt);
   }
 
   const headers = {};
