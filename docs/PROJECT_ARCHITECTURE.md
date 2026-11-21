@@ -1,7 +1,7 @@
 # Project Architecture
 
-Last updated: 2026-11-20  
-Status: ORG-001 through ORG-008 and FLAG-001 through FLAG-005 are merged on `main`. FLAG-005 PR #27 merged using regular two-parent merge commit `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`; final PR-head CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. The three original PR commits are preserved. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. No Neon/production migration has been applied.
+Last updated: 2026-11-21  
+Status: ORG-001 through ORG-008 and FLAG-001 through FLAG-006 are merged on `main`. FLAG-006 dashboard PR #31 was squash-merged as `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; final PR-head CI [#44871476362](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44871476362) passed. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. Neon development migrations were applied on 2026-11-21; production remains unmigrated. EVAL-001 shared evaluation contract is in progress on `feat/eval-001-evaluation-contract`. Render web still needs `FEATURE_FLAGS_API_URL` and a redeploy to activate dashboard calls.
 
 ## 1. Architectural goals
 
