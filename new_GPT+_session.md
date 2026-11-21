@@ -91,7 +91,7 @@ AUTH-008 adds `sessionToApplicationPrincipal()` to return `null` when no validat
 
 ## Current status: FLAG-005 merged; Prisma + Neon confirmed
 
-FLAG-006 — dashboard basics. PR #31 merged as `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; final PR CI [#44871476362](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44871476362) passed. The merged dashboard is scoped to the active organization and keeps API bearer credentials server-side. The Render web service still needs its `FEATURE_FLAGS_API_URL` setting and redeploy.
+EVAL-001 — shared evaluation contract and fail-closed defaults. PR #32 merged as `5fae0e57f41a55dcbd46a3d3026d4718a9bbea22`; final PR-head CI [#44872801162](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44872801162) passed all 24 workflow steps. The shared contract defines an environment-scoped Boolean evaluation request/response and common `false` / `DEFAULT` behavior for unknown/archived flags and missing configuration.
 
 
 
@@ -117,11 +117,11 @@ Better Auth 1.7.25 remains the sole membership source in `auth.member` and invit
 - Stop after one completed chunk and wait for approval.
 
 
-## Current work — EVAL-001 evaluation contract (2026-11-21)
+## Current work — EVAL-002 Boolean evaluation service (2026-11-21)
 
-- Working branch: `feat/eval-001-evaluation-contract`, based on `main` merge commit `7860101ee79d5aa4a3d54f0ab6b3a13bee076451` (PR #31).
-- Scope: publish the shared Boolean evaluation request/response contract, configured/default reason values, fail-closed response factories and automated contract tests. The environment-scoped evaluation credential planned for EVAL-004 identifies the evaluation environment; request JSON accepts only `flagKey`, and the response contains `flagKey`, Boolean `value` and reason `CONFIGURED` or `DEFAULT`.
-- Safe default: active flag + config returns the stored Boolean with `CONFIGURED`. Unknown/archived flags and missing config share `value: false`, `reason: DEFAULT` so the response does not reveal whether a flag exists outside the credential's environment.
-- Explicit boundaries: no REST evaluation endpoint or credential verification in this chunk; no user context (EVAL-003), rollout, targeting or SDK implementation. Auth, malformed-input and infrastructure errors remain transport errors, not synthetic false evaluations.
-- Initial implementation: `@feature-flags/contracts/evaluation` entry point, contract helper types/functions, focused Node test suite and a permanent CI job step. PR #32 remains open; CI [#44872569848](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44872569848) passed all 24 workflow steps. This continuation-document refresh does not change executable code.
-- No database migration, Neon write or Render environment mutation is part of EVAL-001. The Render web service still needs `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` plus a redeploy to activate the merged dashboard; no bearer token should be exposed as `NEXT_PUBLIC_*`.
+- Working branch: `feat/eval-002-boolean-evaluation`, based on PR #32 merge `5fae0e57f41a55dcbd46a3d3026d4718a9bbea22`.
+- Scope: internal `EvaluationService.evaluate(environmentId, flagKey)`. The environment ID is a trusted internal context to be resolved from an environment-scoped credential in EVAL-004. The service performs one Prisma query scoped to the active environment, active parent project and active flag; it loads only the matching environment config's Boolean `enabled` value.
+- Configured state returns the persisted Boolean with reason `CONFIGURED`. Unknown/archived flags, inactive/missing environment scope and absent configuration return the shared fail-closed `false` / `DEFAULT` result.
+- Malformed flag keys fail with HTTP 400 before persistence. Database errors propagate and are not swallowed into a disabled result.
+- Added a NestJS service/provider, mocked-Prisma unit tests, a package test command and a permanent CI step. No public route, evaluation credential implementation, user context, database migration, new dependency, Neon write or Render change is part of this chunk.
+- Render web still needs `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` and redeployment to activate the merged dashboard.
