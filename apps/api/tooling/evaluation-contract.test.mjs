@@ -6,14 +6,16 @@ import {
   createDefaultEvaluationResponse,
   EVALUATION_FLAG_KEY_MAX_LENGTH,
   EVALUATION_FLAG_KEY_PATTERN,
+  isEvaluationFlagKey,
   EVALUATION_REASON,
 } from "@feature-flags/contracts/evaluation";
 
 test("evaluation flag keys use the existing lowercase kebab-case contract", () => {
   assert.equal(EVALUATION_FLAG_KEY_MAX_LENGTH, 63);
-  assert.equal(EVALUATION_FLAG_KEY_PATTERN.test("checkout-v2"), true);
-  assert.equal(EVALUATION_FLAG_KEY_PATTERN.test("a"), true);
-  assert.equal(EVALUATION_FLAG_KEY_PATTERN.test("a".repeat(63)), true);
+  assert.equal(isEvaluationFlagKey("checkout-v2"), true);
+  assert.equal(isEvaluationFlagKey("a"), true);
+  assert.equal(isEvaluationFlagKey("a".repeat(63)), true);
+  assert.equal(isEvaluationFlagKey("a".repeat(64)), false);
 
   for (const invalid of [
     "",
@@ -25,7 +27,7 @@ test("evaluation flag keys use the existing lowercase kebab-case contract", () =
     "has space",
   ]) {
     assert.equal(
-      EVALUATION_FLAG_KEY_PATTERN.test(invalid),
+      isEvaluationFlagKey(invalid),
       false,
       invalid,
     );
