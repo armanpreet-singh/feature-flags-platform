@@ -14,6 +14,8 @@ import { EvaluationService } from "./evaluation/evaluation.service.js";
 import { EvaluationCredentialService } from "./evaluation/evaluation-credential.service.js";
 import { EvaluationCredentialGuard } from "./evaluation/evaluation-credential.guard.js";
 import { EvaluationController } from "./evaluation/evaluation.controller.js";
+import { EvaluationRateLimiter } from "./evaluation/evaluation-rate-limiter.js";
+import { EvaluationRateLimitGuard } from "./evaluation/evaluation-rate-limit.guard.js";
 import { EvaluationCredentialsController } from "./evaluation/evaluation-credentials.controller.js";
 import { FeatureFlagsController } from "./flags/feature-flags.controller.js";
 import { PrismaService } from "./prisma/prisma.service.js";
@@ -39,6 +41,8 @@ import { OrganizationPermissionGuard } from "./organizations/organization-permis
     EvaluationService,
     EvaluationCredentialService,
     EvaluationCredentialGuard,
+    EvaluationRateLimiter,
+    EvaluationRateLimitGuard,
     FeatureFlagService,
     MembershipAuthorizationService,
     OrganizationPermissionGuard,
