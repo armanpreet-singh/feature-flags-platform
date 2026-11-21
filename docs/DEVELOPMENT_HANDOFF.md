@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at EVAL-004 PR #35 squash merge `7e86c49d4491ff8f0e9e71c131dfc4a6f30e4bb7`; current EVAL-005 branch: `feat/eval-005-deterministic-rate-limits`. |
+| Branch inspected | `main` at EVAL-005 PR #36 squash merge `234feb10c167dfa2052d21eb519c1f2fdb462358`; current ROLL-001 branch: `spec/roll-001-stable-bucketing-semantics`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | Disabled on the inspected `main` branch |
-| Current phase | Module 5 — Feature evaluation engine; FLAG-001 through FLAG-006 are merged |
+| Current phase | Module 6 — Percentage rollouts; EVAL-001 through EVAL-005 are merged and ROLL-001 is the active specification chunk |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | EVAL-004 — credential-protected evaluation HTTP API. PR #35 squash-merged as `7e86c49d4491ff8f0e9e71c131dfc4a6f30e4bb7`; final PR-head CI [#44877939262](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44877939262) passed all 25 workflow steps. |
-| Current chunk | EVAL-005 — deterministic Boolean behavior, evaluation error handling and per-credential rate limits. In progress on `feat/eval-005-deterministic-rate-limits` (PR #36). |
-| Main head | `7e86c49d4491ff8f0e9e71c131dfc4a6f30e4bb7` (PR #35 merge: EVAL-004 scoped evaluation API). |
+| Last completed chunk | EVAL-005 — deterministic Boolean behavior, evaluation error semantics and per-credential rate limiting. PR #36 squash-merged as `234feb10c167dfa2052d21eb519c1f2fdb462358`; final PR-head CI [#44880808406](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44880808406) passed all 26 primary workflow steps. |
+| Current chunk | ROLL-001 — specify deterministic percentage-rollout hashing and bucketing semantics. In progress on `spec/roll-001-stable-bucketing-semantics` (PR #37). |
+| Main head | `234feb10c167dfa2052d21eb519c1f2fdb462358` (PR #36 merge: EVAL-005 deterministic evaluation and rate limits). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006 and EVAL-001 through EVAL-004 are merged to `main`. PR #35 merged at `7e86c49d4491ff8f0e9e71c131dfc4a6f30e4bb7`; final PR-head CI [#44877939262](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44877939262) passed all 25 steps. EVAL-005 is in progress in PR #36 on `feat/eval-005-deterministic-rate-limits`. Implementation commit `20ce389a8c6aadfd5a4f7f72b5cd1ca25ac595cc` passed CI [#44880404973](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44880404973), all 26 primary workflow steps; subsequent PR changes are documentation-only. Evaluation CI migrations and integration use disposable PostgreSQL; production was not migrated. Render web dashboard activation awaits `FEATURE_FLAGS_API_URL` config and redeploy. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006 and EVAL-001 through EVAL-005 are merged to `main`. PR #36 merged at `234feb10c167dfa2052d21eb519c1f2fdb462358`; final PR-head CI [#44880808406](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44880808406) passed all 26 primary workflow steps. ROLL-001 is in progress on `spec/roll-001-stable-bucketing-semantics` (PR #37), specifying stable SHA-256 bucketing and allocation boundaries; no rollout evaluation code or persistence is part of this chunk. Evaluation integration tests use disposable PostgreSQL; production was not migrated. Render web dashboard activation awaits `FEATURE_FLAGS_API_URL` config and redeploy. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -262,16 +262,15 @@ FLAG-003 — project-scoped flag create/list/detail API. PR #25 merged as `f5de3
 EVAL-004 — credential-protected evaluation HTTP API, on `feat/eval-004-scoped-evaluation-api` (PR #35). It introduces random per-environment `ff_eval_` bearer credentials, stores only SHA-256 hashes, and supports explicit revocation. Owners/admins with `environment:update` issue credentials for one active environment; the dedicated evaluation guard resolves that environment server-side and never accepts caller-provided tenant/environment selectors. The public route is `POST /evaluation`.
 
 ### Current module and next chunks
-- Module 5 — Feature evaluation engine. EVAL-001 through EVAL-004 are complete and merged; EVAL-005 is in progress on `feat/eval-005-deterministic-rate-limits` (PR #36).
-- Last completed: EVAL-004 — environment-scoped evaluation credentials and `POST /evaluation`. PR #35 squash-merged as `7e86c49d4491ff8f0e9e71c131dfc4a6f30e4bb7`; final PR-head CI [#44877939262](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44877939262) passed all 25 workflow steps.
-- Earlier completed: EVAL-003 PR #34 merged as `e8e14c6ef22a7fff7b3019166c857e7c619a9e52`; CI [#44876482908](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44876482908) passed all 25 steps. EVAL-002 PR #33 merged as `fa2d41c0c036fe27593403fe9183a53b748154bc`; CI [#44874494186](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44874494186) passed all 25 steps. EVAL-001 PR #32 merged as `5fae0e57f41a55dcbd46a3d3026d4718a9bbea22`; CI [#44872801162](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44872801162) passed all 24 steps.
-- EVAL-005 adds deterministic Boolean response coverage, generic 503 handling for credential/evaluation storage failures and process-local per-credential rate limits (60 requests/60 seconds, 429 with `Retry-After`). Final PR-head CI is pending.
-- PR #35 added the Prisma credential migration and disposable-PostgreSQL HTTP tests. It did not deploy the API or migrate production; its migration test target was disposable CI PostgreSQL only.
+- Module 6 — Percentage rollouts. EVAL-001 through EVAL-005 are complete and merged; ROLL-001 is in progress on `spec/roll-001-stable-bucketing-semantics` (PR #37).
+- Last completed: EVAL-005 — deterministic current Boolean behavior, retryable 503 storage errors and per-credential rate limiting. PR #36 squash-merged as `234feb10c167dfa2052d21eb519c1f2fdb462358`; final PR-head CI [#44880808406](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44880808406) passed all 26 primary workflow steps.
+- ROLL-001 specifies a versioned SHA-256 preimage composed from the immutable flag UUID and the parser-validated `context.userId` (the parser rejects leading/trailing whitespace rather than trimming it), rejection-sampled to a uniform bucket 0–9999. Whole-percent allocation uses `bucket < percentage * 100`. It is intentionally specification-only; ROLL-002 implements assignment and ROLL-003 integrates it into evaluation.
+- The EVAL-005 limiter remains process-local: 60 requests per credential per 60-second fixed window, 429 with `Retry-After`; not shared across API replicas. Storage lookup failures return generic 503 and are not converted to false/401.
 - Render web must still be configured with `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` and redeployed to activate the merged dashboard.
 - `flag:create`, `flag:update` and `flag:archive` are owner/admin permissions; `flag:read` remains available to members. Every operation independently checks canonical `auth.member` membership in the service.
 - Flag keys are immutable after creation and remain reserved after archive. Archiving is soft, idempotent and retains environment configuration rows; archived flags are hidden from read routes and cannot be updated or configured. Physical deletion is not exposed.
 - Flag metadata updates are restricted to name/description. Environment state changes are scoped to the verified organization/project and an active same-project environment; later-created environments are supported by config upsert.
-- Persistence boundary: Neon is the selected managed PostgreSQL service. Better Auth 1.7.25 remains the canonical owner of user, organization, membership and invitation records in schema `auth` through native Kysely/PostgreSQL. Prisma ORM 7.10.1 remains the selected product-domain ORM for records in schema `public`; its schema, migration chain, runtime adapter and CLI configuration are already implemented.
+- Persistence boundary: Neon is the selected managed PostgreSQL service. Better Auth 1.7.25 remains the canonical owner of user, organization, membership and invitation records in schema `auth` through native Kysely/PostgreSQL. Prisma ORM 7.10.1 remains the selected product-domain ORM for records in schema `public`.
 - **Database boundary:** Neon development branch `main` received Better Auth auth-schema/constraints and all three Prisma product migrations through the Render API deploy on 2026-11-21. CI continues to use disposable PostgreSQL 18.7. Production remains unmigrated; never target production without reviewed backup/recovery.
 
 ### Implemented
@@ -282,7 +281,7 @@ EVAL-004 — credential-protected evaluation HTTP API, on `feat/eval-004-scoped-
 - Database-backed API integration covers authorization, strict validation, project/environment scope, config lifecycle, archive idempotence, retained configurations and archived-key reservation.
 
 ### Not implemented
-Percentage rollouts, targeting, SDK, dashboard flag-edit/archive/environment-toggle controls, analytics, experiments, audit history, rate limiting, lint configuration and production deployment. EVAL-004's public route/credential implementation remains under review in PR #35 and is not yet merged or deployed.
+Executable percentage rollout assignment and evaluation integration (ROLL-002/003), attribute targeting, TypeScript SDK, dashboard flag-edit/archive/environment-toggle controls, analytics, experiments, audit history, distributed rate limiting, lint configuration and production deployment. EVAL-005 process-local rate limiting is implemented and merged; this does not provide a shared quota across API replicas.
 
 ### Known bugs and limitations
 PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. Both used disposable PostgreSQL 18.7; neither touched Neon or production.
@@ -364,14 +363,17 @@ PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/
 
 
 
-## Current work — EVAL-005 deterministic evaluation, error handling and rate limits (2026-11-21)
 
-Working branch: `feat/eval-005-deterministic-rate-limits`, based on EVAL-004 PR #35 squash merge `7e86c49d4491ff8f0e9e71c131dfc4a6f30e4bb7`. Review PR: [#36](https://github.com/armanpreet-singh/feature-flags-platform/pull/36).
+## Current work — ROLL-001 stable hashing and bucketing semantics (2026-11-21)
 
-The current Boolean evaluator is deterministic for a fixed environment, flag key and stored configuration: repeated evaluations return the same `CONFIGURED` or `DEFAULT` response. EVAL-003 user context remains validated but is not yet consumed by this Boolean lookup; percentage rollout and targeting semantics remain later ROLL/RULE work.
+Working branch: `spec/roll-001-stable-bucketing-semantics`, based on EVAL-005 PR #36 squash merge `234feb10c167dfa2052d21eb519c1f2fdb462358`. Review PR: [#37](https://github.com/armanpreet-singh/feature-flags-platform/pull/37).
 
-`POST /evaluation` applies a bounded, process-local fixed-window limiter after successful credential validation. Each SHA-256 credential digest receives 60 requests per 60-second window; over-budget requests return HTTP 429 with `Retry-After`. The in-memory bucket map is capped at 10,000 credential entries. Counters are local to one API process, reset on process restart and are not shared among replicas.
+This is a specification-only chunk. It defines algorithm version `feature-flags/rollout-bucket/v1` with a byte-exact SHA-256 preimage: ASCII domain separator plus NUL, canonical lowercase feature-flag UUID, NUL, UTF-8 bytes of the parser-validated `context.userId` (leading/trailing whitespace is rejected; the parser preserves it unchanged), NUL, and a four-byte unsigned big-endian retry counter beginning at zero. Read the first eight digest bytes as an unsigned big-endian 64-bit integer. Use rejection sampling with `limit = 2^64 - (2^64 mod 10000)`; rehash with the next counter when the candidate is at or above the limit; accepted candidates map to `candidate mod 10000`.
 
-Evaluation flag lookup and evaluation-credential resolution map storage failures to generic HTTP 503 responses. Invalid/missing/revoked credentials remain 401, malformed requests remain 400, rate-limited requests are 429, and legitimate unknown/archived flag or missing-configuration cases retain the shared false/`DEFAULT` response. Infrastructure failures are never represented as false evaluations.
+The resulting bucket is in `[0, 9999]`. An integer rollout percentage `p` in `[0,100]` includes the user exactly when `bucket < p * 100`. Thus 0% includes nobody, 100% includes everyone, and 25% covers buckets 0–2499. The immutable flag UUID is used rather than a flag key or environment ID, so the same user retains the same bucket for the same logical flag across environments; distinct flag records are independently distributed.
 
-Coverage includes limiter window/credential-isolation/429 tests, deterministic Boolean unit behavior, sanitized 503 assertions, and real NestJS/Fastify + disposable-PostgreSQL integration for repeated responses and the per-credential request budget. Implementation commit `20ce389a8c6aadfd5a4f7f72b5cd1ca25ac595cc` passed CI [#44880404973](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44880404973), all 26 primary workflow steps; subsequent PR changes are documentation-only. No Neon/production migration, Render configuration change or deployment is in scope.
+The v1 hash uses no environment selector, percentage value, attributes, timestamps, randomness or secret. The only context input is the validated `userId`; it is not an authenticated principal or authorization signal. Preserve the parser's trimming but do not lowercase or Unicode-normalize the resulting ID. Missing/invalid IDs remain request-validation errors; do not introduce a random/IP/session fallback. Any incompatible encoding or algorithm change requires a new version namespace.
+
+Published conformance vectors use flag UUID `00000000-0000-4000-8000-000000000001`: `user-123` → SHA-256 `dcff0d631c02ffd7fea58127000b875d4da59b23e36b57a40d085d209e163943`, bucket 5207; `alice` → SHA-256 `e214c888bdb3470e2c124739eda541f9bad5eca49d4c7f3fc3ec3e816a3c9c32`, bucket 7070; `josé` → SHA-256 `e46e3ac0c4312162bed42dcdf1b24dc399e06cfe937fa1e49616ad3eebb71873`, bucket 7554. Counter is zero for each vector. The next chunk, ROLL-002, must implement and test these vectors in the shared/runtime code; ROLL-003 will apply allocation to evaluation responses.
+
+No application code, database migration, runtime dependency, Neon/production change or Render deployment is included in ROLL-001.
