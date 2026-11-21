@@ -75,7 +75,7 @@ The root Node.js/pnpm baseline is declared in `package.json` and `pnpm-lock.yaml
 | TypeScript compiler | TypeScript 7.0.2 root baseline; TypeScript 6.0.2 app compiler alias | Root smoke check and both app typechecks pass; apps use tsc6 for current framework compiler-API compatibility |
 | Frontend | Next.js App Router, React, TypeScript | Next.js 16.4.6, React/React DOM 19.3.1; homepage, `/sign-in`, `/sign-up`, protected `/profile`, `/accept-invitation` and client sign-out; Tailwind/shadcn/form library not added |
 | Backend | NestJS with Fastify adapter, TypeScript, REST APIs | NestJS 12.5.1 + Fastify adapter; public GET /health and bearer-protected GET /auth/me; Zod configuration; EdDSA/JWKS JWT verifier and bearer guard; organization membership/permission services and guard; project/environment lifecycle services enforce membership and tenant scope on every operation |
-| Database | Neon PostgreSQL 18.7 + Prisma ORM 7.10.1 for product tables; Better Auth retains native Kysely in `auth` | Existing Prisma schema/migrations and disposable-PostgreSQL CI are in place. Neon is provisioned but no application migrations have been applied. Runtime uses pooled Neon URLs; schema operations use direct URLs. |
+| Database | Neon PostgreSQL 18.7 + Prisma ORM 7.10.1 for product tables; Better Auth retains native Kysely in `auth` | Neon development branch `main` has Better Auth schema/constraints and all three Prisma product migrations applied on 2026-11-21 by Render API. CI remains disposable PostgreSQL; production is unmigrated. Runtime uses pooled Neon URLs; schema operations use direct URLs. |
 | Authentication | Better Auth 1.7.25 | Web handler, Kysely/PostgreSQL adapter, EdDSA JWT/JWKS, cookie-session/principal resolver, API bearer verifier/guard, email/password pages, protected profile/sign-out, canonical organization/member/invitation records, owner/admin/member permissions, seven-day member-only invitations, verified-recipient acceptance and Resend invitation/verification adapter (disabled by default). Password recovery, invitation resend/admin UI and organization management UI remain outstanding |
 | Infrastructure | Neon, Docker/Compose, GitHub Actions | Neon development project provisioned; Compose PostgreSQL remains optional; CI uses disposable PostgreSQL. No production deployment setup. |
 | Background work | Redis and BullMQ when a concrete asynchronous workload is introduced | None |
@@ -259,18 +259,19 @@ FLAG-005 — feature flag archive lifecycle. PR #27 merged into `main` using reg
 FLAG-003 — project-scoped flag create/list/detail API. PR #25 merged as `f5de3c3fd199495b1ef3c65894cb01fb5dee6ee3`; final PR-head CI [#44750324972](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44750324972) and post-merge main CI [#44750912960](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44750912960) passed.
 
 ### Current in-progress chunk
-None. FLAG-005 is merged and verified. No product-engineering chunk is currently in progress; FLAG-006 is the next proposed engineering chunk and awaits separate approval.
+EVAL-001 — shared environment-scoped Boolean evaluation contract and fail-closed response helpers/tests, on `feat/eval-001-evaluation-contract`. PR-head CI is pending; do not claim tests passed until the GitHub Actions run completes.
 
 ### Current module and next chunks
-- Module 4 — Feature flag management. FLAG-001 through FLAG-005 are merged.
-- Next engineering chunk: FLAG-006 — basic flag-management dashboard flows. Prisma remains the product ORM; no ORM conversion is required. The separate Neon schema bootstrap must be explicitly authorized before commands are run against that database.
-- FLAG-006 has not started. The Neon migration is still pending and is not bundled into this documentation or dashboard chunk.
-- FOUND-001 through FOUND-007, AUTH-001 through AUTH-008 and ORG-001 through ORG-008 are merged on `main`; Neon connection integration is present, but no Neon application migration has been applied.
+- Module 5 — Feature evaluation engine. FLAG-001 through FLAG-006 are merged; EVAL-001 is in progress.
+- Last completed: FLAG-006 dashboard basics, PR #31 squash-merged as `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; final PR-head CI [#44871476362](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44871476362) passed.
+- Current chunk: EVAL-001 — shared environment-scoped Boolean request/response contract and fail-closed defaults. The evaluation credential will determine the environment; request JSON accepts only `flagKey`; response includes `flagKey`, Boolean `value`, and reason `CONFIGURED` or `DEFAULT`. Unknown/archived flags and missing configuration share `false`/`DEFAULT`.
+- No evaluation endpoint, credential implementation, user context, rollout, targeting or SDK work is included in EVAL-001. No database migration is required. Neon development migrations are already applied; production remains unmigrated.
+- Render web must still be configured with `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` and redeployed to activate the merged dashboard.
 - `flag:create`, `flag:update` and `flag:archive` are owner/admin permissions; `flag:read` remains available to members. Every operation independently checks canonical `auth.member` membership in the service.
 - Flag keys are immutable after creation and remain reserved after archive. Archiving is soft, idempotent and retains environment configuration rows; archived flags are hidden from read routes and cannot be updated or configured. Physical deletion is not exposed.
 - Flag metadata updates are restricted to name/description. Environment state changes are scoped to the verified organization/project and an active same-project environment; later-created environments are supported by config upsert.
 - Persistence boundary: Neon is the selected managed PostgreSQL service. Better Auth 1.7.25 remains the canonical owner of user, organization, membership and invitation records in schema `auth` through native Kysely/PostgreSQL. Prisma ORM 7.10.1 remains the selected product-domain ORM for records in schema `public`; its schema, migration chain, runtime adapter and CLI configuration are already implemented.
-- **Database boundary:** The Neon project is provisioned and connection-verified, but no Better Auth or Prisma product migrations have been applied there. CI applies both migration chains only to disposable PostgreSQL 18.7. The documented order is Better Auth `auth` schema/constraints first, then Prisma `db:generate` and `db:migrate:deploy` using direct URLs. Applying them to Neon remains a separate operator action; never target production without reviewed backup/recovery.
+- **Database boundary:** Neon development branch `main` received Better Auth auth-schema/constraints and all three Prisma product migrations through the Render API deploy on 2026-11-21. CI continues to use disposable PostgreSQL 18.7. Production remains unmigrated; never target production without reviewed backup/recovery.
 
 ### Implemented
 - Original specification, strict workspace, PostgreSQL Compose service and persistent CI.
@@ -280,13 +281,13 @@ None. FLAG-005 is merged and verified. No product-engineering chunk is currently
 - Database-backed API integration covers authorization, strict validation, project/environment scope, config lifecycle, archive idempotence, retained configurations and archived-key reservation.
 
 ### Not implemented
-Physical flag deletion, evaluation API, rollouts, targeting, SDK, dashboard UI, analytics, experiments, audit history, lint configuration and deployment.
+Physical flag deletion, evaluation endpoint/engine, rollouts, targeting, SDK, dashboard flag-edit/archive/environment-toggle controls, analytics, experiments, audit history, lint configuration and production deployment.
 
 ### Known bugs and limitations
 PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. Both used disposable PostgreSQL 18.7; neither touched Neon or production.
 
 ### Operator-owned actions and remaining decisions
-- Configure Neon credentials in ignored local environment files. The Better Auth and Prisma migration commands are documented, but have not been applied to Neon; authorize and review the development-branch migration as a separate operator action.
+- Neon development schema bootstrap is complete for Better Auth and product tables; production remains unmigrated. Keep CI isolated on disposable PostgreSQL.
 - Configure the Resend key and verified sender in the intended deployment; decide when global sign-up verification and password recovery become required.
 - Password recovery, account editing, session lifetime/revocation and multi-device management UX.
 - Organization lifecycle/admin UI, invitation administration/re-send and role-management UI.
