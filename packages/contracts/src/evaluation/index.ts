@@ -2,13 +2,20 @@
  * Stable, environment-scoped Boolean evaluation contract.
  *
  * The evaluation credential (introduced by EVAL-004) identifies the one
- * environment to evaluate against. The request must not select an
- * organization, project, or environment. User context is added in EVAL-003.
+ * environment to evaluate against. The request may contain user context, but
+ * it must never select an organization, project, or environment.
  */
 
 export const EVALUATION_FLAG_KEY_MAX_LENGTH = 63;
+export const EVALUATION_USER_ID_MAX_LENGTH = 256;
+export const EVALUATION_ATTRIBUTE_KEY_MAX_LENGTH = 64;
+export const EVALUATION_ATTRIBUTE_VALUE_MAX_LENGTH = 256;
+export const EVALUATION_CONTEXT_MAX_ATTRIBUTES = 32;
 
 export const EVALUATION_FLAG_KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const EVALUATION_ATTRIBUTE_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_.-]*$/;
+const CONTROL_CHARACTERS_PATTERN = /[\u0000-\u001f\u007f]/u;
+const RESERVED_ATTRIBUTE_KEYS = new Set(["constructor", "prototype"]);
 
 export function isEvaluationFlagKey(value: string): boolean {
   return (
@@ -16,6 +23,26 @@ export function isEvaluationFlagKey(value: string): boolean {
     value.length <= EVALUATION_FLAG_KEY_MAX_LENGTH &&
     EVALUATION_FLAG_KEY_PATTERN.test(value)
   );
+}
+
+export type EvaluationAttributeValue = string | number | boolean | null;
+
+export interface EvaluationUserContext {
+  /** Stable, opaque identifier used for per-user evaluation and assignment. */
+  readonly userId: string;
+  /** Optional, shallow custom attributes; nested values are intentionally unsupported. */
+  readonly attributes?: Readonly<Record<string, EvaluationAttributeValue>>;
+}
+
+export interface EvaluationRequest {
+  readonly flagKey: string;
+  readonly context: EvaluationUserContext;
+}
+
+export interface EvaluationResponse {
+  readonly flagKey: string;
+  readonly value: boolean;
+  readonly reason: EvaluationReason;
 }
 
 export const EVALUATION_REASON = {
@@ -26,14 +53,102 @@ export const EVALUATION_REASON = {
 export type EvaluationReason =
   (typeof EVALUATION_REASON)[keyof typeof EVALUATION_REASON];
 
-export interface EvaluationRequest {
-  readonly flagKey: string;
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
 }
 
-export interface EvaluationResponse {
-  readonly flagKey: string;
-  readonly value: boolean;
-  readonly reason: EvaluationReason;
+function hasOnlyKeys(
+  value: Record<string, unknown>,
+  allowedKeys: readonly string[],
+): boolean {
+  return Object.keys(value).every((key) => allowedKeys.includes(key));
+}
+
+function isValidUserId(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= EVALUATION_USER_ID_MAX_LENGTH &&
+    value.trim() === value &&
+    !CONTROL_CHARACTERS_PATTERN.test(value)
+  );
+}
+
+function isEvaluationAttributeValue(
+  value: unknown,
+): value is EvaluationAttributeValue {
+  if (value === null || typeof value === "boolean") return true;
+  if (typeof value === "number") return Number.isFinite(value);
+
+  return (
+    typeof value === "string" &&
+    value.length <= EVALUATION_ATTRIBUTE_VALUE_MAX_LENGTH &&
+    !CONTROL_CHARACTERS_PATTERN.test(value)
+  );
+}
+
+/**
+ * Validate and copy an untrusted evaluation request.
+ *
+ * Requests are deliberately strict: only flagKey and context are accepted;
+ * context requires a stable userId and permits at most 32 scalar attributes.
+ * This keeps payload size and shape bounded before persistence or evaluation.
+ */
+export function parseEvaluationRequest(
+  value: unknown,
+): EvaluationRequest | null {
+  if (!isPlainRecord(value) || !hasOnlyKeys(value, ["flagKey", "context"])) {
+    return null;
+  }
+
+  if (
+    typeof value.flagKey !== "string" ||
+    !isEvaluationFlagKey(value.flagKey) ||
+    !isPlainRecord(value.context) ||
+    !hasOnlyKeys(value.context, ["userId", "attributes"]) ||
+    !isValidUserId(value.context.userId)
+  ) {
+    return null;
+  }
+
+  let attributes: Record<string, EvaluationAttributeValue> | undefined;
+  if (Object.hasOwn(value.context, "attributes")) {
+    const suppliedAttributes = value.context.attributes;
+    if (
+      !isPlainRecord(suppliedAttributes) ||
+      Object.keys(suppliedAttributes).length > EVALUATION_CONTEXT_MAX_ATTRIBUTES
+    ) {
+      return null;
+    }
+
+    attributes = {};
+    for (const [key, attributeValue] of Object.entries(suppliedAttributes)) {
+      if (
+        key.length === 0 ||
+        key.length > EVALUATION_ATTRIBUTE_KEY_MAX_LENGTH ||
+        !EVALUATION_ATTRIBUTE_KEY_PATTERN.test(key) ||
+        RESERVED_ATTRIBUTE_KEYS.has(key) ||
+        !isEvaluationAttributeValue(attributeValue)
+      ) {
+        return null;
+      }
+
+      attributes[key] = attributeValue;
+    }
+  }
+
+  return {
+    flagKey: value.flagKey,
+    context: {
+      userId: value.context.userId,
+      ...(attributes === undefined ? {} : { attributes }),
+    },
+  };
 }
 
 export function createConfiguredEvaluationResponse(

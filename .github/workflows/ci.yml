@@ -144,10 +144,10 @@ jobs:
           AUTH_JWKS_URL: "https://auth.example.test/api/auth/jwks"
         run: pnpm --filter @feature-flags/api test:flags-api
 
-      - name: Verify feature-evaluation contract and safe defaults
+      - name: Verify evaluation contract, user context and request validation
         run: pnpm --filter @feature-flags/api test:evaluation-contract
 
-      - name: Test Boolean evaluation service and environment scope
+      - name: Test Boolean evaluation with validated user context and environment scope
         run: pnpm --filter @feature-flags/api test:evaluation
 
       - name: Build web and API applications

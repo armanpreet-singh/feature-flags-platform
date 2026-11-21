@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-21  
-Status: ORG-001 through ORG-008 and FLAG-001 through FLAG-006 are merged on `main`. FLAG-006 dashboard PR #31 was squash-merged as `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; EVAL-001 PR #32 was squash-merged as `5fae0e57f41a55dcbd46a3d3026d4718a9bbea22`. Final EVAL-001 PR-head CI [#44872801162](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44872801162) passed all 24 steps. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. Neon development migrations were applied on 2026-11-21; production remains unmigrated. EVAL-002 Boolean evaluation service is in progress on `feat/eval-002-boolean-evaluation`; CI [#44874251890](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44874251890) passed all 25 workflow steps on the initial implementation head. Render web still needs `FEATURE_FLAGS_API_URL` and a redeploy to activate dashboard calls.
+Status: ORG-001 through ORG-008 and FLAG-001 through FLAG-006 are merged on `main`. EVAL-001 PR #32 and EVAL-002 PR #33 are merged; EVAL-002 merge commit is `fa2d41c0c036fe27593403fe9183a53b748154bc`, with final PR-head CI [#44874494186](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44874494186) passing all 25 workflow steps. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. Neon development migrations were applied on 2026-11-21; production remains unmigrated. EVAL-003 user context and request validation is in progress in [PR #34](${pr34}) on `feat/eval-003-user-context-validation`. Render web still needs `FEATURE_FLAGS_API_URL` and a redeploy to activate dashboard calls.
 
 ## 1. Architectural goals
 
@@ -314,7 +314,14 @@ Request body:
 
 ~~~json
 {
-  "flagKey": "checkout-v2"
+  "flagKey": "checkout-v2",
+  "context": {
+    "userId": "user-42",
+    "attributes": {
+      "plan": "pro",
+      "beta": true
+    }
+  }
 }
 ~~~
 
@@ -346,10 +353,20 @@ Response body for an unknown/archived flag or missing environment configuration:
 
 ## 23. Boolean evaluation service (EVAL-002)
 
-`EvaluationService.evaluate(environmentId, flagKey)` performs the internal Boolean lookup. The environment ID must be resolved on the server from a validated environment-scoped evaluation credential; it is not a request selector. The service executes one Prisma `featureFlag.findFirst` query, constrained to the requested key, an unarchived flag, an unarchived parent project and an active environment with the trusted ID. It selects only the matching environment configuration's `enabled` value.
+`EvaluationService.evaluate(environmentId, input)` performs the internal Boolean lookup. The environment ID must be resolved on the server from a validated environment-scoped evaluation credential; it is not a request selector. The service validates the shared request contract, then executes one Prisma `featureFlag.findFirst` query constrained to the requested key, an unarchived flag, an unarchived parent project and an active environment with the trusted ID. The query selects only the matching environment configuration's `enabled` value. The validated user context is not currently included in the Prisma query or used for targeting.
 
 - Active flag + active same-project environment configuration returns the persisted Boolean with reason `CONFIGURED`. A configured `false` is distinct from a missing configuration.
 - Unknown or archived flags, archived projects/environments, and an absent environment configuration use the contract's common `value: false`, `reason: DEFAULT` response.
-- Malformed flag keys fail with 400 before database access. Prisma/database errors propagate; they are never swallowed into a default-off response.
-- The service is registered in the NestJS application but is not exposed through an HTTP route in EVAL-002. EVAL-004 owns credential verification and REST transport. No schema migration or new dependency is needed.
-- The unit suite verifies true/false results, defaults, active scope predicates, malformed-key rejection and persistence-error propagation. EVAL-005 remains responsible for broader integration and deterministic/error-path verification.
+- Invalid requests fail with 400 before database access. Prisma/database errors propagate; they are never swallowed into a default-off response.
+- The service is registered in NestJS but is not exposed through an HTTP route. EVAL-004 owns credential verification and REST transport. No schema migration or new dependency is needed.
+
+## 24. User context and request validation (EVAL-003)
+
+The request body extends the original EVAL-001 `{ flagKey }` shape with required `context.userId` and optional `context.attributes`. The example above uses a stable opaque user ID. The context exists for subsequent deterministic assignment and targeting work; this chunk validates it but does not yet apply it.
+
+- `userId` must be a non-empty, trimmed string, at most 256 characters, without control characters.
+- `attributes` is an optional flat record of at most 32 entries. Attribute keys are 1–64 characters and values are strings of at most 256 characters, finite numbers, booleans or null.
+- Arrays, nested objects, non-finite numbers, control characters, prototype-sensitive keys and unknown top-level/context properties are rejected.
+- Organization, project and environment selectors are not accepted in the body. The environment-scoped credential in EVAL-004 remains authoritative.
+- The shared `parseEvaluationRequest(unknown)` returns a validated defensive copy or `null`; the API maps invalid input to HTTP 400 before database access.
+- Final PR-head CI [#44876188302](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44876188302) passed all 25 workflow steps, including the request-parser and service tests, strict TypeScript, existing integrations, builds, smoke tests and Compose. The service validates user context but does not pass it to Prisma or apply it to rollouts/targeting. No route or credential implementation is included.
