@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, ServiceUnavailableException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  ServiceUnavailableException,
+} from "@nestjs/common";
 import {
   createConfiguredEvaluationResponse,
   createDefaultEvaluationResponse,
@@ -31,7 +35,8 @@ export class EvaluationService {
     }
 
     const { flagKey } = request;
-    const flag = await this.prisma.featureFlag.findFirst({
+    const flag = await this.prisma.featureFlag
+      .findFirst({
         where: {
           key: flagKey,
           archivedAt: null,
@@ -63,11 +68,12 @@ export class EvaluationService {
             take: 1,
           },
         },
-      }).catch(() => {
-      throw new ServiceUnavailableException(
-        "Evaluation is temporarily unavailable.",
-      );
-    });
+      })
+      .catch(() => {
+        throw new ServiceUnavailableException(
+          "Evaluation is temporarily unavailable.",
+        );
+      });
 
     const configuration = flag?.environmentConfigs[0];
     if (!configuration) {
