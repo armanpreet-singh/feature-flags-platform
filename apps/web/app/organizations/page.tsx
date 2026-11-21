@@ -49,6 +49,9 @@ export default async function OrganizationsPage() {
         />
 
         <p className="auth-back">
+          <Link href="/dashboard">Open feature dashboard</Link>
+        </p>
+        <p className="auth-back">
           <Link href="/profile">Back to profile</Link>
         </p>
       </section>

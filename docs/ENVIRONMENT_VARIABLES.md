@@ -1,6 +1,6 @@
 # Environment Variables and Secret Handling
 
-Last updated: 2026-11-20
+Last updated: 2026-11-21
 
 ## Current state
 
@@ -37,8 +37,9 @@ The API template [`apps/api/.env.example`](../apps/api/.env.example) and web tem
 | `ORGANIZATION_INVITATION_EMAIL_MODE` | Web / Better Auth email sender | Optional; defaults to `disabled` when no Resend sender configuration is present | Non-secret | `disabled`, `resend` or `stub`. Set `resend` explicitly for live delivery. `stub` is for CI only and is rejected for production outside CI. |
 | `RESEND_API_KEY` | Web / Resend email sender | Required only when email mode is `resend` | Secret | Resend API key. Store only in an ignored local file or protected deployment secret manager; never commit it or expose it to browser code. |
 | `RESEND_FROM_EMAIL` | Web / Resend email sender | Required only when email mode is `resend` | Non-secret configuration | Valid sender email, optionally `Product Name <sender@verified-domain>`. Verify the sender domain/address in Resend before enabling delivery. |
+| `FEATURE_FLAGS_API_URL` | Web / server-side dashboard API client | Required when using the FLAG-006 dashboard | Non-secret | API origin only, e.g. `https://feature-flags-api-dev-qskg.onrender.com`; no path, query, credentials or fragment. HTTPS is required in production. Never prefix with `NEXT_PUBLIC_`. |
 
-Neon runtime values are `DATABASE_URL` (Prisma API) and `AUTH_DATABASE_URL` (Better Auth web). Direct schema-operation values are `DIRECT_URL` (Prisma CLI) and `AUTH_DATABASE_URL_DIRECT` (Better Auth CLI and organization-constraint script). The Prisma product variables are the current runtime and migration configuration, not transitional settings. The project uses the same Neon database for both services but keeps database schemas and migration owners separate. The optional Compose service requires `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`; `POSTGRES_PORT` defaults to `5432`. The API also consumes `PORT`, `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL`. The web consumes `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AUTH_JWT_AUDIENCE`, `ORGANIZATION_INVITATION_EMAIL_MODE`, `RESEND_API_KEY` and `RESEND_FROM_EMAIL`. CI explicitly selects `stub` and does not contact Resend.
+Neon runtime values are `DATABASE_URL` (Prisma API) and `AUTH_DATABASE_URL` (Better Auth web). Direct schema-operation values are `DIRECT_URL` (Prisma CLI) and `AUTH_DATABASE_URL_DIRECT` (Better Auth CLI and organization-constraint script). The Prisma product variables are the current runtime and migration configuration, not transitional settings. The project uses the same Neon database for both services but keeps database schemas and migration owners separate. The optional Compose service requires `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`; `POSTGRES_PORT` defaults to `5432`. The API also consumes `PORT`, `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL`. The web consumes `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AUTH_JWT_AUDIENCE`, `ORGANIZATION_INVITATION_EMAIL_MODE`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL` and `FEATURE_FLAGS_API_URL` for server-side dashboard-to-API calls. CI explicitly selects `stub` and does not contact Resend.
 
 ## Invitation and verification email delivery
 
@@ -118,7 +119,7 @@ pnpm --filter @feature-flags/api db:migrate:deploy
 
 The Better Auth migrator and constraint script prefer `AUTH_DATABASE_URL_DIRECT`; the migrator falls back to `AUTH_DATABASE_URL` for the optional local PostgreSQL fallback. Prisma CLI uses direct `DIRECT_URL`, while the API runtime adapter uses pooled `DATABASE_URL`. Better Auth creates/owns schema `auth`; Prisma manages product tables in `public`. The project migration expects `auth.organization` to exist first, and later product migrations depend on their parent tables.
 
-The checked-in Prisma commands `pnpm --filter @feature-flags/api db:generate` and `pnpm --filter @feature-flags/api db:migrate:deploy` are the supported product-schema workflow. Run the Better Auth `auth:migrate`, `auth:apply-organization-constraints` and `auth:check-schema` commands first, then run the two Prisma commands above. The product migration references `auth.organization`, so the Better Auth schema must exist first. Confirm the direct URLs point to the intended development Neon branch before running; no application migrations have been applied to Neon yet. Never point migration commands at production without an independently reviewed migration, backup and recovery procedure. CI applies the same migration chains only to disposable PostgreSQL 18.7.
+The checked-in Prisma commands `pnpm --filter @feature-flags/api db:generate` and `pnpm --filter @feature-flags/api db:migrate:deploy` are the supported product-schema workflow. Run the Better Auth `auth:migrate`, `auth:apply-organization-constraints` and `auth:check-schema` commands first, then run the two Prisma commands above. The product migration references `auth.organization`, so the Better Auth schema must exist first. This sequence was executed successfully by the Render API deployment against Neon development branch `main` on 2026-11-21. The commands remain documented for repeatable development bootstrap; do not use them against production without an independently reviewed migration, backup and recovery procedure. CI applies the same migration chains only to disposable PostgreSQL 18.7.
 
 ## Adding a variable in a future chunk
 
