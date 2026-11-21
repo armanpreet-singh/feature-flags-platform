@@ -144,6 +144,9 @@ jobs:
           AUTH_JWKS_URL: "https://auth.example.test/api/auth/jwks"
         run: pnpm --filter @feature-flags/api test:flags-api
 
+      - name: Verify feature-evaluation contract and safe defaults
+        run: pnpm --filter @feature-flags/api test:evaluation-contract
+
       - name: Build web and API applications
         env:
           NEXT_TELEMETRY_DISABLED: "1"

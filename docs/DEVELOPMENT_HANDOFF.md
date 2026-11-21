@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at PR #30 merge `3fc2a4bf0693c2be9f08c6d5e7b49ae4b16ea5d6`; FLAG-006 working branch: `feat/flag-006-dashboard-basics`. |
+| Branch inspected | `main` at PR #31 merge `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; current EVAL-001 branch: `feat/eval-001-evaluation-contract`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | Disabled on the inspected `main` branch |
-| Current phase | Module 4 — Feature flag management; organization/project/environment management is merged |
+| Current phase | Module 5 — Feature evaluation engine; FLAG-001 through FLAG-006 are merged |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | FLAG-005 — feature flag archive lifecycle. PR #27 merged as regular two-parent merge `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`; final PR-head CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. |
-| Current chunk | FLAG-006 dashboard slice 1 — project list/create and per-project flag list/create, with read-only environment states. In progress on `feat/flag-006-dashboard-basics`; not merged. |
-| Main head | `3fc2a4bf0693c2be9f08c6d5e7b49ae4b16ea5d6` (PR #30 merge: approve Prisma pnpm install scripts). |
-| Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — live from PR #30 merge. |
-| Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — live from PR #30 merge. |
+| Last completed chunk | FLAG-006 — dashboard basics. PR #31 squash-merged as `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; final PR-head CI [#44871476362](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44871476362) passed all steps. |
+| Current chunk | EVAL-001 — shared environment-scoped Boolean evaluation request/response contract and fail-closed defaults. In progress on `feat/eval-001-evaluation-contract`; API endpoint and credential handling remain deferred. |
+| Main head | `7860101ee79d5aa4a3d54f0ab6b3a13bee076451` (PR #31 merge: dashboard basics). |
+| Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
+| Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 does not change the API runtime. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008 and FLAG-001 through FLAG-005 are merged to `main`. PR #30 is merged at `3fc2a4bf0693c2be9f08c6d5e7b49ae4b16ea5d6`, GitHub CI passed and both Render services are live. Neon development schema migrations are applied; production was not migrated. FLAG-006 slice 1 is in progress on the branch above. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008 and FLAG-001 through FLAG-006 are merged to `main`. PR #31 is merged at `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; PR CI [#44871476362](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44871476362) passed. Neon development schema migrations are applied; production was not migrated. EVAL-001 is in progress on `feat/eval-001-evaluation-contract`. Render web dashboard activation awaits `FEATURE_FLAGS_API_URL` config and redeploy. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -75,7 +75,7 @@ The root Node.js/pnpm baseline is declared in `package.json` and `pnpm-lock.yaml
 | TypeScript compiler | TypeScript 7.0.2 root baseline; TypeScript 6.0.2 app compiler alias | Root smoke check and both app typechecks pass; apps use tsc6 for current framework compiler-API compatibility |
 | Frontend | Next.js App Router, React, TypeScript | Next.js 16.4.6, React/React DOM 19.3.1; homepage, `/sign-in`, `/sign-up`, protected `/profile`, `/accept-invitation` and client sign-out; Tailwind/shadcn/form library not added |
 | Backend | NestJS with Fastify adapter, TypeScript, REST APIs | NestJS 12.5.1 + Fastify adapter; public GET /health and bearer-protected GET /auth/me; Zod configuration; EdDSA/JWKS JWT verifier and bearer guard; organization membership/permission services and guard; project/environment lifecycle services enforce membership and tenant scope on every operation |
-| Database | Neon PostgreSQL 18.7 + Prisma ORM 7.10.1 for product tables; Better Auth retains native Kysely in `auth` | Existing Prisma schema/migrations and disposable-PostgreSQL CI are in place. Neon is provisioned but no application migrations have been applied. Runtime uses pooled Neon URLs; schema operations use direct URLs. |
+| Database | Neon PostgreSQL 18.7 + Prisma ORM 7.10.1 for product tables; Better Auth retains native Kysely in `auth` | Neon development branch `main` has Better Auth schema/constraints and all three Prisma product migrations applied on 2026-11-21 by Render API. CI remains disposable PostgreSQL; production is unmigrated. Runtime uses pooled Neon URLs; schema operations use direct URLs. |
 | Authentication | Better Auth 1.7.25 | Web handler, Kysely/PostgreSQL adapter, EdDSA JWT/JWKS, cookie-session/principal resolver, API bearer verifier/guard, email/password pages, protected profile/sign-out, canonical organization/member/invitation records, owner/admin/member permissions, seven-day member-only invitations, verified-recipient acceptance and Resend invitation/verification adapter (disabled by default). Password recovery, invitation resend/admin UI and organization management UI remain outstanding |
 | Infrastructure | Neon, Docker/Compose, GitHub Actions | Neon development project provisioned; Compose PostgreSQL remains optional; CI uses disposable PostgreSQL. No production deployment setup. |
 | Background work | Redis and BullMQ when a concrete asynchronous workload is introduced | None |
@@ -259,18 +259,19 @@ FLAG-005 — feature flag archive lifecycle. PR #27 merged into `main` using reg
 FLAG-003 — project-scoped flag create/list/detail API. PR #25 merged as `f5de3c3fd199495b1ef3c65894cb01fb5dee6ee3`; final PR-head CI [#44750324972](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44750324972) and post-merge main CI [#44750912960](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44750912960) passed.
 
 ### Current in-progress chunk
-None. FLAG-005 is merged and verified. No product-engineering chunk is currently in progress; FLAG-006 is the next proposed engineering chunk and awaits separate approval.
+EVAL-001 — shared environment-scoped Boolean evaluation contract and fail-closed response helpers/tests, on `feat/eval-001-evaluation-contract`. PR-head CI is pending; do not claim tests passed until the GitHub Actions run completes.
 
 ### Current module and next chunks
-- Module 4 — Feature flag management. FLAG-001 through FLAG-005 are merged.
-- Next engineering chunk: FLAG-006 — basic flag-management dashboard flows. Prisma remains the product ORM; no ORM conversion is required. The separate Neon schema bootstrap must be explicitly authorized before commands are run against that database.
-- FLAG-006 has not started. The Neon migration is still pending and is not bundled into this documentation or dashboard chunk.
-- FOUND-001 through FOUND-007, AUTH-001 through AUTH-008 and ORG-001 through ORG-008 are merged on `main`; Neon connection integration is present, but no Neon application migration has been applied.
+- Module 5 — Feature evaluation engine. FLAG-001 through FLAG-006 are merged; EVAL-001 is in progress.
+- Last completed: FLAG-006 dashboard basics, PR #31 squash-merged as `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; final PR-head CI [#44871476362](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44871476362) passed.
+- Current chunk: EVAL-001 — shared environment-scoped Boolean request/response contract and fail-closed defaults. The evaluation credential will determine the environment; request JSON accepts only `flagKey`; response includes `flagKey`, Boolean `value`, and reason `CONFIGURED` or `DEFAULT`. Unknown/archived flags and missing configuration share `false`/`DEFAULT`.
+- No evaluation endpoint, credential implementation, user context, rollout, targeting or SDK work is included in EVAL-001. No database migration is required. Neon development migrations are already applied; production remains unmigrated.
+- Render web must still be configured with `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` and redeployed to activate the merged dashboard.
 - `flag:create`, `flag:update` and `flag:archive` are owner/admin permissions; `flag:read` remains available to members. Every operation independently checks canonical `auth.member` membership in the service.
 - Flag keys are immutable after creation and remain reserved after archive. Archiving is soft, idempotent and retains environment configuration rows; archived flags are hidden from read routes and cannot be updated or configured. Physical deletion is not exposed.
 - Flag metadata updates are restricted to name/description. Environment state changes are scoped to the verified organization/project and an active same-project environment; later-created environments are supported by config upsert.
 - Persistence boundary: Neon is the selected managed PostgreSQL service. Better Auth 1.7.25 remains the canonical owner of user, organization, membership and invitation records in schema `auth` through native Kysely/PostgreSQL. Prisma ORM 7.10.1 remains the selected product-domain ORM for records in schema `public`; its schema, migration chain, runtime adapter and CLI configuration are already implemented.
-- **Database boundary:** The Neon project is provisioned and connection-verified, but no Better Auth or Prisma product migrations have been applied there. CI applies both migration chains only to disposable PostgreSQL 18.7. The documented order is Better Auth `auth` schema/constraints first, then Prisma `db:generate` and `db:migrate:deploy` using direct URLs. Applying them to Neon remains a separate operator action; never target production without reviewed backup/recovery.
+- **Database boundary:** Neon development branch `main` received Better Auth auth-schema/constraints and all three Prisma product migrations through the Render API deploy on 2026-11-21. CI continues to use disposable PostgreSQL 18.7. Production remains unmigrated; never target production without reviewed backup/recovery.
 
 ### Implemented
 - Original specification, strict workspace, PostgreSQL Compose service and persistent CI.
@@ -280,19 +281,32 @@ None. FLAG-005 is merged and verified. No product-engineering chunk is currently
 - Database-backed API integration covers authorization, strict validation, project/environment scope, config lifecycle, archive idempotence, retained configurations and archived-key reservation.
 
 ### Not implemented
-Physical flag deletion, evaluation API, rollouts, targeting, SDK, dashboard UI, analytics, experiments, audit history, lint configuration and deployment.
+Physical flag deletion, evaluation endpoint/engine, rollouts, targeting, SDK, dashboard flag-edit/archive/environment-toggle controls, analytics, experiments, audit history, lint configuration and production deployment.
 
 ### Known bugs and limitations
 PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. Both used disposable PostgreSQL 18.7; neither touched Neon or production.
 
 ### Operator-owned actions and remaining decisions
-- Configure Neon credentials in ignored local environment files. The Better Auth and Prisma migration commands are documented, but have not been applied to Neon; authorize and review the development-branch migration as a separate operator action.
+- Neon development schema bootstrap is complete for Better Auth and product tables; production remains unmigrated. Keep CI isolated on disposable PostgreSQL.
 - Configure the Resend key and verified sender in the intended deployment; decide when global sign-up verification and password recovery become required.
 - Password recovery, account editing, session lifetime/revocation and multi-device management UX.
 - Organization lifecycle/admin UI, invitation administration/re-send and role-management UI.
 - Browser-test framework, lint/security tooling, hosting/deployment target and whether Redis is justified.
 
-## F. Latest completed feature chunk — FLAG-005 merged
+## F. Latest completed feature chunk — FLAG-006 dashboard basics merged
+
+**Status:** Complete and merged in [PR #31](https://github.com/armanpreet-singh/feature-flags-platform/pull/31) by squash commit `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`. Final PR-head GitHub Actions CI [#44871476362](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44871476362) passed every workflow step.
+
+**Implemented:**
+- Signed-in, server-rendered `/dashboard` scoped to the active Better Auth organization.
+- Project list/create and selected-project flag list/create.
+- Read-only enabled/disabled state for each active environment.
+- Server-to-server API requests using a Better Auth JWT created from the validated cookie session. The browser does not receive the bearer token; NestJS continues to verify identity, membership, permission and tenant/project scope independently.
+- Input parsing tests and roadmap/handoff/README/environment documentation updates.
+
+**Deployment boundary:** No Render environment mutation was included. The Render web service still needs `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` and a redeploy before the live web deployment can call the API. No Neon or production schema change was part of this chunk.
+
+## G. Previous completed feature chunk — FLAG-005 merged
 
 ### FLAG-005 — Feature flag archive lifecycle
 
@@ -309,26 +323,26 @@ PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/
 
 **Database boundary:** These CI runs used disposable PostgreSQL only. No Neon or production application migration was applied.
 
-**Next engineering chunk:** FLAG-006 — basic flag-management dashboard flows. Prisma + Neon remains the selected persistence stack. No ORM conversion is required; Neon migration remains a separate operator action. Do not start the dashboard chunk until separately approved.
+**Next engineering chunk:** EVAL-001 — shared evaluation request/response contract and fail-closed defaults. FLAG-006 dashboard basics are merged in PR #31. Prisma + Neon remains the selected persistence stack; production remains unmigrated.
 
-## G. Important continuation context
+## H. Important continuation context
 
 - Repository: `armanpreet-singh/feature-flags-platform`.
 - Expected integration branch: `main`; inspect the latest head before every write.
 - Preserve `Starting_prompt.md` as the original specification. `new_GPT+_session.md` is the live continuation prompt; update it in the repository after each chunk rather than relying on a prompt pasted into chat.
-- The current application has working authentication, organization/project/environment management and flag-management APIs through archive; evaluation, SDK, dashboard, rollout, targeting, analytics, experiments and production operation are still incomplete.
-- The permanent CI workflow validates Better Auth 1.7.25 and Prisma product migrations against disposable PostgreSQL 18.7. Neon migrations remain pending a separately approved operator action.
+- The current application has working authentication, organization/project/environment management, flag-management APIs through archive and the first dashboard slice. Evaluation behavior, SDK, rollouts, targeting, analytics, experiments and production operation remain incomplete.
+- The permanent CI workflow validates Better Auth 1.7.25 and Prisma product migrations against disposable PostgreSQL 18.7. Neon development migrations were applied on 2026-11-21; production remains unmigrated.
 - Do not claim tests, builds, linting, security scans or deployments ran unless an execution environment actually ran them.
 - One completed chunk should map to one focused commit where possible.
 - Stop after one approved chunk and wait for approval.
 
 
-## Current work — FLAG-006 dashboard slice 1 (not merged)
+## Current work — EVAL-001 evaluation contract (in progress)
 
-Working branch: `feat/flag-006-dashboard-basics`, based on main `3fc2a4bf0693c2be9f08c6d5e7b49ae4b16ea5d6`.
+Working branch: `feat/eval-001-evaluation-contract`, based on main `7860101ee79d5aa4a3d54f0ab6b3a13bee076451` (PR #31 merge).
 
-Scope: signed-in dashboard for the active Better Auth organization; project list/create; per-project flag list/create; show read-only configuration state for active environments. Next.js server components/actions request a Better Auth JWT from the validated cookie session and call the NestJS API server-to-server. The browser never receives the API bearer token. Existing API guards and services remain authoritative for membership, permissions and tenant scope.
+Scope: define and publish the shared Boolean evaluation request/response contract plus safe-default response factories and automated contract tests. The evaluation credential (planned for EVAL-004) supplies one environment scope; request JSON contains only `flagKey`; the response includes `flagKey`, Boolean `value` and `reason` (`CONFIGURED` or `DEFAULT`). Configured responses preserve the matching environment configuration. Unknown/archived flags and absent environment configuration use the same fail-closed `value: false`, `reason: DEFAULT` response so the body does not reveal flag existence.
 
-Out of scope: flag metadata editing, archival controls and environment-state toggles. These will be separate dashboard slices.
+Explicit boundaries: no evaluation HTTP endpoint, credential creation/verification, database query implementation, user context/targeting, rollout or SDK code in EVAL-001. User context/validation are EVAL-003; credential-scoped REST evaluation is EVAL-004. Authentication, malformed request and infrastructure failures must remain HTTP/transport errors rather than being converted into a synthetic disabled result. No database migration or deployment change is part of this chunk.
 
-The Render web service must receive `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` after this PR is merged. It is not changed as part of this code-only chunk. No production database or schema is changed by the dashboard work.
+Initial implementation: shared contract export under `@feature-flags/contracts/evaluation`, API-side contract tests, and a permanent CI step. PR #32 remains open; CI [#44872569848](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44872569848) passed all 24 workflow steps, including this contract test, typecheck, integrations, builds, smoke and Compose validation. The subsequent change to this handoff is documentation-only; the evaluation contract and test code are unchanged. Render web still needs `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` and redeployment to activate the already-merged dashboard. No production database or schema is changed by EVAL-001.
