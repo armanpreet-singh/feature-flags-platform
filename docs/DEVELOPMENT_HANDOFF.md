@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at FLAG-003 squash merge `f5de3c3fd199495b1ef3c65894cb01fb5dee6ee3`; current feature branch `feat/flag-004-flag-update-config`. |
+| Branch inspected | `main` at FLAG-005 regular two-parent merge `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`; documentation closeout branch: `docs/flag-005-merge-closeout`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -54,9 +54,9 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | FLAG-002 — physical feature flag/configuration migration and same-project integrity. PR #24 squash-merged as `1e94179d532362b147e8df26502768410a6b894a`; final PR-head CI [#44747012128](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44747012128) and post-merge main CI [#44747728805](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44747728805) passed. |
-| Current chunk | FLAG-003 project-scoped flag create/read operations are implemented in [PR #25](https://github.com/armanpreet-singh/feature-flags-platform/pull/25) on `feat/flag-003-flag-create-read`. Integration, typecheck, builds, smoke and Compose checks passed in CI [#44749260730](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44749260730) on implementation commit `1f3160b60145ad8fd83e30c9a701856facfcedde`; PR is open and unmerged. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, Neon + Prisma integration, FLAG-001 and FLAG-002 are merged to `main`. FLAG-003 is open in PR #25 with successful CI. No Neon or production migration has been applied. |
+| Last completed chunk | FLAG-005 — feature flag archive lifecycle. PR #27 merged as regular two-parent merge `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`; final PR-head CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. |
+| Current chunk | Documentation closeout for FLAG-005 merge and the confirmed Prisma + Neon persistence choice; no product-engineering chunk is in progress. FLAG-006 has not started. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008 and FLAG-001 through FLAG-005 are merged to `main`. Latest main head is `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`; post-merge CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. Prisma ORM 7.10.1 + Neon PostgreSQL are the selected stack; Neon application migrations remain a separate operator action. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -71,7 +71,7 @@ The root Node.js/pnpm baseline is declared in `package.json` and `pnpm-lock.yaml
 | TypeScript compiler | TypeScript 7.0.2 root baseline; TypeScript 6.0.2 app compiler alias | Root smoke check and both app typechecks pass; apps use tsc6 for current framework compiler-API compatibility |
 | Frontend | Next.js App Router, React, TypeScript | Next.js 16.4.6, React/React DOM 19.3.1; homepage, `/sign-in`, `/sign-up`, protected `/profile`, `/accept-invitation` and client sign-out; Tailwind/shadcn/form library not added |
 | Backend | NestJS with Fastify adapter, TypeScript, REST APIs | NestJS 12.5.1 + Fastify adapter; public GET /health and bearer-protected GET /auth/me; Zod configuration; EdDSA/JWKS JWT verifier and bearer guard; organization membership/permission services and guard; project/environment lifecycle services enforce membership and tenant scope on every operation |
-| Database | Neon PostgreSQL 18.7, Prisma ORM 7.10.1 and SQL migrations | Managed Neon dev database; pooled runtime URLs plus direct CLI URLs. Prisma manages `public.project` and `public.environment`; Better Auth alone owns schema `auth`. Local Compose PostgreSQL remains optional; CI uses disposable PostgreSQL. |
+| Database | Neon PostgreSQL 18.7 + Prisma ORM 7.10.1 for product tables; Better Auth retains native Kysely in `auth` | Existing Prisma schema/migrations and disposable-PostgreSQL CI are in place. Neon is provisioned but no application migrations have been applied. Runtime uses pooled Neon URLs; schema operations use direct URLs. |
 | Authentication | Better Auth 1.7.25 | Web handler, Kysely/PostgreSQL adapter, EdDSA JWT/JWKS, cookie-session/principal resolver, API bearer verifier/guard, email/password pages, protected profile/sign-out, canonical organization/member/invitation records, owner/admin/member permissions, seven-day member-only invitations, verified-recipient acceptance and Resend invitation/verification adapter (disabled by default). Password recovery, invitation resend/admin UI and organization management UI remain outstanding |
 | Infrastructure | Neon, Docker/Compose, GitHub Actions | Neon development project provisioned; Compose PostgreSQL remains optional; CI uses disposable PostgreSQL. No production deployment setup. |
 | Background work | Redis and BullMQ when a concrete asynchronous workload is introduced | None |
@@ -84,7 +84,7 @@ Do not install the whole target stack at once. Introduce a dependency only in th
 
 ## C. Architecture and repository snapshot
 
-### Current committed tree after ORG-007 implementation
+### Current committed repository tree (includes FLAG-005; paths below reflect the current Prisma-backed implementation)
 
 ~~~text
 .
@@ -249,70 +249,71 @@ The completed chunk is documented in Git history as one focused documentation co
 
 ## E. Current development state
 
-### Last completed chunk
-FLAG-004 — flag metadata update and environment enable/disable. PR #26 merged into `main` with regular two-parent merge commit `64f0479355129ea6ad07734c800b0d50d1019d2d`. Final PR-head CI [#44753277264](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44753277264) and post-merge main CI [#44755965868](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44755965868) passed.
+### Last completed chunk — FLAG-005
+FLAG-005 — feature flag archive lifecycle. PR #27 merged into `main` using regular two-parent merge commit `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`. The three original PR commits are preserved. Final PR-head CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed.
 
 FLAG-003 — project-scoped flag create/list/detail API. PR #25 merged as `f5de3c3fd199495b1ef3c65894cb01fb5dee6ee3`; final PR-head CI [#44750324972](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44750324972) and post-merge main CI [#44750912960](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44750912960) passed.
 
 ### Current in-progress chunk
-FLAG-005 — feature flag archive lifecycle. Implemented on `feat/flag-005-flag-archive` in [PR #27](https://github.com/armanpreet-singh/feature-flags-platform/pull/27), source commit `7f878dd7e8039b31537b3da5a1b323a75c909c54`. Full PR-head CI [#44756863313](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44756863313) passed all workflow steps.
+None. FLAG-005 is merged and verified. No product-engineering chunk is currently in progress; FLAG-006 is the next proposed engineering chunk and awaits separate approval.
 
-### Current module and next chunk
-- Module 4 — Feature flag management. FLAG-001 through FLAG-004 are merged; FLAG-005 is implemented in PR #27 and pending review. Do not merge PR #27 until explicitly approved.
-- Next chunk after FLAG-005: FLAG-006 — basic flag-management dashboard flows. Continue to preserve the one-chunk-at-a-time approval boundary.
-- FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008 and Neon + Prisma integration are merged on `main`.
+### Current module and next chunks
+- Module 4 — Feature flag management. FLAG-001 through FLAG-005 are merged.
+- Next engineering chunk: FLAG-006 — basic flag-management dashboard flows. Prisma remains the product ORM; no ORM conversion is required. The separate Neon schema bootstrap must be explicitly authorized before commands are run against that database.
+- FLAG-006 has not started. The Neon migration is still pending and is not bundled into this documentation or dashboard chunk.
+- FOUND-001 through FOUND-007, AUTH-001 through AUTH-008 and ORG-001 through ORG-008 are merged on `main`; Neon connection integration is present, but no Neon application migration has been applied.
 - `flag:create`, `flag:update` and `flag:archive` are owner/admin permissions; `flag:read` remains available to members. Every operation independently checks canonical `auth.member` membership in the service.
 - Flag keys are immutable after creation and remain reserved after archive. Archiving is soft, idempotent and retains environment configuration rows; archived flags are hidden from read routes and cannot be updated or configured. Physical deletion is not exposed.
 - Flag metadata updates are restricted to name/description. Environment state changes are scoped to the verified organization/project and an active same-project environment; later-created environments are supported by config upsert.
-- Better Auth 1.7.25 remains the canonical owner of `auth.user`, `auth.organization` and `auth.member`. Prisma 7.10.1 manages product tables in `public`.
-- **Database boundary:** Neon project `feature-flags-platform-dev` is provisioned, but no Neon app migrations have been applied. CI migrations/fixtures use disposable PostgreSQL 18.7 only.
+- Persistence boundary: Neon is the selected managed PostgreSQL service. Better Auth 1.7.25 remains the canonical owner of user, organization, membership and invitation records in schema `auth` through native Kysely/PostgreSQL. Prisma ORM 7.10.1 remains the selected product-domain ORM for records in schema `public`; its schema, migration chain, runtime adapter and CLI configuration are already implemented.
+- **Database boundary:** The Neon project is provisioned and connection-verified, but no Better Auth or Prisma product migrations have been applied there. CI applies both migration chains only to disposable PostgreSQL 18.7. The documented order is Better Auth `auth` schema/constraints first, then Prisma `db:generate` and `db:migrate:deploy` using direct URLs. Applying them to Neon remains a separate operator action; never target production without reviewed backup/recovery.
 
 ### Implemented
 - Original specification, strict workspace, PostgreSQL Compose service and persistent CI.
 - Next.js/Better Auth authentication pages, server-side cookie session, protected profile/sign-out and trusted organization provisioning/list/switch.
 - NestJS/Fastify API, bearer/JWKS verification, project/environment lifecycle and service-level organization/tenant authorization.
-- Prisma feature flag/configuration models, physical migration, create/list/detail routes, owner/admin metadata and environment-state updates, and owner/admin soft archive.
+- Current Prisma-backed product models and physical migrations for projects, environments and feature flags; create/list/detail routes, owner/admin metadata and environment-state updates, and owner/admin soft archive. This remains the chosen persistence implementation.
 - Database-backed API integration covers authorization, strict validation, project/environment scope, config lifecycle, archive idempotence, retained configurations and archived-key reservation.
 
 ### Not implemented
-Physical flag deletion, evaluation API, rollouts, targeting, SDK, dashboard UI, analytics, experiments, audit history, lint configuration and deployment. An absent environment config remains disabled in evaluation semantics. Public Better Auth organization create/delete remain restricted to the trusted server route. Resend remains disabled until configured; global sign-up verification remains disabled. Neon app migrations remain an explicit operator action.
+Physical flag deletion, evaluation API, rollouts, targeting, SDK, dashboard UI, analytics, experiments, audit history, lint configuration and deployment.
 
 ### Known bugs and limitations
-No confirmed unresolved FLAG-005 defect is recorded. CI [#44756863313](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44756863313) passed the full workflow, including flag archive HTTP integration, strict typecheck, both builds, app smoke and Compose validation. The run used disposable PostgreSQL 18.7 only. Branch protection remains disabled on `main`; Resend deployment secrets and a verified sender remain absent.
+PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. Both used disposable PostgreSQL 18.7; neither touched Neon or production.
 
-### Unresolved decisions
+### Operator-owned actions and remaining decisions
+- Configure Neon credentials in ignored local environment files. The Better Auth and Prisma migration commands are documented, but have not been applied to Neon; authorize and review the development-branch migration as a separate operator action.
 - Configure the Resend key and verified sender in the intended deployment; decide when global sign-up verification and password recovery become required.
 - Password recovery, account editing, session lifetime/revocation and multi-device management UX.
 - Organization lifecycle/admin UI, invitation administration/re-send and role-management UI.
 - Browser-test framework, lint/security tooling, hosting/deployment target and whether Redis is justified.
 
-## F. Current task — FLAG-005 in review
+## F. Latest completed feature chunk — FLAG-005 merged
 
 ### FLAG-005 — Feature flag archive lifecycle
 
-**Status:** Implemented on `feat/flag-005-flag-archive` in [PR #27](https://github.com/armanpreet-singh/feature-flags-platform/pull/27). Source commit: `7f878dd7e8039b31537b3da5a1b323a75c909c54`. Full PR-head CI [#44756863313](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44756863313) passed. PR #27 remains open and unmerged; do not merge without explicit approval.
+**Status:** Complete and merged in [PR #27](https://github.com/armanpreet-singh/feature-flags-platform/pull/27) using regular two-parent merge commit `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`. The PR contains three original commits; the merge commit preserves them as the second parent. The `main` branch now points to this merge commit.
 
 **Implemented:**
-- Add `flag:archive` to the owner/admin organization permissions. Members retain read access but cannot archive flags.
-- Expose `DELETE /organizations/:organizationId/projects/:projectId/flags/:flagId` as a soft-archive action. The route authenticates and applies the operation permission; FeatureFlagService independently checks canonical membership.
-- Scope the archive and returned flag to the authorized organization, route project and flag ID. Child flag archival remains possible after its parent project has been archived, matching environment behavior.
-- Archive is idempotent: repeated requests return the archived row and preserve the first `archivedAt` timestamp.
-- Archived flags disappear from list/detail; metadata updates and environment-state changes return 404. Keys remain reserved and existing environment config rows are retained. No physical deletion is exposed.
-- Add role-mapping, database-backed authorization and real NestJS/Fastify HTTP integration for owner/admin allow, member deny, invalid UUID/not-found, cross-project denial, idempotence, archived visibility, blocked writes, key reservation and retained configuration rows.
+- Added owner/admin-only `flag:archive`; members retain read access but cannot archive flags.
+- Exposed `DELETE /organizations/:organizationId/projects/:projectId/flags/:flagId` as a soft-archive action. The route applies bearer authentication and organization permission checks; FeatureFlagService independently checks canonical membership.
+- Scoped archive operations to the authorized organization, route project and flag ID. Child flag archival remains possible after its parent project has been archived.
+- Made archival idempotent; repeated requests preserve the original `archivedAt` timestamp.
+- Hid archived flags from list/detail reads and blocked metadata/configuration updates. Archived keys remain reserved and configuration rows are retained. Physical deletion is not exposed.
 
-**Verification passed:** CI [#44756863313](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44756863313) passed frozen install, migrations/schema integrity on disposable PostgreSQL 18.7, strict TypeScript, auth/JWT, project/environment lifecycle, organization authorization, project/environment HTTP, feature-flag management HTTP including archive, both production builds, smoke tests, Compose validation and cleanup.
+**Verification passed:** Final PR-head CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. The workflow included schema checks/migrations and API HTTP integration against disposable PostgreSQL 18.7, strict TypeScript, auth/JWT and authorization tests, both application builds, smoke tests and Compose validation.
 
-**Database boundary:** CI used disposable PostgreSQL only. No Neon or production migration, dependency or schema change was introduced.
+**Database boundary:** These CI runs used disposable PostgreSQL only. No Neon or production application migration was applied.
 
-**Next chunk:** FLAG-006 — basic feature-flag management dashboard flows, only after PR #27 is reviewed and merged with explicit approval.
+**Next engineering chunk:** FLAG-006 — basic flag-management dashboard flows. Prisma + Neon remains the selected persistence stack. No ORM conversion is required; Neon migration remains a separate operator action. Do not start the dashboard chunk until separately approved.
 
 ## G. Important continuation context
 
 - Repository: `armanpreet-singh/feature-flags-platform`.
 - Expected integration branch: `main`; inspect the latest head before every write.
 - Preserve `Starting_prompt.md` as the original specification. `new_GPT+_session.md` is the live continuation prompt; update it in the repository after each chunk rather than relying on a prompt pasted into chat.
-- The current application scaffold is intentionally minimal; do not mistake it for completed authentication, persistence or feature flag functionality.
-- GitHub API reads do not expose local uncommitted working-tree state or run package scripts. The permanent CI workflow validates Better Auth 1.7.25 migrations/schema and Prisma project/environment migrations against a disposable PostgreSQL 18.7 service and runs live account/session/JWT/JWKS, service-level membership/tenant and authorization integrations using CI-only fixtures, alongside strict typechecks, builds, app smoke and Compose config. CI does not connect to or mutate a developer/production database. AUTH-002 and AUTH-003 temporary lockfile workflows were removed after lock generation; no real auth secret was committed.
+- The current application has working authentication, organization/project/environment management and flag-management APIs through archive; evaluation, SDK, dashboard, rollout, targeting, analytics, experiments and production operation are still incomplete.
+- The permanent CI workflow validates Better Auth 1.7.25 and Prisma product migrations against disposable PostgreSQL 18.7. Neon migrations remain pending a separately approved operator action.
 - Do not claim tests, builds, linting, security scans or deployments ran unless an execution environment actually ran them.
 - One completed chunk should map to one focused commit where possible.
 - Stop after one approved chunk and wait for approval.

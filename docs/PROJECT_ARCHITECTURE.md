@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-20  
-Status: ORG-001 through ORG-008, Neon + Prisma integration and FLAG-001 through FLAG-004 are merged on `main`. FLAG-004 PR #26 merged by regular two-parent merge as `64f0479355129ea6ad07734c800b0d50d1019d2d`; final PR-head CI [#44753277264](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44753277264) and post-merge main CI [#44755965868](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44755965868) passed. FLAG-005 archive lifecycle is implemented in [PR #27](https://github.com/armanpreet-singh/feature-flags-platform/pull/27), source commit `7f878dd7e8039b31537b3da5a1b323a75c909c54`; full CI [#44756863313](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44756863313) passed. No Neon/production migration has been applied.
+Status: ORG-001 through ORG-008 and FLAG-001 through FLAG-005 are merged on `main`. FLAG-005 PR #27 merged using regular two-parent merge commit `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`; final PR-head CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. The three original PR commits are preserved. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. No Neon/production migration has been applied.
 
 ## 1. Architectural goals
 
@@ -103,11 +103,11 @@ The first complete application check exposed a working-directory error in the sm
 Environment naming, ownership and secret policies are documented in [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md).
 
 - The root .env.example is for Docker Compose PostgreSQL initialization.
-- apps/api/.env.example documents pooled `DATABASE_URL` for Prisma-owned public product tables and direct `DIRECT_URL` for Prisma CLI schema operations, PORT=4000 and required `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL`; copy it to apps/api/.env and keep auth values aligned with the web Better Auth origin and audience. API startup requires pooled database and JWT/JWKS values.
+- `apps/api/.env.example` currently documents pooled `DATABASE_URL` for Prisma-owned public product tables and direct `DIRECT_URL` for Prisma CLI schema operations. These are the current selected Prisma runtime and migration settings.
 - apps/api/src/config/environment.ts uses Zod to parse PORT as an integer in the inclusive range 1–65535. Invalid values fail startup with a field-level error that does not echo the supplied value.
 - Better Auth in the web app consumes `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, pooled `AUTH_DATABASE_URL` and `AUTH_JWT_AUDIENCE`. Its runtime and pinned CLI share `apps/web/lib/auth-config.ts`; `auth:migrate` and `auth:check-schema` run through a wrapper that prefers direct `AUTH_DATABASE_URL_DIRECT` for schema operations. `auth-environment.ts` also validates `ORGANIZATION_INVITATION_EMAIL_MODE`, `RESEND_API_KEY` and `RESEND_FROM_EMAIL`; the server-side Resend adapter defaults to disabled. See [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md) for safe local instructions.
 - ORG-008's `/api/organizations` route checks the Better Auth cookie session and same-origin mutation before invoking the trusted server-side organization provisioner. It derives the initial owner from the validated session user ID; the browser cannot submit user/organization IDs or a role. `/organizations` lists only canonical memberships and switches the active organization through Better Auth's membership-checked endpoint.
-- The API runtime continues to use Prisma 7.10.1 and `@prisma/adapter-pg` with pooled `DATABASE_URL`; `apps/api/prisma.config.ts` loads direct `DIRECT_URL` for Prisma CLI schema operations. Prisma manages product-domain models only in `public`; Better Auth owns `auth`. Existing project/environment migrations retain restrictive ownership FKs. FLAG-001 added Prisma declarations for flags/configurations; FLAG-002 adds the physical migration, project/key and name checks, and composite FKs from config `(flag_id, project_id)` to `feature_flag(id, project_id)` and `(environment_id, project_id)` to `environment(id, project_id)`. CI applies migrations only to disposable PostgreSQL. No Drizzle dependency or schema is introduced.
+- The current API runtime uses Prisma 7.10.1 and `@prisma/adapter-pg` with pooled `DATABASE_URL`; `apps/api/prisma.config.ts` loads direct `DIRECT_URL` for current Prisma CLI schema operations. This remains the selected stack under DEC-041. Better Auth continues to own `auth` through native Kysely/PostgreSQL persistence.
 - Never expose secrets to browser bundles or log their values.
 
 The Neon development project `feature-flags-platform-dev` (ID `hidden-rice-94345029`) is the default application database. The root docker-compose.yml remains an optional fallback, pins postgres:18.7-bookworm, binds host port 5432 to loopback, checks readiness with pg_isready and persists to the named postgres_data volume at /var/lib/postgresql. Compose config, healthy startup, authenticated SQL and data persistence were previously verified in [run #7](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44527774502). The auth integration CI starts its own disposable PostgreSQL 18.7 service. It does not mount or mutate the persistent developer Compose volume; the Compose service is also validated separately.
@@ -138,7 +138,7 @@ Adopt a **modular monolith**, not microservices.
 
 - **Web application:** Next.js App Router, React and TypeScript. It provides the team dashboard and communicates with the API over REST.
 - **API application:** NestJS with Fastify as the HTTP adapter. Keep domain logic in cohesive NestJS modules and avoid putting business rules in controllers.
-- **Persistence:** PostgreSQL accessed through Prisma. Schema constraints, indexes and migrations are part of the design, not optional cleanup.
+- **Persistence:** Neon PostgreSQL accessed through Prisma ORM 7.10.1 for product-domain persistence.
 - **Shared contracts:** add a small shared package only for request/response schemas or types that must be shared. Do not force all code into a generic shared package.
 - **SDK:** publishable TypeScript SDK introduced after the evaluation API contract is stable.
 - **Real time:** Server-Sent Events (SSE) for one-way configuration updates. Add WebSockets only when bidirectional communication is justified.
@@ -165,7 +165,7 @@ packages/
 └── sdk/                       # introduced after evaluation API stabilizes
 ~~~
 
-Do not create every planned boundary at once. Keep the Prisma schema close to the API initially; extract a database package only if concrete reuse or deployment constraints emerge.
+Do not create every planned boundary at once. Keep the Prisma schema and query layer close to the API initially; extract a database package only if concrete reuse or deployment constraints emerge.
 
 ## 9. Backend module responsibilities
 
@@ -192,7 +192,7 @@ ORG-002 adds Prisma 7.10.1-managed `public.project`; each project stores `organi
 
 ORG-003 adds Prisma-managed `public.environment` with restrictive parent FK, per-project key uniqueness and database checks. ORG-004 maps Better Auth `owner`, `admin` and `member` roles to product permissions and provides a reusable bearer/membership/permission guard/decorator. Unknown role strings grant no permissions; `activeOrganizationId` and body/query organization IDs are not authorization evidence. ORG-005 applies canonical membership/permission checks inside every project/environment service operation. ORG-006 uses Better Auth's canonical `auth.invitation` table, restricts new invite roles to `member`, sets seven-day expiry and requires the verified invited recipient for acceptance. ORG-007 exposes the services through routes that require both operation-specific route guards and independent service-level authorization.
 
-No project or environment lifecycle HTTP controller exists yet, and no management route currently uses the ORG-004 permission decorator. ORG-004 provides a reusable bearer → membership → permission boundary. ORG-005 now enforces the principal → canonical membership → operation permission → tenant-scoped Prisma sequence independently at every service method. Active-organization session context and client-supplied body/query organization IDs are not membership evidence; the organization selector only chooses which membership to verify. Create payloads cannot override organization/project ownership.
+ORG-007 now exposes project/environment lifecycle through HTTP controllers using the ORG-004 permission decorator, while the services continue to independently enforce canonical membership, operation permissions and tenant/parent scope.
 
 Principles:
 - Tenant-owned records must have explicit ownership/parent relationships.
@@ -268,15 +268,15 @@ Do not describe the platform as production-ready until automated tests, security
 
 ## 17. Architecture decisions still open
 
-See [DECISIONS.md](DECISIONS.md). In particular: exact workspace package boundaries, authentication provider, hosting target, and the point at which asynchronous infrastructure is justified. The Node.js 26.13.1 and pnpm 12.21.0 baselines, root TypeScript 7.0.2 and per-app TypeScript 6.0.2 compiler compatibility arrangement have been verified.
+See [DECISIONS.md](DECISIONS.md). Neon PostgreSQL and Prisma ORM 7.10.1 are the selected product-domain persistence stack (DEC-041). Remaining choices include hosting target, workspace package boundaries and the point at which asynchronous infrastructure is justified.
 
 ## 18. Feature flag persistence and integrity constraints (FLAG-001/002)
 
 - `FeatureFlag` is owned by one `Project`. Its key is unique within that project; metadata includes name, optional description, timestamps and soft-archive metadata. Archiving preserves the key reservation.
 - `FlagEnvironmentConfig` is a project/flag/environment link with one row per `(flagId, environmentId)`. The `enabled` Boolean defaults to false.
-- FLAG-001 established the Prisma models and composite parent unique keys. FLAG-002 adds the physical tables and makes project equality a database invariant: `(flag_id, project_id)` references a flag in that project and `(environment_id, project_id)` references an environment in the same project. PR #24 is merged; PR-head CI [#44747012128](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44747012128) and post-merge main CI [#44747728805](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44747728805) passed. DEC-036 records the constraint choice.
+- FLAG-001 established the current Prisma models and composite parent unique keys. FLAG-002 added the physical tables and makes project equality a database invariant: `(flag_id, project_id)` references a flag in that project and `(environment_id, project_id)` references an environment in the same project. PR #24 is merged; PR-head CI [#44747012128](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44747012128) and post-merge `main` CI [#44747728805](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44747728805) passed. DEC-036 records the constraint choice.
 - Flag keys use lowercase kebab-case and names must be non-empty. Flag, project, environment and configuration rows use restrictive delete behavior where referenced; the supported lifecycle uses soft archive rather than physical deletion.
-- Migration tests cover project-scoped key uniqueness, flag/environment pair uniqueness, disabled defaults, invalid key/name checks, cross-project link rejection and restrictive deletes. They run only against the disposable PostgreSQL service in CI. Neon and production remain unmigrated.
+- Migration tests cover project-scoped key uniqueness, flag/environment pair uniqueness, disabled defaults, invalid key/name checks, cross-project link rejection and restrictive deletes. They run through Prisma against disposable PostgreSQL in CI. The same checked-in migration chain is intended for Neon development after the Better Auth auth schema is established; Neon and production remain unmigrated.
 - Rollouts, targeting rules, multivariate values, evaluation defaults/contracts and SDK behavior belong to later chunks.
 
 ## 19. Feature flag management API (FLAG-003)
@@ -304,4 +304,4 @@ See [DECISIONS.md](DECISIONS.md). In particular: exact workspace package boundar
 - Route: `DELETE /organizations/:organizationId/projects/:projectId/flags/:flagId` performs a soft archive. A valid scoped flag is returned with its `archivedAt` timestamp. Repeated requests are idempotent and preserve the original timestamp.
 - Tenant boundary: the mutation and returned row are constrained by the verified organization, route project and flag ID. Archiving remains possible after the parent project is archived, consistent with environment archival.
 - Archived flags disappear from collection/detail reads and existing metadata/configuration mutations return 404. The project-scoped key remains reserved by the existing unique constraint; environment configuration rows remain stored. No physical delete or migration is added.
-- CI [#44756863313](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44756863313) covers owner/admin permission, member denial, idempotence, validation/not-found behavior, hidden archived flags, blocked post-archive writes, retained configurations and key reservation, cross-project isolation and archival under an archived parent. Tests use disposable PostgreSQL only.
+- PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. They cover owner/admin permission, member denial, idempotence, validation/not-found behavior, hidden archived flags, blocked post-archive writes, key reservation and retained configuration rows, cross-project isolation, and archival under an archived parent. Both runs use disposable PostgreSQL only; Neon and production were not migrated.

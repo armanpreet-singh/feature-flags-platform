@@ -4,7 +4,7 @@ Last updated: 2026-11-20
 
 ## Current state
 
-The repository has a Next.js web app and NestJS/Fastify API. The default development database is Neon project `feature-flags-platform-dev` (ID `hidden-rice-94345029`), AWS Singapore (`aws-ap-southeast-1`), PostgreSQL 18.7, branch `main`, database `feature_flags`. Better Auth owns identity, organization, membership and invitation records in schema `auth`; Prisma ORM 7.10.1 owns product tables in schema `public`. Runtime uses pooled Neon URLs; schema operations use direct/unpooled URLs. CI continues to use disposable PostgreSQL 18.7 and never connects to Neon.
+The repository has a Next.js web app and NestJS/Fastify API. The default development database is Neon project `feature-flags-platform-dev` (ID `hidden-rice-94345029`), AWS Singapore (`aws-ap-southeast-1`), PostgreSQL 18.7, branch `main`, database `feature_flags`. Better Auth owns identity, organization, membership and invitation records in schema `auth` through native Kysely/PostgreSQL persistence. Prisma ORM 7.10.1 owns API product tables in schema `public` and remains the selected product-domain ORM. Runtime uses pooled Neon URLs; schema operations use direct/unpooled URLs. CI continues to use disposable PostgreSQL 18.7 and never connects to Neon.
 
 The API template [`apps/api/.env.example`](../apps/api/.env.example) and web template [`apps/web/.env.example`](../apps/web/.env.example) contain placeholder Neon connection URLs for the dedicated development project. Copy them to the ignored service-local files and replace the password with the value from Neon Console **Connect**. The root [`.env.example`](../.env.example) is only for the optional local Docker Compose PostgreSQL fallback. No real database password is stored in Git.
 
@@ -38,7 +38,7 @@ The API template [`apps/api/.env.example`](../apps/api/.env.example) and web tem
 | `RESEND_API_KEY` | Web / Resend email sender | Required only when email mode is `resend` | Secret | Resend API key. Store only in an ignored local file or protected deployment secret manager; never commit it or expose it to browser code. |
 | `RESEND_FROM_EMAIL` | Web / Resend email sender | Required only when email mode is `resend` | Non-secret configuration | Valid sender email, optionally `Product Name <sender@verified-domain>`. Verify the sender domain/address in Resend before enabling delivery. |
 
-Neon runtime values are `DATABASE_URL` (Prisma API) and `AUTH_DATABASE_URL` (Better Auth web). Direct schema-operation values are `DIRECT_URL` (Prisma CLI) and `AUTH_DATABASE_URL_DIRECT` (Better Auth CLI and organization-constraint script). The project uses the same Neon database for both services but keeps database schemas and migration owners separate. The optional Compose service requires `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`; `POSTGRES_PORT` defaults to `5432`. The API also consumes `PORT`, `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL`. The web consumes `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AUTH_JWT_AUDIENCE`, `ORGANIZATION_INVITATION_EMAIL_MODE`, `RESEND_API_KEY` and `RESEND_FROM_EMAIL`. CI explicitly selects `stub` and does not contact Resend.
+Neon runtime values are `DATABASE_URL` (Prisma API) and `AUTH_DATABASE_URL` (Better Auth web). Direct schema-operation values are `DIRECT_URL` (Prisma CLI) and `AUTH_DATABASE_URL_DIRECT` (Better Auth CLI and organization-constraint script). The Prisma product variables are the current runtime and migration configuration, not transitional settings. The project uses the same Neon database for both services but keeps database schemas and migration owners separate. The optional Compose service requires `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`; `POSTGRES_PORT` defaults to `5432`. The API also consumes `PORT`, `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL`. The web consumes `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AUTH_JWT_AUDIENCE`, `ORGANIZATION_INVITATION_EMAIL_MODE`, `RESEND_API_KEY` and `RESEND_FROM_EMAIL`. CI explicitly selects `stub` and does not contact Resend.
 
 ## Invitation and verification email delivery
 
@@ -95,7 +95,7 @@ Implement runtime validation inside each application when its entry point is int
 6. Keep secret values on the server. Only deliberately public, non-sensitive values may cross into browser bundles using the framework's explicit public-variable mechanism.
 7. Do not log the full environment, configuration objects containing secrets, or secret values in exceptions.
 
-The API implementation uses Zod in `apps/api/src/config/environment.ts` to validate pooled `DATABASE_URL`, `PORT`, `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL` once before Nest starts listening. Direct `DIRECT_URL` is consumed only by Prisma CLI configuration. The web app's `apps/web/lib/auth-environment.ts` validates Better Auth runtime variables without echoing supplied values; it requires HTTPS for a production auth origin and a 32-character minimum secret. Better Auth runtime uses pooled `AUTH_DATABASE_URL`; CLI schema operations select `AUTH_DATABASE_URL_DIRECT` before loading the same config module. API `PrismaService` retains `@prisma/adapter-pg` and uses pooled `DATABASE_URL`; Prisma CLI loads `DIRECT_URL` from `apps/api/.env` through `prisma.config.ts`.
+The API uses Zod in `apps/api/src/config/environment.ts` to validate pooled `DATABASE_URL`, `PORT`, `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL` once before Nest starts listening. Direct `DIRECT_URL` is consumed only by Prisma CLI configuration. The web app's `apps/web/lib/auth-environment.ts` validates Better Auth runtime variables without echoing supplied values; it requires HTTPS for a production auth origin and a 32-character minimum secret. Better Auth runtime uses pooled `AUTH_DATABASE_URL`; CLI schema operations select `AUTH_DATABASE_URL_DIRECT` before loading the same config module. API `PrismaService` uses `@prisma/adapter-pg` and pooled `DATABASE_URL`; Prisma CLI loads direct `DIRECT_URL` from `apps/api/.env` through `prisma.config.ts`.
 
 ## Neon development database configuration
 
@@ -106,7 +106,7 @@ The API implementation uses Zod in `apps/api/src/config/environment.ts` to valid
 
 ## Apply the development schema
 
-After configuring the connection strings, run the following commands in order:
+To bootstrap the Neon development database, check the target branch and configure both direct connections first. Run the Better Auth schema and constraints commands before the Prisma product migration commands:
 
 ```sh
 pnpm --filter @feature-flags/web auth:migrate
@@ -116,9 +116,9 @@ pnpm --filter @feature-flags/api db:generate
 pnpm --filter @feature-flags/api db:migrate:deploy
 ```
 
-The Better Auth migrator and constraint script prefer `AUTH_DATABASE_URL_DIRECT`; the migrator falls back to `AUTH_DATABASE_URL` for the optional local PostgreSQL fallback. Prisma CLI uses `DIRECT_URL`; the Prisma runtime adapter continues to use `DATABASE_URL`. Better Auth creates/owns schema `auth`; Prisma manages `public.project` and `public.environment`. The project migration expects `auth.organization` to exist first, and the environment migration expects `public.project` to exist. The configured Neon role must be able to create/use schema `auth` and create the public product tables.
+The Better Auth migrator and constraint script prefer `AUTH_DATABASE_URL_DIRECT`; the migrator falls back to `AUTH_DATABASE_URL` for the optional local PostgreSQL fallback. Prisma CLI uses direct `DIRECT_URL`, while the API runtime adapter uses pooled `DATABASE_URL`. Better Auth creates/owns schema `auth`; Prisma manages product tables in `public`. The project migration expects `auth.organization` to exist first, and later product migrations depend on their parent tables.
 
-The Neon project was provisioned and its connection was verified, but this repository-integration chunk does not run migrations. The commands above modify the development Neon branch. Never point them at production without an independently reviewed migration, backup and recovery procedure. CI applies migrations only to its disposable PostgreSQL 18.7 service.
+The checked-in Prisma commands `pnpm --filter @feature-flags/api db:generate` and `pnpm --filter @feature-flags/api db:migrate:deploy` are the supported product-schema workflow. Run the Better Auth `auth:migrate`, `auth:apply-organization-constraints` and `auth:check-schema` commands first, then run the two Prisma commands above. The product migration references `auth.organization`, so the Better Auth schema must exist first. Confirm the direct URLs point to the intended development Neon branch before running; no application migrations have been applied to Neon yet. Never point migration commands at production without an independently reviewed migration, backup and recovery procedure. CI applies the same migration chains only to disposable PostgreSQL 18.7.
 
 ## Adding a variable in a future chunk
 
