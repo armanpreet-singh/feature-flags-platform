@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-21  
-Status: ORG-001 through ORG-008 and FLAG-001 through FLAG-006 are merged on `main`. FLAG-006 dashboard PR #31 was squash-merged as `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; EVAL-001 PR #32 was squash-merged as `5fae0e57f41a55dcbd46a3d3026d4718a9bbea22`. Final EVAL-001 PR-head CI [#44872801162](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44872801162) passed all 24 steps. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. Neon development migrations were applied on 2026-11-21; production remains unmigrated. EVAL-002 Boolean evaluation service is in progress on `feat/eval-002-boolean-evaluation`. Render web still needs `FEATURE_FLAGS_API_URL` and a redeploy to activate dashboard calls.
+Status: ORG-001 through ORG-008 and FLAG-001 through FLAG-006 are merged on `main`. FLAG-006 dashboard PR #31 was squash-merged as `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; EVAL-001 PR #32 was squash-merged as `5fae0e57f41a55dcbd46a3d3026d4718a9bbea22`. Final EVAL-001 PR-head CI [#44872801162](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44872801162) passed all 24 steps. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. Neon development migrations were applied on 2026-11-21; production remains unmigrated. EVAL-002 Boolean evaluation service is in progress on `feat/eval-002-boolean-evaluation`; CI [#44874251890](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44874251890) passed all 25 workflow steps on the initial implementation head. Render web still needs `FEATURE_FLAGS_API_URL` and a redeploy to activate dashboard calls.
 
 ## 1. Architectural goals
 
