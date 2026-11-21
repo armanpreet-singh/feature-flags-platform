@@ -147,7 +147,7 @@ jobs:
       - name: Verify evaluation contract, user context and request validation
         run: pnpm --filter @feature-flags/api test:evaluation-contract
 
-      - name: Test Boolean evaluation with validated user context and environment scope
+      - name: Test Boolean and percentage-rollout evaluation with validated user context and environment scope
         run: pnpm --filter @feature-flags/api test:evaluation
 
       - name: Test environment-scoped evaluation credentials and HTTP API against disposable PostgreSQL
