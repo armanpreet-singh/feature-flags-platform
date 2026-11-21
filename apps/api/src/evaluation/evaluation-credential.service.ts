@@ -131,9 +131,7 @@ export class EvaluationCredentialService {
     if (typeof token !== "string" || !EVALUATION_TOKEN_PATTERN.test(token)) {
       return null;
     }
-    let credential;
-    try {
-      credential = await this.prisma.evaluationCredential.findFirst({
+    const credential = await this.prisma.evaluationCredential.findFirst({
         where: {
           tokenHash: hashEvaluationCredential(token),
           revokedAt: null,
@@ -145,12 +143,11 @@ export class EvaluationCredentialService {
           },
         },
         select: { environmentId: true },
-      });
-    } catch {
+      }).catch(() => {
       throw new ServiceUnavailableException(
         "Evaluation authentication is temporarily unavailable.",
       );
-    }
+    });
     return credential?.environmentId ?? null;
   }
 }
