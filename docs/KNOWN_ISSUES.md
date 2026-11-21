@@ -2,7 +2,7 @@
 
 Last updated: 2026-11-21
 
-This file records observed gaps and unresolved risks. The repository now contains working authentication, organization/project/environment management, flag-management APIs through soft archival, the first project/flag dashboard slice, and EVAL-001 through EVAL-003 evaluation contracts and internal evaluation logic. EVAL-004's public credential-protected evaluation API is under review in PR #35 and is not yet merged/deployed; rate limiting, rollouts, targeting, SDK and experimentation remain incomplete.
+This file records observed gaps and unresolved risks. The repository now contains working authentication, organization/project/environment management, flag-management APIs through soft archival, the first project/flag dashboard slice, and EVAL-001 through EVAL-004 including the credential-protected `POST /evaluation` API. EVAL-005 is in review in PR #36: deterministic Boolean response coverage, generic 503 storage-failure semantics and a process-local per-credential rate limit. Percentage rollouts, targeting, SDK and experimentation remain incomplete; distributed rate limiting is not provided.
 
 ## Current blockers and setup gaps
 
@@ -44,11 +44,12 @@ ORG-007, Neon integration, ORG-008 and FLAG-001 through FLAG-006 are merged on `
 1. **Tenant isolation:** project/environment services and HTTP controllers enforce membership, operation permissions and parent/organization scope. Preserve the independent service checks and real HTTP cross-tenant negative tests when adding future routes.
 2. **Credential separation:** management credentials and SDK evaluation credentials have different trust boundaries.
 3. **Rollout determinism:** hashing inputs and bucketing semantics must be stable and explicitly tested.
-4. **Evaluation availability:** safe defaults and error behavior must be specified before SDK adoption.
-5. **Experiment validity:** exposure/conversion definitions and statistical assumptions must be documented before presenting experiment results.
-6. **Audit integrity:** sensitive management changes need trustworthy actor and before/after context.
-7. **Premature infrastructure:** avoid adding queues, distributed services or monitoring stacks without a demonstrated workload.
-8. **Premature production claims:** production readiness requires automated tests, security checks, documentation, operational evidence and deployment/recovery validation.
+4. **Evaluation availability:** configured false must remain distinct from missing configuration; storage failures must remain retryable 5xx responses and never become default-off results.
+5. **Rate-limit topology:** EVAL-005's limiter is process-local and does not coordinate multiple API replicas; introduce a shared limiter only when a multi-instance deployment requirement is established.
+6. **Experiment validity:** exposure/conversion definitions and statistical assumptions must be documented before presenting experiment results.
+7. **Audit integrity:** sensitive management changes need trustworthy actor and before/after context.
+8. **Premature infrastructure:** avoid adding queues, distributed services or monitoring stacks without a demonstrated workload.
+9. **Premature production claims:** production readiness requires automated tests, security checks, documentation, operational evidence and deployment/recovery validation.
 
 ## Closure policy
 
