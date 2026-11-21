@@ -69,7 +69,7 @@ test("returns HTTP 429 with Retry-After after a validated credential exceeds its
   };
   const guard = new EvaluationRateLimitGuard(limiter);
 
-  await assert.rejects(
+  assert.throws(
     () => guard.canActivate(context),
     (error) => {
       assert.ok(error instanceof HttpException);
@@ -88,7 +88,7 @@ test("fails closed when the credential guard did not attach a rate-limit key", a
     },
   };
 
-  await assert.rejects(
+  assert.throws(
     () => guard.canActivate(context),
     (error) =>
       error instanceof InternalServerErrorException &&
