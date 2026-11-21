@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-21  
-Status: ORG-001 through ORG-008 and FLAG-001 through FLAG-006 are merged on `main`. FLAG-006 dashboard PR #31 was squash-merged as `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; final PR-head CI [#44871476362](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44871476362) passed. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. Neon development migrations were applied on 2026-11-21; production remains unmigrated. EVAL-001 shared evaluation contract is in progress on `feat/eval-001-evaluation-contract` (PR #32); final-head CI [#44872373340](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44872373340) passed all 24 workflow steps. Render web still needs `FEATURE_FLAGS_API_URL` and a redeploy to activate dashboard calls.
+Status: ORG-001 through ORG-008 and FLAG-001 through FLAG-006 are merged on `main`. FLAG-006 dashboard PR #31 was squash-merged as `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; final PR-head CI [#44871476362](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44871476362) passed. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. Neon development migrations were applied on 2026-11-21; production remains unmigrated. EVAL-001 shared evaluation contract is in progress on `feat/eval-001-evaluation-contract` (PR #32); CI [#44872569848](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44872569848) passed all 24 workflow steps. The later change only refreshes documentation. Render web still needs `FEATURE_FLAGS_API_URL` and a redeploy to activate dashboard calls.
 
 ## 1. Architectural goals
 
