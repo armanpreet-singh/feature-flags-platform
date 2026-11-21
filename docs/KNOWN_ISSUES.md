@@ -2,7 +2,7 @@
 
 Last updated: 2026-11-21
 
-This file records observed gaps and unresolved risks. The repository now contains working authentication, organization/project/environment management, flag-management APIs through soft archival, the first project/flag dashboard slice, and EVAL-001 through EVAL-004 including the credential-protected `POST /evaluation` API. EVAL-005 is in review in PR #36: deterministic Boolean response coverage, generic 503 storage-failure semantics and a process-local per-credential rate limit. Percentage rollouts, targeting, SDK and experimentation remain incomplete; distributed rate limiting is not provided.
+This file records observed gaps and unresolved risks. The repository now contains working authentication, organization/project/environment management, flag-management APIs through soft archival, the first project/flag dashboard slice, and EVAL-001 through EVAL-004 including the credential-protected `POST /evaluation` API. EVAL-005 is in review in PR #36: deterministic Boolean response coverage, generic 503 storage-failure semantics and a process-local per-credential rate limit. Percentage rollouts, targeting, SDK and experimentation remain incomplete; distributed rate limiting is not provided. Implementation commit `20ce389a8c6aadfd5a4f7f72b5cd1ca25ac595cc` passed CI [#44880404973](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44880404973), all 26 primary workflow steps; subsequent PR changes are documentation-only.
 
 ## Current blockers and setup gaps
 
