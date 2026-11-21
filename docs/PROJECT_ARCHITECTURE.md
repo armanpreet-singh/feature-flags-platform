@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-21  
-Status: ORG-001 through ORG-008, FLAG-001 through FLAG-006 and EVAL-001 through EVAL-005 are merged on `main`. EVAL-005 PR #36 squash-merged as `234feb10c167dfa2052d21eb519c1f2fdb462358`; final PR-head CI [#44880808406](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44880808406) passed all 26 primary workflow steps. ROLL-001 is in progress in [PR #37](https://github.com/armanpreet-singh/feature-flags-platform/pull/37), specifying versioned deterministic percentage-rollout hashing, unbiased 0–9999 buckets and integer allocation thresholds. The specification adds no code/schema migration. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. Neon development migrations were applied on 2026-11-21; production remains unmigrated. Render web still needs `FEATURE_FLAGS_API_URL` and a redeploy to activate dashboard calls.
+Status: ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005 and ROLL-001 through ROLL-002 are merged on `main`. ROLL-002 PR #38 squash-merged as `c14f077b79670a170b805691c8c962dae958bde7`; final PR-head CI [#44902810414](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44902810414) passed all 26 primary workflow steps. ROLL-003 is in progress on `feat/roll-003-percentage-rollout-evaluation`, adding a bounded per-environment percentage, configuration API support and deterministic evaluation integration. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. CI uses disposable PostgreSQL; this chunk does not migrate Neon or production. Render web still needs `FEATURE_FLAGS_API_URL` and a redeploy to activate dashboard calls.
 
 ## 1. Architectural goals
 
@@ -415,3 +415,14 @@ Conformance vectors for flag UUID `00000000-0000-4000-8000-000000000001`, retry 
 - `josé`: SHA-256 `e46e3ac0c4312162bed42dcdf1b24dc399e06cfe937fa1e49616ad3eebb71873`, bucket 7554.
 
 The `josé` vector above corrects one extra `9` in the original ROLL-001 digest: recomputing SHA-256 over the specified preimage yields `e46e3ac0c4312162bed42dcdf1b24dc399e06cfe937fa1e49616ad3eebb71873`; its bucket remains 7554. ROLL-002 implements the bucket function and verifies all vectors; ROLL-003 integrates percentage allocation into evaluation. No database schema or runtime dependency is added.
+
+## 28. Percentage-rollout configuration and evaluation (ROLL-003)
+
+Percentage allocation is stored independently for each `FlagEnvironmentConfig` row.
+
+- The Prisma field `rolloutPercentage` maps to `public.flag_environment_config.rollout_percentage`, a non-null PostgreSQL `SMALLINT` with default 100 and a database check constraint restricting it to `[0,100]`. Existing configuration rows therefore retain their previous full-allocation behavior after migration.
+- The existing owner/admin-only `PATCH /organizations/:organizationId/projects/:projectId/flags/:flagId/environments/:environmentId` endpoint accepts `enabled`, `rolloutPercentage`, or both. A request must provide at least one. Percentage-only updates preserve the current enabled state; a new config created by a percentage-only update remains disabled. New rows default to 100%.
+- `enabled=false` is an unconditional off switch. A missing/unknown/archived flag or missing active environment configuration remains `false` / `DEFAULT`. An enabled configuration at 100% remains `CONFIGURED`; for percentages below 100%, evaluation uses the immutable flag UUID plus validated `context.userId` to derive the ROLL-002 bucket and compares `bucket < rolloutPercentage * 100`. These decisions use reason `ROLLOUT`.
+- The bucket does not include environment or percentage, so a flag/user pair receives the same assignment across environments and percentage changes only move the threshold.
+- Evaluation does not accept caller-selected organization, project or environment identifiers. The evaluation credential remains the sole environment scope; user context is not an authorization signal.
+- The new migration, schema constraint checks, configuration HTTP integration and evaluator tests run on disposable PostgreSQL in CI. No Neon/production schema migration or Render deployment is included.
