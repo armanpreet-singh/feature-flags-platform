@@ -9,6 +9,7 @@ import { FastifyAdapter } from "@nestjs/platform-fastify";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { AppModule } from "../dist/app.module.js";
 import { PrismaService } from "../dist/prisma/prisma.service.js";
+import { EVALUATION_RATE_LIMIT_MAX_REQUESTS } from "../dist/evaluation/evaluation-rate-limiter.js";
 
 test("evaluation HTTP API enforces scoped credentials, request validation and revocation", async (t) => {
   const connectionString = process.env.DATABASE_URL;
@@ -162,6 +163,61 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       const prod = await request("POST", "/evaluation", productionCredential.token, body);
       assert.equal(prod.status, 200);
       assert.deepEqual(await prod.json(), { flagKey: "checkout-v2", value: false, reason: "CONFIGURED" });
+    });
+
+    await t.test("returns stable Boolean responses for repeated requests and different unused contexts", async () => {
+      const first = await request("POST", "/evaluation", developmentCredential.token, {
+        flagKey: "checkout-v2",
+        context: { userId: "stable-user", attributes: { plan: "pro" } },
+      });
+      assert.equal(first.status, 200);
+      const firstResult = await first.json();
+
+      const repeated = await request("POST", "/evaluation", developmentCredential.token, {
+        flagKey: "checkout-v2",
+        context: { userId: "stable-user", attributes: { plan: "pro" } },
+      });
+      assert.equal(repeated.status, 200);
+      assert.deepEqual(await repeated.json(), firstResult);
+
+      const anotherContext = await request("POST", "/evaluation", developmentCredential.token, {
+        flagKey: "checkout-v2",
+        context: { userId: "another-user", attributes: { plan: "free" } },
+      });
+      assert.equal(anotherContext.status, 200);
+      assert.deepEqual(await anotherContext.json(), firstResult);
+    });
+
+    await t.test("rate limits each valid evaluation credential and returns Retry-After", async () => {
+      const issued = await request("POST", credentialPath(environments[0]), ownerToken, {
+        name: "Rate Limit Integration",
+      });
+      assert.equal(issued.status, 201);
+      const rateLimitedCredential = await issued.json();
+      const body = {
+        flagKey: "checkout-v2",
+        context: { userId: "rate-limit-user" },
+      };
+
+      for (let index = 0; index < EVALUATION_RATE_LIMIT_MAX_REQUESTS; index += 1) {
+        const response = await request(
+          "POST",
+          "/evaluation",
+          rateLimitedCredential.token,
+          body,
+        );
+        assert.equal(response.status, 200, `request ${index + 1} should remain within the configured budget`);
+      }
+
+      const limited = await request(
+        "POST",
+        "/evaluation",
+        rateLimitedCredential.token,
+        body,
+      );
+      assert.equal(limited.status, 429);
+      const retryAfter = Number(limited.headers.get("retry-after"));
+      assert.ok(Number.isInteger(retryAfter) && retryAfter >= 1 && retryAfter <= 60);
     });
 
     await t.test("invalid payloads return 400 and unknown flags share the safe default", async () => {
