@@ -84,7 +84,7 @@ Exit evidence: a documented API contract and reproducible evaluation results.
 
 ## Phase 6 — Percentage rollouts (ROLL)
 
-- ROLL-001 (in progress): specify cross-language deterministic percentage allocation using a versioned SHA-256 preimage, immutable feature-flag identity and validated user ID; use rejection sampling to derive a uniform integer bucket from 0–9999; define integer whole-percent thresholds and publish conformance vectors. PR #37 is in progress on `spec/roll-001-stable-bucketing-semantics`. This chunk is specification-only; executable assignment remains ROLL-002 and evaluation integration remains ROLL-003.
+- ROLL-001 (in progress): specify cross-language deterministic percentage allocation using a versioned SHA-256 preimage, immutable feature-flag identity and parser-validated user ID (which must already be trimmed); use rejection sampling to derive a uniform integer bucket from 0–9999; define integer whole-percent thresholds and publish conformance vectors. PR #37 is in progress on `spec/roll-001-stable-bucketing-semantics`. This chunk is specification-only; executable assignment remains ROLL-002 and evaluation integration remains ROLL-003.
 - ROLL-002: implement deterministic user assignment.
 - ROLL-003: integrate percentage allocation into evaluation.
 - ROLL-004: cover allocation boundaries, missing identifiers and consistency with automated tests.
