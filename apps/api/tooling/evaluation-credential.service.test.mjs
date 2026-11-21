@@ -1,0 +1,140 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { NotFoundException } from "@nestjs/common";
+import {
+  EvaluationCredentialService,
+  hashEvaluationCredential,
+} from "../dist/evaluation/evaluation-credential.service.js";
+
+const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const PROJECT = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const ENV = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const CREDENTIAL = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const PRINCIPAL = { subject: "verified-user-123" };
+
+function harness(options = {}) {
+  const calls = { membership: [], environment: [], create: [], revoke: [], resolve: [] };
+  const prisma = {
+    environment: {
+      async findFirst(args) {
+        calls.environment.push(args);
+        if (options.databaseError) throw options.databaseError;
+        return options.environment === undefined ? { id: ENV } : options.environment;
+      },
+    },
+    evaluationCredential: {
+      async create(args) {
+        calls.create.push(args);
+        if (options.databaseError) throw options.databaseError;
+        return options.created ?? {
+          id: CREDENTIAL,
+          environmentId: ENV,
+          name: "Production SDK",
+          createdAt: new Date("2026-11-21T00:00:00.000Z"),
+        };
+      },
+      async updateMany(args) {
+        calls.revoke.push(args);
+        if (options.databaseError) throw options.databaseError;
+        return { count: options.revokedCount ?? 1 };
+      },
+      async findFirst(args) {
+        calls.resolve.push(args);
+        if (options.databaseError) throw options.databaseError;
+        return options.resolved === undefined ? { environmentId: ENV } : options.resolved;
+      },
+    },
+  };
+  const membershipAuthorization = {
+    async requirePermission(...args) {
+      calls.membership.push(args);
+      if (options.membershipError) throw options.membershipError;
+      return { organizationId: ORG };
+    },
+  };
+  return { calls, service: new EvaluationCredentialService(prisma, membershipAuthorization) };
+}
+
+test("issues high-entropy environment credentials and persists only the SHA-256 hash", async () => {
+  const { calls, service } = harness();
+  const result = await service.issue(PRINCIPAL, ORG, PROJECT, ENV, { name: "Production SDK" });
+  assert.match(result.token, /^ff_eval_[A-Za-z0-9_-]{43}$/);
+  assert.equal(result.environmentId, ENV);
+  assert.equal(result.name, "Production SDK");
+  assert.deepEqual(calls.membership[0], [PRINCIPAL, ORG, "environment:update"]);
+  assert.deepEqual(calls.environment[0].where, {
+    id: ENV,
+    projectId: PROJECT,
+    archivedAt: null,
+    project: { is: { organizationId: ORG, archivedAt: null } },
+  });
+  assert.equal(calls.create[0].data.environmentId, ENV);
+  assert.equal(calls.create[0].data.tokenHash, hashEvaluationCredential(result.token));
+  assert.equal(Object.hasOwn(calls.create[0].data, "token"), false);
+});
+
+test("requires environment:update and refuses missing environments", async () => {
+  const denied = new Error("permission denied");
+  const deniedHarness = harness({ membershipError: denied });
+  await assert.rejects(
+    () => deniedHarness.service.issue(PRINCIPAL, ORG, PROJECT, ENV, { name: "SDK" }),
+    (error) => error === denied,
+  );
+  assert.equal(deniedHarness.calls.create.length, 0);
+
+  const missing = harness({ environment: null });
+  await assert.rejects(
+    () => missing.service.issue(PRINCIPAL, ORG, PROJECT, ENV, { name: "SDK" }),
+    (error) => error instanceof NotFoundException && error.getStatus() === 404,
+  );
+  assert.equal(missing.calls.create.length, 0);
+});
+
+test("strictly validates issuance input and route identifiers", async () => {
+  for (const [project, input] of [
+    [PROJECT, { name: " " }],
+    [PROJECT, { name: "SDK", environmentId: ENV }],
+    ["not-a-uuid", { name: "SDK" }],
+  ]) {
+    const h = harness();
+    await assert.rejects(
+      () => h.service.issue(PRINCIPAL, ORG, project, ENV, input),
+      (error) => error.getStatus?.() === 400,
+    );
+    assert.equal(h.calls.create.length, 0);
+  }
+});
+
+test("revocation is tenant/environment scoped and idempotent", async () => {
+  const h = harness();
+  assert.equal(await h.service.revoke(PRINCIPAL, ORG, PROJECT, ENV, CREDENTIAL), true);
+  assert.equal(h.calls.revoke[0].where.environment.is.project.is.organizationId, ORG);
+  assert.ok(h.calls.revoke[0].data.revokedAt instanceof Date);
+
+  const repeated = harness({ revokedCount: 0 });
+  assert.equal(await repeated.service.revoke(PRINCIPAL, ORG, PROJECT, ENV, CREDENTIAL), false);
+});
+
+test("resolves only well-formed active credentials and their single environment", async () => {
+  const token = "ff_eval_" + "A".repeat(43);
+  const h = harness();
+  assert.equal(await h.service.resolveEnvironmentId(token), ENV);
+  assert.equal(h.calls.resolve[0].where.tokenHash, hashEvaluationCredential(token));
+  assert.equal(h.calls.resolve[0].where.revokedAt, null);
+  assert.equal(h.calls.resolve[0].where.environment.is.archivedAt, null);
+  assert.equal(h.calls.resolve[0].where.environment.is.project.is.archivedAt, null);
+
+  for (const value of [undefined, null, "management-jwt", "ff_eval_short", "ff_eval_" + "a".repeat(42)]) {
+    assert.equal(await h.service.resolveEnvironmentId(value), null);
+  }
+  assert.equal(h.calls.resolve.length, 1);
+});
+
+test("database failures propagate rather than becoming unauthorized", async () => {
+  const failure = new Error("database unavailable");
+  const h = harness({ databaseError: failure });
+  await assert.rejects(
+    () => h.service.resolveEnvironmentId("ff_eval_" + "A".repeat(43)),
+    (error) => error === failure,
+  );
+});

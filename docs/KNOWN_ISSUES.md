@@ -2,7 +2,7 @@
 
 Last updated: 2026-11-21
 
-This file records observed gaps and unresolved risks. The repository now contains working authentication, organization/project/environment management, flag-management APIs through soft archival, the first project/flag dashboard slice, and the EVAL-001 shared contract plus EVAL-002 internal Boolean evaluator. EVAL-003 user-context/request validation is in progress; the public evaluation endpoint, scoped credentials, rollouts, SDK and experimentation remain incomplete.
+This file records observed gaps and unresolved risks. The repository now contains working authentication, organization/project/environment management, flag-management APIs through soft archival, the first project/flag dashboard slice, and EVAL-001 through EVAL-003 evaluation contracts and internal evaluation logic. EVAL-004's public credential-protected evaluation API is under review in PR #35 and is not yet merged/deployed; rate limiting, rollouts, targeting, SDK and experimentation remain incomplete.
 
 ## Current blockers and setup gaps
 

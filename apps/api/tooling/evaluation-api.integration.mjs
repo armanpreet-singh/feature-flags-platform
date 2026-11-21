@@ -1,0 +1,228 @@
+import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import { Pool } from "pg";
+import test from "node:test";
+import "dotenv/config";
+import { NestFactory } from "@nestjs/core";
+import { FastifyAdapter } from "@nestjs/platform-fastify";
+import { exportJWK, generateKeyPair, SignJWT } from "jose";
+import { AppModule } from "../dist/app.module.js";
+import { PrismaService } from "../dist/prisma/prisma.service.js";
+
+test("evaluation HTTP API enforces scoped credentials, request validation and revocation", async (t) => {
+  const connectionString = process.env.DATABASE_URL;
+  assert.ok(connectionString, "DATABASE_URL must target disposable PostgreSQL");
+  const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 5000 });
+  const keyPair = await generateKeyPair("EdDSA");
+  const publicJwk = {
+    ...(await exportJWK(keyPair.publicKey)),
+    kid: "evaluation-api-test-key",
+    alg: "EdDSA",
+    use: "sig",
+    key_ops: ["verify"],
+  };
+  const jwksServer = createServer((request, response) => {
+    if (request.method !== "GET" || request.url !== "/api/auth/jwks") {
+      response.writeHead(404).end();
+      return;
+    }
+    response.writeHead(200, {
+      "content-type": "application/json",
+      "cache-control": "public, max-age=600",
+    });
+    response.end(JSON.stringify({ keys: [publicJwk] }));
+  });
+
+  const organizationId = randomUUID();
+  const ownerId = randomUUID();
+  const memberId = randomUUID();
+  const projectId = randomUUID();
+  const environments = [randomUUID(), randomUUID()];
+  const flagId = randomUUID();
+  let app;
+  let prisma;
+
+  try {
+    await new Promise((resolve, reject) => {
+      jwksServer.once("error", reject);
+      jwksServer.listen(0, "127.0.0.1", resolve);
+    });
+    const address = jwksServer.address();
+    assert.ok(address && typeof address === "object");
+    const authOrigin = `http://127.0.0.1:${address.port}`;
+    process.env.NODE_ENV = "test";
+    process.env.AUTH_JWT_ISSUER = authOrigin;
+    process.env.AUTH_JWT_AUDIENCE = "feature-flags-api";
+    process.env.AUTH_JWKS_URL = authOrigin + "/api/auth/jwks";
+
+    await pool.query(
+      'INSERT INTO auth.organization ("id", "name", "slug", "createdAt") VALUES ($1, $2, $3, NOW())',
+      [organizationId, "Evaluation API", "evaluation-api-" + organizationId],
+    );
+    for (const [id, name] of [[ownerId, "Owner"], [memberId, "Member"]]) {
+      await pool.query(
+        'INSERT INTO auth."user" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt") VALUES ($1, $2, $3, false, NOW(), NOW())',
+        [id, name, id + "@example.test"],
+      );
+    }
+    await pool.query(
+      'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW()), ($5, $2, $6, $7, NOW())',
+      [randomUUID(), organizationId, ownerId, "owner", randomUUID(), memberId, "member"],
+    );
+    await pool.query(
+      "INSERT INTO public.project (id, organization_id, name, slug, created_at, updated_at) VALUES ($1, $2, 'Evaluation API', $3, NOW(), NOW())",
+      [projectId, organizationId, "evaluation-api-" + projectId],
+    );
+    await pool.query(
+      "INSERT INTO public.environment (id, project_id, name, key, created_at, updated_at) VALUES ($1, $3, 'Development', 'development', NOW(), NOW()), ($2, $3, 'Production', 'production', NOW(), NOW())",
+      [environments[0], environments[1], projectId],
+    );
+    await pool.query(
+      "INSERT INTO public.feature_flag (id, project_id, key, name, created_at, updated_at) VALUES ($1, $2, 'checkout-v2', 'Checkout v2', NOW(), NOW())",
+      [flagId, projectId],
+    );
+    await pool.query(
+      "INSERT INTO public.flag_environment_config (id, project_id, flag_id, environment_id, enabled, created_at, updated_at) VALUES ($1, $2, $3, $4, true, NOW(), NOW()), ($5, $2, $3, $6, false, NOW(), NOW())",
+      [randomUUID(), projectId, flagId, environments[0], randomUUID(), environments[1]],
+    );
+
+    app = await NestFactory.create(AppModule, new FastifyAdapter({ logger: false }), { logger: false });
+    await app.listen(0, "127.0.0.1");
+    const apiOrigin = await app.getUrl();
+    prisma = app.get(PrismaService);
+
+    async function managementToken(subject) {
+      return new SignJWT({})
+        .setProtectedHeader({ alg: "EdDSA", kid: "evaluation-api-test-key" })
+        .setIssuer(authOrigin)
+        .setAudience("feature-flags-api")
+        .setSubject(subject)
+        .setIssuedAt()
+        .setExpirationTime("5m")
+        .sign(keyPair.privateKey);
+    }
+    const ownerToken = await managementToken(ownerId);
+    const memberToken = await managementToken(memberId);
+    const credentialPath = (environmentId) =>
+      `/organizations/${organizationId}/projects/${projectId}/environments/${environmentId}/evaluation-credentials`;
+    async function request(method, path, token, body) {
+      const headers = {};
+      if (token) headers.authorization = "Bearer " + token;
+      if (body !== undefined) headers["content-type"] = "application/json";
+      return fetch(apiOrigin + path, {
+        method,
+        headers,
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      });
+    }
+
+    await t.test("credential issuance requires owner/admin environment-update permission", async () => {
+      assert.equal((await request("POST", credentialPath(environments[0]), undefined, { name: "SDK" })).status, 401);
+      assert.equal((await request("POST", credentialPath(environments[0]), memberToken, { name: "SDK" })).status, 403);
+    });
+
+    let developmentCredential;
+    let productionCredential;
+    await t.test("issues environment-specific tokens once and stores only their hashes", async () => {
+      const dev = await request("POST", credentialPath(environments[0]), ownerToken, { name: "Development SDK" });
+      assert.equal(dev.status, 201);
+      developmentCredential = await dev.json();
+      assert.match(developmentCredential.token, /^ff_eval_[A-Za-z0-9_-]{43}$/);
+      assert.equal(developmentCredential.environmentId, environments[0]);
+
+      const prod = await request("POST", credentialPath(environments[1]), ownerToken, { name: "Production SDK" });
+      assert.equal(prod.status, 201);
+      productionCredential = await prod.json();
+      assert.equal(productionCredential.environmentId, environments[1]);
+
+      const stored = await pool.query(
+        "SELECT token_hash FROM public.evaluation_credential WHERE id = ANY($1::uuid[])",
+        [[developmentCredential.id, productionCredential.id]],
+      );
+      const hashes = stored.rows.map(row => row.token_hash);
+      assert.ok(hashes.includes(createHash("sha256").update(developmentCredential.token).digest("hex")));
+      assert.ok(hashes.includes(createHash("sha256").update(productionCredential.token).digest("hex")));
+      assert.equal(hashes.includes(developmentCredential.token), false);
+      assert.equal(hashes.includes(productionCredential.token), false);
+    });
+
+    await t.test("credential alone determines environment scope; management JWT is not interchangeable", async () => {
+      const body = {
+        flagKey: "checkout-v2",
+        context: { userId: "evaluation-test-user", attributes: { plan: "pro" } },
+      };
+      assert.equal((await request("POST", "/evaluation", undefined, body)).status, 401);
+      assert.equal((await request("POST", "/evaluation", ownerToken, body)).status, 401);
+
+      const dev = await request("POST", "/evaluation", developmentCredential.token, body);
+      assert.equal(dev.status, 200);
+      assert.deepEqual(await dev.json(), { flagKey: "checkout-v2", value: true, reason: "CONFIGURED" });
+
+      const prod = await request("POST", "/evaluation", productionCredential.token, body);
+      assert.equal(prod.status, 200);
+      assert.deepEqual(await prod.json(), { flagKey: "checkout-v2", value: false, reason: "CONFIGURED" });
+    });
+
+    await t.test("invalid payloads return 400 and unknown flags share the safe default", async () => {
+      for (const body of [
+        { flagKey: "checkout-v2" },
+        { flagKey: "checkout-v2", context: { userId: "user-1" }, environmentId: environments[1] },
+      ]) {
+        assert.equal((await request("POST", "/evaluation", developmentCredential.token, body)).status, 400);
+      }
+      const unknown = await request("POST", "/evaluation", developmentCredential.token, {
+        flagKey: "unknown-flag",
+        context: { userId: "evaluation-test-user" },
+      });
+      assert.equal(unknown.status, 200);
+      assert.deepEqual(await unknown.json(), { flagKey: "unknown-flag", value: false, reason: "DEFAULT" });
+    });
+
+    await t.test("revocation is environment-scoped and immediately invalidates only that token", async () => {
+      const wrongEnvironment = await request(
+        "DELETE",
+        credentialPath(environments[1]) + "/" + developmentCredential.id,
+        ownerToken,
+      );
+      assert.equal(wrongEnvironment.status, 404);
+
+      const revoke = await request(
+        "DELETE",
+        credentialPath(environments[0]) + "/" + developmentCredential.id,
+        ownerToken,
+      );
+      assert.equal(revoke.status, 200);
+      assert.deepEqual(await revoke.json(), { revoked: true });
+
+      assert.equal(
+        (await request("POST", "/evaluation", developmentCredential.token, {
+          flagKey: "checkout-v2", context: { userId: "evaluation-test-user" },
+        })).status,
+        401,
+      );
+      assert.equal(
+        (await request("POST", "/evaluation", productionCredential.token, {
+          flagKey: "checkout-v2", context: { userId: "evaluation-test-user" },
+        })).status,
+        200,
+      );
+    });
+  } finally {
+    if (app && prisma) {
+      await prisma.evaluationCredential.deleteMany({ where: { environmentId: { in: environments } } });
+      await prisma.flagEnvironmentConfig.deleteMany({ where: { projectId } });
+      await prisma.featureFlag.deleteMany({ where: { projectId } });
+      await prisma.environment.deleteMany({ where: { projectId } });
+      await prisma.project.deleteMany({ where: { id: projectId } });
+      await app.close();
+    } else if (app) {
+      await app.close();
+    }
+    await pool.query('DELETE FROM auth.member WHERE "userId" = ANY($1::text[])', [[ownerId, memberId]]);
+    await pool.query('DELETE FROM auth.organization WHERE "id" = $1', [organizationId]);
+    await pool.query('DELETE FROM auth."user" WHERE "id" = ANY($1::text[])', [[ownerId, memberId]]);
+    await pool.end();
+    await new Promise(resolve => jwksServer.close(resolve));
+  }
+});

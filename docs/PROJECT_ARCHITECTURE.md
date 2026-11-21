@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-21  
-Status: ORG-001 through ORG-008 and FLAG-001 through FLAG-006 are merged on `main`. EVAL-001 PR #32 and EVAL-002 PR #33 are merged; EVAL-002 merge commit is `fa2d41c0c036fe27593403fe9183a53b748154bc`, with final PR-head CI [#44874494186](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44874494186) passing all 25 workflow steps. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. Neon development migrations were applied on 2026-11-21; production remains unmigrated. EVAL-003 user context and request validation is in progress in [PR #34](${pr34}) on `feat/eval-003-user-context-validation`. Render web still needs `FEATURE_FLAGS_API_URL` and a redeploy to activate dashboard calls.
+Status: ORG-001 through ORG-008, FLAG-001 through FLAG-006 and EVAL-001 through EVAL-003 are merged on `main`. EVAL-003 PR #34 merged as `e8e14c6ef22a7fff7b3019166c857e7c619a9e52`; final PR-head CI [#44876482908](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44876482908) passed all 25 steps. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. Neon development migrations were applied on 2026-11-21; production remains unmigrated. EVAL-004 is in progress in [PR #35](https://github.com/armanpreet-singh/feature-flags-platform/pull/35); its new migration is covered only by disposable PostgreSQL CI. Render web still needs `FEATURE_FLAGS_API_URL` and a redeploy to activate dashboard calls.
 
 ## 1. Architectural goals
 
@@ -370,3 +370,15 @@ The request body extends the original EVAL-001 `{ flagKey }` shape with required
 - Organization, project and environment selectors are not accepted in the body. The environment-scoped credential in EVAL-004 remains authoritative.
 - The shared `parseEvaluationRequest(unknown)` returns a validated defensive copy or `null`; the API maps invalid input to HTTP 400 before database access.
 - Final PR-head CI [#44876188302](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44876188302) passed all 25 workflow steps, including the request-parser and service tests, strict TypeScript, existing integrations, builds, smoke tests and Compose. The service validates user context but does not pass it to Prisma or apply it to rollouts/targeting. No route or credential implementation is included.
+
+
+## 25. Credential-protected evaluation HTTP API (EVAL-004)
+
+The public evaluator is `POST /evaluation`. It accepts the EVAL-003 request body and returns the EVAL-001 Boolean response. The request cannot select an organization, project or environment: an evaluation-specific Bearer guard resolves the credential's single environment on the server before invoking `EvaluationService`.
+
+- Owners/admins with the existing `environment:update` permission issue credentials through `POST /organizations/:organizationId/projects/:projectId/environments/:environmentId/evaluation-credentials` with a strict `{ "name": "..." }` body. The service independently verifies canonical membership plus active environment/project tenant scope.
+- A credential is generated from 32 cryptographically random bytes with the `ff_eval_` prefix. The raw token is returned once; only its SHA-256 hex digest is stored in `public.evaluation_credential`.
+- The matching environment-scoped DELETE route revokes a credential. Credential resolution excludes revoked records and credentials whose environment or parent project is archived.
+- The evaluation-specific guard is deliberately separate from Better Auth/JWKS management JWT verification. An evaluation credential grants only evaluation access in its one environment and no management permissions.
+- Invalid/missing/revoked credentials return generic 401. Invalid request bodies return 400. Database failures propagate as 5xx; they are not converted to default-off values. Unknown/archived flags or missing config still return the shared `false`/`DEFAULT` response.
+- The migration, service tests and NestJS/Fastify HTTP integration run against disposable PostgreSQL in CI. PR #35 has not migrated Neon or production and has not changed Render configuration/deployment. Rate limiting and deterministic assignment remain future work (EVAL-005/ROLL).

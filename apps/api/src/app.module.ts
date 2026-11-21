@@ -11,6 +11,10 @@ import { EnvironmentService } from "./environments/environment.service.js";
 import { FeatureFlagService } from "./flags/feature-flag.service.js";
 import { EnvironmentsController } from "./environments/environments.controller.js";
 import { EvaluationService } from "./evaluation/evaluation.service.js";
+import { EvaluationCredentialService } from "./evaluation/evaluation-credential.service.js";
+import { EvaluationCredentialGuard } from "./evaluation/evaluation-credential.guard.js";
+import { EvaluationController } from "./evaluation/evaluation.controller.js";
+import { EvaluationCredentialsController } from "./evaluation/evaluation-credentials.controller.js";
 import { FeatureFlagsController } from "./flags/feature-flags.controller.js";
 import { PrismaService } from "./prisma/prisma.service.js";
 import { ProjectService } from "./projects/project.service.js";
@@ -19,7 +23,7 @@ import { MembershipAuthorizationService } from "./organizations/membership-autho
 import { OrganizationPermissionGuard } from "./organizations/organization-permission.guard.js";
 
 @Module({
-  controllers: [AppController, ProjectsController, EnvironmentsController, FeatureFlagsController],
+  controllers: [AppController, ProjectsController, EnvironmentsController, FeatureFlagsController, EvaluationController, EvaluationCredentialsController],
   providers: [
     {
       provide: AUTH_TOKEN_VERIFIER,
@@ -33,6 +37,8 @@ import { OrganizationPermissionGuard } from "./organizations/organization-permis
     ProjectService,
     EnvironmentService,
     EvaluationService,
+    EvaluationCredentialService,
+    EvaluationCredentialGuard,
     FeatureFlagService,
     MembershipAuthorizationService,
     OrganizationPermissionGuard,

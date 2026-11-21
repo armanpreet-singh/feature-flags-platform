@@ -394,3 +394,14 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Validation:** Reject arrays, nested objects, non-finite numbers, control characters, reserved prototype-sensitive keys, unknown root/context properties and tenant/environment selectors. The shared parser returns a validated defensive copy; invalid input is a 400 before persistence.
 - **Trust boundary:** The user ID and attributes are untrusted caller context, not an authenticated principal. They do not grant authorization or select a tenant. The evaluation environment remains selected exclusively by the server-verified environment-scoped credential planned for EVAL-004.
 - **Consequences:** EVAL-003 validates user context only. The Boolean evaluator does not yet apply attributes to rollout or targeting decisions; those semantics belong to later ROLL/RULE chunks. No database schema or dependency is required.
+
+
+## DEC-044 — Separate, revocable, environment-scoped SDK evaluation credentials
+
+- **Status:** Accepted for EVAL-004.
+- **Context:** Better Auth user-session JWTs protect management APIs. SDK callers need a different trust boundary: a credential that can evaluate flags in one environment but cannot perform management actions.
+- **Decision:** Generate an opaque bearer secret from 32 cryptographically random bytes and prefix it with `ff_eval_`. Persist only the SHA-256 hex digest in a dedicated `public.evaluation_credential` table linked to one environment. Return the raw value only in the issuance response; do not log or display it again. Store a human-readable name and creation/revocation timestamps.
+- **Issuance/revocation:** Only verified owners/admins with `environment:update` may issue or revoke credentials through routes nested beneath the authorized organization/project/environment. Service methods independently check canonical `auth.member` membership and tenant scope. Revocation is idempotent.
+- **Evaluation:** `POST /evaluation` accepts only the evaluation-specific Bearer credential. Its guard resolves exactly one active environment and rejects revoked/unknown credentials and credentials tied to archived environments/projects. The evaluation request body cannot override tenant or environment scope. Management JWTs and evaluation credentials are not interchangeable.
+- **Error boundary:** Missing/invalid/revoked credential is a generic 401; EVAL-003 malformed requests remain 400; database failures remain 5xx and must not be turned into false evaluations.
+- **Consequences:** EVAL-004 adds the credential table/migration, issuance/revocation routes, dedicated guard and evaluation HTTP route. Rate limiting, credential expiry/rotation UX, deterministic assignment and targeting remain future hardening/product chunks. CI validates migration and HTTP behavior against disposable PostgreSQL only; no Neon/production migration or deployment is performed by this change.
