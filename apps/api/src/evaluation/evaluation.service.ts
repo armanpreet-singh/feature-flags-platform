@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from "@nestjs/common";
 import {
   createConfiguredEvaluationResponse,
   createDefaultEvaluationResponse,
-  isEvaluationFlagKey,
+  parseEvaluationRequest,
   type EvaluationResponse,
 } from "@feature-flags/contracts/evaluation";
 
@@ -18,16 +18,19 @@ export class EvaluationService {
    * environmentId must be resolved by the server from an environment-scoped
    * evaluation credential (EVAL-004); it must never be taken from request
    * JSON, query parameters, or headers supplied as an environment selector.
-   * Only active flags, projects, and environments participate in evaluation.
+   * The request context is validated here for EVAL-003; rollout and targeting
+   * logic may consume it in later chunks but do not alter this Boolean lookup.
    */
   async evaluate(
     environmentId: string,
-    flagKey: string,
+    input: unknown,
   ): Promise<EvaluationResponse> {
-    if (!isEvaluationFlagKey(flagKey)) {
-      throw new BadRequestException("Evaluation flag key is invalid.");
+    const request = parseEvaluationRequest(input);
+    if (!request) {
+      throw new BadRequestException("Evaluation request is invalid.");
     }
 
+    const { flagKey } = request;
     const flag = await this.prisma.featureFlag.findFirst({
       where: {
         key: flagKey,

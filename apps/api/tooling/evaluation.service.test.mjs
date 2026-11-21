@@ -6,6 +6,13 @@ import { BadRequestException } from "@nestjs/common";
 import { EvaluationService } from "../dist/evaluation/evaluation.service.js";
 
 const ENVIRONMENT_ID = "11111111-1111-4111-8111-111111111111";
+const evaluationRequest = (flagKey = "checkout-v2") => ({
+  flagKey,
+  context: {
+    userId: "user-42",
+    attributes: { plan: "pro", beta: true },
+  },
+});
 
 function createHarness(result) {
   const calls = [];
@@ -30,7 +37,10 @@ test("returns the configured enabled state for the requested active environment"
     environmentConfigs: [{ enabled: true }],
   });
 
-  const result = await service.evaluate(ENVIRONMENT_ID, "checkout-v2");
+  const result = await service.evaluate(
+    ENVIRONMENT_ID,
+    evaluationRequest(),
+  );
 
   assert.deepEqual(result, {
     flagKey: "checkout-v2",
@@ -65,6 +75,8 @@ test("returns the configured enabled state for the requested active environment"
     select: { enabled: true },
     take: 1,
   });
+  assert.equal(JSON.stringify(calls[0]).includes("user-42"), false);
+  assert.equal(JSON.stringify(calls[0]).includes("plan"), false);
 });
 
 test("returns a configured false state as CONFIGURED rather than treating it as missing", async () => {
@@ -72,21 +84,27 @@ test("returns a configured false state as CONFIGURED rather than treating it as 
     environmentConfigs: [{ enabled: false }],
   });
 
-  assert.deepEqual(await service.evaluate(ENVIRONMENT_ID, "checkout-v2"), {
-    flagKey: "checkout-v2",
-    value: false,
-    reason: "CONFIGURED",
-  });
+  assert.deepEqual(
+    await service.evaluate(ENVIRONMENT_ID, evaluationRequest()),
+    {
+      flagKey: "checkout-v2",
+      value: false,
+      reason: "CONFIGURED",
+    },
+  );
 });
 
 test("returns the common fail-closed default for an unknown or archived flag", async () => {
   const { service } = createHarness(null);
 
-  assert.deepEqual(await service.evaluate(ENVIRONMENT_ID, "unknown-flag"), {
-    flagKey: "unknown-flag",
-    value: false,
-    reason: "DEFAULT",
-  });
+  assert.deepEqual(
+    await service.evaluate(ENVIRONMENT_ID, evaluationRequest("unknown-flag")),
+    {
+      flagKey: "unknown-flag",
+      value: false,
+      reason: "DEFAULT",
+    },
+  );
 });
 
 test("returns the fail-closed default when an active flag has no environment configuration", async () => {
@@ -94,17 +112,20 @@ test("returns the fail-closed default when an active flag has no environment con
     environmentConfigs: [],
   });
 
-  assert.deepEqual(await service.evaluate(ENVIRONMENT_ID, "late-environment"), {
-    flagKey: "late-environment",
-    value: false,
-    reason: "DEFAULT",
-  });
+  assert.deepEqual(
+    await service.evaluate(ENVIRONMENT_ID, evaluationRequest("late-environment")),
+    {
+      flagKey: "late-environment",
+      value: false,
+      reason: "DEFAULT",
+    },
+  );
 });
 
 test("scopes lookup to an active environment under an active project", async () => {
   const { calls, service } = createHarness(null);
 
-  await service.evaluate(ENVIRONMENT_ID, "checkout-v2");
+  await service.evaluate(ENVIRONMENT_ID, evaluationRequest());
 
   const where = calls[0].where;
   assert.equal(where.archivedAt, null);
@@ -119,17 +140,34 @@ test("scopes lookup to an active environment under an active project", async () 
   );
 });
 
-test("rejects malformed flag keys before querying persistence", async () => {
+test("rejects malformed evaluation requests before querying persistence", async () => {
   const { calls, service } = createHarness(null);
 
-  await assert.rejects(
-    () => service.evaluate(ENVIRONMENT_ID, "Checkout_V2"),
-    (error) => {
-      assert.ok(error instanceof BadRequestException);
-      assert.equal(error.getStatus(), 400);
-      return true;
+  const invalidRequests = [
+    { flagKey: "Checkout_V2", context: { userId: "user-42" } },
+    { flagKey: "checkout-v2" },
+    { flagKey: "checkout-v2", context: { userId: " " } },
+    {
+      flagKey: "checkout-v2",
+      context: { userId: "user-42", attributes: { nested: { value: true } } },
     },
-  );
+    {
+      flagKey: "checkout-v2",
+      context: { userId: "user-42" },
+      environmentId: ENVIRONMENT_ID,
+    },
+  ];
+
+  for (const input of invalidRequests) {
+    await assert.rejects(
+      () => service.evaluate(ENVIRONMENT_ID, input),
+      (error) => {
+        assert.ok(error instanceof BadRequestException);
+        assert.equal(error.getStatus(), 400);
+        return true;
+      },
+    );
+  }
 
   assert.equal(calls.length, 0);
 });
@@ -141,7 +179,7 @@ test("does not turn database failures into default false evaluations", async () 
   });
 
   await assert.rejects(
-    () => service.evaluate(ENVIRONMENT_ID, "checkout-v2"),
+    () => service.evaluate(ENVIRONMENT_ID, evaluationRequest()),
     (error) => error === databaseError,
   );
 });
