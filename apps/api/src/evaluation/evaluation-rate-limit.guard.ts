@@ -2,8 +2,9 @@ import {
   CanActivate,
   ExecutionContext,
   Injectable,
+  HttpException,
+  HttpStatus,
   InternalServerErrorException,
-  TooManyRequestsException,
 } from "@nestjs/common";
 
 import { EvaluationRateLimiter } from "./evaluation-rate-limiter.js";
@@ -38,7 +39,7 @@ export class EvaluationRateLimitGuard implements CanActivate {
         .switchToHttp()
         .getResponse<EvaluationRateLimitResponse>();
       response.header("Retry-After", String(decision.retryAfterSeconds));
-      throw new TooManyRequestsException("Evaluation rate limit exceeded.");
+      throw new HttpException("Evaluation rate limit exceeded.", HttpStatus.TOO_MANY_REQUESTS);
     }
 
     return true;
