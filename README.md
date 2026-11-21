@@ -4,6 +4,8 @@ A full-stack feature flag management and experimentation platform inspired by La
 
 ## Project status
 
+**FLAG-006 dashboard basics are merged** in [PR #31](https://github.com/armanpreet-singh/feature-flags-platform/pull/31) as `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; final PR CI [#44871476362](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44871476362) passed. The Render web service still needs the server-only `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` setting and a redeploy. **EVAL-001 is in progress**: shared Boolean evaluation contract and fail-closed default semantics, with no endpoint or evaluation credential implementation in this chunk.
+
 **FOUND-001 through FOUND-007, AUTH-001 through AUTH-008 and ORG-001 through ORG-008 are merged.** ORG-008 PR #22 squash-merged as `45224a97388264ebde99d682932593a51dc66a64`; post-merge CI [#44742284625](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44742284625) passed.
 
 The Neon development database connection integration entered the repository in PR #21, commit `b0bb578ac192b5d6c58e4ebc1a07ce8359d9eeb0`; its post-merge CI [#44739077909](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44739077909) passed. Prisma ORM 7.10.1 remains the selected ORM for API product tables in schema `public`, with Neon PostgreSQL as the managed development database. Better Auth retains its native PostgreSQL/Kysely persistence in schema `auth`; CI uses disposable PostgreSQL.
