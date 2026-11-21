@@ -10,6 +10,14 @@ export const EVALUATION_FLAG_KEY_MAX_LENGTH = 63;
 
 export const EVALUATION_FLAG_KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+export function isEvaluationFlagKey(value: string): boolean {
+  return (
+    value.length > 0 &&
+    value.length <= EVALUATION_FLAG_KEY_MAX_LENGTH &&
+    EVALUATION_FLAG_KEY_PATTERN.test(value)
+  );
+}
+
 export const EVALUATION_REASON = {
   CONFIGURED: "CONFIGURED",
   DEFAULT: "DEFAULT",
