@@ -15,7 +15,7 @@ async function bootstrap(): Promise<void> {
     new FastifyAdapter(),
   );
 
-  await app.listen(environment.port, "127.0.0.1");
+  await app.listen(environment.port, "0.0.0.0");
 }
 
 void bootstrap();

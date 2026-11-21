@@ -1,0 +1,65 @@
+projects:
+  - name: feature-flags-platform
+    environments:
+      - name: development
+        envVarGroups:
+          - name: feature-flags-platform-dev-shared
+            envVars:
+              - key: NODE_VERSION
+                value: "26.13.1"
+              - key: NODE_ENV
+                value: production
+              - key: BETTER_AUTH_SECRET
+                generateValue: true
+              - key: BETTER_AUTH_URL
+                value: https://feature-flags-web-dev-qskg.onrender.com
+              - key: AUTH_JWT_AUDIENCE
+                value: feature-flags-api
+              - key: ORGANIZATION_INVITATION_EMAIL_MODE
+                value: disabled
+        services:
+          - type: web
+            name: feature-flags-api-dev
+            runtime: node
+            plan: free
+            region: singapore
+            branch: main
+            autoDeployTrigger: checksPass
+            buildCommand: >-
+              npm install --global pnpm@12.21.0 &&
+              pnpm install --frozen-lockfile &&
+              pnpm --filter @feature-flags/web auth:migrate &&
+              pnpm --filter @feature-flags/web auth:apply-organization-constraints &&
+              pnpm --filter @feature-flags/web auth:check-schema &&
+              pnpm --filter @feature-flags/api db:migrate:deploy &&
+              pnpm --filter @feature-flags/api build
+            startCommand: pnpm --filter @feature-flags/api start
+            healthCheckPath: /health
+            envVars:
+              - fromGroup: feature-flags-platform-dev-shared
+              - key: DATABASE_URL
+                sync: false
+              - key: DIRECT_URL
+                sync: false
+              - key: AUTH_DATABASE_URL_DIRECT
+                sync: false
+              - key: AUTH_JWT_ISSUER
+                value: https://feature-flags-web-dev-qskg.onrender.com
+              - key: AUTH_JWKS_URL
+                value: https://feature-flags-web-dev-qskg.onrender.com/api/auth/jwks
+          - type: web
+            name: feature-flags-web-dev
+            runtime: node
+            plan: free
+            region: singapore
+            branch: main
+            autoDeployTrigger: checksPass
+            buildCommand: >-
+              npm install --global pnpm@12.21.0 &&
+              pnpm install --frozen-lockfile &&
+              pnpm --filter @feature-flags/web build
+            startCommand: pnpm --filter @feature-flags/web start
+            envVars:
+              - fromGroup: feature-flags-platform-dev-shared
+              - key: AUTH_DATABASE_URL
+                sync: false
