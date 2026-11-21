@@ -1,0 +1,148 @@
+import { createHash, randomBytes } from "node:crypto";
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import type { ApplicationPrincipal } from "@feature-flags/contracts/auth";
+import { z } from "zod";
+
+import { MembershipAuthorizationService } from "../organizations/membership-authorization.service.js";
+import { PrismaService } from "../prisma/prisma.service.js";
+
+const projectIdSchema = z.string().uuid();
+const environmentIdSchema = z.string().uuid();
+const credentialIdSchema = z.string().uuid();
+const createCredentialSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+}).strict();
+const EVALUATION_TOKEN_PATTERN = /^ff_eval_[A-Za-z0-9_-]{43}$/;
+
+function parseInput<T>(schema: z.ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value);
+  if (!result.success) {
+    throw new BadRequestException("Evaluation credential input is invalid.");
+  }
+  return result.data;
+}
+
+export function hashEvaluationCredential(token: string): string {
+  return createHash("sha256").update(token, "utf8").digest("hex");
+}
+
+@Injectable()
+export class EvaluationCredentialService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly membershipAuthorization: MembershipAuthorizationService,
+  ) {}
+
+  /** Return the random token once; only its SHA-256 hash is stored. */
+  async issue(
+    principal: ApplicationPrincipal,
+    organizationId: string,
+    projectId: string,
+    environmentId: string,
+    input: unknown,
+  ) {
+    const membership = await this.membershipAuthorization.requirePermission(
+      principal,
+      organizationId,
+      "environment:update",
+    );
+    const parentProjectId = parseInput(projectIdSchema, projectId);
+    const targetEnvironmentId = parseInput(environmentIdSchema, environmentId);
+    const parsed = parseInput(createCredentialSchema, input);
+
+    const environment = await this.prisma.environment.findFirst({
+      where: {
+        id: targetEnvironmentId,
+        projectId: parentProjectId,
+        archivedAt: null,
+        project: {
+          is: {
+            organizationId: membership.organizationId,
+            archivedAt: null,
+          },
+        },
+      },
+      select: { id: true },
+    });
+    if (!environment) {
+      throw new NotFoundException("Active project environment not found.");
+    }
+
+    const token = `ff_eval_${randomBytes(32).toString("base64url")}`;
+    const credential = await this.prisma.evaluationCredential.create({
+      data: {
+        environmentId: environment.id,
+        name: parsed.name,
+        tokenHash: hashEvaluationCredential(token),
+      },
+      select: {
+        id: true,
+        environmentId: true,
+        name: true,
+        createdAt: true,
+      },
+    });
+    return { ...credential, token };
+  }
+
+  /** Idempotent revocation constrained by organization, project and environment. */
+  async revoke(
+    principal: ApplicationPrincipal,
+    organizationId: string,
+    projectId: string,
+    environmentId: string,
+    credentialId: string,
+  ): Promise<boolean> {
+    const membership = await this.membershipAuthorization.requirePermission(
+      principal,
+      organizationId,
+      "environment:update",
+    );
+    const parentProjectId = parseInput(projectIdSchema, projectId);
+    const targetEnvironmentId = parseInput(environmentIdSchema, environmentId);
+    const id = parseInput(credentialIdSchema, credentialId);
+    const result = await this.prisma.evaluationCredential.updateMany({
+      where: {
+        id,
+        environmentId: targetEnvironmentId,
+        revokedAt: null,
+        environment: {
+          is: {
+            id: targetEnvironmentId,
+            projectId: parentProjectId,
+            project: {
+              is: { organizationId: membership.organizationId },
+            },
+          },
+        },
+      },
+      data: { revokedAt: new Date() },
+    });
+    return result.count > 0;
+  }
+
+  /** Database outages propagate as 5xx; they are never disguised as bad credentials. */
+  async resolveEnvironmentId(token: unknown): Promise<string | null> {
+    if (typeof token !== "string" || !EVALUATION_TOKEN_PATTERN.test(token)) {
+      return null;
+    }
+    const credential = await this.prisma.evaluationCredential.findFirst({
+      where: {
+        tokenHash: hashEvaluationCredential(token),
+        revokedAt: null,
+        environment: {
+          is: {
+            archivedAt: null,
+            project: { is: { archivedAt: null } },
+          },
+        },
+      },
+      select: { environmentId: true },
+    });
+    return credential?.environmentId ?? null;
+  }
+}
