@@ -305,3 +305,41 @@ See [DECISIONS.md](DECISIONS.md). Neon PostgreSQL and Prisma ORM 7.10.1 are the 
 - Tenant boundary: the mutation and returned row are constrained by the verified organization, route project and flag ID. Archiving remains possible after the parent project is archived, consistent with environment archival.
 - Archived flags disappear from collection/detail reads and existing metadata/configuration mutations return 404. The project-scoped key remains reserved by the existing unique constraint; environment configuration rows remain stored. No physical delete or migration is added.
 - PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. They cover owner/admin permission, member denial, idempotence, validation/not-found behavior, hidden archived flags, blocked post-archive writes, key reservation and retained configuration rows, cross-project isolation, and archival under an archived parent. Both runs use disposable PostgreSQL only; Neon and production were not migrated.
+
+## 22. Evaluation contract and safe defaults (EVAL-001)
+
+The first evaluation contract is deliberately Boolean and environment-scoped. The current model stores a Boolean `enabled` value in `FlagEnvironmentConfig`; absent configuration already has a safe disabled interpretation.
+
+Request body:
+
+~~~json
+{
+  "flagKey": "checkout-v2"
+}
+~~~
+
+Response body for a configured flag:
+
+~~~json
+{
+  "flagKey": "checkout-v2",
+  "value": true,
+  "reason": "CONFIGURED"
+}
+~~~
+
+Response body for an unknown/archived flag or missing environment configuration:
+
+~~~json
+{
+  "flagKey": "checkout-v2",
+  "value": false,
+  "reason": "DEFAULT"
+}
+~~~
+
+- The environment is selected by the environment-scoped evaluation credential planned for EVAL-004. The request must not accept organization/project/environment selectors or other tenant overrides.
+- `CONFIGURED` means an active flag and its configuration row were found in the credential's environment; `value` mirrors the stored Boolean.
+- `DEFAULT` always means `false`. Unknown/archived flag and missing config deliberately share the same body result to avoid turning the response into a flag-existence oracle.
+- Authentication failures, malformed input and infrastructure/database failures remain transport errors (401, 400 or 5xx as applicable). They must not be silently converted to `false`.
+- EVAL-001 adds the shared TypeScript contract and safe-response factories/tests only. EVAL-002 implements lookup and Boolean evaluation; EVAL-003 introduces user context and boundary validation; EVAL-004 adds the environment-scoped credential and REST endpoint. Rollouts, targeting and SDK behavior are out of scope.
