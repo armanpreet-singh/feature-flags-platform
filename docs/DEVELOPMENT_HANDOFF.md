@@ -2,7 +2,7 @@
 
 > **Source of truth:** this document plus the actual repository state on GitHub. Read this file first when resuming work.
 
-Last updated: 2026-11-20  
+Last updated: 2026-11-21  
 Project: Feature Flags & Experimentation Platform  
 Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpreet-singh/feature-flags-platform)
 
@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at FLAG-005 regular two-parent merge `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`; documentation closeout branch: `docs/flag-005-merge-closeout`. |
+| Branch inspected | `main` at PR #30 merge `3fc2a4bf0693c2be9f08c6d5e7b49ae4b16ea5d6`; FLAG-006 working branch: `feat/flag-006-dashboard-basics`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -55,8 +55,12 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
 | Last completed chunk | FLAG-005 — feature flag archive lifecycle. PR #27 merged as regular two-parent merge `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`; final PR-head CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. |
-| Current chunk | Documentation closeout for FLAG-005 merge and the confirmed Prisma + Neon persistence choice; no product-engineering chunk is in progress. FLAG-006 has not started. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008 and FLAG-001 through FLAG-005 are merged to `main`. Latest main head is `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`; post-merge CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. Prisma ORM 7.10.1 + Neon PostgreSQL are the selected stack; Neon application migrations remain a separate operator action. |
+| Current chunk | FLAG-006 dashboard slice 1 — project list/create and per-project flag list/create, with read-only environment states. In progress on `feat/flag-006-dashboard-basics`; not merged. |
+| Main head | `3fc2a4bf0693c2be9f08c6d5e7b49ae4b16ea5d6` (PR #30 merge: approve Prisma pnpm install scripts). |
+| Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — live from PR #30 merge. |
+| Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — live from PR #30 merge. |
+| Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008 and FLAG-001 through FLAG-005 are merged to `main`. PR #30 is merged at `3fc2a4bf0693c2be9f08c6d5e7b49ae4b16ea5d6`, GitHub CI passed and both Render services are live. Neon development schema migrations are applied; production was not migrated. FLAG-006 slice 1 is in progress on the branch above. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -317,3 +321,14 @@ PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/
 - Do not claim tests, builds, linting, security scans or deployments ran unless an execution environment actually ran them.
 - One completed chunk should map to one focused commit where possible.
 - Stop after one approved chunk and wait for approval.
+
+
+## Current work — FLAG-006 dashboard slice 1 (not merged)
+
+Working branch: `feat/flag-006-dashboard-basics`, based on main `3fc2a4bf0693c2be9f08c6d5e7b49ae4b16ea5d6`.
+
+Scope: signed-in dashboard for the active Better Auth organization; project list/create; per-project flag list/create; show read-only configuration state for active environments. Next.js server components/actions request a Better Auth JWT from the validated cookie session and call the NestJS API server-to-server. The browser never receives the API bearer token. Existing API guards and services remain authoritative for membership, permissions and tenant scope.
+
+Out of scope: flag metadata editing, archival controls and environment-state toggles. These will be separate dashboard slices.
+
+The Render web service must receive `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` after this PR is merged. It is not changed as part of this code-only chunk. No production database or schema is changed by the dashboard work.

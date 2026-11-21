@@ -22,6 +22,9 @@ export default function HomePage() {
           <Link className="home-secondary-link" href="/organizations">
             Organizations
           </Link>
+          <Link className="home-secondary-link" href="/dashboard">
+            Feature dashboard
+          </Link>
         </nav>
       </section>
     </main>

@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  parseFeatureFlagInput,
+  parseProjectInput,
+  slugifyProjectName,
+} from "../lib/feature-dashboard-input.mjs";
+
+test("project slug suggestion normalizes accents and punctuation", () => {
+  assert.equal(slugifyProjectName("Café & Checkout V2"), "cafe-checkout-v2");
+});
+
+test("project input trims values and normalizes a slug", () => {
+  assert.deepEqual(
+    parseProjectInput({ name: "  Web   Checkout ", slug: "Web-Checkout" }),
+    {
+      success: true,
+      data: { name: "Web Checkout", slug: "web-checkout" },
+    },
+  );
+});
+
+test("project input rejects caller-supplied organization ownership", () => {
+  assert.equal(
+    parseProjectInput({
+      name: "Checkout",
+      slug: "checkout",
+      organizationId: "another-organization",
+    }).success,
+    false,
+  );
+});
+
+test("project input rejects malformed names and slugs", () => {
+  assert.equal(parseProjectInput({ name: " ", slug: "checkout" }).success, false);
+  assert.equal(parseProjectInput({ name: "Checkout", slug: "bad--slug" }).success, false);
+  assert.equal(parseProjectInput({ name: "Checkout", slug: "bad/slug" }).success, false);
+  assert.equal(parseProjectInput(null).success, false);
+});
+
+test("feature flag input normalizes a key and converts an empty description to null", () => {
+  assert.deepEqual(
+    parseFeatureFlagInput({
+      key: "  New-Checkout ",
+      name: "  New   checkout ",
+      description: "   ",
+    }),
+    {
+      success: true,
+      data: { key: "new-checkout", name: "New checkout", description: null },
+    },
+  );
+});
+
+test("feature flag input accepts a description and rejects ownership overrides", () => {
+  assert.deepEqual(
+    parseFeatureFlagInput({
+      key: "checkout-v2",
+      name: "Checkout v2",
+      description: "A gradual checkout redesign.",
+    }),
+    {
+      success: true,
+      data: {
+        key: "checkout-v2",
+        name: "Checkout v2",
+        description: "A gradual checkout redesign.",
+      },
+    },
+  );
+
+  assert.equal(
+    parseFeatureFlagInput({
+      key: "checkout-v2",
+      name: "Checkout v2",
+      projectId: "another-project",
+    }).success,
+    false,
+  );
+});
+
+test("feature flag input rejects malformed keys, names and overlong descriptions", () => {
+  assert.equal(
+    parseFeatureFlagInput({ key: "bad key", name: "Flag", description: "" }).success,
+    false,
+  );
+  assert.equal(
+    parseFeatureFlagInput({ key: "valid-key", name: " ", description: "" }).success,
+    false,
+  );
+  assert.equal(
+    parseFeatureFlagInput({
+      key: "valid-key",
+      name: "Flag",
+      description: "x".repeat(2_001),
+    }).success,
+    false,
+  );
+});
