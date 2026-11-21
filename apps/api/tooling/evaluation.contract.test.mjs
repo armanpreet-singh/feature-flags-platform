@@ -9,6 +9,8 @@ import {
   EVALUATION_CONTEXT_MAX_ATTRIBUTES,
   EVALUATION_FLAG_KEY_MAX_LENGTH,
   EVALUATION_REASON,
+  EVALUATION_RULE_OPERATOR,
+  EVALUATION_RULE_SET_MAX_VALUES,
   EVALUATION_USER_ID_MAX_LENGTH,
   isEvaluationFlagKey,
   parseEvaluationRequest,
@@ -64,6 +66,24 @@ test("accepts a stable user context with optional scalar attributes", () => {
       context: { userId: "anonymous-installation-1" },
     },
   );
+});
+
+test("publishes the RULE-001 attribute targeting operator contract", () => {
+  assert.equal(EVALUATION_RULE_SET_MAX_VALUES, 50);
+  assert.deepEqual(Object.values(EVALUATION_RULE_OPERATOR), [
+    "exists",
+    "equals",
+    "notEquals",
+    "in",
+    "notIn",
+    "contains",
+    "startsWith",
+    "endsWith",
+    "greaterThan",
+    "greaterThanOrEqual",
+    "lessThan",
+    "lessThanOrEqual",
+  ]);
 });
 
 test("rejects malformed or unbounded evaluation requests", () => {
