@@ -373,3 +373,14 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Decision:** Continue with Prisma ORM 7.10.1 for product-domain tables in Neon PostgreSQL schema `public`. Do not introduce Drizzle or rewrite the existing persistence layer. Better Auth remains the sole owner of user, organization, membership and invitation records in schema `auth`, using its native PostgreSQL/Kysely integration.
 - **Connection handling:** Keep pooled Neon URLs for application runtime (`DATABASE_URL` and `AUTH_DATABASE_URL`) and direct/unpooled URLs for schema operations (`DIRECT_URL` and `AUTH_DATABASE_URL_DIRECT`). Prisma continues to use `@prisma/adapter-pg` at runtime and `prisma.config.ts` for CLI operations.
 - **Migration state:** The Prisma migration chain is exercised by CI against disposable PostgreSQL. No application migrations have been applied to Neon. Apply Better Auth's `auth` schema and organization constraints before the Prisma product migrations, because the product project migration references `auth.organization`. Keep Neon changes as a separately reviewed operator action; do not run these commands against production without backup and recovery procedures.
+
+## DEC-042 — Environment-scoped Boolean evaluation contract and fail-closed defaults
+
+- **Status:** Accepted for EVAL-001.
+- **Context:** The current product schema supports Boolean feature flags and one enabled/disabled configuration per flag/environment. A stable evaluation contract must exist before implementing the evaluator, credentials or SDK.
+- **Decision:** The version-one JSON request contains only `flagKey`. The response contains `flagKey`, Boolean `value`, and `reason`, whose current values are `CONFIGURED` and `DEFAULT`.
+- **Environment scope:** A narrowly scoped evaluation credential (to be introduced in EVAL-004) identifies exactly one environment. The request must not accept organization, project or environment IDs; a caller must not be able to override credential scope with body or query parameters.
+- **Configured result:** When an active flag has an environment configuration row, return its stored Boolean `enabled` state with reason `CONFIGURED`.
+- **Safe default:** An unknown or archived flag, or a flag with no configuration row for the credential's environment, returns `value: false` and reason `DEFAULT`. Use the same response shape/reason for those lookup cases to avoid exposing whether a flag exists outside the scoped environment.
+- **Error boundary:** Invalid/missing credentials, malformed requests and service/database failures remain appropriate 401/400/5xx transport errors. Do not catch all errors and turn them into a disabled evaluation.
+- **Consequences:** EVAL-001 publishes shared contract types/helpers and tests only. Boolean lookup behavior is EVAL-002, user context and validation EVAL-003, and credential-protected REST transport EVAL-004. Rollouts, targeting and SDK semantics remain later chunks.
