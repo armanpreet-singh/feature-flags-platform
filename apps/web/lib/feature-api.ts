@@ -131,7 +131,7 @@ async function requestActiveOrganizationApi<T>(
 ): Promise<T> {
   const context = await getActiveOrganizationContext();
   const url = new URL(
-    \`/organizations/\${encodeURIComponent(context.organizationId)}\${path}\`,
+    `/organizations/${encodeURIComponent(context.organizationId)}${path}`,
     context.apiOrigin,
   );
 
@@ -141,7 +141,7 @@ async function requestActiveOrganizationApi<T>(
       method,
       headers: {
         Accept: "application/json",
-        Authorization: \`Bearer \${context.token}\`,
+        Authorization: `Bearer ${context.token}`,
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -199,7 +199,7 @@ export function listFlagsForProject(
   projectId: string,
 ): Promise<FeatureFlagSummary[]> {
   return requestActiveOrganizationApi<FeatureFlagSummary[]>(
-    \`/projects/\${encodeURIComponent(projectId)}/flags\`,
+    `/projects/${encodeURIComponent(projectId)}/flags`,
     "GET",
   );
 }
@@ -209,7 +209,7 @@ export function createFlagForProject(
   input: { key: string; name: string; description: string | null },
 ): Promise<FeatureFlagSummary> {
   return requestActiveOrganizationApi<FeatureFlagSummary>(
-    \`/projects/\${encodeURIComponent(projectId)}/flags\`,
+    `/projects/${encodeURIComponent(projectId)}/flags`,
     "POST",
     input,
   );

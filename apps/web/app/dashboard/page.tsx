@@ -40,7 +40,7 @@ function formatCreatedDate(value: string): string {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? "Recently created"
-    : \`Created \${date.toLocaleDateString("en-IN")}\`;
+    : `Created ${date.toLocaleDateString("en-IN")}`;
 }
 
 function FlagCard({ flag }: { flag: FeatureFlagSummary }) {
@@ -190,7 +190,7 @@ export default async function DashboardPage({
                           ? "dashboard-project-link dashboard-project-link-active"
                           : "dashboard-project-link"
                       }
-                      href={\`/dashboard?projectId=\${encodeURIComponent(project.id)}\`}
+                      href={`/dashboard?projectId=${encodeURIComponent(project.id)}`}
                     >
                       <span>{project.name}</span>
                       <small>{project.slug}</small>
