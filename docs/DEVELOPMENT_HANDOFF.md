@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at PR #30 merge `3fc2a4bf0693c2be9f08c6d5e7b49ae4b16ea5d6`; FLAG-006 working branch: `feat/flag-006-dashboard-basics`. |
+| Branch inspected | `main` at PR #31 merge `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; current EVAL-001 branch: `feat/eval-001-evaluation-contract`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | Disabled on the inspected `main` branch |
-| Current phase | Module 4 — Feature flag management; organization/project/environment management is merged |
+| Current phase | Module 5 — Feature evaluation engine; FLAG-001 through FLAG-006 are merged |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | FLAG-005 — feature flag archive lifecycle. PR #27 merged as regular two-parent merge `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`; final PR-head CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. |
-| Current chunk | FLAG-006 dashboard slice 1 — project list/create and per-project flag list/create, with read-only environment states. In progress on `feat/flag-006-dashboard-basics`; not merged. |
-| Main head | `3fc2a4bf0693c2be9f08c6d5e7b49ae4b16ea5d6` (PR #30 merge: approve Prisma pnpm install scripts). |
-| Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — live from PR #30 merge. |
-| Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — live from PR #30 merge. |
+| Last completed chunk | FLAG-006 — dashboard basics. PR #31 squash-merged as `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; final PR-head CI [#44871476362](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44871476362) passed all steps. |
+| Current chunk | EVAL-001 — shared environment-scoped Boolean evaluation request/response contract and fail-closed defaults. In progress on `feat/eval-001-evaluation-contract`; API endpoint and credential handling remain deferred. |
+| Main head | `7860101ee79d5aa4a3d54f0ab6b3a13bee076451` (PR #31 merge: dashboard basics). |
+| Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
+| Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 does not change the API runtime. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008 and FLAG-001 through FLAG-005 are merged to `main`. PR #30 is merged at `3fc2a4bf0693c2be9f08c6d5e7b49ae4b16ea5d6`, GitHub CI passed and both Render services are live. Neon development schema migrations are applied; production was not migrated. FLAG-006 slice 1 is in progress on the branch above. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008 and FLAG-001 through FLAG-006 are merged to `main`. PR #31 is merged at `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; PR CI [#44871476362](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44871476362) passed. Neon development schema migrations are applied; production was not migrated. EVAL-001 is in progress on `feat/eval-001-evaluation-contract`. Render web dashboard activation awaits `FEATURE_FLAGS_API_URL` config and redeploy. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -309,26 +309,26 @@ PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/
 
 **Database boundary:** These CI runs used disposable PostgreSQL only. No Neon or production application migration was applied.
 
-**Next engineering chunk:** FLAG-006 — basic flag-management dashboard flows. Prisma + Neon remains the selected persistence stack. No ORM conversion is required; Neon migration remains a separate operator action. Do not start the dashboard chunk until separately approved.
+**Next engineering chunk:** EVAL-001 — shared evaluation request/response contract and fail-closed defaults. FLAG-006 dashboard basics are merged in PR #31. Prisma + Neon remains the selected persistence stack; production remains unmigrated.
 
 ## G. Important continuation context
 
 - Repository: `armanpreet-singh/feature-flags-platform`.
 - Expected integration branch: `main`; inspect the latest head before every write.
 - Preserve `Starting_prompt.md` as the original specification. `new_GPT+_session.md` is the live continuation prompt; update it in the repository after each chunk rather than relying on a prompt pasted into chat.
-- The current application has working authentication, organization/project/environment management and flag-management APIs through archive; evaluation, SDK, dashboard, rollout, targeting, analytics, experiments and production operation are still incomplete.
-- The permanent CI workflow validates Better Auth 1.7.25 and Prisma product migrations against disposable PostgreSQL 18.7. Neon migrations remain pending a separately approved operator action.
+- The current application has working authentication, organization/project/environment management, flag-management APIs through archive and the first dashboard slice. Evaluation behavior, SDK, rollouts, targeting, analytics, experiments and production operation remain incomplete.
+- The permanent CI workflow validates Better Auth 1.7.25 and Prisma product migrations against disposable PostgreSQL 18.7. Neon development migrations were applied on 2026-11-21; production remains unmigrated.
 - Do not claim tests, builds, linting, security scans or deployments ran unless an execution environment actually ran them.
 - One completed chunk should map to one focused commit where possible.
 - Stop after one approved chunk and wait for approval.
 
 
-## Current work — FLAG-006 dashboard slice 1 (not merged)
+## Current work — EVAL-001 evaluation contract (in progress)
 
-Working branch: `feat/flag-006-dashboard-basics`, based on main `3fc2a4bf0693c2be9f08c6d5e7b49ae4b16ea5d6`.
+Working branch: `feat/eval-001-evaluation-contract`, based on main `7860101ee79d5aa4a3d54f0ab6b3a13bee076451` (PR #31 merge).
 
-Scope: signed-in dashboard for the active Better Auth organization; project list/create; per-project flag list/create; show read-only configuration state for active environments. Next.js server components/actions request a Better Auth JWT from the validated cookie session and call the NestJS API server-to-server. The browser never receives the API bearer token. Existing API guards and services remain authoritative for membership, permissions and tenant scope.
+Scope: define and publish the shared Boolean evaluation request/response contract plus safe-default response factories and automated contract tests. The evaluation credential (planned for EVAL-004) supplies one environment scope; request JSON contains only `flagKey`; the response includes `flagKey`, Boolean `value` and `reason` (`CONFIGURED` or `DEFAULT`). Configured responses preserve the matching environment configuration. Unknown/archived flags and absent environment configuration use the same fail-closed `value: false`, `reason: DEFAULT` response so the body does not reveal flag existence.
 
-Out of scope: flag metadata editing, archival controls and environment-state toggles. These will be separate dashboard slices.
+Explicit boundaries: no evaluation HTTP endpoint, credential creation/verification, database query implementation, user context/targeting, rollout or SDK code in EVAL-001. User context/validation are EVAL-003; credential-scoped REST evaluation is EVAL-004. Authentication, malformed request and infrastructure failures must remain HTTP/transport errors rather than being converted into a synthetic disabled result. No database migration or deployment change is part of this chunk.
 
-The Render web service must receive `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` after this PR is merged. It is not changed as part of this code-only chunk. No production database or schema is changed by the dashboard work.
+Initial implementation: shared contract export under `@feature-flags/contracts/evaluation`, API-side contract tests, and a permanent CI step. CI has not yet been run on the branch; record the PR-head run after it completes. Render web still needs `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` and redeployment to activate the already-merged dashboard. No production database or schema is changed by EVAL-001.
