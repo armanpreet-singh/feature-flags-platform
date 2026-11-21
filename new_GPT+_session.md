@@ -38,7 +38,7 @@ Build a maintainable LaunchDarkly-inspired feature flags and experimentation pla
 Current delivery status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005 and ROLL-001 through ROLL-003 are merged. ROLL-003 PR #39 merged as `1426810fdb631a5e1f4fc5a348ea34e9bc24c369`; final PR-head CI [#44903997580](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903997580) passed all 30 steps. ROLL-004 verification is covered by ROLL-003. RULE-001 is the current chunk on `feat/rule-001-targeting-contract`.
 
 ## Last completed chunk
-ROLL-002 — deterministic SHA-256 user bucketing. PR #38 squash-merged as `c14f077b79670a170b805691c8c962dae958bde7`; final PR-head CI [#44902810414](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44902810414) passed all 26 primary workflow steps.
+ROLL-003 — per-environment percentage allocation and deterministic evaluation. PR #39 squash-merged as `1426810fdb631a5e1f4fc5a348ea34e9bc24c369`; final PR-head CI [#44903997580](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903997580) passed all 30 workflow steps. ROLL-004 boundary/missing-identity/consistency verification was completed within ROLL-003 tests.
 
 Earlier completed chunk: ROLL-001 — stable SHA-256 percentage-rollout bucketing contract. PR #37 squash-merged as `e4261a3770681980f1565c4b2c1b7e56c458b546`; final PR-head CI [#44881669198](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44881669198) passed all 26 primary steps.
 
@@ -124,14 +124,14 @@ Better Auth 1.7.25 remains the sole membership source in `auth.member` and invit
 
 
 
-## Current work — ROLL-003 percentage-rollout evaluation integration (2026-11-21)
+## Completed chunk — ROLL-003 percentage-rollout evaluation integration (2026-11-21)
 
 - Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002 PR #38 squash merge `c14f077b79670a170b805691c8c962dae958bde7`. Review PR: [#39](https://github.com/armanpreet-singh/feature-flags-platform/pull/39).
 - Add `FlagEnvironmentConfig.rolloutPercentage` backed by a non-null PostgreSQL `SMALLINT`, default 100 and constrained to 0–100. Existing rows retain 100% rollout.
 - Extend the existing owner/admin-only flag/environment PATCH route to accept `enabled`, `rolloutPercentage`, or both. Require at least one property; percentage-only updates preserve enabled. New percentage-only configs remain disabled; their percentage defaults to the supplied value or 100.
 - Evaluation keeps `enabled=false` as a hard off switch. Enabled 100% configurations preserve `CONFIGURED`; values below 100% use `getRolloutBucket(flag.id, userId) < rolloutPercentage * 100` and reason `ROLLOUT`. Missing/unknown configurations remain false/`DEFAULT`.
 - Tests cover known bucket 5207 at 52%/53%, 0%/100%, disabled override, cross-environment stability, API validation/preservation, default 100% and the database check constraint.
-- CI run [#44903720271](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903720271) passed all 30 workflow steps on implementation commit `858e1f97d6c9ef9cdc06be40d123f53e64fe869c`. A documentation-only follow-up updates this handoff and the continuation prompt; verify the latest PR-head CI before merging. Migration/integration tests use disposable PostgreSQL; no Neon/production migration or Render deployment is in scope. Stop after review.
+- CI run [#44903720271](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903720271) passed all 30 workflow steps on implementation commit `858e1f97d6c9ef9cdc06be40d123f53e64fe869c`. Final PR-head CI [#44903997580](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903997580) passed all 30 workflow steps. PR #39 is squash-merged as `1426810fdb631a5e1f4fc5a348ea34e9bc24c369`. Migration/integration tests used disposable PostgreSQL; no Neon/production migration or Render deployment was performed.
 
 
 ## Current work — RULE-001 targeting attribute contract (2026-11-21)
