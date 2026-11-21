@@ -75,7 +75,7 @@ export function ProjectCreateForm() {
             {state.status === "success" && state.resourceId ? (
               <>
                 {" "}
-                <Link href={\`/dashboard?projectId=\${encodeURIComponent(state.resourceId)}\`}>
+                <Link href={`/dashboard?projectId=${encodeURIComponent(state.resourceId)}`}>
                   Open project
                 </Link>
               </>
