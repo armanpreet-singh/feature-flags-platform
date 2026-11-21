@@ -147,6 +147,9 @@ jobs:
       - name: Verify feature-evaluation contract and safe defaults
         run: pnpm --filter @feature-flags/api test:evaluation-contract
 
+      - name: Test Boolean evaluation service and environment scope
+        run: pnpm --filter @feature-flags/api test:evaluation
+
       - name: Build web and API applications
         env:
           NEXT_TELEMETRY_DISABLED: "1"

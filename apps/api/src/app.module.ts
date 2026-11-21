@@ -10,6 +10,7 @@ import { loadEnvironment } from "./config/environment.js";
 import { EnvironmentService } from "./environments/environment.service.js";
 import { FeatureFlagService } from "./flags/feature-flag.service.js";
 import { EnvironmentsController } from "./environments/environments.controller.js";
+import { EvaluationService } from "./evaluation/evaluation.service.js";
 import { FeatureFlagsController } from "./flags/feature-flags.controller.js";
 import { PrismaService } from "./prisma/prisma.service.js";
 import { ProjectService } from "./projects/project.service.js";
@@ -31,6 +32,7 @@ import { OrganizationPermissionGuard } from "./organizations/organization-permis
     PrismaService,
     ProjectService,
     EnvironmentService,
+    EvaluationService,
     FeatureFlagService,
     MembershipAuthorizationService,
     OrganizationPermissionGuard,
