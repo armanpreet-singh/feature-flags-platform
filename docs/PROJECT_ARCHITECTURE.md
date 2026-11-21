@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-21  
-Status: ORG-001 through ORG-008 and FLAG-001 through FLAG-006 are merged on `main`. FLAG-006 dashboard PR #31 was squash-merged as `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; final PR-head CI [#44871476362](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44871476362) passed. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. Neon development migrations were applied on 2026-11-21; production remains unmigrated. EVAL-001 shared evaluation contract is in progress on `feat/eval-001-evaluation-contract` (PR #32); CI [#44872569848](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44872569848) passed all 24 workflow steps. The later change only refreshes documentation. Render web still needs `FEATURE_FLAGS_API_URL` and a redeploy to activate dashboard calls.
+Status: ORG-001 through ORG-008 and FLAG-001 through FLAG-006 are merged on `main`. FLAG-006 dashboard PR #31 was squash-merged as `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; EVAL-001 PR #32 was squash-merged as `5fae0e57f41a55dcbd46a3d3026d4718a9bbea22`. Final EVAL-001 PR-head CI [#44872801162](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44872801162) passed all 24 steps. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. Neon development migrations were applied on 2026-11-21; production remains unmigrated. EVAL-002 Boolean evaluation service is in progress on `feat/eval-002-boolean-evaluation`. Render web still needs `FEATURE_FLAGS_API_URL` and a redeploy to activate dashboard calls.
 
 ## 1. Architectural goals
 
@@ -342,4 +342,14 @@ Response body for an unknown/archived flag or missing environment configuration:
 - `CONFIGURED` means an active flag and its configuration row were found in the credential's environment; `value` mirrors the stored Boolean.
 - `DEFAULT` always means `false`. Unknown/archived flag and missing config deliberately share the same body result to avoid turning the response into a flag-existence oracle.
 - Authentication failures, malformed input and infrastructure/database failures remain transport errors (401, 400 or 5xx as applicable). They must not be silently converted to `false`.
-- EVAL-001 adds the shared TypeScript contract and safe-response factories/tests only. EVAL-002 implements lookup and Boolean evaluation; EVAL-003 introduces user context and boundary validation; EVAL-004 adds the environment-scoped credential and REST endpoint. Rollouts, targeting and SDK behavior are out of scope.
+- EVAL-001 added the shared TypeScript contract and safe-response factories/tests. EVAL-002 implements the internal Boolean evaluation query in `EvaluationService`; EVAL-003 introduces user context and request validation; EVAL-004 adds the environment-scoped credential and REST endpoint. Rollouts, targeting and SDK behavior are out of scope.
+
+## 23. Boolean evaluation service (EVAL-002)
+
+`EvaluationService.evaluate(environmentId, flagKey)` performs the internal Boolean lookup. The environment ID must be resolved on the server from a validated environment-scoped evaluation credential; it is not a request selector. The service executes one Prisma `featureFlag.findFirst` query, constrained to the requested key, an unarchived flag, an unarchived parent project and an active environment with the trusted ID. It selects only the matching environment configuration's `enabled` value.
+
+- Active flag + active same-project environment configuration returns the persisted Boolean with reason `CONFIGURED`. A configured `false` is distinct from a missing configuration.
+- Unknown or archived flags, archived projects/environments, and an absent environment configuration use the contract's common `value: false`, `reason: DEFAULT` response.
+- Malformed flag keys fail with 400 before database access. Prisma/database errors propagate; they are never swallowed into a default-off response.
+- The service is registered in the NestJS application but is not exposed through an HTTP route in EVAL-002. EVAL-004 owns credential verification and REST transport. No schema migration or new dependency is needed.
+- The unit suite verifies true/false results, defaults, active scope predicates, malformed-key rejection and persistence-error propagation. EVAL-005 remains responsible for broader integration and deterministic/error-path verification.
