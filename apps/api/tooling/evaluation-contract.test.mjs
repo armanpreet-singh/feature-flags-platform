@@ -20,7 +20,7 @@ test("evaluation flag keys use the existing lowercase kebab-case contract", () =
     "-leading",
     "trailing-",
     "double--dash",
-    "upper-case",
+    "Upper-case",
     "has_underscore",
     "has space",
   ]) {
