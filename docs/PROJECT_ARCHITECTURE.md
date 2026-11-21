@@ -412,6 +412,6 @@ ROLL-001 establishes the deterministic, cross-language assignment contract befor
 Conformance vectors for flag UUID `00000000-0000-4000-8000-000000000001`, retry counter 0:
 - `user-123`: SHA-256 `dcff0d631c02ffd7fea58127000b875d4da59b23e36b57a40d085d209e163943`, bucket 5207.
 - `alice`: SHA-256 `e214c888bdb3470e2c124739eda541f9bad5eca49d4c7f3fc3ec3e816a3c9c32`, bucket 7070.
-- `josé`: SHA-256 `e46e3ac0c4312162bed42dcdf1b24dc3999e06cfe937fa1e49616ad3eebb71873`, bucket 7554.
+- `josé`: SHA-256 `e46e3ac0c4312162bed42dcdf1b24dc399e06cfe937fa1e49616ad3eebb71873`, bucket 7554.
 
-ROLL-001 is specification-only: ROLL-002 implements the bucket function and tests these vectors; ROLL-003 integrates percentage allocation into evaluation. No database schema or runtime dependency is added.
+The `josé` vector above corrects one extra `9` in the original ROLL-001 digest: recomputing SHA-256 over the specified preimage yields `e46e3ac0c4312162bed42dcdf1b24dc399e06cfe937fa1e49616ad3eebb71873`; its bucket remains 7554. ROLL-002 implements the bucket function and verifies all vectors; ROLL-003 integrates percentage allocation into evaluation. No database schema or runtime dependency is added.

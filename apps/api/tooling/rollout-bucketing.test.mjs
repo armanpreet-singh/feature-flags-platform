@@ -23,7 +23,7 @@ const CONFORMANCE_VECTORS = [
   },
   {
     userId: "josé",
-    digest: "e46e3ac0c4312162bed42dcdf1b24dc3999e06cfe937fa1e49616ad3eebb71873",
+    digest: "e46e3ac0c4312162bed42dcdf1b24dc399e06cfe937fa1e49616ad3eebb71873",
     bucket: 7554,
   },
 ];
