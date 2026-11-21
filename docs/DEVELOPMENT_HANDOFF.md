@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at PR #31 merge `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; current EVAL-001 branch: `feat/eval-001-evaluation-contract`. |
+| Branch inspected | `main` at PR #32 merge `5fae0e57f41a55dcbd46a3d3026d4718a9bbea22`; current EVAL-002 branch: `feat/eval-002-boolean-evaluation`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | FLAG-006 — dashboard basics. PR #31 squash-merged as `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; final PR-head CI [#44871476362](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44871476362) passed all steps. |
-| Current chunk | EVAL-001 — shared environment-scoped Boolean evaluation request/response contract and fail-closed defaults. In progress on `feat/eval-001-evaluation-contract`; API endpoint and credential handling remain deferred. |
-| Main head | `7860101ee79d5aa4a3d54f0ab6b3a13bee076451` (PR #31 merge: dashboard basics). |
+| Last completed chunk | EVAL-001 — shared evaluation contract and fail-closed defaults. PR #32 squash-merged as `5fae0e57f41a55dcbd46a3d3026d4718a9bbea22`; final PR-head CI [#44872801162](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44872801162) passed all 24 steps. |
+| Current chunk | EVAL-002 — internal environment-scoped Boolean evaluation service. In progress on `feat/eval-002-boolean-evaluation`; no public endpoint or evaluation credential work in this chunk. |
+| Main head | `5fae0e57f41a55dcbd46a3d3026d4718a9bbea22` (PR #32 merge: EVAL-001 evaluation contract). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
-| Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 does not change the API runtime. |
+| Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001/EVAL-002 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008 and FLAG-001 through FLAG-006 are merged to `main`. PR #31 is merged at `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; PR CI [#44871476362](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44871476362) passed. Neon development schema migrations are applied; production was not migrated. EVAL-001 is in progress on `feat/eval-001-evaluation-contract`. Render web dashboard activation awaits `FEATURE_FLAGS_API_URL` config and redeploy. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006 and EVAL-001 are merged to `main`. PR #32 merged at `5fae0e57f41a55dcbd46a3d3026d4718a9bbea22`; final PR-head CI [#44872801162](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44872801162) passed all 24 steps. Neon development schema migrations are applied; production was not migrated. EVAL-002 is in progress on `feat/eval-002-boolean-evaluation`. Render web dashboard activation awaits `FEATURE_FLAGS_API_URL` config and redeploy. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -259,13 +259,13 @@ FLAG-005 — feature flag archive lifecycle. PR #27 merged into `main` using reg
 FLAG-003 — project-scoped flag create/list/detail API. PR #25 merged as `f5de3c3fd199495b1ef3c65894cb01fb5dee6ee3`; final PR-head CI [#44750324972](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44750324972) and post-merge main CI [#44750912960](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44750912960) passed.
 
 ### Current in-progress chunk
-EVAL-001 — shared environment-scoped Boolean evaluation contract and fail-closed response helpers/tests, on `feat/eval-001-evaluation-contract`. PR-head CI is pending; do not claim tests passed until the GitHub Actions run completes.
+EVAL-002 — internal Boolean flag evaluation in `EvaluationService`, on `feat/eval-002-boolean-evaluation`. The implementation receives a trusted environment ID (to be resolved from an EVAL-004 credential) plus the `flagKey`, then performs one environment/project-scoped Prisma lookup. No public route or credential implementation is included.
 
 ### Current module and next chunks
-- Module 5 — Feature evaluation engine. FLAG-001 through FLAG-006 are merged; EVAL-001 is in progress.
-- Last completed: FLAG-006 dashboard basics, PR #31 squash-merged as `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; final PR-head CI [#44871476362](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44871476362) passed.
-- Current chunk: EVAL-001 — shared environment-scoped Boolean request/response contract and fail-closed defaults. The evaluation credential will determine the environment; request JSON accepts only `flagKey`; response includes `flagKey`, Boolean `value`, and reason `CONFIGURED` or `DEFAULT`. Unknown/archived flags and missing configuration share `false`/`DEFAULT`.
-- No evaluation endpoint, credential implementation, user context, rollout, targeting or SDK work is included in EVAL-001. No database migration is required. Neon development migrations are already applied; production remains unmigrated.
+- Module 5 — Feature evaluation engine. EVAL-001 is complete and merged; EVAL-002 is in progress.
+- Last completed: EVAL-001 — shared contract and safe defaults. PR #32 merged as `5fae0e57f41a55dcbd46a3d3026d4718a9bbea22`; final PR-head CI [#44872801162](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44872801162) passed all 24 workflow steps.
+- Current chunk: EVAL-002 — configured flags return the persisted Boolean with reason `CONFIGURED`. Unknown/archived flags, inactive/missing environment scopes and missing config return the shared `false`/`DEFAULT` response. Invalid flag keys produce 400; persistence errors propagate rather than becoming false values.
+- EVAL-002 adds a NestJS service/provider and focused unit tests. The API endpoint and scoped credential remain EVAL-004; user context and request-level validation remain EVAL-003. No migration, dependency, Neon write or Render deployment change is planned.
 - Render web must still be configured with `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` and redeployed to activate the merged dashboard.
 - `flag:create`, `flag:update` and `flag:archive` are owner/admin permissions; `flag:read` remains available to members. Every operation independently checks canonical `auth.member` membership in the service.
 - Flag keys are immutable after creation and remain reserved after archive. Archiving is soft, idempotent and retains environment configuration rows; archived flags are hidden from read routes and cannot be updated or configured. Physical deletion is not exposed.
@@ -337,12 +337,12 @@ PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/
 - Stop after one approved chunk and wait for approval.
 
 
-## Current work — EVAL-001 evaluation contract (in progress)
+## Current work — EVAL-002 Boolean evaluation service (2026-11-21)
 
-Working branch: `feat/eval-001-evaluation-contract`, based on main `7860101ee79d5aa4a3d54f0ab6b3a13bee076451` (PR #31 merge).
+Working branch: `feat/eval-002-boolean-evaluation`, based on EVAL-001 merge commit `5fae0e57f41a55dcbd46a3d3026d4718a9bbea22` (PR #32).
 
-Scope: define and publish the shared Boolean evaluation request/response contract plus safe-default response factories and automated contract tests. The evaluation credential (planned for EVAL-004) supplies one environment scope; request JSON contains only `flagKey`; the response includes `flagKey`, Boolean `value` and `reason` (`CONFIGURED` or `DEFAULT`). Configured responses preserve the matching environment configuration. Unknown/archived flags and absent environment configuration use the same fail-closed `value: false`, `reason: DEFAULT` response so the body does not reveal flag existence.
+Scope: implement and register an internal NestJS evaluation service. It receives an environment ID already trusted/resolved by the future evaluation-credential layer and a validated flag key. A single Prisma query scopes the flag to that active environment and its active parent project, excludes archived flags/projects/environments, and loads the matching environment configuration. Configured state returns the stored Boolean and reason `CONFIGURED`; no matching active flag/config returns the common `false`/ `DEFAULT` response.
 
-Explicit boundaries: no evaluation HTTP endpoint, credential creation/verification, database query implementation, user context/targeting, rollout or SDK code in EVAL-001. User context/validation are EVAL-003; credential-scoped REST evaluation is EVAL-004. Authentication, malformed request and infrastructure failures must remain HTTP/transport errors rather than being converted into a synthetic disabled result. No database migration or deployment change is part of this chunk.
+Validation/error boundary: malformed flag keys return a 400 before database access. Database errors propagate and are not converted into a synthetic false result. Environment IDs must come from the server-side credential context in EVAL-004, never from caller-provided request selectors.
 
-Initial implementation: shared contract export under `@feature-flags/contracts/evaluation`, API-side contract tests, and a permanent CI step. PR #32 remains open; CI [#44872569848](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44872569848) passed all 24 workflow steps, including this contract test, typecheck, integrations, builds, smoke and Compose validation. The subsequent change to this handoff is documentation-only; the evaluation contract and test code are unchanged. Render web still needs `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` and redeployment to activate the already-merged dashboard. No production database or schema is changed by EVAL-001.
+Initial implementation: `EvaluationService`, AppModule provider registration, a Node unit suite with mocked Prisma query assertions, an API package test command and permanent CI step. No route, credential creation/verification, user context, database migration, new dependency, Neon write or Render configuration change is in scope. The EVAL-002 CI run must pass before the chunk can be marked complete.
