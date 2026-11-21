@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at PR #32 merge `5fae0e57f41a55dcbd46a3d3026d4718a9bbea22`; current EVAL-002 branch: `feat/eval-002-boolean-evaluation`. |
+| Branch inspected | `main` at EVAL-004 PR #35 squash merge `7e86c49d4491ff8f0e9e71c131dfc4a6f30e4bb7`; current EVAL-005 branch: `feat/eval-005-deterministic-rate-limits`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | EVAL-003 — user context and evaluation request validation. PR #34 squash-merged as `e8e14c6ef22a7fff7b3019166c857e7c619a9e52`; final PR-head CI [#44876482908](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44876482908) passed all 25 steps. |
-| Current chunk | EVAL-004 — public evaluation endpoint and environment-scoped SDK credentials. In progress on `feat/eval-004-scoped-evaluation-api` (PR #35). |
-| Main head | `e8e14c6ef22a7fff7b3019166c857e7c619a9e52` (PR #34 merge: EVAL-003 user context and validation). |
+| Last completed chunk | EVAL-004 — credential-protected evaluation HTTP API. PR #35 squash-merged as `7e86c49d4491ff8f0e9e71c131dfc4a6f30e4bb7`; final PR-head CI [#44877939262](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44877939262) passed all 25 workflow steps. |
+| Current chunk | EVAL-005 — deterministic Boolean behavior, evaluation error handling and per-credential rate limits. In progress on `feat/eval-005-deterministic-rate-limits` (PR #36). |
+| Main head | `7e86c49d4491ff8f0e9e71c131dfc4a6f30e4bb7` (PR #35 merge: EVAL-004 scoped evaluation API). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
-| Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-004 are not deployed. |
+| Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006 and EVAL-001 through EVAL-003 are merged to `main`. PR #34 merged at `e8e14c6ef22a7fff7b3019166c857e7c619a9e52`; final PR-head CI [#44876482908](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44876482908) passed all 25 steps. EVAL-004 is in progress in PR #35 on `feat/eval-004-scoped-evaluation-api`. Neon development migrations are applied; PR #35 migration is exercised only in disposable CI PostgreSQL, and production was not migrated. Render web dashboard activation awaits `FEATURE_FLAGS_API_URL` config and redeploy. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006 and EVAL-001 through EVAL-004 are merged to `main`. PR #35 merged at `7e86c49d4491ff8f0e9e71c131dfc4a6f30e4bb7`; final PR-head CI [#44877939262](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44877939262) passed all 25 steps. EVAL-005 is in progress in PR #36 on `feat/eval-005-deterministic-rate-limits`. Evaluation CI migrations and integration use disposable PostgreSQL; production was not migrated. Render web dashboard activation awaits `FEATURE_FLAGS_API_URL` config and redeploy. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -363,12 +363,15 @@ PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/
 - Stop after one approved chunk and wait for approval.
 
 
-## Current work — EVAL-004 credential-protected evaluation API (2026-11-21)
 
-Working branch: `feat/eval-004-scoped-evaluation-api`, based on EVAL-003 merge commit `e8e14c6ef22a7fff7b3019166c857e7c619a9e52` (PR #34). Review PR: [#35](https://github.com/armanpreet-singh/feature-flags-platform/pull/35).
+## Current work — EVAL-005 deterministic evaluation, error handling and rate limits (2026-11-21)
 
-Credentials are per-environment bearer secrets generated from 32 cryptographically random bytes and prefixed `ff_eval_`. Only the SHA-256 digest is persisted in `public.evaluation_credential`; raw tokens are returned once at issuance. Owners/admins with `environment:update` issue credentials through `POST /organizations/:organizationId/projects/:projectId/environments/:environmentId/evaluation-credentials`; the corresponding nested DELETE route revokes them.
+Working branch: `feat/eval-005-deterministic-rate-limits`, based on EVAL-004 PR #35 squash merge `7e86c49d4491ff8f0e9e71c131dfc4a6f30e4bb7`. Review PR: [#36](https://github.com/armanpreet-singh/feature-flags-platform/pull/36).
 
-The dedicated evaluation guard authenticates `POST /evaluation` separately from Better Auth management JWTs. It resolves the credential's one active environment server-side and passes that trusted environment ID to the EVAL-003 request parser and EVAL-002 evaluator. The JSON body cannot select or override organization/project/environment scope.
+The current Boolean evaluator is deterministic for a fixed environment, flag key and stored configuration: repeated evaluations return the same `CONFIGURED` or `DEFAULT` response. EVAL-003 user context remains validated but is not yet consumed by this Boolean lookup; percentage rollout and targeting semantics remain later ROLL/RULE work.
 
-PR #35 adds a Prisma migration, credential service unit tests, real NestJS/Fastify HTTP integration against disposable PostgreSQL, and permanent CI. Initial implementation-head CI [#44877330976](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44877330976) and documentation-updated PR-head CI [#44877746391](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44877746391) passed all 25 workflow steps. The final continuation-note correction is documentation-only. No Neon/production migration, Render configuration change or deployment is in scope.
+`POST /evaluation` applies a bounded, process-local fixed-window limiter after successful credential validation. Each SHA-256 credential digest receives 60 requests per 60-second window; over-budget requests return HTTP 429 with `Retry-After`. The in-memory bucket map is capped at 10,000 credential entries. Counters are local to one API process, reset on process restart and are not shared among replicas.
+
+Evaluation flag lookup and evaluation-credential resolution map storage failures to generic HTTP 503 responses. Invalid/missing/revoked credentials remain 401, malformed requests remain 400, rate-limited requests are 429, and legitimate unknown/archived flag or missing-configuration cases retain the shared false/`DEFAULT` response. Infrastructure failures are never represented as false evaluations.
+
+Coverage includes limiter window/credential-isolation/429 tests, deterministic Boolean unit behavior, sanitized 503 assertions, and real NestJS/Fastify + disposable-PostgreSQL integration for repeated responses and the per-credential request budget. Final PR CI is pending; record the exact PR-head workflow result before calling this chunk verified. No Neon/production migration, Render configuration change or deployment is in scope.
