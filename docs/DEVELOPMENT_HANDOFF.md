@@ -253,7 +253,7 @@ The completed chunk is documented in Git history as one focused documentation co
 
 ## E. Current development state
 
-### Last completed chunk — FLAG-005
+### Earlier completed chunk — FLAG-005
 FLAG-005 — feature flag archive lifecycle. PR #27 merged into `main` using regular two-parent merge commit `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`. The three original PR commits are preserved. Final PR-head CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed.
 
 FLAG-003 — project-scoped flag create/list/detail API. PR #25 merged as `f5de3c3fd199495b1ef3c65894cb01fb5dee6ee3`; final PR-head CI [#44750324972](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44750324972) and post-merge main CI [#44750912960](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44750912960) passed.
@@ -293,7 +293,19 @@ PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/
 - Organization lifecycle/admin UI, invitation administration/re-send and role-management UI.
 - Browser-test framework, lint/security tooling, hosting/deployment target and whether Redis is justified.
 
-## F. Latest completed feature chunk — FLAG-006 dashboard basics merged
+## F. Latest completed feature chunk — EVAL-001 evaluation contract merged
+
+**Status:** Complete and merged in [PR #32](https://github.com/armanpreet-singh/feature-flags-platform/pull/32) as squash merge commit `5fae0e57f41a55dcbd46a3d3026d4718a9bbea22`. Final PR-head CI [#44872801162](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44872801162) passed all 24 workflow steps.
+
+**Implemented:**
+- Shared `@feature-flags/contracts/evaluation` request/response types and stable `CONFIGURED` / `DEFAULT` reason values.
+- Configured Boolean result contract and common fail-closed `false` / `DEFAULT` semantics for unknown/archived flags and missing configuration.
+- Canonical flag-key predicate, response helpers, focused Node tests and permanent CI verification step.
+- Roadmap, architecture, decision, handoff, README, known-issues and continuation documentation.
+
+**Boundary:** No evaluation endpoint, credential issuance/verification, user context, database migration, Neon write or Render configuration change was part of EVAL-001.
+
+## G. Previous completed feature chunk — FLAG-006 dashboard basics merged
 
 **Status:** Complete and merged in [PR #31](https://github.com/armanpreet-singh/feature-flags-platform/pull/31) by squash commit `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`. Final PR-head GitHub Actions CI [#44871476362](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44871476362) passed every workflow step.
 
@@ -306,7 +318,7 @@ PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/
 
 **Deployment boundary:** No Render environment mutation was included. The Render web service still needs `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` and a redeploy before the live web deployment can call the API. No Neon or production schema change was part of this chunk.
 
-## G. Previous completed feature chunk — FLAG-005 merged
+## H. Previous completed feature chunk — FLAG-005 merged
 
 ### FLAG-005 — Feature flag archive lifecycle
 
@@ -325,7 +337,7 @@ PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/
 
 **Next engineering chunk:** EVAL-001 — shared evaluation request/response contract and fail-closed defaults. FLAG-006 dashboard basics are merged in PR #31. Prisma + Neon remains the selected persistence stack; production remains unmigrated.
 
-## H. Important continuation context
+## I. Important continuation context
 
 - Repository: `armanpreet-singh/feature-flags-platform`.
 - Expected integration branch: `main`; inspect the latest head before every write.
