@@ -90,7 +90,7 @@ export class FeatureFlagsController {
 
   @Patch(":flagId/environments/:environmentId")
   @RequireOrganizationPermission("flag:update")
-  async setEnvironmentEnabled(
+  async updateEnvironmentConfiguration(
     @Req() request: AuthenticatedRequest,
     @Param("organizationId") organizationId: string,
     @Param("projectId") projectId: string,
@@ -98,7 +98,7 @@ export class FeatureFlagsController {
     @Param("environmentId") environmentId: string,
     @Body() body: unknown,
   ) {
-    const configuration = await this.flags.setEnvironmentEnabled(
+    const configuration = await this.flags.setEnvironmentConfiguration(
       this.requirePrincipal(request),
       organizationId,
       projectId,
