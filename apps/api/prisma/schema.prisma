@@ -77,7 +77,8 @@ model FlagEnvironmentConfig {
   projectId     String      @map("project_id") @db.Uuid
   flagId        String      @map("flag_id") @db.Uuid
   environmentId String      @map("environment_id") @db.Uuid
-  enabled       Boolean     @default(false)
+  enabled            Boolean     @default(false)
+  rolloutPercentage  Int         @default(100) @map("rollout_percentage") @db.SmallInt
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
   flag          FeatureFlag @relation(fields: [flagId, projectId], references: [id, projectId], onDelete: Restrict, onUpdate: Cascade, map: "flag_environment_config_flag_project_fkey")
