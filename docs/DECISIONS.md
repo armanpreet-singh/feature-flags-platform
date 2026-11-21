@@ -384,3 +384,13 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Safe default:** An unknown or archived flag, or a flag with no configuration row for the credential's environment, returns `value: false` and reason `DEFAULT`. Use the same response shape/reason for those lookup cases to avoid exposing whether a flag exists outside the scoped environment.
 - **Error boundary:** Invalid/missing credentials, malformed requests and service/database failures remain appropriate 401/400/5xx transport errors. Do not catch all errors and turn them into a disabled evaluation.
 - **Consequences:** EVAL-001 publishes shared contract types/helpers and tests only. Boolean lookup behavior is EVAL-002, user context and validation EVAL-003, and credential-protected REST transport EVAL-004. Rollouts, targeting and SDK semantics remain later chunks.
+
+
+## DEC-043 — Bounded evaluation user context and strict request validation
+
+- **Status:** Accepted for EVAL-003.
+- **Context:** The original EVAL-001 evaluation request contains only `flagKey`. EVAL-003 extends it with caller context before deterministic assignment and targeting are introduced.
+- **Decision:** Require `context.userId` as a stable, opaque, non-empty, trimmed string of at most 256 characters. Accept optional `context.attributes` as a flat record with at most 32 entries. Attribute keys are 1–64 characters; values are bounded strings (256 characters), finite numbers, booleans or null.
+- **Validation:** Reject arrays, nested objects, non-finite numbers, control characters, reserved prototype-sensitive keys, unknown root/context properties and tenant/environment selectors. The shared parser returns a validated defensive copy; invalid input is a 400 before persistence.
+- **Trust boundary:** The user ID and attributes are untrusted caller context, not an authenticated principal. They do not grant authorization or select a tenant. The evaluation environment remains selected exclusively by the server-verified environment-scoped credential planned for EVAL-004.
+- **Consequences:** EVAL-003 validates user context only. The Boolean evaluator does not yet apply attributes to rollout or targeting decisions; those semantics belong to later ROLL/RULE chunks. No database schema or dependency is required.
