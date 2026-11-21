@@ -4,7 +4,10 @@ import {
   Injectable,
   UnauthorizedException,
 } from "@nestjs/common";
-import { EvaluationCredentialService, hashEvaluationCredential } from "./evaluation-credential.service.js";
+import {
+  EvaluationCredentialService,
+  hashEvaluationCredential,
+} from "./evaluation-credential.service.js";
 
 export interface EvaluationAuthenticatedRequest {
   readonly headers: {
