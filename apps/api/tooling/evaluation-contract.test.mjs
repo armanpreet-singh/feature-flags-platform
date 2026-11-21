@@ -5,7 +5,6 @@ import {
   createConfiguredEvaluationResponse,
   createDefaultEvaluationResponse,
   EVALUATION_FLAG_KEY_MAX_LENGTH,
-  EVALUATION_FLAG_KEY_PATTERN,
   isEvaluationFlagKey,
   EVALUATION_REASON,
 } from "@feature-flags/contracts/evaluation";
