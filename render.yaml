@@ -12,7 +12,7 @@ projects:
               - key: BETTER_AUTH_SECRET
                 generateValue: true
               - key: BETTER_AUTH_URL
-                value: https://feature-flags-web-dev.onrender.com
+                value: https://feature-flags-web-dev-qskg.onrender.com
               - key: AUTH_JWT_AUDIENCE
                 value: feature-flags-api
               - key: ORGANIZATION_INVITATION_EMAIL_MODE
@@ -44,9 +44,9 @@ projects:
               - key: AUTH_DATABASE_URL_DIRECT
                 sync: false
               - key: AUTH_JWT_ISSUER
-                value: https://feature-flags-web-dev.onrender.com
+                value: https://feature-flags-web-dev-qskg.onrender.com
               - key: AUTH_JWKS_URL
-                value: https://feature-flags-web-dev.onrender.com/api/auth/jwks
+                value: https://feature-flags-web-dev-qskg.onrender.com/api/auth/jwks
           - type: web
             name: feature-flags-web-dev
             runtime: node
