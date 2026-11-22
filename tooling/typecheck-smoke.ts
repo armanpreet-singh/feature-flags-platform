@@ -64,10 +64,23 @@ void sdkContext;
 void sdkOptions;
 void createFeatureFlagsClient;
 
-// The public context must not become a tenant/environment selector.
+// The explicit default argument is part of the public Boolean API.
+// @ts-expect-error every Boolean evaluation call requires its caller default.
+const missingDefaultValue = sdkClient.evaluateBoolean("checkout-v2", sdkContext);
+void missingDefaultValue;
+
+// The public context/options must not become tenant/environment selectors.
 const invalidContext = {
   userId: "user-123",
   // @ts-expect-error organization selection is not caller-controlled evaluation context.
   organizationId: "org-1",
 } satisfies FeatureFlagsContext;
 void invalidContext;
+
+const invalidOptions = {
+  apiUrl: "https://api.example.test",
+  credential: "ff_eval_example",
+  // @ts-expect-error the credential fixes the environment; callers cannot select it.
+  environmentId: "environment-1",
+} satisfies FeatureFlagsClientOptions;
+void invalidOptions;
