@@ -18,7 +18,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.build.json",
-    "test": "node --test ./tooling/*.test.mjs"
+    "test": "node --test ./tooling/*.test.mjs",
+    "example": "node ./examples/node-client.mjs"
   },
   "dependencies": {
     "@feature-flags/contracts": "workspace:*"

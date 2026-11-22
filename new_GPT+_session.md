@@ -246,29 +246,38 @@ Final PR-head CI [#45025390318](https://github.com/armanpreet-singh/feature-flag
 - Added request, credential/body-isolation, reason mapping, HTTP, transport and malformed response tests.
 - No runtime dependency, API/database migration, Neon/production write or deployment.
 
-## Current work — SDK-005 cache, retry, error and lifecycle semantics (2026-11-22)
+## Completed work — SDK-005 cache, error and lifecycle semantics (2026-11-22)
 
 Repository: `armanpreet-singh/feature-flags-platform`.
-Base: SDK-004 PR #48 squash merge `10d1227883c5eed106c78da0c7e608dd98e5559d`.
-Branch: `feat/sdk-005-cache-error-lifecycle`.
+PR #49 squash-merged as `1c6f1bf830a0eaa7bfc7bbd7781bd29f81fc23ac`.
+Final PR-head CI [#45026849516](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45026849516) and post-merge main CI [#45027241173](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45027241173) passed all 31 workflow steps.
+
+- Added bounded per-client response caching, caller-default-safe mapping, in-flight coalescing, bounded retry with Retry-After, per-call timeout and cancellation.
+- Exported a stable FeatureFlagsError class/code taxonomy with sanitized messages and safe status/retry metadata.
+- Added deterministic tests for cache expiry, coalescing, transient retries, HTTP classification, malformed response, timeout, abort and non-caching of failures.
+- No runtime dependency, Redis, API/database schema change, migration, Neon/production write or deployment.
+
+## Current work — SDK-006 user documentation and Node.js integration example (2026-11-22)
+
+Repository: `armanpreet-singh/feature-flags-platform`.
+Base: SDK-005 PR #49 squash merge `1c6f1bf830a0eaa7bfc7bbd7781bd29f81fc23ac`.
+Branch: `feat/sdk-006-docs-integration-example`.
 
 ### Objective
 
-Specify and implement bounded per-client response caching, concurrent request coalescing, retry and failure classification, per-call timeout/cancellation, and deterministic lifecycle semantics.
+Provide a secure end-user quickstart and runnable Node.js example for the private workspace SDK.
 
 ### Implementation scope
 
-- Cache validated API responses for 30 seconds in a per-client LRU capped at 1,000 entries; map `DEFAULT` with each caller's own default.
-- Coalesce identical in-flight requests only when no AbortSignal or custom timeout is supplied.
-- Retry transient network/timeouts and HTTP 408/429/5xx at most twice; honor `Retry-After` and never auto-wait above 30 seconds.
-- Export `FeatureFlagsError` and stable error codes; sanitize messages and never read non-success response bodies.
-- Add optional `timeoutMs` and AbortSignal controls per evaluation; caller abort does not retry or affect another request.
-- Test cache expiry/default mapping, coalescing, retries, rate-limit handling, typed HTTP errors, malformed responses, timeout, abort and non-caching of failures.
+- Extend docs/SDK_API.md with credential issuance/revocation using the environment-scoped management route, secret-storage guidance, configuration variables and run commands.
+- Add packages/sdk/examples/node-client.mjs using createFeatureFlagsClient/evaluateBoolean and sanitized typed-error output.
+- Add an `example` package script and deterministic tests of the example's HTTP request, bearer token/body separation, caller default and environment validation.
+- Update README, roadmap, handoff and the continuation prompt.
+- Keep `@feature-flags/sdk` private pending declaration bundling or a public contracts strategy.
 
 ### Boundaries and acceptance
 
-- No Redis, runtime dependency, API/schema change, database migration, Neon/production write or Render deployment.
-- Keep the SDK package private until declarations no longer depend on private `@feature-flags/contracts`.
-- Run frozen workspace install, strict TypeScript checks, all SDK tests, existing integrations, all builds, smoke checks and Compose validation through full final-head CI.
+- No package publication, runtime dependency, API/schema change, migration, Neon/production write or Render deployment.
+- Run frozen install, strict typechecks, all SDK tests including the example test, existing integration suites, SDK/web/API builds, smoke checks and Compose validation with full final-head CI.
 
-Stop after SDK-005 for review; wait for approval before SDK-006.
+Stop after SDK-006 for review; wait for approval before another chunk.
