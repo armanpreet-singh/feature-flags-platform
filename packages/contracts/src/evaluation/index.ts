@@ -30,9 +30,8 @@ export type EvaluationAttributeValue = string | number | boolean | null;
 /**
  * Atomic targeting operators published by RULE-001.
  *
- * Predicate execution and rule composition are implemented in later RULE
- * chunks; these types make the accepted operator/operand combinations stable
- * across the API and future SDKs.
+ * The shared contract keeps operator-specific operand types stable across the
+ * API and future SDKs; RULE-002/003 provide the pure predicate and rule helpers.
  */
 export const EVALUATION_RULE_OPERATOR = {
   EXISTS: "exists",
