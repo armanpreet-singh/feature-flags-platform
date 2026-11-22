@@ -98,6 +98,10 @@ test("validates example configuration before making a request", async (t) => {
     /FEATURE_FLAGS_USER_ID must be set/,
   );
   await assert.rejects(
+    runExample(exampleEnvironment({ FEATURE_FLAGS_USER_ID: " user-42" })),
+    /FEATURE_FLAGS_USER_ID must not include leading or trailing whitespace/,
+  );
+  await assert.rejects(
     runExample(exampleEnvironment({ FEATURE_FLAGS_DEFAULT: "yes" })),
     /FEATURE_FLAGS_DEFAULT must be either true or false/,
   );
