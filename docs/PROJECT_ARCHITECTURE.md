@@ -426,3 +426,13 @@ Percentage allocation is stored independently for each `FlagEnvironmentConfig` r
 - The bucket does not include environment or percentage, so a flag/user pair receives the same assignment across environments and percentage changes only move the threshold.
 - Evaluation does not accept caller-selected organization, project or environment identifiers. The evaluation credential remains the sole environment scope; user context is not an authorization signal.
 - The new migration, schema constraint checks, configuration HTTP integration and evaluator tests run on disposable PostgreSQL in CI. No Neon/production schema migration or Render deployment is included.
+
+## 29. Atomic attribute targeting predicates (RULE-001/RULE-002)
+
+The shared `@feature-flags/contracts/evaluation` module publishes the 12 atomic operators and their operator-specific condition types. RULE-002 adds runtime `parseEvaluationAttributeCondition` and `evaluateEvaluationAttributeCondition` utilities.
+
+- Parsing accepts only the exact `{ attribute, operator, value }` shape and applies operator-specific type/bounds checks. Invalid input returns `null` from the parser.
+- Evaluation re-validates the condition and fails closed (`false`) on invalid conditions or malformed attribute containers.
+- Presence uses own-property semantics. A missing attribute only matches `exists=false`; missing is not null.
+- Equality/membership use scalar type-aware comparisons; negative predicates do not match on a type mismatch. Strings are case-sensitive; numeric comparisons require numeric attributes.
+- These are pure shared-contract utilities. No rule persistence, compound condition groups, ordered rule resolution, segments, API management or evaluation integration is introduced in these chunks.
