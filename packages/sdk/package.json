@@ -21,5 +21,8 @@
   },
   "dependencies": {
     "@feature-flags/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
   }
 }
