@@ -314,3 +314,137 @@ test("default evaluations always fail closed without exposing lookup cause", () 
     reason: EVALUATION_REASON.DEFAULT,
   });
 });
+
+test("parses bounded RULE-003 ordered rule sets with explicit all/any composition", () => {
+  const rules = [
+    {
+      conditions: [
+        condition("plan", "equals", "pro"),
+        condition("seats", "greaterThanOrEqual", 5),
+      ],
+      match: "all",
+      value: true,
+    },
+    {
+      conditions: [condition("beta", "equals", true)],
+      match: "any",
+      value: false,
+    },
+  ];
+
+  assert.deepEqual(parseEvaluationTargetingRules(rules), rules);
+  assert.deepEqual(parseEvaluationTargetingRules([]), []);
+});
+
+test("rejects invalid RULE-003 rule shapes, condition groups and unbounded lists", () => {
+  const sparseRules = [];
+  sparseRules.length = 1;
+  const sparseConditions = [];
+  sparseConditions.length = 1;
+  const tooManyRules = Array.from(
+    { length: EVALUATION_TARGETING_RULE_MAX_RULES + 1 },
+    () => ({
+      conditions: [condition("plan", "equals", "pro")],
+      match: "all",
+      value: true,
+    }),
+  );
+  const tooManyConditions = Array.from(
+    { length: EVALUATION_TARGETING_RULE_MAX_CONDITIONS + 1 },
+    () => condition("plan", "equals", "pro"),
+  );
+
+  const invalidRuleSets = [
+    null,
+    {},
+    sparseRules,
+    tooManyRules,
+    [{}],
+    [{ conditions: [], match: "all", value: true }],
+    [{ conditions: sparseConditions, match: "all", value: true }],
+    [{ conditions: tooManyConditions, match: "all", value: true }],
+    [{ conditions: [condition("plan", "unknown", "pro")], match: "all", value: true }],
+    [{ conditions: [condition("plan", "equals", "pro")], match: "ALL", value: true }],
+    [{ conditions: [condition("plan", "equals", "pro")], match: "all", value: "true" }],
+    [{ conditions: [condition("plan", "equals", "pro")], match: "all", value: true, extra: 1 }],
+  ];
+
+  for (const input of invalidRuleSets) {
+    assert.equal(parseEvaluationTargetingRules(input), null);
+    assert.equal(evaluateEvaluationTargetingRules({ plan: "pro" }, input), null);
+  }
+});
+
+test("composes RULE-003 conditions with explicit all and any semantics", () => {
+  const attributes = { plan: "pro", seats: 8, beta: false };
+  const allMatch = evaluateEvaluationTargetingRules(attributes, [
+    {
+      conditions: [
+        condition("plan", "equals", "pro"),
+        condition("seats", "greaterThan", 3),
+      ],
+      match: "all",
+      value: true,
+    },
+  ]);
+  const allMismatch = evaluateEvaluationTargetingRules(attributes, [
+    {
+      conditions: [
+        condition("plan", "equals", "pro"),
+        condition("beta", "equals", true),
+      ],
+      match: "all",
+      value: true,
+    },
+  ]);
+  const anyMatch = evaluateEvaluationTargetingRules(attributes, [
+    {
+      conditions: [
+        condition("plan", "equals", "free"),
+        condition("beta", "equals", false),
+      ],
+      match: "any",
+      value: false,
+    },
+  ]);
+
+  assert.deepEqual(allMatch, { matched: true, ruleIndex: 0, value: true });
+  assert.deepEqual(allMismatch, { matched: false });
+  assert.deepEqual(anyMatch, { matched: true, ruleIndex: 0, value: false });
+});
+
+test("uses deterministic first-match-wins conflict resolution for ordered rules", () => {
+  const rules = [
+    {
+      conditions: [condition("plan", "equals", "pro")],
+      match: "all",
+      value: false,
+    },
+    {
+      conditions: [condition("plan", "equals", "pro")],
+      match: "any",
+      value: true,
+    },
+  ];
+
+  assert.deepEqual(
+    evaluateEvaluationTargetingRules({ plan: "pro" }, rules),
+    { matched: true, ruleIndex: 0, value: false },
+  );
+  assert.deepEqual(
+    evaluateEvaluationTargetingRules({ plan: "free" }, rules),
+    { matched: false },
+  );
+  assert.deepEqual(evaluateEvaluationTargetingRules({}, []), { matched: false });
+  assert.deepEqual(
+    evaluateEvaluationTargetingRules({ plan: "pro" }, [
+      {
+        conditions: [condition("missing", "equals", "pro")],
+        match: "any",
+        value: true,
+      },
+    ]),
+    { matched: false },
+  );
+});
+
