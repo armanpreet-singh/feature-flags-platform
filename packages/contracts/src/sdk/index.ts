@@ -10,6 +10,23 @@ import type { EvaluationUserContext } from "../evaluation/index.js";
 export type FeatureFlagsContext = EvaluationUserContext;
 
 /**
+ * Minimal structural shape of the standard AbortSignal.
+ * A native runtime AbortSignal is accepted without coupling the contracts
+ * package to DOM or Node ambient type declarations.
+ */
+export interface FeatureFlagsAbortSignal {
+  readonly aborted: boolean;
+}
+
+/** Per-evaluation transport controls. */
+export interface FeatureFlagsEvaluationOptions {
+  /** Abort this caller's request. A native AbortSignal may be supplied. */
+  readonly signal?: FeatureFlagsAbortSignal;
+  /** Per-attempt timeout in milliseconds (1–120000; defaults to 5000). */
+  readonly timeoutMs?: number;
+}
+
+/**
  * Configuration for a client bound to one environment.
  *
  * apiUrl is the API base URL; the client appends the dedicated /evaluation
@@ -24,15 +41,17 @@ export interface FeatureFlagsClientOptions {
 /**
  * Public Boolean evaluation surface.
  *
- * SDK-004 implements defaultValue for an API DEFAULT response. Transport,
- * authentication, rate-limit and server failures retain explicit error
- * semantics and are not silently converted into the supplied default.
+ * Successful results are cached per client for a bounded TTL. Concurrent
+ * identical calls using default transport options share one request.
+ * Runtime failures reject with FeatureFlagsError; none are converted to the
+ * caller default.
  */
 export interface FeatureFlagsClient {
   evaluateBoolean(
     flagKey: string,
     context: FeatureFlagsContext,
     defaultValue: boolean,
+    options?: FeatureFlagsEvaluationOptions,
   ): Promise<boolean>;
 }
 
