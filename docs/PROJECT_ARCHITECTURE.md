@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-21  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification and RULE-001 through RULE-005 are merged on `main`. RULE-005 PR #44 squash-merged as `45d3cbcb347659528485ce95aea70a766a27f6f3`; final PR-head CI [#45014357507](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014357507) and post-merge main CI [#45014770819](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014770819) passed. SDK-001 is under review on `feat/sdk-001-public-api-contract`; only the public type contract is added, with runtime SDK work deferred.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, and RULE-001 through RULE-005 are merged on `main`. SDK-001 PR #45 squash-merged as `7cc97913c89653e294a02d7ebd2df45bb34177cb`; final PR-head CI [#45015702210](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45015702210) and post-merge main CI [#45016166436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45016166436) passed all 30 steps. SDK-002 is in progress on `feat/sdk-002-package-build`, scaffolding the private SDK package and TypeScript build.
 
 ## 1. Architectural goals
 
@@ -63,6 +63,12 @@ The main repository has the root workspace, a Neon-managed development database,
 │       ├── package.json
 │       ├── tsconfig.json
 │       └── tsconfig.build.json
+├── packages/
+│   ├── contracts/             # shared auth, evaluation and SDK public contracts
+│   └── sdk/
+│       ├── src/index.ts       # package entry; type-only until SDK-003/004
+│       ├── package.json
+│       └── tsconfig.build.json
 ├── tooling/
 │   ├── typecheck-smoke.ts
 │   └── smoke-apps.sh
@@ -77,7 +83,7 @@ The main repository has the root workspace, a Neon-managed development database,
     └── PROJECT_ARCHITECTURE.md
 ~~~
 
-The root package is private, pins pnpm 12.21.0, requires Node.js >=26.13.1 <27, pins TypeScript 7.0.2 and exposes workspace scripts. The workspace globs remain apps/* and packages/*. The shared `packages/contracts` package exposes type-only auth, evaluation and SDK contract entry points; the separate `packages/sdk` runtime package is not yet created. The root tsconfig.json remains a compile-only strictness smoke project and now checks the SDK consumer-facing types.
+The root package is private, pins pnpm 12.21.0, requires Node.js >=26.13.1 <27, pins TypeScript 7.0.2 and exposes workspace scripts. The workspace globs remain apps/* and packages/*. The shared `packages/contracts` package exposes type-only auth, evaluation and SDK contract entry points. The new `packages/sdk` package exposes the SDK-001 types through a package entry and has a strict NodeNext build that emits ESM and declaration output; runtime initialization/evaluation are not yet implemented. The SDK scaffold remains private while its declarations reference the private contracts workspace. The root tsconfig.json remains a compile-only strictness smoke project and checks the consumer-facing types.
 
 The web app has Better Auth email/password pages, a server-rendered `/profile`, sign-out and `/accept-invitation`. Invitation acceptance is restricted to the verified invited account; unverified signed-in users can request a verification link and return to the invitation. Sign-in/sign-up callbacks are sanitized to same-origin paths. The Resend invitation/verification adapter is disabled until configured with a key and verified sender. The API is NestJS/Fastify with the Better Auth EdDSA/JWKS bearer verifier; `/auth/me` is protected and `/health` remains public. ORG-004 provides membership/permission guards; ORG-005 makes service operations enforce canonical `auth.member` membership and tenant scope; ORG-007 exposes nested project/environment REST lifecycle routes that apply those guards and delegate to the services. The developer Compose DB is not automatically migrated.
 
@@ -482,3 +488,11 @@ The stable evaluation API is the basis for a small environment-scoped TypeScript
 The environment is derived only from the credential. The SDK does not accept organization, project or environment IDs as request selectors and must not reuse Better Auth management JWTs. The runtime client will call `POST /evaluation`; a successful `DEFAULT` response maps to the caller default, while configured/rollout/targeting responses use the server Boolean. Transport/auth/rate-limit/server failures are not silently converted into defaults; SDK-005 defines their detailed behavior.
 
 This chunk does not add `packages/sdk`, a runtime factory, fetch implementation, cache, dependencies or deployment. SDK-002 adds package/build configuration; SDK-003 initializes the client and handles the credential; SDK-004 implements Boolean evaluation/default mapping; SDK-005 specifies cache/error semantics. See [SDK_API.md](SDK_API.md) and DEC-052.
+
+## 34. SDK package and build boundary (SDK-002)
+
+The workspace now contains `@feature-flags/sdk` under `packages/sdk`. Its package exports point to the emitted ESM entry and TypeScript declaration entry under `dist/`. The source entry re-exports the SDK-001 public types from `@feature-flags/contracts/sdk`; the package has no runtime network behavior yet.
+
+The package's `tsconfig.build.json` extends the shared strict base and uses NodeNext/ES2022, declaration/declaration-map generation and source maps. `pnpm --filter @feature-flags/sdk typecheck` checks the package source without emitting, while `build` emits its distribution output. Root `pnpm typecheck` and `pnpm build` include the SDK package before the web and API builds, and the permanent CI workflow runs those root commands after the frozen lockfile install.
+
+The package remains `private` because its emitted declarations refer to the private `@feature-flags/contracts` workspace. Do not publish it until declaration bundling or a separately publishable contracts strategy removes that private workspace dependency. SDK-003 adds the runtime factory and credential handling; SDK-004 adds network evaluation/default semantics; SDK-005 defines cache/error behavior. This scaffold adds no runtime dependencies, HTTP implementation, database changes or deployment.

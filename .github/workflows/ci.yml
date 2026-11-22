@@ -153,7 +153,7 @@ jobs:
       - name: Test environment-scoped evaluation credentials and HTTP API against disposable PostgreSQL
         run: pnpm --filter @feature-flags/api test:evaluation-api
 
-      - name: Build web and API applications
+      - name: Build SDK, web and API applications
         env:
           NEXT_TELEMETRY_DISABLED: "1"
           BETTER_AUTH_SECRET: "ci-only-secret-not-used-outside-build-and-smoke-tests-0001"

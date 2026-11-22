@@ -1,6 +1,6 @@
 # TypeScript SDK public API contract (SDK-001)
 
-**Status:** stable type-level API proposal under review. The runtime package and implementation are intentionally deferred to SDK-002 through SDK-005.
+**Status:** SDK-001 is accepted and merged. SDK-002 adds the private workspace package/build entry; runtime initialization and behavior remain deferred to SDK-003 through SDK-005.
 
 ## Public surface
 
@@ -27,7 +27,7 @@ export type CreateFeatureFlagsClient = (
 ) => FeatureFlagsClient;
 ```
 
-The first runtime factory is named `createFeatureFlagsClient`. The package will export that function and these public types after SDK-002/003. A client is constructed synchronously; each network evaluation is asynchronous.
+The intended runtime factory is named `createFeatureFlagsClient`. The `@feature-flags/sdk` package entry now exposes these types; SDK-003 will add the runtime factory. A client is constructed synchronously; each network evaluation is asynchronous.
 
 ## Initialization and scope
 
@@ -52,10 +52,10 @@ The current evaluator is Boolean-only. Multivariate values, streaming updates, b
 ## Chunk boundaries
 
 - **SDK-001:** define and type-check the public interfaces only (this change).
-- **SDK-002:** create the `packages/sdk` workspace package and build configuration.
+- **SDK-002:** create the private `packages/sdk` workspace package, ESM entry and strict TypeScript build configuration (now in progress).
 - **SDK-003:** implement `createFeatureFlagsClient`, validate options and handle the scoped credential.
 - **SDK-004:** implement typed Boolean evaluation and the `DEFAULT` to caller-default mapping.
 - **SDK-005:** specify and test caching, transport, retry/error and lifecycle semantics.
 - **SDK-006:** add user documentation and an executable integration example.
 
-No runtime dependency, SDK implementation, database migration, Neon write or deployment is introduced by SDK-001.
+SDK-001 introduced no runtime dependency or implementation. SDK-002 adds no additional runtime dependency, network behavior, database migration, Neon write or deployment. The package remains private until its private contracts declaration dependency can be bundled or published separately.

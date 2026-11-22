@@ -276,6 +276,16 @@ importers:
 
   packages/contracts: {}
 
+  packages/sdk:
+    dependencies:
+      '@feature-flags/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+    devDependencies:
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+
 packages:
 
   '@angular-devkit/core@22.2.6':
