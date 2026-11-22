@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-21  
-Status: ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005 and ROLL-001 through ROLL-002 are merged on `main`. ROLL-002 PR #38 squash-merged as `c14f077b79670a170b805691c8c962dae958bde7`; final PR-head CI [#44902810414](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44902810414) passed all 26 primary workflow steps. ROLL-003 is in progress on `feat/roll-003-percentage-rollout-evaluation`, adding a bounded per-environment percentage, configuration API support and deterministic evaluation integration. Prisma ORM 7.10.1 remains the selected product persistence layer on Neon PostgreSQL. CI uses disposable PostgreSQL; this chunk does not migrate Neon or production. Render web still needs `FEATURE_FLAGS_API_URL` and a redeploy to activate dashboard calls.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification and RULE-001 through RULE-005 are merged on `main`. RULE-005 PR #44 squash-merged as `45d3cbcb347659528485ce95aea70a766a27f6f3`; final PR-head CI [#45014357507](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014357507) and post-merge main CI [#45014770819](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014770819) passed. SDK-001 is under review on `feat/sdk-001-public-api-contract`; only the public type contract is added, with runtime SDK work deferred.
 
 ## 1. Architectural goals
 
@@ -77,7 +77,7 @@ The main repository has the root workspace, a Neon-managed development database,
     └── PROJECT_ARCHITECTURE.md
 ~~~
 
-The root package is private, pins pnpm 12.21.0, requires Node.js >=26.13.1 <27, pins TypeScript 7.0.2 and exposes workspace scripts. The workspace globs remain apps/* and packages/*; no shared package has been introduced. The root tsconfig.json remains a compile-only strictness smoke project.
+The root package is private, pins pnpm 12.21.0, requires Node.js >=26.13.1 <27, pins TypeScript 7.0.2 and exposes workspace scripts. The workspace globs remain apps/* and packages/*. The shared `packages/contracts` package exposes type-only auth, evaluation and SDK contract entry points; the separate `packages/sdk` runtime package is not yet created. The root tsconfig.json remains a compile-only strictness smoke project and now checks the SDK consumer-facing types.
 
 The web app has Better Auth email/password pages, a server-rendered `/profile`, sign-out and `/accept-invitation`. Invitation acceptance is restricted to the verified invited account; unverified signed-in users can request a verification link and return to the invitation. Sign-in/sign-up callbacks are sanitized to same-origin paths. The Resend invitation/verification adapter is disabled until configured with a key and verified sender. The API is NestJS/Fastify with the Better Auth EdDSA/JWKS bearer verifier; `/auth/me` is protected and `/health` remains public. ORG-004 provides membership/permission guards; ORG-005 makes service operations enforce canonical `auth.member` membership and tenant scope; ORG-007 exposes nested project/environment REST lifecycle routes that apply those guards and delegate to the services. The developer Compose DB is not automatically migrated.
 
@@ -469,3 +469,16 @@ Evaluation uses the authenticated credential's environment as before and follows
 4. If no targeting rule matches, existing percentage rollout behavior applies. A 100% allocation returns `true/CONFIGURED`; a smaller allocation uses the stable ROLL-002 bucket and `ROLLOUT` reason.
 
 A corrupted persisted targeting document or unresolved segment reference fails closed to the safe default response. User context is not a tenant/authorization input. The schema migration is exercised only against disposable PostgreSQL in CI; this PR does not migrate Neon or production and does not deploy Render.
+
+## 33. TypeScript SDK public API boundary (SDK-001)
+
+The stable evaluation API is the basis for a small environment-scoped TypeScript client. SDK-001 adds only the public type-level surface under `@feature-flags/contracts/sdk`:
+
+- `FeatureFlagsClientOptions` requires an absolute API base URL (`apiUrl`) and a raw environment-scoped `ff_eval_` credential (`credential`).
+- `FeatureFlagsContext` aliases the canonical `EvaluationUserContext`, retaining required `userId` and optional flat scalar attributes.
+- `FeatureFlagsClient.evaluateBoolean(flagKey, context, defaultValue)` returns `Promise<boolean>`.
+- `CreateFeatureFlagsClient` defines the eventual synchronous `createFeatureFlagsClient` factory signature.
+
+The environment is derived only from the credential. The SDK does not accept organization, project or environment IDs as request selectors and must not reuse Better Auth management JWTs. The runtime client will call `POST /evaluation`; a successful `DEFAULT` response maps to the caller default, while configured/rollout/targeting responses use the server Boolean. Transport/auth/rate-limit/server failures are not silently converted into defaults; SDK-005 defines their detailed behavior.
+
+This chunk does not add `packages/sdk`, a runtime factory, fetch implementation, cache, dependencies or deployment. SDK-002 adds package/build configuration; SDK-003 initializes the client and handles the credential; SDK-004 implements Boolean evaluation/default mapping; SDK-005 specifies cache/error semantics. See [SDK_API.md](SDK_API.md) and DEC-052.

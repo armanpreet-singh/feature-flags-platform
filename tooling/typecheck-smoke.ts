@@ -1,10 +1,15 @@
 /**
- * Compile-only verification for the shared strict TypeScript baseline.
- *
- * This file intentionally contains no application runtime behavior. Expected
- * diagnostics below ensure strict null checking, unchecked-index checking and
- * implicit-any checking remain enabled.
+ * Compile-only verification for the shared strict TypeScript baseline and
+ * stable shared contracts. This file intentionally contains no runtime
+ * application behavior.
  */
+
+import type {
+  CreateFeatureFlagsClient,
+  FeatureFlagsClient,
+  FeatureFlagsClientOptions,
+  FeatureFlagsContext,
+} from "../packages/contracts/src/sdk/index.js";
 
 type FlagAttributeValue = boolean | number | string;
 type FlagAttributes = Readonly<Record<string, FlagAttributeValue>>;
@@ -35,3 +40,47 @@ function implicitAny(value) {
   return value;
 }
 void implicitAny;
+
+const sdkContext: FeatureFlagsContext = {
+  userId: "user-123",
+  attributes: {
+    plan: "enterprise",
+    active: true,
+    spend: 42,
+    nullable: null,
+  },
+};
+const sdkOptions: FeatureFlagsClientOptions = {
+  apiUrl: "https://api.example.test",
+  credential: "ff_eval_example",
+};
+const sdkClient: FeatureFlagsClient = {
+  async evaluateBoolean(_flagKey, _context, defaultValue) {
+    return defaultValue;
+  },
+};
+const createFeatureFlagsClient: CreateFeatureFlagsClient = (_options) => sdkClient;
+void sdkContext;
+void sdkOptions;
+void createFeatureFlagsClient;
+
+// The explicit default argument is part of the public Boolean API.
+// @ts-expect-error every Boolean evaluation call requires its caller default.
+const missingDefaultValue = sdkClient.evaluateBoolean("checkout-v2", sdkContext);
+void missingDefaultValue;
+
+// The public context/options must not become tenant/environment selectors.
+const invalidContext = {
+  userId: "user-123",
+  // @ts-expect-error organization selection is not caller-controlled evaluation context.
+  organizationId: "org-1",
+} satisfies FeatureFlagsContext;
+void invalidContext;
+
+const invalidOptions = {
+  apiUrl: "https://api.example.test",
+  credential: "ff_eval_example",
+  // @ts-expect-error the credential fixes the environment; callers cannot select it.
+  environmentId: "environment-1",
+} satisfies FeatureFlagsClientOptions;
+void invalidOptions;
