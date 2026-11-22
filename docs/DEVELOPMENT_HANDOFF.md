@@ -1,4 +1,4 @@
-# Development Handoff
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 through RULE-005 and SDK-001 through SDK-004 are merged on `main`; ROLL-004 verification is covered by ROLL-003. SDK-004 PR #48 merge `10d1227883c5eed106c78da0c7e608dd98e5559d`; final PR-head CI [#45025390318](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45025390318) and main CI [#45025743035](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45025743035) passed. SDK-005 is in progress on `feat/sdk-005-cache-error-lifecycle`. No Neon/production migration or deployment is part of this work. |
 
 > **Source of truth:** this document plus the actual repository state on GitHub. Read this file first when resuming work.
 
@@ -471,22 +471,31 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Required the exact raw `ff_eval_[A-Za-z0-9_-]{43}` credential; stored it and the normalized URL in private instance fields.
 - Added initialization tests and a persistent CI step. No runtime dependency, database migration, Neon/production write or deployment.
 
-## T. Current chunk — SDK-004 authenticated Boolean evaluation
+## T. Completed chunk — SDK-004 authenticated Boolean evaluation (2026-11-22)
 
-**Branch:** `feat/sdk-004-boolean-evaluation`, based on verified SDK-003 merge commit `320ec3ea44e040fdf13993e176827e514fa956f3`.
+- PR #48: https://github.com/armanpreet-singh/feature-flags-platform/pull/48
+- Squash merge: `10d1227883c5eed106c78da0c7e608dd98e5559d`.
+- Final PR-head CI [#45025390318](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45025390318) passed all 31 workflow steps on the exact reviewed head.
+- Post-merge main CI [#45025743035](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45025743035) passed all 31 workflow steps on the squash merge commit.
+- Implemented authenticated `POST {apiUrl}/evaluation`, exact response validation, caller-default mapping for `DEFAULT`, and request/body credential isolation.
+- No runtime dependency, DB migration, Neon/production write or deployment.
 
-**Objective:** Implement `FeatureFlagsClient.evaluateBoolean(flagKey, context, defaultValue)` over the existing environment-scoped `POST /evaluation` API and map the successful `DEFAULT` reason to the caller default.
+## U. Current chunk — SDK-005 cache, retry, error and lifecycle semantics
+
+**Branch:** `feat/sdk-005-cache-error-lifecycle`, based on verified SDK-004 merge commit `10d1227883c5eed106c78da0c7e608dd98e5559d`.
+
+**Objective:** Define deterministic client-side evaluation caching, deduplication, retries, timeout/cancellation, typed errors and resource lifecycle without changing the environment-scoped API.
 
 **Implementation:**
-- Use the runtime Fetch API to send `POST {apiUrl}/evaluation`, with JSON `{ flagKey, context }`, JSON accept/content headers and the private environment credential as an HTTP Bearer token.
-- Never send the credential in the request body or include it in SDK errors/logging.
-- Validate the API response against the shared Boolean response contract: exact `flagKey`, Boolean `value`, known `reason` and no extra fields.
-- Return the server Boolean for `CONFIGURED`, `ROLLOUT` and `TARGETING`; return the caller's `defaultValue` for `DEFAULT`.
-- Reject non-2xx HTTP responses and malformed/mismatched response payloads; propagate transport and JSON parsing failures rather than converting them to defaults.
-- Add SDK request/response tests and execute all SDK test files through the existing persistent CI step.
+- Keep validated API response objects in a per-client 30-second TTL / 1,000-entry LRU cache; map `DEFAULT` using each caller's own default after cache lookup.
+- Coalesce identical in-flight requests only for callers without AbortSignal and using the default timeout.
+- Retry network/timeout failures and selected transient HTTP statuses at most twice; respect `Retry-After`, retry 429 only when the header is valid, and cap automatic waits at 30 seconds.
+- Export a stable `FeatureFlagsError` taxonomy; never read non-success response bodies or attach credentials/raw transport messages to errors.
+- Add per-call timeout and AbortSignal controls; keep cancellation isolated from other callers.
+- Add deterministic tests for cache expiry/default mapping, coalescing, retries, rate limiting, HTTP classification, malformed responses, timeout and abort behavior.
 
-**Acceptance:** Frozen workspace install; root/SDK strict TypeScript checks; initialization and evaluation tests; existing auth/management/targeting/evaluation integrations; SDK/web/API builds; smoke checks; Compose validation; green full PR-head CI.
+**Acceptance:** Frozen workspace install; strict root/SDK TypeScript checks; every SDK unit test; existing auth, management, targeting and evaluation integrations; SDK/web/API builds; application smoke checks; Compose validation; green full final-head CI.
 
-**Scope boundary:** No cache, request deduplication, retries, timeout/abort API, public typed error taxonomy or lifecycle semantics (SDK-005). No new runtime dependency, database migration, Neon/production write or Render deployment.
+**Boundaries:** No Redis, new runtime dependency, API or database schema change, migration, Neon/production write or Render deployment. Keep the SDK package private until declaration dependencies are publishable.
 
-Stop after SDK-004 and wait for review before SDK-005.
+Stop after SDK-005 for review. Do not begin SDK-006 without approval.
