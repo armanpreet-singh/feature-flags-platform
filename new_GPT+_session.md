@@ -12,6 +12,7 @@ Repository: https://github.com/armanpreet-singh/feature-flags-platform
 6. docs/KNOWN_ISSUES.md — current blockers, risks and verification limitations.
 7. docs/ENVIRONMENT_VARIABLES.md — Neon pooled/direct connection variables, migration order and secret handling.
 8. Starting_prompt.md — original project specification and engineering rules.
+9. docs/SDK_API.md — public TypeScript SDK contract and chunk boundaries.
 
 The latest GitHub repository state and handoff are the source of truth. Do not assume earlier chat history exists.
 
@@ -24,7 +25,7 @@ Build a maintainable LaunchDarkly-inspired feature flags and experimentation pla
 - Runtime: Node.js >=26.13.1 <27.
 - Package manager: exact pnpm@12.21.0.
 - Workspace globs: apps/* and packages/*.
-- Root compiler: exact TypeScript 7.0.2; root pnpm typecheck includes a strictness smoke project.
+- Root compiler: exact TypeScript 7.0.2; root pnpm typecheck includes a strictness smoke project covering shared strictness requirements and the SDK public type contract.
 - App compilers: apps/web and apps/api alias TypeScript to npm:@typescript/typescript6@6.0.2 and run tsc6 so current Next/Nest integrations use the Compiler API they support. Each app extends tsconfig.base.json with framework-specific settings.
 - Web: Next.js 16.4.6, React/React DOM 19.3.1, App Router; homepage, Better Auth entry pages at `/sign-in` and `/sign-up`, cookie-session-protected `/profile` with sign-out, `/accept-invitation`, ORG-008 `/organizations` page with signed-in organization listing/create/switch, and FLAG-006 dashboard basics (merged in PR #31): active-organization project list/create and per-project feature-flag list/create with read-only environment status. Server-to-server API requests use a JWT generated from the validated Better Auth cookie session; no bearer token is sent to the browser.
 - API: NestJS 12.5.1 + Fastify 12.5.1; public GET `/health`, bearer-protected GET `/auth/me`, guarded project/environment lifecycle routes under `/organizations/:organizationId/projects` and nested `/environments`, and FLAG-003/004/005 project-scoped flag create/list/detail, metadata update, environment state and soft-archive routes at `/organizations/:organizationId/projects/:projectId/flags`. Each handler applies BearerAuthGuard followed by `OrganizationPermissionGuard` with the operation-specific permission. Controllers pass the verified principal and route IDs to ProjectService/EnvironmentService; ORG-005 services independently re-check canonical `auth.member` membership and tenant/parent scope. Strict request schemas reject caller-supplied ownership IDs. Tenant-scoped null results map to 404; validation, authorization and unique conflicts map to 400/403/409. The checked-in product persistence is still Prisma ORM 7.10.1; DEC-041 confirms Prisma ORM 7.10.1 on Neon as the selected product persistence stack.
@@ -35,10 +36,10 @@ Build a maintainable LaunchDarkly-inspired feature flags and experimentation pla
 - Persistent CI: .github/workflows/ci.yml provisions disposable PostgreSQL 18.7, applies Better Auth schema/constraints and current Prisma product migrations, tests auth/session/JWT/JWKS, project/environment lifecycle, membership roles, ORG-005 tenant enforcement, ORG-006 invitation lifecycle, ORG-007 management HTTP routes and ORG-008 organization provisioning/list/switch integration, then typechecks, builds, smoke-tests both apps and validates Compose. Invitation tests use CI stub delivery. Neon connection integration PR #21 merged as `b0bb578ac192b5d6c58e4ebc1a07ce8359d9eeb0`; post-merge CI [#44739077909](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44739077909) passed all steps. Neon development Better Auth and Prisma migrations were applied by the Render API deploy on 2026-11-21; production was not migrated.
 - AUTH-003 adds the shared `ApplicationPrincipal` contract and server-only web session resolver. AUTH-004 adds an API `jose` verifier that validates EdDSA/JWKS signature, `kid`, issuer, audience, expiry, `iat` and `sub`, then maps only verified `sub` into the shared principal. AUTH-005 adds email/password pages with 12–128 character passwords and auto sign-in disabled; global sign-up email verification remains disabled. ORG-006 adds an invitation-only verified-email acceptance flow using the Resend adapter, with delivery disabled until configured. AUTH-006 adds version-pinned schema migration/check commands and passes account/session/JWT integration in disposable PostgreSQL CI.
 - Neon is the selected development database. On 2026-11-21 the Render API deployment applied Better Auth schema/constraints and all three Prisma product migrations to development branch `main`; schema checks and Prisma Client generation passed. CI continues to use disposable PostgreSQL; production remains unmigrated.
-Current delivery status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003 and RULE-001 are merged. RULE-001 PR #40 merged as `2a427d3047817b8069596fc62dd7006e352c9f4c`; final PR-head CI [#44905057215](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44905057215) passed all 30 steps. ROLL-004 verification is covered by ROLL-003. RULE-002 is current on `feat/rule-002-attribute-predicates`.
+Current delivery status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003 and RULE-001 through RULE-005 are merged. RULE-005 PR #44 squash-merged as `45d3cbcb347659528485ce95aea70a766a27f6f3`; final PR-head CI [#45014357507](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014357507) and post-merge main CI [#45014770819](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014770819) passed. SDK-001 is in review on `feat/sdk-001-public-api-contract`.
 
 ## Last completed chunk
-RULE-001 — shared targeting operator vocabulary and typed operand contract. PR #40 squash-merged as `2a427d3047817b8069596fc62dd7006e352c9f4c`; final PR-head CI [#44905057215](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44905057215) passed all 30 workflow steps.
+RULE-005 — persisted environment targeting and evaluator integration. PR #44 squash-merged as `45d3cbcb347659528485ce95aea70a766a27f6f3`; final PR-head CI [#45014357507](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014357507) and post-merge main CI [#45014770819](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014770819) passed.
 
 Earlier completed chunk: ROLL-001 — stable SHA-256 percentage-rollout bucketing contract. PR #37 squash-merged as `e4261a3770681980f1565c4b2c1b7e56c458b546`; final PR-head CI [#44881669198](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44881669198) passed all 26 primary steps.
 
@@ -201,38 +202,32 @@ Final PR-head CI [#45013121624](https://github.com/armanpreet-singh/feature-flag
 - Unknown refs and malformed attribute maps fail closed.
 - No persistence, schema migration, Neon/production write or deployment.
 
-## Current work — RULE-005 evaluation targeting integration (2026-11-22)
+## Current work — SDK-001 public TypeScript SDK API (2026-11-22)
 
 Repository: `armanpreet-singh/feature-flags-platform`.
-Base: RULE-004 PR #43 squash merge `3d2510e1c2fe72e8568f41fc16d74d5cbd10cde1`.
-Branch: `feat/rule-005-evaluation-targeting-integration`.
+Base: RULE-005 PR #44 squash merge `45d3cbcb347659528485ce95aea70a766a27f6f3`.
+Branch: `feat/sdk-001-public-api-contract`.
 
 ### Objective
-Persist targeting configuration per flag/environment and apply ordered rules/segments in the live evaluation service, preserving existing disabled, rollout and default behavior.
 
-### Persisted contract and management
-- Add non-null JSONB `flag_environment_config.targeting`, strict shape `{ rules, segments }`, default `{ rules: [], segments: [] }`.
-- Existing owner/admin environment configuration PATCH accepts `targeting` alongside `enabled` and `rolloutPercentage`.
-- Validate strict rule/segment documents, bounds, uniqueness and reference resolution before storage.
-- Targeting-only updates preserve enabled and percentage settings. Existing fields continue to preserve targeting on partial updates.
+Define a minimal public TypeScript SDK surface against the stable environment-scoped Boolean evaluation API. This chunk is type-only; do not create the SDK runtime package or implement HTTP behavior.
 
-### Evaluation precedence
-1. Unknown/archived flag or missing environment configuration → `false/DEFAULT`.
-2. `enabled=false` → `false/CONFIGURED` (hard-off).
-3. First matching targeting rule → its Boolean result with reason `TARGETING`; a false match also stops later rules.
-4. No targeting match → existing percentage rollout or 100% configured behavior (`ROLLOUT` / `CONFIGURED`).
-5. Malformed persisted targeting or unresolved references fail closed.
+### Public surface
 
-### Scope boundary
-No Neon/production migration or Render deployment. Migration tested only against disposable PostgreSQL in CI. User context remains data, never a tenant or authorization selector.
+- `FeatureFlagsClientOptions`: required `apiUrl` API base URL and `credential` environment-scoped `ff_eval_` bearer credential.
+- `FeatureFlagsContext`: alias of shared `EvaluationUserContext`, requiring stable `userId` and allowing the established shallow scalar attributes.
+- `FeatureFlagsClient.evaluateBoolean(flagKey, context, defaultValue)`: returns `Promise<boolean>`.
+- `CreateFeatureFlagsClient`: factory signature for the eventual `createFeatureFlagsClient` runtime export.
+- The evaluation credential determines the environment. Neither options nor context accepts organization, project or environment selectors. Never reuse Better Auth management JWTs.
+- Successful API `DEFAULT` results map to the caller default; configured/rollout/targeting use the returned Boolean. Authentication, rate-limit, transport and server failures must remain distinguishable from `DEFAULT`; SDK-005 defines detailed error behavior.
 
-### Acceptance
-- Strict targeting document parser with resolved segment refs.
-- JSONB migration, default and shape constraint.
-- Authorized configuration update, validation and partial-update preservation.
-- Service tests for target match, false match, ordering, disabled override, no-match fallback, unknown flag/config defaults and corrupt stored state.
-- End-to-end evaluation HTTP behavior with persisted targeting configuration.
-- Full PR-head CI (typecheck, all integration suites, builds, smoke and Compose).
+### Implementation and acceptance
 
-### Next after RULE-005
-SDK-001 — define the public TypeScript SDK API from the stable evaluation contract.
+- Type-only exports live at `@feature-flags/contracts/sdk`; the SDK runtime package remains for SDK-002.
+- Root strict TypeScript smoke checks valid client/context assignments and rejects tenant-selector properties.
+- `docs/SDK_API.md` and DEC-052 record the stable surface and boundaries.
+- Full final PR-head CI must pass. No dependency, HTTP implementation, cache, migration, Neon/production write or deployment.
+
+### Next after SDK-001 approval
+
+SDK-002 — create the `packages/sdk` workspace package and build configuration. Stop for review before proceeding.
