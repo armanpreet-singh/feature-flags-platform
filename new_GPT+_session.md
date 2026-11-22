@@ -178,33 +178,43 @@ Final PR-head CI [#45009427811](https://github.com/armanpreet-singh/feature-flag
 - Missing keys only match `exists=false`; explicit null differs from missing; scalar comparisons are type-aware and do not coerce.
 - No database migration, dependency, Neon/production write or deployment.
 
-## Current work — RULE-003 ordered targeting rules (2026-11-22)
+## Completed chunk — RULE-003 ordered targeting rules (2026-11-22)
 
 Repository: `armanpreet-singh/feature-flags-platform`.
-Base: RULE-002 PR #41 squash merge `1e26a0c945c02db3b95f39e67d768f2bf21abfdd`.
-Branch: `feat/rule-003-ordered-targeting-rules`.
+PR #42 squash-merged as `a1e01be7d0f0cbe858c1be0ddb83b1011c36d2f4`.
+Final PR-head CI [#45011492650](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45011492650) and post-merge main CI [#45012426935](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45012426935) passed all 30 workflow steps.
+
+- Added bounded ordered rules with strict `{ conditions, match, value }` shape, 1–10 dense conditions and 0–100 rules.
+- Added explicit all/any condition composition and first-match-wins ordering; an explicit false result stops later matching rules.
+- Valid no-match returns `{ matched: false }`; invalid rule input returns `null`; fallback remains caller-owned.
+- No persistence, schema migration, dependency, Neon/production write or deployment.
+
+## Current work — RULE-004 reusable user segments (2026-11-22)
+
+Repository: `armanpreet-singh/feature-flags-platform`.
+Base: RULE-003 PR #42 squash merge `a1e01be7d0f0cbe858c1be0ddb83b1011c36d2f4`.
+Branch: `feat/rule-004-reusable-user-segments`.
 
 ### Objective
-Compose atomic RULE-002 predicates into bounded targeting rules, support explicit all/any condition groups, and define deterministic conflict resolution for ordered rules.
+Add reusable named user segments to targeting and let RULE-003 ordered rules reference segment membership or non-membership.
 
-### Rule contract
-- Strict rule shape: `{ conditions, match, value }`; no additional keys.
-- Conditions are a dense, non-empty array of 1–10 valid atomic conditions.
-- `match` is explicit `all` or `any`; `value` is Boolean.
-- Rule sets are dense arrays of 0–100 rules.
-- Evaluate rules in array order; the first match wins, including a false result. Return the zero-based rule index.
-- Valid no-match returns `{ matched: false }`; invalid rule sets return `null`. The caller owns fallback behavior.
+### Contract
+- Segment shape: strict `{ key, conditions, match }`; key is lowercase kebab-case, 1–63 characters.
+- Conditions are 1–10 dense valid RULE-002 atomic predicates; `match` is explicit `all` or `any`.
+- Registry is a dense array of 0–100 unique-key segments.
+- Ordered rules may use `{ segment: key }` for membership and `{ notSegment: key }` for non-membership. Segment definitions cannot nest.
+- Unknown refs and malformed attributes fail closed, including negative references. A segment can be reused by multiple rules.
 
 ### Scope boundary
-Pure shared-contract logic and tests only. No nested groups, rule IDs/priority fields, persistence/schema migration, management API, reusable segments, EvaluationService integration or new dependencies. Rule matching is never authorization.
+Pure shared-contract parsing and evaluation. No persistence, CRUD/management API, schema migration, organization/project scoping, dynamic cohorts, EvaluationService integration or new dependency. Segment matches are not authorization.
 
 ### Acceptance
-- Strict shape, operand reuse, sparse/empty/oversized collection rejection.
-- All and any composition tests.
-- First-match-wins when two rules match, including false-result short-circuit.
-- Empty set, no-match and invalid-input behavior.
-- Full PR-head CI: strict TypeScript, contract tests, all existing integration tests, app builds, smoke checks and Compose validation.
+- Strict segment parser and bounded unique-key registry.
+- All/any membership tests.
+- Positive and negative rule references and segment reuse across rules.
+- Unknown references, invalid registries and malformed attributes fail closed.
+- Full PR-head CI: strict TypeScript, contract tests, all integrations, builds, smoke tests and Compose validation.
 - No Neon/production write or deployment.
 
-### Next task after RULE-003
-RULE-004 — reusable user segments.
+### Next task after RULE-004
+RULE-005 — integrate targeting and segments into flag evaluation and test defaults/fallbacks.
