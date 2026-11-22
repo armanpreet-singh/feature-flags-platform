@@ -143,7 +143,7 @@ Branch: `feat/rule-001-targeting-contract`.
 ### Objective
 Define the stable shared targeting condition vocabulary and operator-specific operand types before implementing predicate behavior.
 
-### Contract currently being added
+### Contract published
 - Operators: `exists`, `equals`, `notEquals`, `in`, `notIn`, `contains`, `startsWith`, `endsWith`, `greaterThan`, `greaterThanOrEqual`, `lessThan`, `lessThanOrEqual`.
 - Scalar values: string (0–256 characters), finite number, Boolean and null. Context attributes remain flat; no nested objects or array-valued attributes.
 - Operator operands: Boolean for `exists`; scalar for equality; 1–50 scalar candidates for membership; non-empty string for string operators; finite number for ordering.
@@ -151,20 +151,20 @@ Define the stable shared targeting condition vocabulary and operator-specific op
 - `userId` is a stable identity and is not implicitly exposed as a targeting attribute.
 
 ### Scope boundary
-This chunk publishes the types, stable operator registry and contract tests/docs only. Predicate execution is RULE-002; compound rule composition/order is RULE-003; segments are RULE-004; connecting targeting to evaluation is RULE-005. Do not add database schema, rules persistence, management APIs or dependencies here.
+This chunk published the types, stable operator registry and contract tests/docs only. Predicate execution is RULE-002; compound rule composition/order is RULE-003; segments are RULE-004; connecting targeting to evaluation is RULE-005. Do not add database schema, rules persistence, management APIs or dependencies here.
 
 ### Acceptance and verification
 - Shared TypeScript contract defines typed operator/value combinations.
 - Permanent CI contract test asserts the supported operator registry.
 - DEC-048 documents missing-key/type mismatch/null/case semantics and operand limits.
-- Run the full PR CI and inspect the final PR-head run before requesting review.
+- Final PR-head CI [#44905057215](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44905057215) passed all 30 workflow steps.
 - No Neon/production migration or deployment.
 
 ### Engineering rules
 - Read docs/DEVELOPMENT_HANDOFF.md and the current repository head before each write.
 - Work only on RULE-001; preserve existing behavior; no force-push.
 - Update roadmap, handoff, decisions, README and this continuation prompt after verified completion.
-- Open a PR and stop for review; do not merge without explicit approval.
+- PR #40 was reviewed, approved for merge and squash-merged as `2a427d3047817b8069596fc62dd7006e352c9f4c`.
 
 
 ## Current work — RULE-002 atomic attribute predicates (2026-11-22)
