@@ -224,30 +224,41 @@ Final PR-head CI [#45017036892](https://github.com/armanpreet-singh/feature-flag
 - Keep package private until its private contracts declaration dependency can be bundled or separately published.
 - No runtime factory, network request, credential handling, migration, Neon/production write or deployment was included.
 
-## Current work — SDK-003 client initialization and scoped credential handling (2026-11-22)
+## Completed work — SDK-003 client initialization and scoped credential handling (2026-11-22)
 
 Repository: `armanpreet-singh/feature-flags-platform`.
-Base: SDK-002 PR #46 squash merge `8e03a8335b700cff7e8d7a7a68022cfd7e9bcc86`.
-Branch: `feat/sdk-003-client-initialization`.
+PR #47 squash-merged as `320ec3ea44e040fdf13993e176827e514fa956f3`.
+Final PR-head CI [#45018319288](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45018319288) and post-merge main CI [#45024911756](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45024911756) passed all 30 workflow steps.
+
+- Exported synchronous `createFeatureFlagsClient` from the SDK package.
+- Strictly validated the HTTP(S) API base and own-data-only `{ apiUrl, credential }` options; rejected caller-selected scope, inherited/accessor values and URL credentials/query/fragment.
+- Required the raw server-issued `ff_eval_[A-Za-z0-9_-]{43}` token; retained it and the normalized API base in private instance fields.
+- Added initialization tests and a persistent CI step. No network behavior, additional runtime dependency, migration, Neon/production write or deployment.
+
+## Current work — SDK-004 authenticated Boolean evaluation (2026-11-22)
+
+Repository: `armanpreet-singh/feature-flags-platform`.
+Base: SDK-003 PR #47 squash merge `320ec3ea44e040fdf13993e176827e514fa956f3`.
+Branch: `feat/sdk-004-boolean-evaluation`.
 
 ### Objective
 
-Implement and validate the synchronous `createFeatureFlagsClient` factory, binding one SDK instance to the environment represented by its raw server-issued evaluation credential.
+Implement `FeatureFlagsClient.evaluateBoolean(flagKey, context, defaultValue)` over the existing environment-scoped `POST /evaluation` endpoint, returning the caller default only for a successful `DEFAULT` API response.
 
 ### Implementation scope
 
-- Export `createFeatureFlagsClient` from `@feature-flags/sdk`.
-- Accept only a plain options object with the two own data properties `apiUrl` and `credential`; reject inherited/accessor properties and extra selectors.
-- Require an absolute HTTP(S) API base without URL userinfo, query, fragment or an appended `/evaluation` path. Normalize trailing slashes while retaining an optional path prefix.
-- Require the raw exact server format `ff_eval_[A-Za-z0-9_-]{43}`, not a Bearer-prefixed value or Better Auth management JWT.
-- Store normalized URL and credential in private client fields; freeze the instance and avoid credential-bearing public properties/serialization.
-- Add focused initialization tests and a persistent CI step. Evaluation transport remains explicitly unimplemented until SDK-004.
+- Send `POST {apiUrl}/evaluation` using the runtime Fetch API.
+- Send exactly `{ flagKey, context }` in the JSON body and the private evaluation credential only in the HTTP Bearer authorization header.
+- Validate the API response shape, exact requested flag key, Boolean value and known evaluation reason.
+- Map `DEFAULT` to `defaultValue`; map `CONFIGURED`, `ROLLOUT` and `TARGETING` to the server Boolean.
+- Reject non-success HTTP responses and malformed/mismatched responses. Propagate transport/JSON parsing failures without silently applying the default.
+- Add evaluation tests covering requests, auth/body isolation, reason mapping, malformed responses, HTTP failures, transport failures and missing Fetch support.
 
 ### Boundaries and acceptance
 
-- No HTTP calls, Boolean response/default mapping, caching, retry policy or public error taxonomy (SDK-004/005).
+- SDK-005 owns caching/deduplication, retry, timeout/abort, public error taxonomy and lifecycle semantics.
 - No new runtime dependency, database migration, Neon/production write or Render deployment.
-- Run frozen workspace install; root and SDK strict TypeScript; SDK initialization tests; existing management/targeting/evaluation integrations; SDK/web/API builds; smoke checks and Compose validation.
+- Run frozen workspace install; root/SDK strict TypeScript; all SDK tests; existing management/targeting/evaluation integrations; SDK/web/API builds; smoke checks and Compose validation.
 - Keep `@feature-flags/sdk` private until its declarations no longer require the private contracts workspace.
 
-Stop after SDK-003 and wait for approval before SDK-004.
+Stop after SDK-004 and wait for approval before SDK-005.
