@@ -394,15 +394,15 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 
 ## L. Latest completed chunk — RULE-001 targeting contract
 
-**Branch:** `feat/rule-001-targeting-contract`, based on ROLL-003 merge `1426810fdb631a5e1f4fc5a348ea34e9bc24c369`.
+**Status:** Complete and merged in [PR #40](https://github.com/armanpreet-singh/feature-flags-platform/pull/40) as squash merge `2a427d3047817b8069596fc62dd7006e352c9f4c`. Final PR-head CI [#44905057215](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44905057215) passed all 30 workflow steps.
 
-- Publish the shared atomic operator vocabulary: `exists`, `equals`, `notEquals`, `in`, `notIn`, `contains`, `startsWith`, `endsWith`, `greaterThan`, `greaterThanOrEqual`, `lessThan` and `lessThanOrEqual`.
-- Type each operand by operator: Boolean for `exists`; scalar string/finite number/Boolean/null for equality; a 1–50 scalar tuple for membership; string for string matching; finite number for numeric ordering.
-- Define missing-key, type-mismatch, null and case-sensitivity semantics in DEC-048.
-- Verify that the operator registry remains stable in the existing evaluation contract CI step. Predicate execution, rule composition/order, persistence and API management are explicitly deferred to later RULE chunks.
+- Published the shared atomic operator vocabulary: `exists`, `equals`, `notEquals`, `in`, `notIn`, `contains`, `startsWith`, `endsWith`, `greaterThan`, `greaterThanOrEqual`, `lessThan` and `lessThanOrEqual`.
+- Typed each operand by operator: Boolean for `exists`; scalar string/finite number/Boolean/null for equality; a 1–50 scalar tuple for membership; string for string matching; finite number for numeric ordering.
+- Recorded missing-key, type-mismatch, null and case-sensitivity semantics in DEC-048.
+- The existing evaluation contract CI test asserts the exact operator registry and membership limit. Predicate execution, rule composition/order, persistence and API management were explicitly deferred to later RULE chunks.
 - No database migration or dependency is required.
 
-**Next task after RULE-001:** RULE-002 — implement one attribute predicate at a time with unit tests, using the accepted semantics in DEC-048.
+**Next task:** RULE-002 — implement atomic attribute predicates and runtime condition validation. This is now the current chunk on `feat/rule-002-attribute-predicates`.
 
 ## M. Current work — RULE-002 atomic attribute predicates
 
