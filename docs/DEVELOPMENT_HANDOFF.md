@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | RULE-002 — atomic attribute predicates. PR #41 squash-merged as `1e26a0c945c02db3b95f39e67d768f2bf21abfdd`; final PR-head CI [#45009427811](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45009427811) and post-merge main CI [#45010802791](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45010802791) passed all 30 workflow steps. |
-| Current chunk | RULE-003 — bounded all/any rule groups and deterministic first-match-wins ordering. In progress on `feat/rule-003-ordered-targeting-rules`. |
-| Main head | `1e26a0c945c02db3b95f39e67d768f2bf21abfdd` (PR #41 merge: RULE-002 atomic predicates). Main CI [#45010802791](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45010802791) passed all 30 workflow steps. |
+| Last completed chunk | RULE-003 — ordered targeting rules. PR #42 squash-merged as `a1e01be7d0f0cbe858c1be0ddb83b1011c36d2f4`; final PR-head CI [#45011492650](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45011492650) and post-merge main CI [#45012426935](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45012426935) passed all 30 workflow steps. |
+| Current chunk | RULE-004 — reusable named user segments and positive/negative rule references. In progress on `feat/rule-004-reusable-user-segments`. |
+| Main head | `a1e01be7d0f0cbe858c1be0ddb83b1011c36d2f4` (PR #42 merge: RULE-003 ordered targeting rules). Main CI [#45012426935](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45012426935) passed all 30 workflow steps. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 and RULE-002 are merged on `main`; ROLL-004 verification is covered by ROLL-003. RULE-002 PR #41 merge `1e26a0c945c02db3b95f39e67d768f2bf21abfdd`; final PR-head CI [#45009427811](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45009427811) and post-merge main CI [#45010802791](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45010802791) passed all 30 steps. RULE-003 is current on `feat/rule-003-ordered-targeting-rules`. No Neon/production migration or deployment is part of this work. Render web dashboard activation still awaits `FEATURE_FLAGS_API_URL` configuration and redeployment. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 through RULE-003 are merged on `main`; ROLL-004 verification is covered by ROLL-003. RULE-003 PR #42 merge `a1e01be7d0f0cbe858c1be0ddb83b1011c36d2f4`; final PR-head CI [#45011492650](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45011492650) and post-merge main CI [#45012426935](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45012426935) passed all 30 steps. RULE-004 is current on `feat/rule-004-reusable-user-segments`. No Neon/production migration or deployment is part of this work. Render web dashboard activation still awaits `FEATURE_FLAGS_API_URL` configuration and redeployment. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -414,15 +414,26 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Tests cover accepted/rejected operand types, sparse and oversized membership arrays, all operator result paths, negative type mismatch, missing/null, own properties and malformed attribute containers.
 - No schema migration, dependency, Neon/production write or deployment.
 
-## N. Current work — RULE-003 ordered targeting rules
+## N. Completed chunk — RULE-003 ordered targeting rules
 
-**Branch:** `feat/rule-003-ordered-targeting-rules`, based on RULE-002 PR #41 squash merge `1e26a0c945c02db3b95f39e67d768f2bf21abfdd`.
+**Status:** Complete and merged in [PR #42](https://github.com/armanpreet-singh/feature-flags-platform/pull/42) as squash merge `a1e01be7d0f0cbe858c1be0ddb83b1011c36d2f4`. Final PR-head CI [#45011492650](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45011492650) and post-merge main CI [#45012426935](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45012426935) passed all 30 workflow steps.
 
-- Define strict targeting rules as `{ conditions, match, value }`: a dense non-empty list of 1–10 atomic predicates, explicit `match: "all" | "any"`, and a Boolean result.
-- Bound ordered rule sets to 100 dense rules. Evaluate in array order; the first matching rule wins, including a false result. Return its zero-based index and Boolean outcome.
-- Return `{ matched: false }` for a valid empty/no-match rule set; return `null` for invalid rule sets. Do not select a fallback here.
-- Keep composition and evaluation pure in the shared contract. No nested groups, IDs/priority properties, persistence, schema migration, segments, API management, EvaluationService integration or new dependencies.
+- Added strict bounded ordered targeting rule parsing with 1–10 atomic conditions per rule and 0–100 rules per set.
+- Added explicit all/any composition and deterministic first-match-wins precedence, including false-result short-circuit.
+- Valid empty/no-match sets return `{ matched: false }`; invalid input returns `null`; fallback remains caller-owned.
+- Tests cover invalid shapes/bounds, all/any behavior, no-match and conflicting matching rules.
+- No schema migration, dependency, Neon/production write or deployment.
 
-**Acceptance:** strict/bounded parsing, dense arrays, all/any semantics, first-match precedence, false-match short-circuit, empty/no-match handling and invalid input are tested. Full PR-head CI must pass.
+## O. Current work — RULE-004 reusable user segments
 
-**Next after RULE-003:** RULE-004 — reusable user segments.
+**Branch:** `feat/rule-004-reusable-user-segments`, based on RULE-003 PR #42 squash merge `a1e01be7d0f0cbe858c1be0ddb83b1011c36d2f4`.
+
+- Define named reusable segments with strict `{ key, conditions, match }` shape, lowercase kebab-case keys and 1–10 dense atomic conditions using all/any composition.
+- Parse segment registries as dense arrays of 0–100 unique-key definitions.
+- Extend ordered targeting rule conditions with `{ segment: key }` and `{ notSegment: key }` references; allow the same segment to be reused across rules.
+- Segment definitions cannot nest. Unknown references and malformed attributes fail closed, including negative references.
+- Keep definitions/evaluation in the pure shared contract. No persistence, API management, schema migration, EvaluationService integration, new dependency or deployment.
+
+**Acceptance:** strict segment and registry parsing, duplicate-key rejection, all/any membership, positive/negative references, reuse across rules, unknown refs, malformed attribute behavior, full PR-head CI.
+
+**Next after RULE-004:** RULE-005 — integrate targeting and segments into flag evaluation and test defaults/fallbacks.
