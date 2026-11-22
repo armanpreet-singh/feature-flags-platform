@@ -13,6 +13,10 @@
     },
     "./sdk": {
       "types": "./src/sdk/index.ts"
+    },
+    "./realtime": {
+      "types": "./src/realtime/index.ts",
+      "import": "./src/realtime/index.ts"
     }
   }
 }
