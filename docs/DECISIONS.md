@@ -502,3 +502,14 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Default/error distinction:** A successful API response with reason `DEFAULT` maps to the caller's `defaultValue`; successful configured, rollout and targeting responses use the server Boolean. Transport, authentication, rate-limit and server failures remain errors; SDK-005 specifies their concrete behavior and caching.
 - **Consequences:** Add type-only contracts under `@feature-flags/contracts/sdk`, export their TypeScript entry point and compile-check the public surface. SDK-001 adds no runtime package, implementation, dependency, network client, database migration, Neon write or deployment. SDK-002 creates the separate SDK package/build; SDK-003/004 implement initialization and evaluation.
 - **References:** [SDK public API contract](SDK_API.md); [environment-scoped evaluation contract](../packages/contracts/src/evaluation/index.ts); DEC-044.
+
+## DEC-053 — Create the TypeScript SDK workspace package with a strict ESM build
+
+- **Status:** Accepted for SDK-002; package remains private until publication dependencies are resolved.
+- **Context:** SDK-001 freezes the public Boolean client API in the shared contracts workspace. The SDK needs its own package boundary and reproducible build output before client initialization and HTTP behavior are implemented.
+- **Decision:** Create `@feature-flags/sdk` at `packages/sdk`, use ESM package metadata and explicit root exports to `dist/index.js` / `dist/index.d.ts`, and compile with the root-pinned TypeScript 7.0.2 using NodeNext/ES2022. Emit JavaScript, declarations, declaration maps and source maps. The entry point re-exports SDK-001 types from `@feature-flags/contracts/sdk`.
+- **Workspace/build integration:** Link `@feature-flags/contracts` as a workspace dependency; commit its importer in `pnpm-lock.yaml`. Include SDK typecheck and build before the web/API steps in the root scripts. The permanent CI continues to exercise the root commands after a frozen install.
+- **Publication guard:** Keep the SDK package `private` for now. Its generated declarations reference `@feature-flags/contracts`, which is also private; do not publish this package until declarations are bundled or the contracts package is made available through a separately reviewed publication strategy.
+- **Scope boundaries:** SDK-002 adds package metadata, entry-point type re-exports, compiler/build configuration and workspace/CI wiring only. Runtime factory/credential handling (SDK-003), network evaluation/default behavior (SDK-004), caching/error semantics (SDK-005), database changes and deployment are excluded.
+- **Consequences:** No new runtime dependency is needed. The package emits a minimal type-only ESM entry until later SDK chunks implement runtime behavior.
+- **References:** [SDK public API contract](SDK_API.md); DEC-052.
