@@ -4,9 +4,16 @@ import type {
   FeatureFlagsClientOptions,
   FeatureFlagsContext,
 } from "@feature-flags/contracts/sdk";
+import type { EvaluationResponse } from "@feature-flags/contracts/evaluation";
 
 const EVALUATION_CREDENTIAL_PATTERN = /^ff_eval_[A-Za-z0-9_-]{43}$/u;
 const CLIENT_OPTION_KEYS = ["apiUrl", "credential"] as const;
+const EVALUATION_REASONS: ReadonlySet<EvaluationResponse["reason"]> = new Set([
+  "CONFIGURED",
+  "DEFAULT",
+  "ROLLOUT",
+  "TARGETING",
+]);
 
 interface ValidatedClientOptions {
   readonly apiUrl: string;
@@ -21,6 +28,23 @@ interface ParsedApiUrl {
   readonly pathname: string;
   readonly origin: string;
 }
+
+interface EvaluationFetchResponse {
+  readonly ok: boolean;
+  readonly status: number;
+  json(): Promise<unknown>;
+}
+
+interface EvaluationFetchInit {
+  readonly method: "POST";
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body: string;
+}
+
+type EvaluationFetch = (
+  input: string,
+  init: EvaluationFetchInit,
+) => Promise<EvaluationFetchResponse>;
 
 const URLConstructor = (globalThis as unknown as {
   readonly URL: new (value: string) => ParsedApiUrl;
@@ -110,6 +134,50 @@ function validateOptions(options: unknown): ValidatedClientOptions {
   return Object.freeze({ apiUrl, credential });
 }
 
+function parseEvaluationResponse(
+  value: unknown,
+  expectedFlagKey: string,
+): EvaluationResponse | null {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    Array.isArray(value)
+  ) {
+    return null;
+  }
+
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    return null;
+  }
+
+  const keys = Object.keys(value);
+  if (
+    keys.length !== 3 ||
+    !keys.includes("flagKey") ||
+    !keys.includes("value") ||
+    !keys.includes("reason")
+  ) {
+    return null;
+  }
+
+  const response = value as Record<string, unknown>;
+  if (
+    response.flagKey !== expectedFlagKey ||
+    typeof response.value !== "boolean" ||
+    typeof response.reason !== "string" ||
+    !EVALUATION_REASONS.has(response.reason as EvaluationResponse["reason"])
+  ) {
+    return null;
+  }
+
+  return {
+    flagKey: response.flagKey,
+    value: response.value,
+    reason: response.reason as EvaluationResponse["reason"],
+  };
+}
+
 /**
  * Holds the normalized API base and raw evaluation credential in private
  * instance fields. Neither value is exposed as a public client property.
@@ -125,21 +193,54 @@ class EnvironmentScopedFeatureFlagsClient implements FeatureFlagsClient {
   }
 
   async evaluateBoolean(
-    _flagKey: string,
-    _context: FeatureFlagsContext,
-    _defaultValue: boolean,
+    flagKey: string,
+    context: FeatureFlagsContext,
+    defaultValue: boolean,
   ): Promise<boolean> {
-    // Keep the environment binding private to this client. SDK-004 adds the
-    // typed POST /evaluation implementation using these private fields.
-    void this.#apiUrl;
-    void this.#credential;
-    throw new Error("Boolean evaluation is not implemented yet; see SDK-004.");
+    if (typeof defaultValue !== "boolean") {
+      throw new TypeError("defaultValue must be a Boolean.");
+    }
+
+    const fetchFunction = (globalThis as unknown as {
+      readonly fetch?: EvaluationFetch;
+    }).fetch;
+    if (typeof fetchFunction !== "function") {
+      throw new Error("A Fetch API implementation is required to evaluate flags.");
+    }
+
+    const response = await fetchFunction.call(
+      globalThis,
+      `${this.#apiUrl}/evaluation`,
+      {
+        method: "POST",
+        headers: {
+          accept: "application/json",
+          authorization: `Bearer ${this.#credential}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ flagKey, context }),
+      },
+    );
+
+    if (!response.ok) {
+      throw new Error(`Evaluation request failed with HTTP ${response.status}.`);
+    }
+
+    const payload = await response.json();
+    const evaluation = parseEvaluationResponse(payload, flagKey);
+    if (!evaluation) {
+      throw new Error("Evaluation API returned an invalid response.");
+    }
+
+    return evaluation.reason === "DEFAULT"
+      ? defaultValue
+      : evaluation.value;
   }
 }
 
 /**
  * Create a synchronous client bound to the environment represented by its
- * raw ff_eval_ credential. Evaluation transport is added in SDK-004.
+ * raw ff_eval_ credential. Evaluations use the environment-scoped API.
  */
 export const createFeatureFlagsClient: CreateFeatureFlagsClient = (
   options: FeatureFlagsClientOptions,
