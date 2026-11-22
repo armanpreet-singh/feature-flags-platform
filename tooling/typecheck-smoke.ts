@@ -65,9 +65,9 @@ void sdkOptions;
 void createFeatureFlagsClient;
 
 // The public context must not become a tenant/environment selector.
-// @ts-expect-error organization selection is not caller-controlled evaluation context.
-const invalidContext: FeatureFlagsContext = {
+const invalidContext = {
   userId: "user-123",
+  // @ts-expect-error organization selection is not caller-controlled evaluation context.
   organizationId: "org-1",
-};
+} satisfies FeatureFlagsContext;
 void invalidContext;
