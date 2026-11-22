@@ -406,6 +406,8 @@ function waitForRetry(
 
   return new Promise((resolve, reject) => {
     let settled = false;
+    let timer: unknown;
+    let removeAbortListener = () => {};
     const finish = (error?: FeatureFlagsError) => {
       if (settled) return;
       settled = true;
@@ -415,8 +417,8 @@ function waitForRetry(
       else resolve();
     };
 
-    const timer = runtime.setTimeout(() => finish(), delayMs);
-    const removeAbortListener = listenForAbort(signal, () => {
+    timer = runtime.setTimeout(() => finish(), delayMs);
+    removeAbortListener = listenForAbort(signal, () => {
       if (signal?.aborted) finish(abortedError());
     });
 
