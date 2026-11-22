@@ -96,6 +96,11 @@ interface CacheEntry {
   readonly response: EvaluationResponse;
 }
 
+interface EvaluationAttemptResult {
+  readonly response: EvaluationFetchResponse;
+  readonly payload?: unknown;
+}
+
 const runtime = globalThis as unknown as RuntimeGlobals;
 
 function invalidOptions(): never {
@@ -576,12 +581,13 @@ class EnvironmentScopedFeatureFlagsClient implements FeatureFlagsClient {
       if (signal?.aborted) throw abortedError();
 
       try {
-        const response = await this.#sendRequest(
+        const attemptResult = await this.#sendRequest(
           fetchFunction,
           body,
           signal,
           timeoutMs,
         );
+        const { response, payload } = attemptResult;
 
         if (!response.ok) {
           const retryAfterMs = retryDelayFromHeader(response);
@@ -606,16 +612,6 @@ class EnvironmentScopedFeatureFlagsClient implements FeatureFlagsClient {
           }
 
           throw httpError(response.status, retryAfterMs);
-        }
-
-        let payload: unknown;
-        try {
-          payload = await response.json();
-        } catch {
-          throw new FeatureFlagsError(
-            "INVALID_RESPONSE",
-            "Evaluation API returned invalid JSON.",
-          );
         }
 
         let evaluation: EvaluationResponse | null;
@@ -667,7 +663,7 @@ class EnvironmentScopedFeatureFlagsClient implements FeatureFlagsClient {
     body: string,
     externalSignal: FeatureFlagsAbortSignal | undefined,
     timeoutMs: number,
-  ): Promise<EvaluationFetchResponse> {
+  ): Promise<EvaluationAttemptResult> {
     const Controller = runtime.AbortController;
     if (typeof Controller !== "function") {
       throw new FeatureFlagsError(
@@ -711,7 +707,24 @@ class EnvironmentScopedFeatureFlagsClient implements FeatureFlagsClient {
 
       if (externallyAborted || externalSignal?.aborted) throw abortedError();
       if (timedOut) throw timeoutError();
-      return response;
+
+      if (!response.ok) return { response };
+
+      let payload: unknown;
+      try {
+        payload = await response.json();
+      } catch {
+        if (externallyAborted || externalSignal?.aborted) throw abortedError();
+        if (timedOut) throw timeoutError();
+        throw new FeatureFlagsError(
+          "INVALID_RESPONSE",
+          "Evaluation API returned invalid JSON.",
+        );
+      }
+
+      if (externallyAborted || externalSignal?.aborted) throw abortedError();
+      if (timedOut) throw timeoutError();
+      return { response, payload };
     } catch (error) {
       if (externallyAborted || externalSignal?.aborted) throw abortedError();
       if (timedOut) throw timeoutError();
