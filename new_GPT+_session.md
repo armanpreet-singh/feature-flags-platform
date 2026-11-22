@@ -235,30 +235,40 @@ Final PR-head CI [#45018319288](https://github.com/armanpreet-singh/feature-flag
 - Required the raw server-issued `ff_eval_[A-Za-z0-9_-]{43}` token; retained it and the normalized API base in private instance fields.
 - Added initialization tests and a persistent CI step. No network behavior, additional runtime dependency, migration, Neon/production write or deployment.
 
-## Current work — SDK-004 authenticated Boolean evaluation (2026-11-22)
+## Completed work — SDK-004 authenticated Boolean evaluation (2026-11-22)
 
 Repository: `armanpreet-singh/feature-flags-platform`.
-Base: SDK-003 PR #47 squash merge `320ec3ea44e040fdf13993e176827e514fa956f3`.
-Branch: `feat/sdk-004-boolean-evaluation`.
+PR #48 squash-merged as `10d1227883c5eed106c78da0c7e608dd98e5559d`.
+Final PR-head CI [#45025390318](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45025390318) and post-merge main CI [#45025743035](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45025743035) passed all 31 workflow steps.
+
+- Implemented authenticated `POST {apiUrl}/evaluation` with `{ flagKey, context }` JSON body and private bearer credential.
+- Validated the exact response contract and mapped `DEFAULT` to the caller-supplied default.
+- Added request, credential/body-isolation, reason mapping, HTTP, transport and malformed response tests.
+- No runtime dependency, API/database migration, Neon/production write or deployment.
+
+## Current work — SDK-005 cache, retry, error and lifecycle semantics (2026-11-22)
+
+Repository: `armanpreet-singh/feature-flags-platform`.
+Base: SDK-004 PR #48 squash merge `10d1227883c5eed106c78da0c7e608dd98e5559d`.
+Branch: `feat/sdk-005-cache-error-lifecycle`.
 
 ### Objective
 
-Implement `FeatureFlagsClient.evaluateBoolean(flagKey, context, defaultValue)` over the existing environment-scoped `POST /evaluation` endpoint, returning the caller default only for a successful `DEFAULT` API response.
+Specify and implement bounded per-client response caching, concurrent request coalescing, retry and failure classification, per-call timeout/cancellation, and deterministic lifecycle semantics.
 
 ### Implementation scope
 
-- Send `POST {apiUrl}/evaluation` using the runtime Fetch API.
-- Send exactly `{ flagKey, context }` in the JSON body and the private evaluation credential only in the HTTP Bearer authorization header.
-- Validate the API response shape, exact requested flag key, Boolean value and known evaluation reason.
-- Map `DEFAULT` to `defaultValue`; map `CONFIGURED`, `ROLLOUT` and `TARGETING` to the server Boolean.
-- Reject non-success HTTP responses and malformed/mismatched responses. Propagate transport/JSON parsing failures without silently applying the default.
-- Add evaluation tests covering requests, auth/body isolation, reason mapping, malformed responses, HTTP failures, transport failures and missing Fetch support.
+- Cache validated API responses for 30 seconds in a per-client LRU capped at 1,000 entries; map `DEFAULT` with each caller's own default.
+- Coalesce identical in-flight requests only when no AbortSignal or custom timeout is supplied.
+- Retry transient network/timeouts and HTTP 408/429/5xx at most twice; honor `Retry-After` and never auto-wait above 30 seconds.
+- Export `FeatureFlagsError` and stable error codes; sanitize messages and never read non-success response bodies.
+- Add optional `timeoutMs` and AbortSignal controls per evaluation; caller abort does not retry or affect another request.
+- Test cache expiry/default mapping, coalescing, retries, rate-limit handling, typed HTTP errors, malformed responses, timeout, abort and non-caching of failures.
 
 ### Boundaries and acceptance
 
-- SDK-005 owns caching/deduplication, retry, timeout/abort, public error taxonomy and lifecycle semantics.
-- No new runtime dependency, database migration, Neon/production write or Render deployment.
-- Run frozen workspace install; root/SDK strict TypeScript; all SDK tests; existing management/targeting/evaluation integrations; SDK/web/API builds; smoke checks and Compose validation.
-- Keep `@feature-flags/sdk` private until its declarations no longer require the private contracts workspace.
+- No Redis, runtime dependency, API/schema change, database migration, Neon/production write or Render deployment.
+- Keep the SDK package private until declarations no longer depend on private `@feature-flags/contracts`.
+- Run frozen workspace install, strict TypeScript checks, all SDK tests, existing integrations, all builds, smoke checks and Compose validation through full final-head CI.
 
-Stop after SDK-004 and wait for approval before SDK-005.
+Stop after SDK-005 for review; wait for approval before SDK-006.
