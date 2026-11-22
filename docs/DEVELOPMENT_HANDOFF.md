@@ -462,21 +462,31 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Kept the package private because generated declarations still depend on the private contracts workspace.
 - No runtime factory, HTTP request, credential handling, cache/error semantics, migration, Neon/production write or deployment was included.
 
-## S. Current chunk — SDK-003 client initialization and scoped credential handling
+## S. Completed chunk — SDK-003 client initialization and scoped credential handling
 
-**Branch:** `feat/sdk-003-client-initialization`, based on verified SDK-002 merge commit `8e03a8335b700cff7e8d7a7a68022cfd7e9bcc86`.
+**Status:** Complete and merged in [PR #47](https://github.com/armanpreet-singh/feature-flags-platform/pull/47) as squash commit `320ec3ea44e040fdf13993e176827e514fa956f3`. Final PR-head CI [#45018319288](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45018319288) and post-merge main CI [#45024911756](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45024911756) passed all 30 workflow steps.
 
-**Objective:** Export a synchronous `createFeatureFlagsClient` runtime factory, validate the API base/options and bind each instance to one raw environment-scoped evaluation credential without exposing the credential as public client state.
+- Exported synchronous `createFeatureFlagsClient` from the SDK package.
+- Strictly validated the absolute HTTP(S) API base and own-data-only `{ apiUrl, credential }` options; rejected tenant/environment selectors, inherited/accessor values, and URL credentials/query/fragment.
+- Required the exact raw `ff_eval_[A-Za-z0-9_-]{43}` credential; stored it and the normalized URL in private instance fields.
+- Added initialization tests and a persistent CI step. No runtime dependency, database migration, Neon/production write or deployment.
+
+## T. Current chunk — SDK-004 authenticated Boolean evaluation
+
+**Branch:** `feat/sdk-004-boolean-evaluation`, based on verified SDK-003 merge commit `320ec3ea44e040fdf13993e176827e514fa956f3`.
+
+**Objective:** Implement `FeatureFlagsClient.evaluateBoolean(flagKey, context, defaultValue)` over the existing environment-scoped `POST /evaluation` API and map the successful `DEFAULT` reason to the caller default.
 
 **Implementation:**
-- Require a plain options object with exactly own data fields `apiUrl` and `credential`; reject inherited/accessor properties and extra tenant/environment selectors.
-- Require an absolute HTTP(S) base URL with no userinfo, query, fragment or already-appended `/evaluation` endpoint; normalize trailing path separators and retain any API path prefix.
-- Require the exact server-issued `ff_eval_[A-Za-z0-9_-]{43}` value; reject Bearer-prefixed credentials, malformed tokens and management JWTs.
-- Retain the normalized base URL and raw credential in JavaScript private instance fields; expose no credential-bearing public properties or serialization.
-- Add focused SDK tests and a permanent CI step for valid/invalid URLs, credential shape, strict option handling, immutable/private client state and the explicit SDK-004 evaluation boundary.
+- Use the runtime Fetch API to send `POST {apiUrl}/evaluation`, with JSON `{ flagKey, context }`, JSON accept/content headers and the private environment credential as an HTTP Bearer token.
+- Never send the credential in the request body or include it in SDK errors/logging.
+- Validate the API response against the shared Boolean response contract: exact `flagKey`, Boolean `value`, known `reason` and no extra fields.
+- Return the server Boolean for `CONFIGURED`, `ROLLOUT` and `TARGETING`; return the caller's `defaultValue` for `DEFAULT`.
+- Reject non-2xx HTTP responses and malformed/mismatched response payloads; propagate transport and JSON parsing failures rather than converting them to defaults.
+- Add SDK request/response tests and execute all SDK test files through the existing persistent CI step.
 
-**Acceptance:** Frozen install; SDK and root strict TypeScript checks; SDK initialization tests; existing auth/management/targeting/evaluation integrations; SDK/web/API builds; application smoke checks; Compose validation; all final PR-head CI steps green.
+**Acceptance:** Frozen workspace install; root/SDK strict TypeScript checks; initialization and evaluation tests; existing auth/management/targeting/evaluation integrations; SDK/web/API builds; smoke checks; Compose validation; green full PR-head CI.
 
-**Scope boundary:** No HTTP requests, Boolean result/default mapping, cache, retry policy, public error taxonomy, additional runtime dependency, database migration, Neon/production write or Render deployment. Evaluation transport/default mapping is SDK-004; cache/transport/retry/error/lifecycle semantics are SDK-005.
+**Scope boundary:** No cache, request deduplication, retries, timeout/abort API, public typed error taxonomy or lifecycle semantics (SDK-005). No new runtime dependency, database migration, Neon/production write or Render deployment.
 
-Stop after SDK-003 and wait for review before starting SDK-004.
+Stop after SDK-004 and wait for review before SDK-005.
