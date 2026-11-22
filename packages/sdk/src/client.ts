@@ -27,7 +27,7 @@ function readOption(options: object, key: (typeof CLIENT_OPTION_KEYS)[number]): 
   return descriptor.value;
 }
 
-function normalizeApiUrl(value: unknown): string {
+export function normalizeApiUrl(value: unknown): string {
   if (typeof value !== "string" || value.length === 0 || value.trim() !== value) {
     throw new TypeError("apiUrl must be an absolute HTTP or HTTPS API base URL.");
   }
