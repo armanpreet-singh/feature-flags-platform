@@ -15,12 +15,14 @@ import {
   EVALUATION_TARGETING_RULE_MAX_CONDITIONS,
   EVALUATION_USER_SEGMENT_MAX_SEGMENTS,
   EVALUATION_USER_SEGMENT_MAX_CONDITIONS,
+  EVALUATION_USER_SEGMENT_KEY_MAX_LENGTH,
   EVALUATION_USER_ID_MAX_LENGTH,
   evaluateEvaluationAttributeCondition,
   evaluateEvaluationTargetingRules,
   evaluateEvaluationUserSegment,
   parseEvaluationTargetingRules,
   parseEvaluationUserSegment,
+  isEvaluationUserSegmentKey,
   parseEvaluationUserSegments,
   parseEvaluationAttributeCondition,
   isEvaluationFlagKey,
@@ -466,6 +468,10 @@ test("parses named RULE-004 user segments with strict keys and all/any condition
       condition("active", "equals", true),
     ],
   };
+  assert.equal(EVALUATION_USER_SEGMENT_KEY_MAX_LENGTH, 63);
+  assert.equal(isEvaluationUserSegmentKey("paid-customers"), true);
+  assert.equal(isEvaluationUserSegmentKey("Bad-Key"), false);
+  assert.equal(isEvaluationUserSegmentKey("a".repeat(64)), false);
   assert.deepEqual(parseEvaluationUserSegment(segment), segment);
   assert.deepEqual(parseEvaluationUserSegments([segment]), [segment]);
   assert.deepEqual(parseEvaluationUserSegments([]), []);
@@ -504,6 +510,7 @@ test("rejects malformed, duplicate and unbounded RULE-004 user segments", () => 
     { ...validSegment, conditions: tooManyConditions },
     { ...validSegment, match: "ALL" },
     { ...validSegment, value: true },
+    { ...validSegment, conditions: [{ segment: "nested-segment" }] },
     {
       key: "bad-condition",
       match: "any",
