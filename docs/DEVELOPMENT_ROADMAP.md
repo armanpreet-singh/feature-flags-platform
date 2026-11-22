@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-22  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, and RULE-001 through RULE-005 are complete on main. RULE-005 PR #44 squash-merged as `45d3cbcb347659528485ce95aea70a766a27f6f3`; final PR-head CI [#45014357507](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014357507) and post-merge main CI [#45014770819](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014770819) passed. SDK-001 is under review on `feat/sdk-001-public-api-contract`, defining the type-only public TypeScript client API; SDK runtime/package implementation remains subsequent work.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, and RULE-001 through RULE-005 are complete on main. SDK-001 PR #45 squash-merged as `7cc97913c89653e294a02d7ebd2df45bb34177cb`; final PR-head CI [#45015702210](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45015702210) and post-merge main CI [#45016166436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45016166436) passed. SDK-002 is in progress on `feat/sdk-002-package-build`, creating the SDK workspace package and TypeScript build configuration.
 
 ## Delivery rules
 
@@ -103,8 +103,8 @@ Exit evidence: rule ordering, matching semantics and fallback behavior are docum
 
 ## Phase 8 — TypeScript SDK (SDK)
 
-- SDK-001: **In review** on `feat/sdk-001-public-api-contract` — define the public TypeScript client, options, evaluation context and factory signature from the stable evaluation contract. Type-only contract and compile-time usage checks are implemented; runtime package/build is SDK-002.
-- SDK-002: create the SDK package and build configuration.
+- SDK-001: **Complete and merged** — define the public TypeScript client, options, evaluation context and factory signature from the stable evaluation contract. PR #45 squash-merged as `7cc97913c89653e294a02d7ebd2df45bb34177cb`; final PR-head CI [#45015702210](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45015702210) and post-merge main CI [#45016166436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45016166436) passed.
+- SDK-002: **In progress** on `feat/sdk-002-package-build` — create the `@feature-flags/sdk` workspace package, strict NodeNext compiler configuration, emitted module/declaration entry point, and root typecheck/build/CI integration.
 - SDK-003: implement client initialization and scoped credential handling.
 - SDK-004: implement typed flag evaluation and default-value behavior.
 - SDK-005: add cache/error semantics and unit tests.
@@ -259,11 +259,21 @@ Only after the core platform is stable:
 - Disabled remains a hard-off; the first matching true or false rule wins; no match falls through to rollout; invalid persisted targeting fails closed.
 - Migration and integration tests use disposable PostgreSQL CI only. No Neon/production migration or Render deployment.
 
-## SDK-001 current scope — public TypeScript SDK API
+## SDK-001 completion — public TypeScript SDK API (2026-11-22)
 
-- Branch: `feat/sdk-001-public-api-contract`, based on RULE-005 merge commit `45d3cbcb347659528485ce95aea70a766a27f6f3`.
-- Define `FeatureFlagsClientOptions` (`apiUrl`, environment-scoped `credential`), `FeatureFlagsContext` (the shared `EvaluationUserContext`), `FeatureFlagsClient.evaluateBoolean(flagKey, context, defaultValue)`, and the `CreateFeatureFlagsClient` factory signature.
-- Export the type-only surface from `@feature-flags/contracts/sdk`; compile-check the consumer-facing signature from the root TypeScript smoke project.
-- Record API semantics in `docs/SDK_API.md` and DEC-052: the credential alone fixes environment scope; no organization/project/environment selector is accepted. A `DEFAULT` API result maps to the caller default, while transport/authentication/rate-limit/server failures remain distinct errors.
-- Acceptance: strict typecheck verifies a valid client factory and context, requires the explicit Boolean default, and rejects tenant selectors; full PR-head CI.
-- No `packages/sdk` runtime package/build, network implementation, cache, dependency, schema migration, Neon/production write or deployment. Those belong to SDK-002 through SDK-005.
+- PR #45: https://github.com/armanpreet-singh/feature-flags-platform/pull/45
+- Squash merge: `7cc97913c89653e294a02d7ebd2df45bb34177cb`.
+- Final PR-head CI [#45015702210](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45015702210) and post-merge main CI [#45016166436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45016166436) passed all 30 workflow steps.
+- Defines the type-only public client API over the stable evaluation contract, including environment-scoped credential options, context, explicit Boolean default and factory signature.
+- No SDK runtime implementation or additional dependency was introduced.
+
+## SDK-002 current scope — SDK package and build configuration
+
+- Branch: `feat/sdk-002-package-build`, based on SDK-001 merge commit `7cc97913c89653e294a02d7ebd2df45bb34177cb`.
+- Add the `@feature-flags/sdk` workspace package, module entry point and package export metadata.
+- Add a strict NodeNext TypeScript build that emits ESM JavaScript plus declaration/source-map output to `dist/`.
+- Re-export the SDK-001 public types from the SDK package entry while leaving client runtime behavior for SDK-003/004.
+- Add the workspace contracts link to the committed pnpm lockfile; integrate SDK typecheck/build in root scripts and the existing CI workflow.
+- Keep the package private during this scaffold: it currently re-exports declarations from the private contracts workspace. Public publication must wait until declaration bundling or a publishable contracts strategy is implemented.
+- Acceptance: frozen pnpm install, SDK package typecheck/build, root typecheck/build, full PR-head CI including existing API/web integration, smoke and Compose checks.
+- No HTTP client, runtime factory, caching, new dependency, database migration, Neon/production write or deployment.
