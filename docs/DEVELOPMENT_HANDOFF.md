@@ -453,21 +453,30 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Added compile-time consumer checks and `docs/SDK_API.md` plus DEC-052.
 - No runtime SDK package, HTTP client, cache, dependency or deployment was included.
 
-## R. Current chunk — SDK-002 SDK package and build configuration
+## R. Completed chunk — SDK-002 SDK package and build configuration
 
-**Branch:** `feat/sdk-002-package-build`, based on SDK-001 merge commit `7cc97913c89653e294a02d7ebd2df45bb34177cb`.
+**Status:** Complete and merged in [PR #46](https://github.com/armanpreet-singh/feature-flags-platform/pull/46) as squash commit `8e03a8335b700cff7e8d7a7a68022cfd7e9bcc86`. Final PR-head CI [#45017036892](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45017036892) and post-merge main CI [#45017722138](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45017722138) passed all workflow steps.
 
-**Objective:** Create the `@feature-flags/sdk` workspace package and a strict, reproducible TypeScript build surface without implementing runtime initialization or evaluation yet.
+- Added the private `@feature-flags/sdk` workspace package with explicit ESM exports, strict NodeNext/ES2022 build output, declaration/source maps and SDK-001 type re-exports.
+- Integrated frozen workspace install, package typecheck/build, root scripts and the permanent CI build step.
+- Kept the package private because generated declarations still depend on the private contracts workspace.
+- No runtime factory, HTTP request, credential handling, cache/error semantics, migration, Neon/production write or deployment was included.
+
+## S. Current chunk — SDK-003 client initialization and scoped credential handling
+
+**Branch:** `feat/sdk-003-client-initialization`, based on verified SDK-002 merge commit `8e03a8335b700cff7e8d7a7a68022cfd7e9bcc86`.
+
+**Objective:** Export a synchronous `createFeatureFlagsClient` runtime factory, validate the API base/options and bind each instance to one raw environment-scoped evaluation credential without exposing the credential as public client state.
 
 **Implementation:**
-- Add the SDK workspace package with ESM package metadata, explicit package exports, build/typecheck scripts and an SDK entry point that re-exports SDK-001 public types.
-- Add a strict NodeNext compiler configuration that emits ESM JavaScript, declarations and source maps into `dist/`.
-- Add the workspace dependency on `@feature-flags/contracts` and update the pnpm lockfile importer.
-- Integrate SDK package typecheck and build into root commands and the permanent CI build step.
-- Keep the package private for this scaffold: the emitted declaration entry still refers to the private contracts workspace. Public publication must wait for declaration bundling or a publishable contracts strategy.
+- Require a plain options object with exactly own data fields `apiUrl` and `credential`; reject inherited/accessor properties and extra tenant/environment selectors.
+- Require an absolute HTTP(S) base URL with no userinfo, query, fragment or already-appended `/evaluation` endpoint; normalize trailing path separators and retain any API path prefix.
+- Require the exact server-issued `ff_eval_[A-Za-z0-9_-]{43}` value; reject Bearer-prefixed credentials, malformed tokens and management JWTs.
+- Retain the normalized base URL and raw credential in JavaScript private instance fields; expose no credential-bearing public properties or serialization.
+- Add focused SDK tests and a permanent CI step for valid/invalid URLs, credential shape, strict option handling, immutable/private client state and the explicit SDK-004 evaluation boundary.
 
-**Acceptance:** Frozen pnpm install; SDK package typecheck and build; root typecheck and build; complete PR-head CI including existing integrations, web/API builds, smoke checks and Compose validation.
+**Acceptance:** Frozen install; SDK and root strict TypeScript checks; SDK initialization tests; existing auth/management/targeting/evaluation integrations; SDK/web/API builds; application smoke checks; Compose validation; all final PR-head CI steps green.
 
-**Scope boundary:** No runtime factory, HTTP request logic, credential handling, cache/error semantics, additional runtime dependency, database migration, Neon/production write or deployment. Those remain SDK-003 through SDK-005.
+**Scope boundary:** No HTTP requests, Boolean result/default mapping, cache, retry policy, public error taxonomy, additional runtime dependency, database migration, Neon/production write or Render deployment. Evaluation transport/default mapping is SDK-004; cache/transport/retry/error/lifecycle semantics are SDK-005.
 
-**Next after SDK-002 approval:** SDK-003 — implement client initialization and scoped credential handling. Stop for review before proceeding.
+Stop after SDK-003 and wait for review before starting SDK-004.

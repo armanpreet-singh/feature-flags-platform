@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-22  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, and RULE-001 through RULE-005 are complete on main. SDK-001 PR #45 squash-merged as `7cc97913c89653e294a02d7ebd2df45bb34177cb`; final PR-head CI [#45015702210](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45015702210) and post-merge main CI [#45016166436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45016166436) passed. SDK-002 is in progress on `feat/sdk-002-package-build`, creating the SDK workspace package and TypeScript build configuration.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, and RULE-001 through RULE-005 are complete on main. SDK-001 PR #45 squash-merged as `7cc97913c89653e294a02d7ebd2df45bb34177cb`; final PR-head CI [#45015702210](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45015702210) and post-merge main CI [#45016166436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45016166436) passed. SDK-002 PR #46 squash-merged as `8e03a8335b700cff7e8d7a7a68022cfd7e9bcc86`; final PR-head CI [#45017036892](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45017036892) and post-merge main CI [#45017722138](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45017722138) passed. SDK-003 is the current review chunk on `feat/sdk-003-client-initialization`.
 
 ## Delivery rules
 
@@ -277,3 +277,21 @@ Only after the core platform is stable:
 - Keep the package private during this scaffold: it currently re-exports declarations from the private contracts workspace. Public publication must wait until declaration bundling or a publishable contracts strategy is implemented.
 - Acceptance: frozen pnpm install, SDK package typecheck/build, root typecheck/build, full PR-head CI including existing API/web integration, smoke and Compose checks.
 - No HTTP client, runtime factory, caching, new dependency, database migration, Neon/production write or deployment.
+
+
+## SDK-002 completion — SDK package and TypeScript build (2026-11-22)
+
+- PR #46: https://github.com/armanpreet-singh/feature-flags-platform/pull/46
+- Squash merge: `8e03a8335b700cff7e8d7a7a68022cfd7e9bcc86`.
+- Final PR-head CI [#45017036892](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45017036892) and post-merge main CI [#45017722138](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45017722138) passed.
+- Adds the private SDK workspace package, strict NodeNext/ES2022 build, declaration/source maps and type-only public API entry.
+- No runtime factory, network request, credential handling, migration, Neon/production write or deployment.
+
+## SDK-003 current scope — client initialization and scoped credentials
+
+- Branch: `feat/sdk-003-client-initialization`, based on SDK-002 merge commit `8e03a8335b700cff7e8d7a7a68022cfd7e9bcc86`.
+- Export synchronous `createFeatureFlagsClient`; validate an absolute HTTP(S) API base and strict `{ apiUrl, credential }` options.
+- Accept only the raw server format `ff_eval_[A-Za-z0-9_-]{43}`; bind it privately to the client and derive environment scope exclusively from that token.
+- Reject tenant/environment selectors and ensure credentials are not exposed as public client fields or serialized state.
+- Acceptance: strict input validation, immutable/private client state, SDK package tests and full final-head CI.
+- No HTTP evaluation, result/default mapping, cache, migration, Neon/production write or deployment. SDK-004 implements network evaluation and result mapping; SDK-005 specifies cache/error/lifecycle semantics.

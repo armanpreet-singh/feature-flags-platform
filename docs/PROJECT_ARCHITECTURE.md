@@ -496,3 +496,15 @@ The workspace now contains `@feature-flags/sdk` under `packages/sdk`. Its packag
 The package's `tsconfig.build.json` extends the shared strict base and uses NodeNext/ES2022, declaration/declaration-map generation and source maps. `pnpm --filter @feature-flags/sdk typecheck` checks the package source without emitting, while `build` emits its distribution output. Root `pnpm typecheck` and `pnpm build` include the SDK package before the web and API builds, and the permanent CI workflow runs those root commands after the frozen lockfile install.
 
 The package remains `private` because its emitted declarations refer to the private `@feature-flags/contracts` workspace. Do not publish it until declaration bundling or a separately publishable contracts strategy removes that private workspace dependency. SDK-003 adds the runtime factory and credential handling; SDK-004 adds network evaluation/default semantics; SDK-005 defines cache/error behavior. This scaffold adds no runtime dependencies, HTTP implementation, database changes or deployment.
+
+
+## 35. Runtime TypeScript SDK initialization (SDK-003)
+
+The `@feature-flags/sdk` package exports a synchronous `createFeatureFlagsClient` factory over the SDK-001 public contract. Initialization validates a strict plain options object containing exactly `apiUrl` and `credential`:
+
+- `apiUrl` must be an absolute HTTP(S) API base. Userinfo, query strings, fragments and a base URL already ending in `/evaluation` are rejected; trailing separators are normalized while optional path prefixes are retained.
+- `credential` must match the server-issued raw `ff_eval_[A-Za-z0-9_-]{43}` format. Bearer prefixes and Better Auth management JWTs are rejected.
+- The validated URL and raw credential are stored as JavaScript private instance fields. Client instances are frozen and disclose no credential-bearing public fields or serialized state.
+- The environment remains determined exclusively by the credential; there are no caller-selectable organization/project/environment options.
+
+SDK-003 performs no network request. Its `evaluateBoolean` method rejects explicitly until SDK-004 supplies the typed authenticated `POST /evaluation` implementation and `DEFAULT` mapping. SDK-005 remains responsible for cache, retry, transport/error and lifecycle semantics. The package stays private while declarations refer to the private contracts workspace. No database migration, Neon/production write or Render deployment is part of SDK-003.

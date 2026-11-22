@@ -70,10 +70,11 @@ Prerequisites: Node.js 26.13.1 and pnpm 12.21.0. Docker Engine and the Docker Co
 ~~~sh
 pnpm typecheck
 pnpm build
+pnpm test:sdk
 pnpm smoke
 ~~~
 
-Run pnpm build before pnpm smoke. The smoke command checks API port/auth configuration parsing and starts both built applications to verify the API health response and web homepage. The API auth suite compiles the Nest app and runs verifier tests plus HTTP-level tests against a real NestJS/Fastify app and a deterministic EdDSA JWKS fixture. It verifies public health, 401 responses for missing/malformed/invalid credentials, and the subject-only principal for a valid bearer token. The app smoke script remains a scaffold check, not a replacement for broader domain, tenancy or browser tests.
+Run pnpm build before pnpm smoke. pnpm test:sdk builds the SDK package and runs client initialization/credential-scope tests. The smoke command checks API port/auth configuration parsing and starts both built applications to verify the API health response and web homepage. The API auth suite compiles the Nest app and runs verifier tests plus HTTP-level tests against a real NestJS/Fastify app and a deterministic EdDSA JWKS fixture. It verifies public health, 401 responses for missing/malformed/invalid credentials, and the subject-only principal for a valid bearer token. The app smoke script remains a scaffold check, not a replacement for broader domain, tenancy or browser tests.
 
 ## Optional local PostgreSQL fallback
 
@@ -114,4 +115,4 @@ Stop while preserving database data with docker compose -f docker-compose.yml do
 
 Work in one small, independently reviewable chunk at a time. Inspect the latest handoff before changing code, preserve existing work, run the relevant checks, record evidence and update the handoff. Prefer one focused Git commit per chunk. Stop after each chunk and wait for approval.
 
-ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 through RULE-005 and SDK-001 are merged on `main`; ROLL-004 verification is covered by ROLL-003. SDK-001 post-merge main CI [#45016166436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45016166436) passed. SDK-002 package/build work is active on `feat/sdk-002-package-build`; the package remains private until its shared-contract declaration dependency can be bundled or separately published. No production migration or deployment is included.
+ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 through RULE-005 and SDK-001/SDK-002 are merged on `main`; ROLL-004 verification is covered by ROLL-003. SDK-002 post-merge main CI [#45017722138](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45017722138) passed. SDK-003 client initialization and scoped credential handling is under review on `feat/sdk-003-client-initialization`. The SDK package remains private until its shared-contract declaration dependency can be bundled or separately published. No production migration or deployment is included.

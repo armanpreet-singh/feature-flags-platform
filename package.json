@@ -12,7 +12,8 @@
     "dev:api": "pnpm --filter @feature-flags/api dev",
     "build": "pnpm --filter @feature-flags/sdk build && pnpm --filter @feature-flags/web build && pnpm --filter @feature-flags/api build",
     "typecheck": "tsc --project tsconfig.json && pnpm --filter @feature-flags/sdk typecheck && pnpm --filter @feature-flags/web typecheck && pnpm --filter @feature-flags/api typecheck",
-    "smoke": "bash tooling/smoke-apps.sh"
+    "smoke": "bash tooling/smoke-apps.sh",
+    "test:sdk": "pnpm --filter @feature-flags/sdk build && pnpm --filter @feature-flags/sdk test"
   },
   "devDependencies": {
     "typescript": "7.0.2"

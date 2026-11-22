@@ -1,6 +1,6 @@
 # TypeScript SDK public API contract (SDK-001)
 
-**Status:** SDK-001 is accepted and merged. SDK-002 adds the private workspace package/build entry; runtime initialization and behavior remain deferred to SDK-003 through SDK-005.
+**Status:** SDK-001 and SDK-002 are merged. SDK-003 implements runtime client initialization and credential validation; SDK-004 adds evaluation transport and response mapping.
 
 ## Public surface
 
@@ -27,15 +27,15 @@ export type CreateFeatureFlagsClient = (
 ) => FeatureFlagsClient;
 ```
 
-The intended runtime factory is named `createFeatureFlagsClient`. The `@feature-flags/sdk` package entry now exposes these types; SDK-003 will add the runtime factory. A client is constructed synchronously; each network evaluation is asynchronous.
+The `@feature-flags/sdk` package entry exports the runtime `createFeatureFlagsClient` factory and the public types. A client is constructed synchronously; each network evaluation is asynchronous. During the SDK-003/SDK-004 boundary, `evaluateBoolean` rejects with an explicit SDK-004 not-implemented error rather than returning a guessed value.
 
 ## Initialization and scope
 
-- `apiUrl` is the absolute HTTP(S) API base URL, without the `/evaluation` path. The client sends requests to `POST /evaluation`.
-- `credential` is the raw `ff_eval_` evaluation credential issued for one environment. It is not a Better Auth management JWT.
-- The credential determines the environment. SDK options and evaluation context must not accept organization, project or environment IDs as selectors.
-- The credential is sent as an HTTP Bearer token. The SDK never includes it in request bodies or logs.
-- One client instance is bound to the environment represented by its credential; use a separately issued credential and client for each environment.
+- `apiUrl` must be an absolute HTTP(S) base URL, without the `/evaluation` path, credentials, query or fragment. Trailing path separators are normalized; an optional API path prefix is retained.
+- `credential` must be the raw server-issued `ff_eval_` token: the prefix plus exactly 43 base64url characters. A pre-prefixed Bearer value or Better Auth management JWT is rejected.
+- The options object is strict: it accepts only own data properties `apiUrl` and `credential`; extra fields (including tenant/environment selectors), inherited values and accessors are rejected.
+- The normalized API base and credential are retained in private client instance fields. SDK-004 sends the credential as an HTTP Bearer token; it is not a request-body field or public property and is never serialized or logged.
+- The credential determines the environment. One client instance is bound to that environment; use a separately issued credential and client for each environment.
 
 ## Evaluation semantics
 
@@ -52,10 +52,10 @@ The current evaluator is Boolean-only. Multivariate values, streaming updates, b
 ## Chunk boundaries
 
 - **SDK-001:** define and type-check the public interfaces only (this change).
-- **SDK-002:** create the private `packages/sdk` workspace package, ESM entry and strict TypeScript build configuration (now in progress).
-- **SDK-003:** implement `createFeatureFlagsClient`, validate options and handle the scoped credential.
-- **SDK-004:** implement typed Boolean evaluation and the `DEFAULT` to caller-default mapping.
+- **SDK-002:** create the private `packages/sdk` workspace package, ESM entry and strict TypeScript build configuration (merged).
+- **SDK-003:** implement `createFeatureFlagsClient`, strict URL/options validation, private credential retention and initialization tests (implemented on the current review branch).
+- **SDK-004:** implement the authenticated `POST /evaluation` request, validate the typed response and map `DEFAULT` to the caller default.
 - **SDK-005:** specify and test caching, transport, retry/error and lifecycle semantics.
 - **SDK-006:** add user documentation and an executable integration example.
 
-SDK-001 introduced no runtime dependency or implementation. SDK-002 adds no additional runtime dependency, network behavior, database migration, Neon write or deployment. The package remains private until its private contracts declaration dependency can be bundled or published separately.
+SDK-003 adds no runtime dependency or network request; Boolean evaluation remains explicitly unavailable until SDK-004. SDK-001 through SDK-003 require no database migration, Neon write or deployment. The package remains private until its private contracts declaration dependency can be bundled or published separately.
