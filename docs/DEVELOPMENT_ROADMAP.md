@@ -295,3 +295,21 @@ Only after the core platform is stable:
 - Reject tenant/environment selectors and ensure credentials are not exposed as public client fields or serialized state.
 - Acceptance: strict input validation, immutable/private client state, SDK package tests and full final-head CI.
 - No HTTP evaluation, result/default mapping, cache, migration, Neon/production write or deployment. SDK-004 implements network evaluation and result mapping; SDK-005 specifies cache/error/lifecycle semantics.
+
+
+## SDK-003 completion — client initialization and scoped credentials (2026-11-22)
+
+- PR #47: https://github.com/armanpreet-singh/feature-flags-platform/pull/47
+- Squash merge: `320ec3ea44e040fdf13993e176827e514fa956f3`.
+- Final PR-head CI [#45018319288](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45018319288) and post-merge main CI [#45024911756](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45024911756) passed all 30 workflow steps.
+- Adds synchronous `createFeatureFlagsClient`, strict API URL/options validation and private retention of the raw environment-scoped credential.
+- No HTTP request, caching, additional runtime dependency, migration, Neon/production write or deployment.
+
+## SDK-004 current scope — authenticated Boolean evaluation
+
+- Branch: `feat/sdk-004-boolean-evaluation`, based on SDK-003 merge commit `320ec3ea44e040fdf13993e176827e514fa956f3`.
+- Implement authenticated `POST {apiUrl}/evaluation` with JSON `{ flagKey, context }` and the private `ff_eval_` bearer credential.
+- Validate the exact typed response and map `DEFAULT` to the explicit caller default; preserve server Boolean results for configured, rollout and targeting decisions.
+- Reject HTTP failures and malformed responses rather than disguising them as defaults; transport/JSON failures also reject.
+- Acceptance: SDK unit tests and full final-head CI, including existing integrations and all app builds/smoke checks.
+- No caching, retries, timeout/abort API, public error taxonomy, migration, Neon/production write or deployment. SDK-005 covers cache and failure/lifecycle policy.
