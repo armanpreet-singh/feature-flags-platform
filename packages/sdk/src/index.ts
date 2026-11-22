@@ -1,10 +1,11 @@
 /**
  * Public package entry point for @feature-flags/sdk.
  *
- * SDK-002 establishes the workspace package and emitted module/declaration
- * layout. Runtime initialization and evaluation are implemented in SDK-003
- * and SDK-004; keep this entry type-only until those chunks are complete.
+ * SDK-003 adds synchronous client initialization and strict credential scope.
+ * SDK-004 adds the evaluation transport and response mapping.
  */
+export { createFeatureFlagsClient } from "./client.js";
+
 export type {
   CreateFeatureFlagsClient,
   FeatureFlagsClient,
