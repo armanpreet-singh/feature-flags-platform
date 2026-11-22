@@ -213,32 +213,41 @@ Final PR-head CI [#45015702210](https://github.com/armanpreet-singh/feature-flag
 - Added DEC-052, `docs/SDK_API.md` and compile-time consumer checks.
 - No SDK runtime package, HTTP client, caching or additional dependency was introduced.
 
-## Current work — SDK-002 SDK package and build configuration (2026-11-22)
+## Completed work — SDK-002 SDK package and build configuration (2026-11-22)
 
 Repository: `armanpreet-singh/feature-flags-platform`.
-Base: SDK-001 PR #45 squash merge `7cc97913c89653e294a02d7ebd2df45bb34177cb`.
-Branch: `feat/sdk-002-package-build`.
+PR #46 squash-merged as `8e03a8335b700cff7e8d7a7a68022cfd7e9bcc86`.
+Final PR-head CI [#45017036892](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45017036892) and post-merge main CI [#45017722138](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45017722138) passed all workflow steps.
+
+- Added private `@feature-flags/sdk` ESM workspace package and strict NodeNext/ES2022 build output.
+- Added declaration/source maps, public type re-exports and workspace/root CI build integration.
+- Keep package private until its private contracts declaration dependency can be bundled or separately published.
+- No runtime factory, network request, credential handling, migration, Neon/production write or deployment was included.
+
+## Current work — SDK-003 client initialization and scoped credential handling (2026-11-22)
+
+Repository: `armanpreet-singh/feature-flags-platform`.
+Base: SDK-002 PR #46 squash merge `8e03a8335b700cff7e8d7a7a68022cfd7e9bcc86`.
+Branch: `feat/sdk-003-client-initialization`.
 
 ### Objective
 
-Create the `@feature-flags/sdk` workspace package and reproducible TypeScript build output, while keeping the package entry type-only until SDK-003/004 implement client behavior.
+Implement and validate the synchronous `createFeatureFlagsClient` factory, binding one SDK instance to the environment represented by its raw server-issued evaluation credential.
 
-### Package and build surface
+### Implementation scope
 
-- Add private `packages/sdk` ESM package metadata with `dist/index.js` and `dist/index.d.ts` exports, `files: ["dist"]` and build/typecheck scripts.
-- Add `src/index.ts` to re-export the SDK-001 public type contracts from `@feature-flags/contracts/sdk`.
-- Add strict NodeNext/ES2022 `tsconfig.build.json` that emits JavaScript, declaration/declaration-map and source-map files under `dist/`.
-- Link `@feature-flags/contracts` using `workspace:*` and commit the new lockfile importer.
-- Integrate SDK typecheck/build ahead of web/API in root scripts; update the permanent CI build step label.
+- Export `createFeatureFlagsClient` from `@feature-flags/sdk`.
+- Accept only a plain options object with the two own data properties `apiUrl` and `credential`; reject inherited/accessor properties and extra selectors.
+- Require an absolute HTTP(S) API base without URL userinfo, query, fragment or an appended `/evaluation` path. Normalize trailing slashes while retaining an optional path prefix.
+- Require the raw exact server format `ff_eval_[A-Za-z0-9_-]{43}`, not a Bearer-prefixed value or Better Auth management JWT.
+- Store normalized URL and credential in private client fields; freeze the instance and avoid credential-bearing public properties/serialization.
+- Add focused initialization tests and a persistent CI step. Evaluation transport remains explicitly unimplemented until SDK-004.
 
-### Scope and acceptance
+### Boundaries and acceptance
 
-- Frozen pnpm install must resolve the committed SDK workspace importer.
-- SDK package typecheck/build, root typecheck and root build must pass.
-- Full PR-head CI includes the existing API database/integration suites, SDK/web/API build, smoke checks and Compose validation.
-- Keep the package private because its emitted declaration currently refers to the private contracts workspace. Do not publish until declaration bundling or a publishable contracts strategy is implemented.
-- No runtime factory, HTTP request logic, credential handling, caching/error semantics, new dependency, schema migration, Neon/production write or deployment.
+- No HTTP calls, Boolean response/default mapping, caching, retry policy or public error taxonomy (SDK-004/005).
+- No new runtime dependency, database migration, Neon/production write or Render deployment.
+- Run frozen workspace install; root and SDK strict TypeScript; SDK initialization tests; existing management/targeting/evaluation integrations; SDK/web/API builds; smoke checks and Compose validation.
+- Keep `@feature-flags/sdk` private until its declarations no longer require the private contracts workspace.
 
-### Next after SDK-002 approval
-
-SDK-003 — implement client initialization and scoped credential handling. Stop for review before proceeding.
+Stop after SDK-003 and wait for approval before SDK-004.
