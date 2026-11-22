@@ -353,7 +353,7 @@ Response body for an unknown/archived flag or missing environment configuration:
 
 ## 23. Boolean evaluation service (EVAL-002)
 
-`EvaluationService.evaluate(environmentId, input)` performs the internal Boolean lookup. The environment ID must be resolved on the server from a validated environment-scoped evaluation credential; it is not a request selector. The service validates the shared request contract, then executes one Prisma `featureFlag.findFirst` query constrained to the requested key, an unarchived flag, an unarchived parent project and an active environment with the trusted ID. The query selects only the matching environment configuration's `enabled` value. RULE-005 now selects the environment's validated targeting JSON alongside the enabled switch and rollout percentage; the service evaluates caller attributes against ordered rules and reusable segments after the hard-off check and before rollout fallback.
+`EvaluationService.evaluate(environmentId, input)` performs the internal Boolean lookup. The environment ID must be resolved on the server from a validated environment-scoped evaluation credential; it is not a request selector. The service validates the shared request contract, then executes one Prisma `featureFlag.findFirst` query constrained to the requested key, an unarchived flag, an unarchived parent project and an active environment with the trusted ID. The original EVAL-002 query selected only the matching environment configuration's `enabled` value. ROLL-003 added `rolloutPercentage`; RULE-005 now also selects the environment's validated targeting JSON and evaluates caller attributes against ordered rules and reusable segments after the hard-off check and before rollout fallback.
 
 - Active flag + active same-project environment configuration returns the persisted Boolean with reason `CONFIGURED`. A configured `false` is distinct from a missing configuration.
 - Unknown or archived flags, archived projects/environments, and an absent environment configuration use the contract's common `value: false`, `reason: DEFAULT` response.
@@ -369,7 +369,7 @@ The request body extends the original EVAL-001 `{ flagKey }` shape with required
 - Arrays, nested objects, non-finite numbers, control characters, prototype-sensitive keys and unknown top-level/context properties are rejected.
 - Organization, project and environment selectors are not accepted in the body. The environment-scoped credential in EVAL-004 remains authoritative.
 - The shared `parseEvaluationRequest(unknown)` returns a validated defensive copy or `null`; the API maps invalid input to HTTP 400 before database access.
-- Final PR-head CI [#44876188302](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44876188302) passed all 25 workflow steps, including the request-parser and service tests, strict TypeScript, existing integrations, builds, smoke tests and Compose. The service validates user context but does not pass it to Prisma or apply it to rollouts/targeting. No route or credential implementation is included.
+- Final PR-head CI [#44876188302](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44876188302) passed all 25 workflow steps, including request-parser/service tests, strict TypeScript, existing integrations, builds, smoke tests and Compose. At the EVAL-003 stage, the service validated user context but did not yet consume its attributes; ROLL-003 later uses `userId` for deterministic bucket assignment and RULE-005 uses `attributes` for targeting. No management route or credential implementation was part of EVAL-003.
 
 
 ## 25. Credential-protected evaluation HTTP API (EVAL-004)
@@ -386,7 +386,7 @@ The public evaluator is `POST /evaluation`. It accepts the EVAL-003 request body
 
 ## 26. Evaluation availability and rate limits (EVAL-005)
 
-The current Boolean evaluator is deterministic for a fixed environment, flag key and stored configuration. Configured true and false values preserve the persisted state with reason `CONFIGURED`; unknown/archived flags and missing configuration return false with reason `DEFAULT`. The validated EVAL-003 user context is not yet consumed by this Boolean lookup; deterministic percentage assignment and targeting belong to ROLL/RULE.
+The baseline Boolean evaluator is deterministic for a fixed environment, flag key and stored configuration. Configured true and false values preserve the persisted state with reason `CONFIGURED`; unknown/archived flags and missing configuration return false with reason `DEFAULT`. Subsequent ROLL-003 and RULE-005 work consumes the validated user context for stable rollout bucketing and attribute targeting while preserving the credential-derived environment scope.
 
 The evaluation credential guard authenticates first and attaches a SHA-256 credential digest as the rate-limit key. A subsequent guard enforces a fixed window of 60 requests per credential per 60 seconds. Requests beyond the budget return HTTP 429 with an integer `Retry-After` header. The process-local limiter has a 10,000-credential bucket cap to bound memory.
 
