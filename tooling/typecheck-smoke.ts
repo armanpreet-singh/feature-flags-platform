@@ -1,10 +1,15 @@
 /**
- * Compile-only verification for the shared strict TypeScript baseline.
- *
- * This file intentionally contains no application runtime behavior. Expected
- * diagnostics below ensure strict null checking, unchecked-index checking and
- * implicit-any checking remain enabled.
+ * Compile-only verification for the shared strict TypeScript baseline and
+ * stable shared contracts. This file intentionally contains no runtime
+ * application behavior.
  */
+
+import type {
+  CreateFeatureFlagsClient,
+  FeatureFlagsClient,
+  FeatureFlagsClientOptions,
+  FeatureFlagsContext,
+} from "../packages/contracts/src/sdk/index.js";
 
 type FlagAttributeValue = boolean | number | string;
 type FlagAttributes = Readonly<Record<string, FlagAttributeValue>>;
@@ -35,3 +40,34 @@ function implicitAny(value) {
   return value;
 }
 void implicitAny;
+
+const sdkContext: FeatureFlagsContext = {
+  userId: "user-123",
+  attributes: {
+    plan: "enterprise",
+    active: true,
+    spend: 42,
+    nullable: null,
+  },
+};
+const sdkOptions: FeatureFlagsClientOptions = {
+  apiUrl: "https://api.example.test",
+  credential: "ff_eval_example",
+};
+const sdkClient: FeatureFlagsClient = {
+  async evaluateBoolean(_flagKey, _context, defaultValue) {
+    return defaultValue;
+  },
+};
+const createFeatureFlagsClient: CreateFeatureFlagsClient = (_options) => sdkClient;
+void sdkContext;
+void sdkOptions;
+void createFeatureFlagsClient;
+
+// The public context must not become a tenant/environment selector.
+// @ts-expect-error organization selection is not caller-controlled evaluation context.
+const invalidContext: FeatureFlagsContext = {
+  userId: "user-123",
+  organizationId: "org-1",
+};
+void invalidContext;
