@@ -604,7 +604,9 @@ export function evaluateEvaluationTargetingRules(
   const segments = parseEvaluationUserSegments(segmentInput);
   if (!rules || !segments) return null;
 
-  const segmentMap = new Map(segments.map((segment) => [segment.key, segment]));
+  const segmentMap = new Map<string, EvaluationUserSegment>(
+    segments.map((segment) => [segment.key, segment] as const),
+  );
 
   for (let ruleIndex = 0; ruleIndex < rules.length; ruleIndex += 1) {
     const rule = rules[ruleIndex];
