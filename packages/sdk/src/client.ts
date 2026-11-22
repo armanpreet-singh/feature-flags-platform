@@ -13,6 +13,19 @@ interface ValidatedClientOptions {
   readonly credential: string;
 }
 
+interface ParsedApiUrl {
+  readonly protocol: string;
+  readonly hostname: string;
+  readonly username: string;
+  readonly password: string;
+  readonly pathname: string;
+  readonly origin: string;
+}
+
+const URLConstructor = (globalThis as unknown as {
+  readonly URL: new (value: string) => ParsedApiUrl;
+}).URL;
+
 function invalidOptions(): never {
   throw new TypeError(
     "Client options must be a plain object containing only apiUrl and credential.",
@@ -32,9 +45,9 @@ export function normalizeApiUrl(value: unknown): string {
     throw new TypeError("apiUrl must be an absolute HTTP or HTTPS API base URL.");
   }
 
-  let parsed: URL;
+  let parsed: ParsedApiUrl;
   try {
-    parsed = new URL(value);
+    parsed = new URLConstructor(value);
   } catch {
     throw new TypeError("apiUrl must be an absolute HTTP or HTTPS API base URL.");
   }
