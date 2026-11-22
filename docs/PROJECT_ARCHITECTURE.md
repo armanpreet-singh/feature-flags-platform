@@ -1,6 +1,6 @@
 # Project Architecture
 
-Last updated: 2026-11-21  
+Last updated: 2026-11-22  
 Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, and RULE-001 through RULE-005 are merged on `main`. SDK-001 PR #45 squash-merged as `7cc97913c89653e294a02d7ebd2df45bb34177cb`; final PR-head CI [#45015702210](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45015702210) and post-merge main CI [#45016166436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45016166436) passed all 30 steps. SDK-002 is in progress on `feat/sdk-002-package-build`, scaffolding the private SDK package and TypeScript build.
 
 ## 1. Architectural goals
@@ -224,7 +224,13 @@ The dashboard sends authenticated REST requests to NestJS. Controllers should:
 An SDK sends a flag key, environment-scoped credential and user context to a dedicated evaluation API. The service resolves the environment, fetches the relevant flag configuration, evaluates rules deterministically, and returns the value plus evaluation metadata. The endpoint must have explicit safe defaults, credential scope, validation and rate limits. Detailed semantics and caching are designed in the evaluation chunks.
 
 ### Real-time updates
-When configuration changes, clients with an authorized SSE subscription receive a refresh/update notification. Reconnection and authorization behavior must be designed and tested. Do not add Redis pub/sub until multi-instance delivery or a concrete scaling constraint requires it.
+The initial event protocol uses `GET /evaluation/events` with the same environment-scoped `ff_eval_` bearer credential as `POST /evaluation`. The server derives the sole environment scope from that credential; requests cannot select organization, project, environment, flag or user IDs. Credentials are sent only in the Authorization header, never in a URL, query string, cookie or event payload. Clients requiring a custom bearer header use Fetch streaming rather than native `EventSource`.
+
+Version 1 emits only the shared `evaluation.refresh` event with the exact payload `{ "type": "evaluation.refresh", "version": 1 }`. It is an invalidation hint, not an evaluation result. Clients re-evaluate through the existing evaluation endpoint. The stream carries no flag keys, values, targeting context, tenant identifiers, credentials or configuration snapshots. Delivery is best-effort without durable event IDs or replay, so reconnecting clients refresh/re-evaluate their tracked flags.
+
+Stream admission is bounded separately from the evaluation request quota; heartbeat comments are transport keep-alives, not domain events. Server streams must terminate when credentials are revoked or their environment/project becomes inactive. Begin with process-local fan-out; do not add Redis pub/sub without a demonstrated multi-instance requirement.
+
+See [DEC-057](DECISIONS.md#dec-057--define-an-environment-authorized-refresh-only-sse-protocol) and the [shared realtime contract](../packages/contracts/src/realtime/index.ts).
 
 ## 12. Authentication and authorization
 

@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-22  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-005 are complete on `main`. SDK-005 PR #49 squash-merged as `1c6f1bf830a0eaa7bfc7bbd7781bd29f81fc23ac`; final PR-head CI [#45026849516](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45026849516) and post-merge main CI [#45027241173](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45027241173) passed all 31 workflow steps. SDK-006 is the current documentation/example chunk on `feat/sdk-006-docs-integration-example`.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. SDK-006 PR #50 squash-merged as `b260e5186ab9e9ec1f8bb5ce7f8a890700528337`; final PR-head CI [#45027705688](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45027705688) and post-merge main CI [#45028167525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45028167525) passed all 31 workflow steps. LIVE-001 is current on `feat/live-001-sse-contract`.
 
 ## Delivery rules
 
@@ -103,24 +103,21 @@ Exit evidence: rule ordering, matching semantics and fallback behavior are docum
 
 ## Phase 8 — TypeScript SDK (SDK)
 
-- SDK-001: **Complete and merged** — define the public TypeScript client, options, evaluation context and factory signature from the stable evaluation contract. PR #45 squash-merged as `7cc97913c89653e294a02d7ebd2df45bb34177cb`; final PR-head CI [#45015702210](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45015702210) and post-merge main CI [#45016166436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45016166436) passed.
-- SDK-002: **In progress** on `feat/sdk-002-package-build` — create the `@feature-flags/sdk` workspace package, strict NodeNext compiler configuration, emitted module/declaration entry point, and root typecheck/build/CI integration.
-- SDK-003: implement client initialization and scoped credential handling.
-- SDK-004: implement typed flag evaluation and default-value behavior.
-- SDK-005: add cache/error semantics and unit tests.
-- SDK-006: add usage documentation and a real integration example.
+- SDK-001 through SDK-005: **Complete and merged** — public API, private package/build, client initialization and scoped credentials, authenticated Boolean evaluation, and cache/error/lifecycle semantics. See PRs #45–#49 and their final-head/post-merge CI evidence below.
+- SDK-006: **Complete and merged** — server-side quickstart, secure environment credential issuance/revocation guidance and executable Node.js example. PR #50 squash-merged as `b260e5186ab9e9ec1f8bb5ce7f8a890700528337`; final PR-head CI [#45027705688](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45027705688) and post-merge main CI [#45028167525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45028167525) passed all 31 workflow steps.
+- The SDK package remains private until its emitted declarations no longer depend on the private contracts workspace.
 
-Exit evidence: SDK consumer example builds and tests against the API contract.
+Exit evidence: the server-side Node.js example builds and exercises the public SDK against the stable evaluation contract.
 
 ## Phase 9 — Real-time updates (LIVE)
 
-- LIVE-001: define authorized SSE subscription semantics.
-- LIVE-002: implement the server event stream.
-- LIVE-003: implement configuration-change notifications.
+- LIVE-001: **Current on `feat/live-001-sse-contract`** — define the environment-authorized, refresh-only SSE contract; use the existing evaluation credential in the Authorization header; prohibit caller-selected scope and sensitive event payloads; specify best-effort/no-replay recovery and bounded stream lifecycle.
+- LIVE-002: implement the authenticated server event stream and bounded connection lifecycle.
+- LIVE-003: publish process-local configuration-change refresh notifications.
 - LIVE-004: add client refresh/reconnection behavior.
-- LIVE-005: test authentication, reconnects and stale configuration behavior.
+- LIVE-005: test authentication, reconnects, credential revocation and stale configuration behavior.
 
-Exit evidence: authenticated clients receive updates and recover correctly from disconnections.
+Exit evidence: authenticated clients receive refresh hints and recover correctly from disconnections without exposing flag decisions or tenant data.
 
 ## Phase 10 — Analytics and event processing (ANALYTICS)
 
@@ -331,3 +328,14 @@ Only after the core platform is stable:
 - Add a package-level `example` script and link the quickstart from README.
 - Acceptance: all SDK tests, strict workspace checks, existing isolated integration suites, SDK/web/API builds, smoke checks and Compose validation pass on the exact final PR head.
 - No new runtime dependency, package publication, API/database schema change, migration, Neon/production write or deployment. Keep the package private until its declarations no longer depend on private `@feature-flags/contracts`.
+
+
+## LIVE-001 current scope — authorized refresh-only SSE contract
+
+- Branch: `feat/live-001-sse-contract`, based on SDK-006 merge commit `b260e5186ab9e9ec1f8bb5ce7f8a890700528337`.
+- Add the `@feature-flags/contracts/realtime` subpath with a versioned `EvaluationRefreshEvent`, canonical factory and strict parser.
+- Freeze `GET /evaluation/events` authentication semantics: same active-environment `ff_eval_` Bearer credential as `POST /evaluation`; no management JWT, query credential, request body or caller-selected tenant/environment/flag/user scope.
+- Freeze a privacy-minimal `evaluation.refresh` v1 notification only. Clients re-evaluate through `POST /evaluation`; no values, flag keys, user context, tenant IDs, credentials or config snapshots are sent.
+- Define Fetch streaming for Authorization headers, best-effort delivery without durable replay, separate bounded connection admission, and active-stream termination on credential revocation or inactive environment/project.
+- Acceptance: strict contract parser tests cover exact payload/version, extra or sensitive fields, prototype/accessor/symbol inputs; full PR-head CI passes.
+- Boundaries: no event-stream controller, publisher, database schema/migration, Redis, runtime dependency, Neon/production write or deployment. LIVE-002/003/004/005 own transport, publishing, client recovery and integration verification.

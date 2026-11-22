@@ -1,6 +1,6 @@
 # Architecture and Engineering Decisions
 
-Last updated: 2026-11-21
+Last updated: 2026-11-22
 
 This log distinguishes repository facts, requirements from the project specification, provisional architecture proposals and decisions still needing approval. A target technology listed here is not evidence that it has been installed.
 
@@ -548,3 +548,17 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Lifecycle:** Client-local cache and in-flight maps are private and bounded; TTL expiry is lazy. No persistent timers, worker, connection or explicit close/dispose method is needed. State is released with the client.
 - **Consequences:** No new runtime dependency, API/database schema change, migration, Neon/production write or deployment. Tests use deterministic Fetch/timer/clock doubles.
 - **References:** SDK_API.md; DEC-055; EVAL-005's evaluation limiter and Retry-After contract.
+
+
+## DEC-057 — Define an environment-authorized, refresh-only SSE protocol
+
+- **Status:** Accepted for LIVE-001.
+- **Context:** Evaluation credentials already grant access to exactly one active environment through `POST /evaluation`. Configuration changes need a real-time invalidation path without granting management permissions or duplicating evaluation results over a long-lived connection.
+- **Endpoint and authorization:** Use `GET /evaluation/events` with `Accept: text/event-stream` and the same raw environment-scoped credential in `Authorization: Bearer` as `POST /evaluation`. Resolve the environment only through the existing evaluation-credential verification boundary. Missing, malformed, revoked or inactive-scope credentials receive a generic 401; credential-store failures remain 5xx/503. Better Auth management JWTs are not accepted.
+- **No alternate scope channel:** The request has no body and accepts no organization, project, environment, flag or user selectors. Credentials must never appear in the URL, query string, cookies or event payload. Clients requiring a custom Authorization header use Fetch streaming; native `EventSource` does not provide a way to set that header.
+- **Event contract:** Version 1 has one domain event, `evaluation.refresh`, with the exact JSON data shape `{ "type": "evaluation.refresh", "version": 1 }`. It is an invalidation hint only. Consumers re-evaluate through `POST /evaluation`; the stream never carries flag keys, Boolean decisions, targeting context, tenant/environment IDs, credentials or configuration snapshots. Heartbeat comments are transport keep-alives, not domain events.
+- **Delivery:** Version 1 is best-effort and has no durable event log, event IDs or replay guarantee. Reconnection requires clients to refresh/re-evaluate their tracked flags rather than depend on missed-event replay. Process-local notification fan-out is acceptable initially; do not add Redis/pub-sub until multi-instance delivery is a demonstrated requirement.
+- **Resource and lifecycle controls:** SSE connections require bounded connection admission separate from the existing 60-evaluations-per-minute quota; heartbeats do not consume evaluation requests. Server implementation must terminate streams when their credential becomes revoked or their environment/project becomes inactive, using an explicit bounded revalidation or equivalent revocation mechanism.
+- **HTTP behavior:** Successful streams use `Content-Type: text/event-stream`, `Cache-Control: no-cache, no-transform`, and disable intermediary buffering. Authentication occurs before response streaming starts.
+- **Consequences:** LIVE-001 adds only the shared event contract, strict parser, tests and documentation. LIVE-002 implements the stream; LIVE-003 publishes changes; LIVE-004 defines client reconnection/refresh; LIVE-005 verifies authorization and stale-state recovery. No schema migration, runtime dependency, Redis, Neon/production write or deployment is part of this decision.
+- **References:** [evaluation credential guard](../apps/api/src/evaluation/evaluation-credential.guard.ts); [credential service](../apps/api/src/evaluation/evaluation-credential.service.ts); [realtime contract](../packages/contracts/src/realtime/index.ts); DEC-054 through DEC-056.
