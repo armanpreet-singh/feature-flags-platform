@@ -7,7 +7,10 @@ import {
   createConfiguredEvaluationResponse,
   createDefaultEvaluationResponse,
   createRolloutEvaluationResponse,
+  createTargetingEvaluationResponse,
+  evaluateEvaluationTargetingRules,
   parseEvaluationRequest,
+  parseEvaluationTargetingConfiguration,
   type EvaluationResponse,
 } from "@feature-flags/contracts/evaluation";
 
@@ -67,6 +70,7 @@ export class EvaluationService {
             select: {
               enabled: true,
               rolloutPercentage: true,
+              targeting: true,
             },
             take: 1,
           },
@@ -83,11 +87,34 @@ export class EvaluationService {
       return createDefaultEvaluationResponse(flagKey);
     }
 
-    // The Boolean switch remains an unconditional off control.
+    // The Boolean switch remains an unconditional off control and takes
+    // precedence over all targeting rules.
     if (!configuration.enabled) {
       return createConfiguredEvaluationResponse(flagKey, false);
     }
 
+    // Validate persisted configuration again at the evaluation boundary. A
+    // corrupt or stale targeting document fails closed rather than broadening
+    // a match or silently skipping the configured rules.
+    const targeting = parseEvaluationTargetingConfiguration(configuration.targeting);
+    if (!targeting) {
+      return createDefaultEvaluationResponse(flagKey);
+    }
+
+    const targetingResult = evaluateEvaluationTargetingRules(
+      request.context.attributes,
+      targeting.rules,
+      targeting.segments,
+    );
+    if (!targetingResult) {
+      return createDefaultEvaluationResponse(flagKey);
+    }
+    if (targetingResult.matched) {
+      return createTargetingEvaluationResponse(flagKey, targetingResult.value);
+    }
+
+    // No matching targeting rule falls through to the existing rollout and
+    // configured-default behavior for this environment.
     // 100% preserves the existing configured-true result and avoids hashing.
     if (configuration.rolloutPercentage === 100) {
       return createConfiguredEvaluationResponse(flagKey, true);
