@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | RULE-001 — shared targeting operator contract. PR #40 squash-merged as `2a427d3047817b8069596fc62dd7006e352c9f4c`; final PR-head CI [#44905057215](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44905057215) passed all 30 workflow steps. |
-| Current chunk | RULE-002 — implement validated single-attribute predicates and unit tests. In progress on `feat/rule-002-attribute-predicates`. |
-| Main head | `2a427d3047817b8069596fc62dd7006e352c9f4c` (PR #40 merge: RULE-001 targeting contract). |
+| Last completed chunk | RULE-002 — atomic attribute predicates. PR #41 squash-merged as `1e26a0c945c02db3b95f39e67d768f2bf21abfdd`; final PR-head CI [#45009427811](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45009427811) and post-merge main CI [#45010802791](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45010802791) passed all 30 workflow steps. |
+| Current chunk | RULE-003 — bounded all/any rule groups and deterministic first-match-wins ordering. In progress on `feat/rule-003-ordered-targeting-rules`. |
+| Main head | `1e26a0c945c02db3b95f39e67d768f2bf21abfdd` (PR #41 merge: RULE-002 atomic predicates). Main CI [#45010802791](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45010802791) passed all 30 workflow steps. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003 and RULE-001 are merged on `main`; ROLL-004 verification is covered by ROLL-003. RULE-001 PR #40 merge `2a427d3047817b8069596fc62dd7006e352c9f4c`; final PR-head CI [#44905057215](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44905057215) passed all 30 steps. RULE-002 is active on `feat/rule-002-attribute-predicates`. No Neon/production migration or deployment is part of this work. Render web dashboard activation still awaits `FEATURE_FLAGS_API_URL` configuration and redeployment. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 and RULE-002 are merged on `main`; ROLL-004 verification is covered by ROLL-003. RULE-002 PR #41 merge `1e26a0c945c02db3b95f39e67d768f2bf21abfdd`; final PR-head CI [#45009427811](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45009427811) and post-merge main CI [#45010802791](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45010802791) passed all 30 steps. RULE-003 is current on `feat/rule-003-ordered-targeting-rules`. No Neon/production migration or deployment is part of this work. Render web dashboard activation still awaits `FEATURE_FLAGS_API_URL` configuration and redeployment. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -404,18 +404,25 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 
 **Next task:** RULE-002 — implement atomic attribute predicates and runtime condition validation. This is now the current chunk on `feat/rule-002-attribute-predicates`.
 
-## M. Current work — RULE-002 atomic attribute predicates
+## M. Completed chunk — RULE-002 atomic attribute predicates
 
-**Branch:** `feat/rule-002-attribute-predicates`, based on RULE-001 PR #40 squash merge `2a427d3047817b8069596fc62dd7006e352c9f4c`.
+**Status:** Complete and merged in [PR #41](https://github.com/armanpreet-singh/feature-flags-platform/pull/41) as squash merge `1e26a0c945c02db3b95f39e67d768f2bf21abfdd`. Final PR-head CI [#45009427811](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45009427811) and post-merge main CI [#45010802791](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45010802791) passed all 30 workflow steps.
 
-- Add a runtime parser for the strict `{ attribute, operator, value }` condition shape, enforcing DEC-048 attribute key rules and each operator's operand type/bounds.
-- Implement a pure evaluator for all 12 atomic operators: exists, equality/inequality, membership/non-membership, case-sensitive string substring/prefix/suffix, and finite-number ordering.
-- Treat missing attributes as non-matches for all but `exists=false`; keep explicit null separate from missing.
-- Do not widen negative matches: `notEquals`/`notIn` fail closed when runtime attribute and operand types differ.
-- Keep this layer independent from persistence, compound groups/order, segments, API management and feature evaluation integration.
+- Added strict `parseEvaluationAttributeCondition(input)` validation for `{ attribute, operator, value }` and all DEC-048 operator operand constraints.
+- Added pure `evaluateEvaluationAttributeCondition(attributes, input)` for all 12 operators; conditions are revalidated at evaluation time and invalid inputs fail closed.
+- Preserved own-property presence, missing-versus-null behavior, type-aware scalar comparison, case-sensitive string matching and numeric-only ordering.
+- Tests cover accepted/rejected operand types, sparse and oversized membership arrays, all operator result paths, negative type mismatch, missing/null, own properties and malformed attribute containers.
+- No schema migration, dependency, Neon/production write or deployment.
 
-**Acceptance:** all operators have positive/negative tests; invalid conditions/operands are rejected; own-property and missing/null behavior is covered; type mismatches fail closed; full PR CI passes.
+## N. Current work — RULE-003 ordered targeting rules
 
-**Expected verification:** existing `pnpm --filter @feature-flags/api test:evaluation-contract` runs the shared parser/evaluator tests. Full CI also runs typecheck, current integration suites, builds, HTTP smoke and Compose validation. No migration/dependency/Neon write/deployment.
+**Branch:** `feat/rule-003-ordered-targeting-rules`, based on RULE-002 PR #41 squash merge `1e26a0c945c02db3b95f39e67d768f2bf21abfdd`.
 
-**Next after RULE-002:** RULE-003 — ordered targeting rules and conflict resolution.
+- Define strict targeting rules as `{ conditions, match, value }`: a dense non-empty list of 1–10 atomic predicates, explicit `match: "all" | "any"`, and a Boolean result.
+- Bound ordered rule sets to 100 dense rules. Evaluate in array order; the first matching rule wins, including a false result. Return its zero-based index and Boolean outcome.
+- Return `{ matched: false }` for a valid empty/no-match rule set; return `null` for invalid rule sets. Do not select a fallback here.
+- Keep composition and evaluation pure in the shared contract. No nested groups, IDs/priority properties, persistence, schema migration, segments, API management, EvaluationService integration or new dependencies.
+
+**Acceptance:** strict/bounded parsing, dense arrays, all/any semantics, first-match precedence, false-match short-circuit, empty/no-match handling and invalid input are tested. Full PR-head CI must pass.
+
+**Next after RULE-003:** RULE-004 — reusable user segments.
