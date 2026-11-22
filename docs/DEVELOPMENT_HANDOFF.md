@@ -460,6 +460,6 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 
 **Implementation:** Added type-only `@feature-flags/contracts/sdk` exports, extended the strict root TypeScript smoke fixture with valid/invalid consumer examples, and added `docs/SDK_API.md` plus DEC-052. No SDK runtime package, build config, HTTP implementation, cache, dependency, migration, Neon write or deployment is included.
 
-**Acceptance:** Root strict typecheck must compile the valid client factory and context; compile-time checks must reject a context with tenant selectors. Full PR-head CI must pass.
+**Acceptance:** Root strict typecheck must compile valid client factory/context/options; compile-time checks require the explicit default argument and reject organization/environment selectors in context/options. Full PR-head CI must pass.
 
 **Next chunk after SDK-001 approval:** SDK-002 — create the `packages/sdk` workspace package and build configuration. Do not implement SDK-002 before this PR is reviewed/merged.
