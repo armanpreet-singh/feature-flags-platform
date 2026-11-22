@@ -5,10 +5,10 @@ import { createFeatureFlagsClient } from "../dist/index.js";
 
 const credential = `ff_eval_${"b".repeat(43)}`;
 const apiUrl = "https://api.example.test/gateway/v1/";
+const originalFetch = globalThis.fetch;
 const client = () => createFeatureFlagsClient({ apiUrl, credential });
 
 function setFetch(t, implementation) {
-  const originalFetch = globalThis.fetch;
   globalThis.fetch = implementation;
   t.after(() => {
     globalThis.fetch = originalFetch;
@@ -90,8 +90,6 @@ test("returns the API Boolean for configured, rollout and targeting responses", 
     globalThis.fetch = originalFetch;
   });
 });
-
-const originalFetch = globalThis.fetch;
 
 test("maps DEFAULT responses to the caller default, independent of the response value", async (t) => {
   setFetch(t, async () =>
