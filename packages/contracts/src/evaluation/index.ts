@@ -225,6 +225,201 @@ export function parseEvaluationRequest(
   };
 }
 
+/**
+ * Parse one untrusted targeting condition into the canonical RULE contract.
+ * Returns null for malformed keys, unknown operators and invalid operands.
+ */
+export function parseEvaluationAttributeCondition(
+  value: unknown,
+): EvaluationAttributeCondition | null {
+  if (
+    !isPlainRecord(value) ||
+    !hasOnlyKeys(value, ["attribute", "operator", "value"]) ||
+    Object.keys(value).length !== 3 ||
+    typeof value.attribute !== "string" ||
+    value.attribute.length === 0 ||
+    value.attribute.length > EVALUATION_ATTRIBUTE_KEY_MAX_LENGTH ||
+    !EVALUATION_ATTRIBUTE_KEY_PATTERN.test(value.attribute) ||
+    RESERVED_ATTRIBUTE_KEYS.has(value.attribute) ||
+    !isEvaluationRuleOperator(value.operator)
+  ) {
+    return null;
+  }
+
+  const attribute = value.attribute;
+  const operator = value.operator;
+  const operand = value.value;
+
+  if (operator === EVALUATION_RULE_OPERATOR.EXISTS) {
+    return typeof operand === "boolean"
+      ? { attribute, operator, value: operand }
+      : null;
+  }
+
+  if (
+    operator === EVALUATION_RULE_OPERATOR.EQUALS ||
+    operator === EVALUATION_RULE_OPERATOR.NOT_EQUALS
+  ) {
+    return isEvaluationAttributeValue(operand)
+      ? { attribute, operator, value: operand }
+      : null;
+  }
+
+  if (
+    operator === EVALUATION_RULE_OPERATOR.IN ||
+    operator === EVALUATION_RULE_OPERATOR.NOT_IN
+  ) {
+    if (
+      !Array.isArray(operand) ||
+      operand.length === 0 ||
+      operand.length > EVALUATION_RULE_SET_MAX_VALUES
+    ) {
+      return null;
+    }
+
+    const candidates: EvaluationAttributeValue[] = [];
+    for (let index = 0; index < operand.length; index += 1) {
+      if (
+        !Object.hasOwn(operand, index) ||
+        !isEvaluationAttributeValue(operand[index])
+      ) {
+        return null;
+      }
+      candidates.push(operand[index]);
+    }
+
+    return {
+      attribute,
+      operator,
+      value: candidates as [EvaluationAttributeValue, ...EvaluationAttributeValue[]],
+    };
+  }
+
+  if (
+    operator === EVALUATION_RULE_OPERATOR.CONTAINS ||
+    operator === EVALUATION_RULE_OPERATOR.STARTS_WITH ||
+    operator === EVALUATION_RULE_OPERATOR.ENDS_WITH
+  ) {
+    return (
+      typeof operand === "string" &&
+      operand.length > 0 &&
+      isEvaluationAttributeValue(operand)
+    )
+      ? { attribute, operator, value: operand }
+      : null;
+  }
+
+  if (
+    operator === EVALUATION_RULE_OPERATOR.GREATER_THAN ||
+    operator === EVALUATION_RULE_OPERATOR.GREATER_THAN_OR_EQUAL ||
+    operator === EVALUATION_RULE_OPERATOR.LESS_THAN ||
+    operator === EVALUATION_RULE_OPERATOR.LESS_THAN_OR_EQUAL
+  ) {
+    return typeof operand === "number" && Number.isFinite(operand)
+      ? { attribute, operator, value: operand }
+      : null;
+  }
+
+  return null;
+}
+
+function isEvaluationRuleOperator(
+  value: unknown,
+): value is EvaluationRuleOperator {
+  return (
+    typeof value === "string" &&
+    Object.values(EVALUATION_RULE_OPERATOR).some((operator) => operator === value)
+  );
+}
+
+function hasSameScalarType(
+  left: EvaluationAttributeValue,
+  right: EvaluationAttributeValue,
+): boolean {
+  if (left === null || right === null) return left === null && right === null;
+  return typeof left === typeof right;
+}
+
+/**
+ * Evaluate one validated atomic attribute condition.
+ *
+ * The condition is re-parsed at this boundary so untyped JavaScript callers
+ * cannot bypass operand validation. Invalid conditions and malformed
+ * attribute containers fail closed. Missing attributes only match
+ * `exists` with a false operand.
+ */
+export function evaluateEvaluationAttributeCondition(
+  attributes: unknown,
+  input: unknown,
+): boolean {
+  const condition = parseEvaluationAttributeCondition(input);
+  if (!condition) return false;
+
+  const attributeRecord =
+    attributes === undefined
+      ? {}
+      : isPlainRecord(attributes)
+        ? attributes
+        : null;
+  if (attributeRecord === null) return false;
+
+  const present = Object.hasOwn(attributeRecord, condition.attribute);
+  if (!present) {
+    return (
+      condition.operator === EVALUATION_RULE_OPERATOR.EXISTS &&
+      condition.value === false
+    );
+  }
+
+  const actual = attributeRecord[condition.attribute];
+  if (!isEvaluationAttributeValue(actual)) return false;
+
+  switch (condition.operator) {
+    case EVALUATION_RULE_OPERATOR.EXISTS:
+      return condition.value === true;
+
+    case EVALUATION_RULE_OPERATOR.EQUALS:
+    case EVALUATION_RULE_OPERATOR.NOT_EQUALS: {
+      if (!hasSameScalarType(actual, condition.value)) return false;
+      return condition.operator === EVALUATION_RULE_OPERATOR.EQUALS
+        ? actual === condition.value
+        : actual !== condition.value;
+    }
+
+    case EVALUATION_RULE_OPERATOR.IN:
+    case EVALUATION_RULE_OPERATOR.NOT_IN: {
+      const compatibleCandidates = condition.value.filter((candidate) =>
+        hasSameScalarType(actual, candidate),
+      );
+      if (compatibleCandidates.length === 0) return false;
+      const included = compatibleCandidates.some((candidate) => candidate === actual);
+      return condition.operator === EVALUATION_RULE_OPERATOR.IN
+        ? included
+        : !included;
+    }
+
+    case EVALUATION_RULE_OPERATOR.CONTAINS:
+      return typeof actual === "string" && actual.includes(condition.value);
+
+    case EVALUATION_RULE_OPERATOR.STARTS_WITH:
+      return typeof actual === "string" && actual.startsWith(condition.value);
+
+    case EVALUATION_RULE_OPERATOR.ENDS_WITH:
+      return typeof actual === "string" && actual.endsWith(condition.value);
+
+    case EVALUATION_RULE_OPERATOR.GREATER_THAN:
+      return typeof actual === "number" && actual > condition.value;
+
+    case EVALUATION_RULE_OPERATOR.GREATER_THAN_OR_EQUAL:
+      return typeof actual === "number" && actual >= condition.value;
+
+    case EVALUATION_RULE_OPERATOR.LESS_THAN:
+      return typeof actual === "number" && actual < condition.value;
+
+    case EVALUATION_RULE_OPERATOR.LESS_THAN_OR_EQUAL:
+      return typeof actual === "number" && actual <= condition.value;
+  }
+}
 export function createConfiguredEvaluationResponse(
   flagKey: string,
   value: boolean,
