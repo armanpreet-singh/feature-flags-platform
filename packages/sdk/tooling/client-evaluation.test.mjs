@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createFeatureFlagsClient } from "../dist/index.js";
+import { createFeatureFlagsClient, FeatureFlagsError } from "../dist/index.js";
 
 const credential = `ff_eval_${"b".repeat(43)}`;
 const apiUrl = "https://api.example.test/gateway/v1/";
@@ -62,7 +62,6 @@ test("sends only flag key and user context to the credential-scoped evaluation e
 });
 
 test("returns the API Boolean for configured, rollout and targeting responses", async (t) => {
-  const sdk = client();
   const cases = [
     { reason: "CONFIGURED", value: true, expected: true },
     { reason: "CONFIGURED", value: false, expected: false },
@@ -80,7 +79,7 @@ test("returns the API Boolean for configured, rollout and targeting responses", 
         reason: item.reason,
       });
     assert.equal(
-      await sdk.evaluateBoolean("checkout-v2", { userId: "user-42" }, true),
+      await client().evaluateBoolean("checkout-v2", { userId: "user-42" }, true),
       item.expected,
       item.reason,
     );
@@ -121,8 +120,9 @@ test("rejects non-success HTTP responses without reading or exposing their body"
   await assert.rejects(
     client().evaluateBoolean("checkout-v2", { userId: "user-42" }, false),
     (error) => {
-      assert.ok(error instanceof Error);
-      assert.equal(error.message, "Evaluation request failed with HTTP 401.");
+      assert.ok(error instanceof FeatureFlagsError);
+      assert.equal(error.code, "AUTHENTICATION");
+      assert.equal(error.status, 401);
       assert.equal(error.message.includes(credential), false);
       return true;
     },
@@ -158,7 +158,7 @@ test("rejects malformed, mismatched and unknown evaluation response shapes", asy
   });
 });
 
-test("propagates fetch and response JSON failures without silently using the caller default", async (t) => {
+test("classifies fetch and response JSON failures without silently using the caller default", async (t) => {
   const networkError = new TypeError("network unavailable");
   setFetch(t, async () => {
     throw networkError;
@@ -166,7 +166,7 @@ test("propagates fetch and response JSON failures without silently using the cal
 
   await assert.rejects(
     client().evaluateBoolean("checkout-v2", { userId: "user-42" }, true),
-    (error) => error === networkError,
+    (error) => error instanceof FeatureFlagsError && error.code === "NETWORK",
   );
 
   globalThis.fetch = async () => ({
@@ -179,7 +179,7 @@ test("propagates fetch and response JSON failures without silently using the cal
 
   await assert.rejects(
     client().evaluateBoolean("checkout-v2", { userId: "user-42" }, true),
-    (error) => error instanceof SyntaxError,
+    (error) => error instanceof FeatureFlagsError && error.code === "INVALID_RESPONSE",
   );
 });
 

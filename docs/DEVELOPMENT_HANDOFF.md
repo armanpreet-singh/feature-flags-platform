@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at SDK-001 PR #45 squash merge `7cc97913c89653e294a02d7ebd2df45bb34177cb`; SDK-002 branch: `feat/sdk-002-package-build`. |
+| Branch inspected | `main` at SDK-004 PR #48 squash merge `10d1227883c5eed106c78da0c7e608dd98e5559d`; SDK-005 branch: `feat/sdk-005-cache-error-lifecycle`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | Disabled on the inspected `main` branch |
-| Current phase | Module 8 — TypeScript SDK; SDK-001 is complete on main; SDK-002 package/build configuration is in progress |
+| Current phase | Module 8 — TypeScript SDK; SDK-004 merged on main; SDK-005 cache/error/lifecycle semantics in progress. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | SDK-001 — public TypeScript SDK API. PR #45 squash-merged as `7cc97913c89653e294a02d7ebd2df45bb34177cb`; final PR-head CI [#45015702210](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45015702210) and post-merge main CI [#45016166436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45016166436) passed all 30 steps. |
-| Current chunk | SDK-002 — create the `@feature-flags/sdk` workspace package and build configuration on `feat/sdk-002-package-build`. |
-| Main head | `7cc97913c89653e294a02d7ebd2df45bb34177cb` (PR #45 merge: SDK-001 public TypeScript SDK API). Main CI [#45016166436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45016166436) passed all 30 steps. |
+| Last completed chunk | SDK-004 — authenticated Boolean evaluation. PR #48 squash-merged as `10d1227883c5eed106c78da0c7e608dd98e5559d`; final PR-head CI [#45025390318](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45025390318) and post-merge main CI [#45025743035](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45025743035) passed all 31 steps. |
+| Current chunk | SDK-005 — cache, retry, error and lifecycle semantics on `feat/sdk-005-cache-error-lifecycle`. |
+| Main head | `10d1227883c5eed106c78da0c7e608dd98e5559d` (PR #48 merge: SDK-004 authenticated Boolean evaluation). Main CI [#45025743035](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45025743035) passed all 31 steps. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 through RULE-005 and SDK-001 are merged on `main`; ROLL-004 verification is covered by ROLL-003. SDK-001 PR #45 merge `7cc97913c89653e294a02d7ebd2df45bb34177cb`; final PR-head CI [#45015702210](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45015702210) and post-merge main CI [#45016166436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45016166436) passed. SDK-002 is current on `feat/sdk-002-package-build`. No Neon/production migration or deployment is part of this work. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 through RULE-005 and SDK-001 through SDK-004 are merged on `main`; ROLL-004 verification is covered by ROLL-003. SDK-004 PR #48 merge `10d1227883c5eed106c78da0c7e608dd98e5559d`; final PR-head CI [#45025390318](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45025390318) and main CI [#45025743035](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45025743035) passed. SDK-005 is in progress on `feat/sdk-005-cache-error-lifecycle`. No Neon/production migration or deployment is part of this work. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -471,22 +471,31 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Required the exact raw `ff_eval_[A-Za-z0-9_-]{43}` credential; stored it and the normalized URL in private instance fields.
 - Added initialization tests and a persistent CI step. No runtime dependency, database migration, Neon/production write or deployment.
 
-## T. Current chunk — SDK-004 authenticated Boolean evaluation
+## T. Completed chunk — SDK-004 authenticated Boolean evaluation (2026-11-22)
 
-**Branch:** `feat/sdk-004-boolean-evaluation`, based on verified SDK-003 merge commit `320ec3ea44e040fdf13993e176827e514fa956f3`.
+- PR #48: https://github.com/armanpreet-singh/feature-flags-platform/pull/48
+- Squash merge: `10d1227883c5eed106c78da0c7e608dd98e5559d`.
+- Final PR-head CI [#45025390318](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45025390318) passed all 31 workflow steps on the exact reviewed head.
+- Post-merge main CI [#45025743035](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45025743035) passed all 31 workflow steps on the squash merge commit.
+- Implemented authenticated `POST {apiUrl}/evaluation`, exact response validation, caller-default mapping for `DEFAULT`, and request/body credential isolation.
+- No runtime dependency, DB migration, Neon/production write or deployment.
 
-**Objective:** Implement `FeatureFlagsClient.evaluateBoolean(flagKey, context, defaultValue)` over the existing environment-scoped `POST /evaluation` API and map the successful `DEFAULT` reason to the caller default.
+## U. Current chunk — SDK-005 cache, retry, error and lifecycle semantics
+
+**Branch:** `feat/sdk-005-cache-error-lifecycle`, based on verified SDK-004 merge commit `10d1227883c5eed106c78da0c7e608dd98e5559d`.
+
+**Objective:** Define deterministic client-side evaluation caching, deduplication, retries, timeout/cancellation, typed errors and resource lifecycle without changing the environment-scoped API.
 
 **Implementation:**
-- Use the runtime Fetch API to send `POST {apiUrl}/evaluation`, with JSON `{ flagKey, context }`, JSON accept/content headers and the private environment credential as an HTTP Bearer token.
-- Never send the credential in the request body or include it in SDK errors/logging.
-- Validate the API response against the shared Boolean response contract: exact `flagKey`, Boolean `value`, known `reason` and no extra fields.
-- Return the server Boolean for `CONFIGURED`, `ROLLOUT` and `TARGETING`; return the caller's `defaultValue` for `DEFAULT`.
-- Reject non-2xx HTTP responses and malformed/mismatched response payloads; propagate transport and JSON parsing failures rather than converting them to defaults.
-- Add SDK request/response tests and execute all SDK test files through the existing persistent CI step.
+- Keep validated API response objects in a per-client 30-second TTL / 1,000-entry LRU cache; map `DEFAULT` using each caller's own default after cache lookup.
+- Coalesce identical in-flight requests only for callers without AbortSignal and using the default timeout.
+- Retry network/timeout failures and selected transient HTTP statuses at most twice; respect `Retry-After`, retry 429 only when the header is valid, and cap automatic waits at 30 seconds.
+- Export a stable `FeatureFlagsError` taxonomy; never read non-success response bodies or attach credentials/raw transport messages to errors.
+- Add per-call timeout and AbortSignal controls; keep cancellation isolated from other callers.
+- Add deterministic tests for cache expiry/default mapping, coalescing, retries, rate limiting, HTTP classification, malformed responses, timeout and abort behavior.
 
-**Acceptance:** Frozen workspace install; root/SDK strict TypeScript checks; initialization and evaluation tests; existing auth/management/targeting/evaluation integrations; SDK/web/API builds; smoke checks; Compose validation; green full PR-head CI.
+**Acceptance:** Frozen workspace install; strict root/SDK TypeScript checks; every SDK unit test; existing auth, management, targeting and evaluation integrations; SDK/web/API builds; application smoke checks; Compose validation; green full final-head CI.
 
-**Scope boundary:** No cache, request deduplication, retries, timeout/abort API, public typed error taxonomy or lifecycle semantics (SDK-005). No new runtime dependency, database migration, Neon/production write or Render deployment.
+**Boundaries:** No Redis, new runtime dependency, API or database schema change, migration, Neon/production write or Render deployment. Keep the SDK package private until declaration dependencies are publishable.
 
-Stop after SDK-004 and wait for review before SDK-005.
+Stop after SDK-005 for review. Do not begin SDK-006 without approval.
