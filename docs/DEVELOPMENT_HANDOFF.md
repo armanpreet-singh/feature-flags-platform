@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at ROLL-002 PR #38 squash merge `c14f077b79670a170b805691c8c962dae958bde7`; current ROLL-003 branch: `feat/roll-003-percentage-rollout-evaluation`. |
+| Branch inspected | `main` at ROLL-003 PR #39 squash merge `1426810fdb631a5e1f4fc5a348ea34e9bc24c369`; current RULE-001 branch: `feat/rule-001-targeting-contract`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | Disabled on the inspected `main` branch |
-| Current phase | Module 6 — Percentage rollouts; ROLL-001 and ROLL-002 are merged and ROLL-003 is the active evaluation integration chunk |
+| Current phase | Module 7 — Targeting and segmentation; ROLL-001 through ROLL-003 are merged, ROLL-004 verification is covered by ROLL-003, and RULE-001 is active |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | ROLL-002 — deterministic SHA-256 user bucketing. PR #38 squash-merged as `c14f077b79670a170b805691c8c962dae958bde7`; final PR-head CI [#44902810414](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44902810414) passed all 26 primary workflow steps. |
-| Current chunk | ROLL-003 — integrate per-environment percentage allocation into evaluation. In progress on `feat/roll-003-percentage-rollout-evaluation`. |
-| Main head | `c14f077b79670a170b805691c8c962dae958bde7` (PR #38 merge: ROLL-002 deterministic user bucketing). |
+| Last completed chunk | ROLL-003 — per-environment percentage allocation and deterministic evaluation. PR #39 squash-merged as `1426810fdb631a5e1f4fc5a348ea34e9bc24c369`; final PR-head CI [#44903997580](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903997580) passed all 30 workflow steps. |
+| Current chunk | RULE-001 — define shared targeting attribute operators and typed operand shapes. In progress on `feat/rule-001-targeting-contract`. |
+| Main head | `1426810fdb631a5e1f4fc5a348ea34e9bc24c369` (PR #39 merge: ROLL-003 percentage rollout evaluation). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005 and ROLL-001 through ROLL-002 are merged on `main`. ROLL-002 PR #38 squash-merged as `c14f077b79670a170b805691c8c962dae958bde7`; final PR-head CI [#44902810414](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44902810414) passed all 26 primary steps. ROLL-003 is in progress on `feat/roll-003-percentage-rollout-evaluation`, introducing persisted per-environment 0–100 allocation and stable-bucket evaluation. CI uses disposable PostgreSQL; no Neon or production migration is part of this chunk. Render web dashboard activation still awaits `FEATURE_FLAGS_API_URL` configuration and redeployment. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005 and ROLL-001 through ROLL-003 are merged on `main`; ROLL-004 verification is covered by ROLL-003. PR #39 merge `1426810fdb631a5e1f4fc5a348ea34e9bc24c369`; final PR-head CI [#44903997580](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903997580) passed all 30 workflow steps. RULE-001 is active on `feat/rule-001-targeting-contract`. Neon development remains the existing development target; ROLL-003's new migration was validated in disposable CI PostgreSQL only and has not been applied to Neon or production. Render web dashboard activation still awaits `FEATURE_FLAGS_API_URL` configuration and redeployment. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -364,7 +364,7 @@ PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/
 
 
 
-## Current work — ROLL-003 percentage-rollout evaluation integration (2026-11-21)
+## Historical implementation note — ROLL-003 percentage-rollout evaluation integration (2026-11-21)
 
 Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002 PR #38 squash merge `c14f077b79670a170b805691c8c962dae958bde7`. Review PR: [#39](https://github.com/armanpreet-singh/feature-flags-platform/pull/39).
 
@@ -372,5 +372,34 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - The existing owner/admin-only PATCH route for one flag/environment accepts `enabled` and/or `rolloutPercentage`. At least one property is required. Percentage-only updates preserve `enabled`; creating a config through a percentage-only update remains disabled by default. New configs start at 100%.
 - Evaluation keeps `enabled=false` as a hard off switch. Enabled configurations at 100% retain the existing `CONFIGURED` response. Percentages below 100% use `getRolloutBucket(flag.id, userId)` and the v1 threshold `bucket < rolloutPercentage * 100`; those responses use reason `ROLLOUT`. Unknown/missing configurations remain false/`DEFAULT`.
 - Tests cover 0%, 52%/53% around a known bucket 5207, 100%, disabled override, cross-environment stability, configuration validation/preservation, default 100%, and the database range constraint.
-- CI run [#44903720271](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903720271) passed all 30 workflow steps on implementation commit `858e1f97d6c9ef9cdc06be40d123f53e64fe869c`. A later documentation-only commit updates this handoff and the continuation prompt; check the latest PR-head CI before merging.
-- CI migrations/integration tests use disposable PostgreSQL. No Neon/production migration or Render deployment is part of this PR.
+- CI run [#44903720271](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903720271) passed all 30 workflow steps on implementation commit `858e1f97d6c9ef9cdc06be40d123f53e64fe869c`. The final PR-head CI run [#44903997580](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903997580) later passed all 30 workflow steps before PR #39 was squash-merged.
+- CI migrations/integration tests use disposable PostgreSQL. No Neon/production migration or Render deployment was part of this PR.
+
+
+## K. Latest completed chunk — ROLL-003 percentage rollout evaluation
+
+**Status:** Complete and merged in [PR #39](https://github.com/armanpreet-singh/feature-flags-platform/pull/39) as squash merge `1426810fdb631a5e1f4fc5a348ea34e9bc24c369`.
+
+**Verification:** Final PR-head CI [#44903997580](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903997580) completed successfully with all 30 workflow steps. The workflow applied migrations and ran integration tests against disposable PostgreSQL. The merge commit currently has no separate workflow run surfaced by the commit-run lookup; do not describe a post-merge main CI run as confirmed.
+
+**Implemented:**
+- Added the per-environment `rollout_percentage` SMALLINT, default 100 and database constraint 0–100.
+- Extended the owner/admin configuration endpoint with optional `enabled` and `rolloutPercentage` partial updates; percentage-only updates preserve enabled state.
+- Integrated the ROLL-002 deterministic bucket into evaluation while retaining disabled override, 100% CONFIGURED behavior and fail-closed missing-config defaults.
+- Tests cover allocation cutoffs, 0%/100%, missing/invalid user context, disabled override, same flag/user bucket across environments, management authorization/validation and database constraints.
+
+**ROLL-004 disposition:** Its roadmap verification criteria (allocation boundaries, missing identifiers and consistency with automated tests) were exercised in the ROLL-003 evaluation, contract and management integration suites. ROLL-004 is recorded as covered by ROLL-003; no duplicate chunk is needed.
+
+**Boundary:** No Neon or production migration and no Render deployment was performed.
+
+## L. Current work — RULE-001 targeting contract
+
+**Branch:** `feat/rule-001-targeting-contract`, based on ROLL-003 merge `1426810fdb631a5e1f4fc5a348ea34e9bc24c369`.
+
+- Publish the shared atomic operator vocabulary: `exists`, `equals`, `notEquals`, `in`, `notIn`, `contains`, `startsWith`, `endsWith`, `greaterThan`, `greaterThanOrEqual`, `lessThan` and `lessThanOrEqual`.
+- Type each operand by operator: Boolean for `exists`; scalar string/finite number/Boolean/null for equality; a 1–50 scalar tuple for membership; string for string matching; finite number for numeric ordering.
+- Define missing-key, type-mismatch, null and case-sensitivity semantics in DEC-048.
+- Verify that the operator registry remains stable in the existing evaluation contract CI step. Predicate execution, rule composition/order, persistence and API management are explicitly deferred to later RULE chunks.
+- No database migration or dependency is required.
+
+**Next task after RULE-001:** RULE-002 — implement one attribute predicate at a time with unit tests, using the accepted semantics in DEC-048.

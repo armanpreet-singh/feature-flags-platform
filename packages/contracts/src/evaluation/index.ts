@@ -27,6 +27,79 @@ export function isEvaluationFlagKey(value: string): boolean {
 
 export type EvaluationAttributeValue = string | number | boolean | null;
 
+/**
+ * Atomic targeting operators published by RULE-001.
+ *
+ * Predicate execution and rule composition are implemented in later RULE
+ * chunks; these types make the accepted operator/operand combinations stable
+ * across the API and future SDKs.
+ */
+export const EVALUATION_RULE_OPERATOR = {
+  EXISTS: "exists",
+  EQUALS: "equals",
+  NOT_EQUALS: "notEquals",
+  IN: "in",
+  NOT_IN: "notIn",
+  CONTAINS: "contains",
+  STARTS_WITH: "startsWith",
+  ENDS_WITH: "endsWith",
+  GREATER_THAN: "greaterThan",
+  GREATER_THAN_OR_EQUAL: "greaterThanOrEqual",
+  LESS_THAN: "lessThan",
+  LESS_THAN_OR_EQUAL: "lessThanOrEqual",
+} as const;
+
+export type EvaluationRuleOperator =
+  (typeof EVALUATION_RULE_OPERATOR)[keyof typeof EVALUATION_RULE_OPERATOR];
+
+/** Maximum number of scalar candidates accepted by an in/notIn validator. */
+export const EVALUATION_RULE_SET_MAX_VALUES = 50;
+
+/**
+ * One typed attribute predicate. in/notIn require at least one candidate;
+ * the runtime validator also enforces EVALUATION_RULE_SET_MAX_VALUES.
+ */
+export type EvaluationAttributeCondition =
+  | {
+      readonly attribute: string;
+      readonly operator: typeof EVALUATION_RULE_OPERATOR.EXISTS;
+      readonly value: boolean;
+    }
+  | {
+      readonly attribute: string;
+      readonly operator:
+        | typeof EVALUATION_RULE_OPERATOR.EQUALS
+        | typeof EVALUATION_RULE_OPERATOR.NOT_EQUALS;
+      readonly value: EvaluationAttributeValue;
+    }
+  | {
+      readonly attribute: string;
+      readonly operator:
+        | typeof EVALUATION_RULE_OPERATOR.IN
+        | typeof EVALUATION_RULE_OPERATOR.NOT_IN;
+      readonly value: readonly [
+        EvaluationAttributeValue,
+        ...EvaluationAttributeValue[],
+      ];
+    }
+  | {
+      readonly attribute: string;
+      readonly operator:
+        | typeof EVALUATION_RULE_OPERATOR.CONTAINS
+        | typeof EVALUATION_RULE_OPERATOR.STARTS_WITH
+        | typeof EVALUATION_RULE_OPERATOR.ENDS_WITH;
+      readonly value: string;
+    }
+  | {
+      readonly attribute: string;
+      readonly operator:
+        | typeof EVALUATION_RULE_OPERATOR.GREATER_THAN
+        | typeof EVALUATION_RULE_OPERATOR.GREATER_THAN_OR_EQUAL
+        | typeof EVALUATION_RULE_OPERATOR.LESS_THAN
+        | typeof EVALUATION_RULE_OPERATOR.LESS_THAN_OR_EQUAL;
+      readonly value: number;
+    };
+
 export interface EvaluationUserContext {
   /** Stable, opaque identifier used for per-user evaluation and assignment. */
   readonly userId: string;

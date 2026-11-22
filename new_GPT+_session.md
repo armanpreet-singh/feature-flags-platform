@@ -35,10 +35,10 @@ Build a maintainable LaunchDarkly-inspired feature flags and experimentation pla
 - Persistent CI: .github/workflows/ci.yml provisions disposable PostgreSQL 18.7, applies Better Auth schema/constraints and current Prisma product migrations, tests auth/session/JWT/JWKS, project/environment lifecycle, membership roles, ORG-005 tenant enforcement, ORG-006 invitation lifecycle, ORG-007 management HTTP routes and ORG-008 organization provisioning/list/switch integration, then typechecks, builds, smoke-tests both apps and validates Compose. Invitation tests use CI stub delivery. Neon connection integration PR #21 merged as `b0bb578ac192b5d6c58e4ebc1a07ce8359d9eeb0`; post-merge CI [#44739077909](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44739077909) passed all steps. Neon development Better Auth and Prisma migrations were applied by the Render API deploy on 2026-11-21; production was not migrated.
 - AUTH-003 adds the shared `ApplicationPrincipal` contract and server-only web session resolver. AUTH-004 adds an API `jose` verifier that validates EdDSA/JWKS signature, `kid`, issuer, audience, expiry, `iat` and `sub`, then maps only verified `sub` into the shared principal. AUTH-005 adds email/password pages with 12–128 character passwords and auto sign-in disabled; global sign-up email verification remains disabled. ORG-006 adds an invitation-only verified-email acceptance flow using the Resend adapter, with delivery disabled until configured. AUTH-006 adds version-pinned schema migration/check commands and passes account/session/JWT integration in disposable PostgreSQL CI.
 - Neon is the selected development database. On 2026-11-21 the Render API deployment applied Better Auth schema/constraints and all three Prisma product migrations to development branch `main`; schema checks and Prisma Client generation passed. CI continues to use disposable PostgreSQL; production remains unmigrated.
-Current delivery status: FLAG-001 through FLAG-006, EVAL-001 through EVAL-005 and ROLL-001 through ROLL-002 are merged. ROLL-002 PR #38 squash-merged as `c14f077b79670a170b805691c8c962dae958bde7`; final PR-head CI [#44902810414](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44902810414) passed all 26 primary workflow steps. ROLL-003 is in progress on `feat/roll-003-percentage-rollout-evaluation`, adding a database-backed per-environment 0–100 allocation, owner/admin configuration and deterministic evaluation integration. The PR has not migrated Neon or production. Render web still needs `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` and a redeploy; Neon development migrations are applied and production remains unmigrated.
+Current delivery status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005 and ROLL-001 through ROLL-003 are merged. ROLL-003 PR #39 merged as `1426810fdb631a5e1f4fc5a348ea34e9bc24c369`; final PR-head CI [#44903997580](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903997580) passed all 30 steps. ROLL-004 verification is covered by ROLL-003. RULE-001 is the current chunk on `feat/rule-001-targeting-contract`.
 
 ## Last completed chunk
-ROLL-002 — deterministic SHA-256 user bucketing. PR #38 squash-merged as `c14f077b79670a170b805691c8c962dae958bde7`; final PR-head CI [#44902810414](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44902810414) passed all 26 primary workflow steps.
+ROLL-003 — per-environment percentage allocation and deterministic evaluation. PR #39 squash-merged as `1426810fdb631a5e1f4fc5a348ea34e9bc24c369`; final PR-head CI [#44903997580](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903997580) passed all 30 workflow steps. ROLL-004 boundary/missing-identity/consistency verification was completed within ROLL-003 tests.
 
 Earlier completed chunk: ROLL-001 — stable SHA-256 percentage-rollout bucketing contract. PR #37 squash-merged as `e4261a3770681980f1565c4b2c1b7e56c458b546`; final PR-head CI [#44881669198](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44881669198) passed all 26 primary steps.
 
@@ -124,11 +124,44 @@ Better Auth 1.7.25 remains the sole membership source in `auth.member` and invit
 
 
 
-## Current work — ROLL-003 percentage-rollout evaluation integration (2026-11-21)
+## Completed chunk — ROLL-003 percentage-rollout evaluation integration (2026-11-21)
 
 - Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002 PR #38 squash merge `c14f077b79670a170b805691c8c962dae958bde7`. Review PR: [#39](https://github.com/armanpreet-singh/feature-flags-platform/pull/39).
 - Add `FlagEnvironmentConfig.rolloutPercentage` backed by a non-null PostgreSQL `SMALLINT`, default 100 and constrained to 0–100. Existing rows retain 100% rollout.
 - Extend the existing owner/admin-only flag/environment PATCH route to accept `enabled`, `rolloutPercentage`, or both. Require at least one property; percentage-only updates preserve enabled. New percentage-only configs remain disabled; their percentage defaults to the supplied value or 100.
 - Evaluation keeps `enabled=false` as a hard off switch. Enabled 100% configurations preserve `CONFIGURED`; values below 100% use `getRolloutBucket(flag.id, userId) < rolloutPercentage * 100` and reason `ROLLOUT`. Missing/unknown configurations remain false/`DEFAULT`.
 - Tests cover known bucket 5207 at 52%/53%, 0%/100%, disabled override, cross-environment stability, API validation/preservation, default 100% and the database check constraint.
-- CI run [#44903720271](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903720271) passed all 30 workflow steps on implementation commit `858e1f97d6c9ef9cdc06be40d123f53e64fe869c`. A documentation-only follow-up updates this handoff and the continuation prompt; verify the latest PR-head CI before merging. Migration/integration tests use disposable PostgreSQL; no Neon/production migration or Render deployment is in scope. Stop after review.
+- CI run [#44903720271](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903720271) passed all 30 workflow steps on implementation commit `858e1f97d6c9ef9cdc06be40d123f53e64fe869c`. Final PR-head CI [#44903997580](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903997580) passed all 30 workflow steps. PR #39 is squash-merged as `1426810fdb631a5e1f4fc5a348ea34e9bc24c369`. Migration/integration tests used disposable PostgreSQL; no Neon/production migration or Render deployment was performed.
+
+
+## Current work — RULE-001 targeting attribute contract (2026-11-21)
+
+Repository: `armanpreet-singh/feature-flags-platform`.
+Base: ROLL-003 PR #39 squash merge `1426810fdb631a5e1f4fc5a348ea34e9bc24c369`.
+Branch: `feat/rule-001-targeting-contract`.
+
+### Objective
+Define the stable shared targeting condition vocabulary and operator-specific operand types before implementing predicate behavior.
+
+### Contract currently being added
+- Operators: `exists`, `equals`, `notEquals`, `in`, `notIn`, `contains`, `startsWith`, `endsWith`, `greaterThan`, `greaterThanOrEqual`, `lessThan`, `lessThanOrEqual`.
+- Scalar values: string (0–256 characters), finite number, Boolean and null. Context attributes remain flat; no nested objects or array-valued attributes.
+- Operator operands: Boolean for `exists`; scalar for equality; 1–50 scalar candidates for membership; non-empty string for string operators; finite number for ordering.
+- Type-aware equality/membership without coercion; case-sensitive string matching; missing keys match only `exists=false`; explicit null differs from a missing key.
+- `userId` is a stable identity and is not implicitly exposed as a targeting attribute.
+
+### Scope boundary
+This chunk publishes the types, stable operator registry and contract tests/docs only. Predicate execution is RULE-002; compound rule composition/order is RULE-003; segments are RULE-004; connecting targeting to evaluation is RULE-005. Do not add database schema, rules persistence, management APIs or dependencies here.
+
+### Acceptance and verification
+- Shared TypeScript contract defines typed operator/value combinations.
+- Permanent CI contract test asserts the supported operator registry.
+- DEC-048 documents missing-key/type mismatch/null/case semantics and operand limits.
+- Run the full PR CI and inspect the final PR-head run before requesting review.
+- No Neon/production migration or deployment.
+
+### Engineering rules
+- Read docs/DEVELOPMENT_HANDOFF.md and the current repository head before each write.
+- Work only on RULE-001; preserve existing behavior; no force-push.
+- Update roadmap, handoff, decisions, README and this continuation prompt after verified completion.
+- Open a PR and stop for review; do not merge without explicit approval.

@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-21  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005 and ROLL-001 through ROLL-002 are merged on `main`. ROLL-002 PR #38 squash-merged as `c14f077b79670a170b805691c8c962dae958bde7`; final PR-head CI [#44902810414](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44902810414) passed all 26 primary workflow steps. ROLL-003 is in progress on `feat/roll-003-percentage-rollout-evaluation`, adding per-environment percentage persistence/configuration and deterministic evaluation integration. CI uses disposable PostgreSQL; no Neon schema migration or Render deployment is part of this chunk. Render web still needs `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` and a redeploy to activate the dashboard. Production remains unmigrated.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003 and ROLL-004 verification are complete on main. ROLL-003 PR #39 squash-merged as `1426810fdb631a5e1f4fc5a348ea34e9bc24c369`; final PR-head CI [#44903997580](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903997580) passed all 30 workflow steps. ROLL-004 coverage for allocation boundaries, invalid/missing identifiers and cross-environment consistency was delivered within ROLL-003 rather than duplicated. RULE-001 is in progress on `feat/rule-001-targeting-contract`, defining the shared targeting operators and operand types. CI remains isolated on disposable PostgreSQL; no Neon/production migration or Render deployment was part of ROLL-003.
 
 ## Delivery rules
 
@@ -86,15 +86,15 @@ Exit evidence: a documented API contract and reproducible evaluation results.
 
 - ROLL-001: **Complete and merged** — specified the versioned `feature-flags/rollout-bucket/v1` SHA-256 preimage, immutable flag UUID + exact validated user ID identity, rejection sampling to 0–9999, whole-percent thresholds and three conformance vectors. PR #37 squash-merged as `e4261a3770681980f1565c4b2c1b7e56c458b546`; final PR-head CI [#44881669198](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44881669198) passed all 26 primary workflow steps.
 - ROLL-002: **Complete and merged** — implements the API-side byte-exact v1 bucket function, bounded retry-counter encoding, unbiased digest-to-bucket mapping and conformance/rejection-boundary tests. The `josé` conformance digest typo in the original specification was corrected based on an independent SHA-256 recomputation. PR #38 squash-merged as `c14f077b79670a170b805691c8c962dae958bde7`; final PR-head CI [#44902810414](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44902810414) passed all 26 primary workflow steps.
-- ROLL-003: **In progress** on `feat/roll-003-percentage-rollout-evaluation` — persist a bounded per-environment 0–100 percentage (default 100), expose owner/admin configuration through the existing flag/environment config route, and apply the ROLL-002 bucket in `POST /evaluation`. The enabled Boolean remains a hard off switch.
-- ROLL-003: integrate percentage allocation into evaluation.
-- ROLL-004: cover allocation boundaries, missing identifiers and consistency with automated tests.
+- ROLL-003: **Complete and merged** — adds per-environment 0–100 allocation with a database default/check constraint, authorized partial configuration updates and stable-bucket evaluation. PR #39 squash-merged as `1426810fdb631a5e1f4fc5a348ea34e9bc24c369`; final PR-head CI [#44903997580](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903997580) passed all 30 workflow steps. CI database migration/integration tests use disposable PostgreSQL; Neon and production were not migrated.
+- ROLL-004: **Complete — verification scope included in ROLL-003**. Tests cover 0%, 52%/53% around bucket 5207, 100%, disabled override, missing/invalid user identity, unknown/missing configuration and same flag/user assignment across environments. No duplicate follow-up chunk is required.
 
 Exit evidence: assignments remain stable across repeated evaluations and satisfy allocation edge cases.
 
 ## Phase 7 — Targeting and segmentation (RULE)
 
-- RULE-001: define supported attribute operators and value types.
+- RULE-001: **In progress** on `feat/rule-001-targeting-contract` — publish the atomic attribute operator vocabulary, typed operand shapes and missing/type-mismatch semantics. Predicate execution remains deferred to RULE-002.
+
 - RULE-002: implement one attribute predicate at a time with unit tests.
 - RULE-003: add ordered targeting rules and conflict resolution.
 - RULE-004: add reusable user segments.
