@@ -13,10 +13,15 @@ import {
   EVALUATION_RULE_SET_MAX_VALUES,
   EVALUATION_TARGETING_RULE_MAX_RULES,
   EVALUATION_TARGETING_RULE_MAX_CONDITIONS,
+  EVALUATION_USER_SEGMENT_MAX_SEGMENTS,
+  EVALUATION_USER_SEGMENT_MAX_CONDITIONS,
   EVALUATION_USER_ID_MAX_LENGTH,
   evaluateEvaluationAttributeCondition,
   evaluateEvaluationTargetingRules,
+  evaluateEvaluationUserSegment,
   parseEvaluationTargetingRules,
+  parseEvaluationUserSegment,
+  parseEvaluationUserSegments,
   parseEvaluationAttributeCondition,
   isEvaluationFlagKey,
   parseEvaluationRequest,
@@ -449,6 +454,184 @@ test("uses deterministic first-match-wins conflict resolution for ordered rules"
       },
     ]),
     { matched: false },
+  );
+});
+
+test("parses named RULE-004 user segments with strict keys and all/any conditions", () => {
+  const segment = {
+    key: "paid-customers",
+    match: "all",
+    conditions: [
+      condition("plan", "in", ["pro", "team"]),
+      condition("active", "equals", true),
+    ],
+  };
+  assert.deepEqual(parseEvaluationUserSegment(segment), segment);
+  assert.deepEqual(parseEvaluationUserSegments([segment]), [segment]);
+  assert.deepEqual(parseEvaluationUserSegments([]), []);
+});
+
+test("rejects malformed, duplicate and unbounded RULE-004 user segments", () => {
+  const sparseSegments = [];
+  sparseSegments.length = 1;
+  const sparseConditions = [];
+  sparseConditions.length = 1;
+  const tooManySegments = Array.from(
+    { length: EVALUATION_USER_SEGMENT_MAX_SEGMENTS + 1 },
+    (_, index) => ({
+      key: `segment-${index}`,
+      match: "all",
+      conditions: [condition("plan", "equals", "pro")],
+    }),
+  );
+  const tooManyConditions = Array.from(
+    { length: EVALUATION_USER_SEGMENT_MAX_CONDITIONS + 1 },
+    () => condition("plan", "equals", "pro"),
+  );
+  const validSegment = {
+    key: "paid-customers",
+    match: "all",
+    conditions: [condition("plan", "equals", "pro")],
+  };
+
+  for (const invalid of [
+    null,
+    {},
+    { ...validSegment, key: "Paid-Customers" },
+    { ...validSegment, key: "has space" },
+    { ...validSegment, conditions: [] },
+    { ...validSegment, conditions: sparseConditions },
+    { ...validSegment, conditions: tooManyConditions },
+    { ...validSegment, match: "ALL" },
+    { ...validSegment, value: true },
+    {
+      key: "bad-condition",
+      match: "any",
+      conditions: [condition("plan", "unknown", "pro")],
+    },
+  ]) {
+    assert.equal(parseEvaluationUserSegment(invalid), null);
+  }
+
+  assert.equal(parseEvaluationUserSegments(sparseSegments), null);
+  assert.equal(parseEvaluationUserSegments(tooManySegments), null);
+  assert.equal(
+    parseEvaluationUserSegments([validSegment, validSegment]),
+    null,
+    "segment keys must be unique within one registry",
+  );
+});
+
+test("evaluates reusable segment membership with all/any semantics", () => {
+  const attributes = { plan: "pro", active: true, region: "eu" };
+  const paidAndActive = {
+    key: "paid-active",
+    match: "all",
+    conditions: [
+      condition("plan", "equals", "pro"),
+      condition("active", "equals", true),
+    ],
+  };
+  const euOrEnterprise = {
+    key: "eu-or-enterprise",
+    match: "any",
+    conditions: [
+      condition("region", "equals", "eu"),
+      condition("plan", "equals", "enterprise"),
+    ],
+  };
+
+  assert.equal(evaluateEvaluationUserSegment(attributes, paidAndActive), true);
+  assert.equal(evaluateEvaluationUserSegment(attributes, euOrEnterprise), true);
+  assert.equal(
+    evaluateEvaluationUserSegment(attributes, {
+      ...paidAndActive,
+      conditions: [condition("plan", "equals", "free")],
+    }),
+    false,
+  );
+  assert.equal(evaluateEvaluationUserSegment(null, paidAndActive), null);
+  assert.equal(evaluateEvaluationUserSegment(attributes, { ...paidAndActive, extra: true }), null);
+});
+
+test("reuses named segments in ordered rules with positive and negative references", () => {
+  const segments = [
+    {
+      key: "paid-customers",
+      match: "all",
+      conditions: [condition("plan", "in", ["pro", "team"])],
+    },
+    {
+      key: "internal-users",
+      match: "any",
+      conditions: [condition("email", "endsWith", "@example.test")],
+    },
+  ];
+  const rules = [
+    {
+      conditions: [{ segment: "paid-customers" }],
+      match: "all",
+      value: true,
+    },
+    {
+      conditions: [{ notSegment: "internal-users" }],
+      match: "all",
+      value: false,
+    },
+  ];
+
+  assert.deepEqual(
+    evaluateEvaluationTargetingRules(
+      { plan: "pro", email: "customer@external.test" },
+      rules,
+      segments,
+    ),
+    { matched: true, ruleIndex: 0, value: true },
+  );
+  assert.deepEqual(
+    evaluateEvaluationTargetingRules(
+      { plan: "free", email: "customer@external.test" },
+      rules,
+      segments,
+    ),
+    { matched: true, ruleIndex: 1, value: false },
+  );
+  assert.deepEqual(
+    evaluateEvaluationTargetingRules(
+      { plan: "free", email: "staff@example.test" },
+      [{ conditions: [{ notSegment: "internal-users" }], match: "all", value: true }],
+      segments,
+    ),
+    { matched: false },
+  );
+});
+
+test("fails closed for missing segment references and invalid segment registries", () => {
+  const positive = [{ conditions: [{ segment: "missing-segment" }], match: "all", value: true }];
+  const negative = [{ conditions: [{ notSegment: "missing-segment" }], match: "all", value: true }];
+  const attributes = { plan: "pro" };
+
+  assert.deepEqual(
+    evaluateEvaluationTargetingRules(attributes, positive),
+    { matched: false },
+  );
+  assert.deepEqual(
+    evaluateEvaluationTargetingRules(attributes, negative),
+    { matched: false },
+    "an unknown negative reference must not become a broad match",
+  );
+  assert.equal(
+    evaluateEvaluationTargetingRules(attributes, positive, [{ key: "bad key", match: "all", conditions: [condition("plan", "equals", "pro")] }]),
+    null,
+  );
+  assert.deepEqual(
+    evaluateEvaluationTargetingRules(null, negative, [{
+      key: "known-segment",
+      match: "all",
+      conditions: [condition("plan", "equals", "pro")],
+    }]),
+    { matched: false },
+    "malformed attributes must not satisfy negative segment references",
   );
 });
 
