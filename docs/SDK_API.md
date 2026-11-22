@@ -1,6 +1,6 @@
 # TypeScript SDK public API contract
 
-**Status:** SDK-001 through SDK-004 are merged. SDK-005 implements cache, retry, timeout/abort, typed failure and request-lifecycle semantics.
+**Status:** SDK-001 through SDK-005 are merged. SDK-006 adds the end-user quickstart and executable Node.js integration example.
 
 ## Public surface
 
@@ -109,6 +109,80 @@ Runtime failures reject with the exported FeatureFlagsError class. Inspect error
 
 The error exposes status for HTTP failures and parsed retryAfterMs when supplied by the server. Messages are sanitized: the SDK does not attach credentials, response bodies or raw transport error messages. None of these failures is silently converted into defaultValue.
 
+
+## Getting started — Node.js example
+
+The SDK package is currently private and is not published to the npm registry. The example below runs inside this repository after building the workspace package. Use Node.js 26.13.1 or later in the supported Node 26 range and pnpm 12.21.0.
+
+### 1. Issue an environment evaluation credential
+
+An authenticated management user with the `environment:update` permission can issue a credential for an active environment:
+
+```sh
+curl --fail-with-body --silent --show-error \
+  --request POST \
+  "$FEATURE_FLAGS_API_URL/organizations/$ORGANIZATION_ID/projects/$PROJECT_ID/environments/$ENVIRONMENT_ID/evaluation-credentials" \
+  --header "Authorization: Bearer $MANAGEMENT_API_TOKEN" \
+  --header "Content-Type: application/json" \
+  --data '{"name":"node-sdk-example"}'
+```
+
+The response includes a one-time raw `token` in the `ff_eval_[A-Za-z0-9_-]{43}` format. Store it directly in a secret manager or a protected runtime environment variable. The API stores only its hash; the token cannot be retrieved again after issuance. Do not commit it, put it in client-side code, or use the management API token as the SDK credential.
+
+To revoke it, call `DELETE` on the same route with `/{credentialId}` appended, using an authenticated management bearer token. Revocation is scoped to the same organization, project and environment.
+
+### 2. Configure the example
+
+Set the following variables in the shell or deployment secret manager. Use the API base URL, not the `/evaluation` endpoint. The user ID should be stable for the same end user across evaluations.
+
+```sh
+export FEATURE_FLAGS_API_URL="https://your-api.example.com"
+export FEATURE_FLAGS_EVALUATION_CREDENTIAL="ff_eval_<issued-token>"
+export FEATURE_FLAGS_FLAG_KEY="checkout-v2"
+export FEATURE_FLAGS_USER_ID="user-123"
+export FEATURE_FLAGS_DEFAULT="false"
+# Optional per-attempt timeout (1–120000 ms; defaults to 5000).
+export FEATURE_FLAGS_TIMEOUT_MS="5000"
+```
+
+`FEATURE_FLAGS_DEFAULT` accepts only `true` or `false`; it defaults to `false` when omitted. The credential must remain server-side and must not be exposed to browsers.
+
+### 3. Build and run
+
+From the repository root:
+
+```sh
+pnpm --filter @feature-flags/sdk build
+pnpm --filter @feature-flags/sdk example
+```
+
+The executable example is `packages/sdk/examples/node-client.mjs`. It constructs an environment-scoped client and evaluates the supplied flag for the supplied user. It prints the flag key and Boolean result, but never prints the credential or request headers. Typed SDK failures are reported using their stable error code and safe HTTP metadata.
+
+The example requires access to a running API and a valid, non-revoked evaluation credential for the selected environment. CI exercises the same example with a deterministic Fetch stub; it does not require production credentials or a live API.
+
+### 4. Use the SDK in application code
+
+The minimal application call is:
+
+```ts
+import { createFeatureFlagsClient } from "@feature-flags/sdk";
+
+const flags = createFeatureFlagsClient({
+  apiUrl: process.env.FEATURE_FLAGS_API_URL!,
+  credential: process.env.FEATURE_FLAGS_EVALUATION_CREDENTIAL!,
+});
+
+const enabled = await flags.evaluateBoolean(
+  "checkout-v2",
+  { userId: "user-123" },
+  false,
+);
+```
+
+Keep the factory on the server side where the evaluation credential can be protected. Instantiate separate clients with separate issued credentials for different environments. The request body contains only the flag key and user context; the SDK attaches the environment credential as a Bearer token.
+
+For detailed cache, timeout, cancellation, retry and error behavior, see the sections above. The repository executable uses an optional per-call timeout; the API contract also supports a native AbortSignal through the fourth `evaluateBoolean` argument.
+
 ## Chunk boundaries
 
 - SDK-001: define the public TypeScript API.
@@ -116,6 +190,6 @@ The error exposes status for HTTP failures and parsed retryAfterMs when supplied
 - SDK-003: implement synchronous client initialization, strict URL/options validation and private credential retention.
 - SDK-004: implement authenticated Boolean evaluation, exact response validation and caller-default mapping.
 - SDK-005: implement bounded per-client caching, in-flight coalescing, retry/timeout/abort policy, typed errors and lifecycle tests.
-- SDK-006: add end-user usage documentation and an executable integration example.
+- SDK-006: provide this server-side quickstart, environment-scoped credential issuance/revocation instructions and an executable/tested Node.js integration example.
 
-SDK-005 adds no runtime dependency, database migration, Neon/production write or Render deployment. The package remains private until its private contracts declaration dependency can be bundled or separately published.
+SDK-005 and SDK-006 add no runtime dependency, database migration, Neon/production write or Render deployment. The package remains private until its private contracts declaration dependency can be bundled or separately published.
