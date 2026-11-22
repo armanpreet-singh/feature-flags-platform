@@ -513,3 +513,13 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Scope boundaries:** SDK-002 adds package metadata, entry-point type re-exports, compiler/build configuration and workspace/CI wiring only. Runtime factory/credential handling (SDK-003), network evaluation/default behavior (SDK-004), caching/error semantics (SDK-005), database changes and deployment are excluded.
 - **Consequences:** No new runtime dependency is needed. The package emits a minimal type-only ESM entry until later SDK chunks implement runtime behavior.
 - **References:** [SDK public API contract](SDK_API.md); DEC-052.
+
+
+## DEC-054 — Validate and privately bind the SDK environment credential at construction
+
+- **Status:** Accepted for SDK-003.
+- **Context:** SDK-001 fixes a synchronous client factory signature with an API base URL and an environment-scoped evaluation credential. SDK-002 creates the ESM package boundary. The runtime factory must reject ambiguous configuration and preserve the API's credential-derived environment scope before evaluation transport is introduced.
+- **Decision:** `createFeatureFlagsClient` accepts only a plain options record with exactly own data properties `apiUrl` and `credential`. Reject inherited/accessor properties, symbol/extra fields and caller-selected tenant/environment selectors. Require an absolute HTTP or HTTPS base URL with no userinfo, query or fragment and no trailing `/evaluation` route; normalize trailing slashes and retain an optional path prefix. Require the raw `ff_eval_[A-Za-z0-9_-]{43}` token, not a Bearer-prefixed value or management JWT.
+- **Credential handling:** Store the normalized URL and raw credential in private instance fields; do not expose public properties, serialization or logs containing either. Freeze the constructed client instance. The token alone determines environment scope.
+- **Scope boundary:** SDK-003 is initialization/validation only. It does not make network requests or implement response/default/cache/error behavior. SDK-004 adds evaluation; SDK-005 defines transport/error/cache/lifecycle semantics. No runtime dependency, database migration, Neon/production write or deployment is required.
+- **References:** [SDK API](SDK_API.md); DEC-052; [evaluation credential format](../apps/api/src/evaluation/evaluation-credential.service.ts).
