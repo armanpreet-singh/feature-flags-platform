@@ -419,6 +419,7 @@ export function evaluateEvaluationAttributeCondition(
     case EVALUATION_RULE_OPERATOR.LESS_THAN_OR_EQUAL:
       return typeof actual === "number" && actual <= condition.value;
   }
+  return false;
 }
 export function createConfiguredEvaluationResponse(
   flagKey: string,
