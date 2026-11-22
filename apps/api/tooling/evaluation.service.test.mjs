@@ -16,14 +16,23 @@ const evaluationRequest = (flagKey = "checkout-v2", userId = "user-123") => ({
   },
 });
 
+const emptyTargeting = { rules: [], segments: [] };
+
 function createHarness(result) {
   const calls = [];
   const prisma = {
     featureFlag: {
       async findFirst(args) {
         calls.push(args);
-        if (typeof result === "function") return result(args);
-        return result;
+        const resolved = typeof result === "function" ? await result(args) : result;
+        if (!resolved) return resolved;
+        return {
+          ...resolved,
+          environmentConfigs: resolved.environmentConfigs?.map((configuration) => ({
+            targeting: emptyTargeting,
+            ...configuration,
+          })),
+        };
       },
     },
   };
@@ -70,7 +79,7 @@ test("returns configured true at the default 100% allocation", async () => {
         environmentId: ENVIRONMENT_ID,
         environment: { is: { archivedAt: null } },
       },
-      select: { enabled: true, rolloutPercentage: true },
+      select: { enabled: true, rolloutPercentage: true, targeting: true },
       take: 1,
     },
   });
@@ -233,3 +242,136 @@ test("does not turn database failures into default false evaluations", async () 
     },
   );
 });
+
+const paidCustomerTargeting = {
+  rules: [
+    {
+      conditions: [{ segment: "paid-customers" }],
+      match: "all",
+      value: true,
+    },
+  ],
+  segments: [
+    {
+      key: "paid-customers",
+      match: "all",
+      conditions: [
+        { attribute: "plan", operator: "equals", value: "pro" },
+      ],
+    },
+  ],
+};
+
+test("a matching targeting rule takes precedence over a zero-percent rollout", async () => {
+  const { calls, service } = createHarness({
+    id: FLAG_ID,
+    environmentConfigs: [{
+      enabled: true,
+      rolloutPercentage: 0,
+      targeting: paidCustomerTargeting,
+    }],
+  });
+
+  assert.deepEqual(
+    await service.evaluate(ENVIRONMENT_ID, evaluationRequest()),
+    { flagKey: "checkout-v2", value: true, reason: "TARGETING" },
+  );
+  assert.equal(calls[0].select.environmentConfigs.select.targeting, true);
+});
+
+test("first matching targeting false result overrides later matches and the rollout fallback", async () => {
+  const targeting = {
+    rules: [
+      {
+        conditions: [{ attribute: "plan", operator: "equals", value: "pro" }],
+        match: "all",
+        value: false,
+      },
+      {
+        conditions: [{ attribute: "plan", operator: "in", value: ["pro"] }],
+        match: "any",
+        value: true,
+      },
+    ],
+    segments: [],
+  };
+  const { service } = createHarness({
+    id: FLAG_ID,
+    environmentConfigs: [{
+      enabled: true,
+      rolloutPercentage: 100,
+      targeting,
+    }],
+  });
+
+  assert.deepEqual(
+    await service.evaluate(ENVIRONMENT_ID, evaluationRequest()),
+    { flagKey: "checkout-v2", value: false, reason: "TARGETING" },
+  );
+});
+
+test("an unmatched targeting set falls through to percentage rollout", async () => {
+  const targeting = {
+    rules: [
+      {
+        conditions: [{ attribute: "plan", operator: "equals", value: "enterprise" }],
+        match: "all",
+        value: true,
+      },
+    ],
+    segments: [],
+  };
+  const { service } = createHarness({
+    id: FLAG_ID,
+    environmentConfigs: [{
+      enabled: true,
+      rolloutPercentage: 53,
+      targeting,
+    }],
+  });
+
+  assert.deepEqual(
+    await service.evaluate(ENVIRONMENT_ID, evaluationRequest()),
+    { flagKey: "checkout-v2", value: true, reason: "ROLLOUT" },
+  );
+});
+
+test("an enabled false switch overrides a matching targeting rule", async () => {
+  const { service } = createHarness({
+    id: FLAG_ID,
+    environmentConfigs: [{
+      enabled: false,
+      rolloutPercentage: 100,
+      targeting: paidCustomerTargeting,
+    }],
+  });
+
+  assert.deepEqual(
+    await service.evaluate(ENVIRONMENT_ID, evaluationRequest()),
+    { flagKey: "checkout-v2", value: false, reason: "CONFIGURED" },
+  );
+});
+
+test("an invalid persisted targeting document fails closed", async () => {
+  const { service } = createHarness({
+    id: FLAG_ID,
+    environmentConfigs: [{
+      enabled: true,
+      rolloutPercentage: 100,
+      targeting: {
+        rules: [{
+          conditions: [{ segment: "missing-segment" }],
+          match: "all",
+          value: true,
+        }],
+        segments: [],
+      },
+    }],
+  });
+
+  assert.deepEqual(
+    await service.evaluate(ENVIRONMENT_ID, evaluationRequest()),
+    { flagKey: "checkout-v2", value: false, reason: "DEFAULT" },
+  );
+});
+
