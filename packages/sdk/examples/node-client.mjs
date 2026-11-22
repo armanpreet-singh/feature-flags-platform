@@ -9,6 +9,9 @@ function requiredEnvironmentValue(environment, name) {
   if (typeof value !== "string" || value.trim().length === 0) {
     throw new Error(`${name} must be set to run the SDK example.`);
   }
+  if (value.trim() !== value) {
+    throw new Error(`${name} must not include leading or trailing whitespace.`);
+  }
   return value;
 }
 
