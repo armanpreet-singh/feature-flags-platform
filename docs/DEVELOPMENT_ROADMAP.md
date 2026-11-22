@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-22  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-004 are complete on main. RULE-004 PR #43 squash-merged as `3d2510e1c2fe72e8568f41fc16d74d5cbd10cde1`; final PR-head CI [#45013121624](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013121624) and post-merge main CI [#45013437369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013437369) passed all 30 workflow steps. RULE-005 is in progress on `feat/rule-005-evaluation-targeting-integration`, persisting validated environment targeting and applying ordered targeting before percentage rollout fallback. Its migration is tested only in disposable CI PostgreSQL; no Neon/production migration or deployment is part of this work.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, and RULE-001 through RULE-005 are complete on main. RULE-005 PR #44 squash-merged as `45d3cbcb347659528485ce95aea70a766a27f6f3`; final PR-head CI [#45014357507](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014357507) and post-merge main CI [#45014770819](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014770819) passed. SDK-001 is under review on `feat/sdk-001-public-api-contract`, defining the type-only public TypeScript client API; SDK runtime/package implementation remains subsequent work.
 
 ## Delivery rules
 
@@ -97,13 +97,13 @@ Exit evidence: assignments remain stable across repeated evaluations and satisfy
 - RULE-002: **Complete and merged** — runtime parsing/validation and pure evaluation for all 12 atomic predicates. PR #41 squash-merged as `1e26a0c945c02db3b95f39e67d768f2bf21abfdd`; final PR-head CI [#45009427811](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45009427811) and post-merge main CI [#45010802791](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45010802791) passed all 30 workflow steps.
 - RULE-003: **Complete and merged** — bounded compound conditions with explicit all/any semantics and deterministic first-match-wins resolution. PR #42 squash-merged as `a1e01be7d0f0cbe858c1be0ddb83b1011c36d2f4`; final PR-head CI [#45011492650](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45011492650) and post-merge main CI [#45012426935](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45012426935) passed all 30 workflow steps.
 - RULE-004: **Complete and merged** — named all/any segment definitions, unique-key registry validation, positive/negative references and fail-closed membership evaluation. PR #43 squash-merged as `3d2510e1c2fe72e8568f41fc16d74d5cbd10cde1`; final PR-head CI [#45013121624](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013121624) and post-merge main CI [#45013437369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013437369) passed all 30 workflow steps.
-- RULE-005: **In progress** on `feat/rule-005-evaluation-targeting-integration` — persist a validated per-environment `{ rules, segments }` document, apply first-match targeting ahead of percentage rollout, preserve disabled/default precedence and test no-match fallback.
+- RULE-005: **Complete and merged** — persist a validated per-environment `{ rules, segments }` document and apply first-match targeting before percentage-rollout fallback. PR #44 squash-merged as `45d3cbcb347659528485ce95aea70a766a27f6f3`; final PR-head CI [#45014357507](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014357507) and post-merge main CI [#45014770819](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014770819) passed.
 
 Exit evidence: rule ordering, matching semantics and fallback behavior are documented and tested.
 
 ## Phase 8 — TypeScript SDK (SDK)
 
-- SDK-001: define public SDK API from the stable evaluation contract.
+- SDK-001: **In review** on `feat/sdk-001-public-api-contract` — define the public TypeScript client, options, evaluation context and factory signature from the stable evaluation contract. Type-only contract and compile-time usage checks are implemented; runtime package/build is SDK-002.
 - SDK-002: create the SDK package and build configuration.
 - SDK-003: implement client initialization and scoped credential handling.
 - SDK-004: implement typed flag evaluation and default-value behavior.
@@ -250,12 +250,20 @@ Only after the core platform is stable:
 - Adds named all/any segments, unique bounded registries, positive/negative references, and fail-closed membership.
 - No persistence, migration, management endpoint, Neon/production write or deployment.
 
-## RULE-005 current scope — evaluator integration and fallback behavior
+## RULE-005 completion — persisted targeting and evaluation integration (2026-11-22)
 
-- Branch: `feat/rule-005-evaluation-targeting-integration`, based on RULE-004 merge commit `3d2510e1c2fe72e8568f41fc16d74d5cbd10cde1`.
-- Persist a non-null JSONB `targeting` document on `flag_environment_config` with `{ rules, segments }` and empty defaults.
-- Extend the existing owner/admin environment config PATCH to validate and update targeting without overwriting enabled or rollout settings.
-- Evaluation precedence: missing config → false/DEFAULT; disabled → false/CONFIGURED; first matching rule → its Boolean/TARGETING; no match → existing rollout/CONFIGURED fallback.
-- Invalid persisted targeting fails closed. Target config is environment-specific and user attributes remain data, never authorization.
-- Acceptance: migration/default/JSONB shape; strict management validation and preservation of existing config fields; positive/negative targeting and segment integration; first-match precedence; enabled override; no-match rollout fallback; unknown flag/config defaults; full CI.
-- Migration applies only in disposable PostgreSQL CI. No Neon/production migration or deployment.
+- PR #44: https://github.com/armanpreet-singh/feature-flags-platform/pull/44
+- Squash merge: `45d3cbcb347659528485ce95aea70a766a27f6f3`.
+- Final PR-head CI [#45014357507](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014357507) and post-merge main CI [#45014770819](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014770819) passed.
+- Adds non-null per-environment JSONB `targeting`, strict validation in the existing configuration PATCH and ordered rule/segment evaluation before rollout fallback.
+- Disabled remains a hard-off; the first matching true or false rule wins; no match falls through to rollout; invalid persisted targeting fails closed.
+- Migration and integration tests use disposable PostgreSQL CI only. No Neon/production migration or Render deployment.
+
+## SDK-001 current scope — public TypeScript SDK API
+
+- Branch: `feat/sdk-001-public-api-contract`, based on RULE-005 merge commit `45d3cbcb347659528485ce95aea70a766a27f6f3`.
+- Define `FeatureFlagsClientOptions` (`apiUrl`, environment-scoped `credential`), `FeatureFlagsContext` (the shared `EvaluationUserContext`), `FeatureFlagsClient.evaluateBoolean(flagKey, context, defaultValue)`, and the `CreateFeatureFlagsClient` factory signature.
+- Export the type-only surface from `@feature-flags/contracts/sdk`; compile-check the consumer-facing signature from the root TypeScript smoke project.
+- Record API semantics in `docs/SDK_API.md` and DEC-052: the credential alone fixes environment scope; no organization/project/environment selector is accepted. A `DEFAULT` API result maps to the caller default, while transport/authentication/rate-limit/server failures remain distinct errors.
+- Acceptance: strict typecheck verifies a valid client factory and context, requires the explicit Boolean default, and rejects tenant selectors; full PR-head CI.
+- No `packages/sdk` runtime package/build, network implementation, cache, dependency, schema migration, Neon/production write or deployment. Those belong to SDK-002 through SDK-005.
