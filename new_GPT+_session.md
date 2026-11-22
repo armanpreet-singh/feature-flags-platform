@@ -257,15 +257,22 @@ Final PR-head CI [#45026849516](https://github.com/armanpreet-singh/feature-flag
 - Added deterministic tests for cache expiry, coalescing, transient retries, HTTP classification, malformed response, timeout, abort and non-caching of failures.
 - No runtime dependency, Redis, API/database schema change, migration, Neon/production write or deployment.
 
-## Current work — SDK-006 user documentation and Node.js integration example (2026-11-22)
+## Completed work — SDK-006 user documentation and Node.js integration example (2026-11-22)
 
 Repository: `armanpreet-singh/feature-flags-platform`.
-Base: SDK-005 PR #49 squash merge `1c6f1bf830a0eaa7bfc7bbd7781bd29f81fc23ac`.
-Branch: `feat/sdk-006-docs-integration-example`.
+PR #50 squash-merged as `b260e5186ab9e9ec1f8bb5ce7f8a890700528337`.
+Final PR-head CI [#45027705688](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45027705688) and post-merge main CI [#45028167525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45028167525) passed all 31 workflow steps.
 
-### Objective
+- Added the secure Node.js SDK quickstart, environment evaluation credential issue/revoke instructions and executable/tested integration example.
+- Preserved private SDK status pending a public contracts/declaration strategy.
+- No package publication, database migration, Neon/production write or deployment.
 
-Implement **LIVE-001 — authorized Server-Sent Events (SSE) subscription contract** on branch `feat/live-001-sse-contract`, based on verified SDK-006 merge commit `b260e5186ab9e9ec1f8bb5ce7f8a890700528337`.
+## Current work — LIVE-001 authorized SSE subscription contract
+
+Repository: `armanpreet-singh/feature-flags-platform`.
+Base: SDK-006 PR #50 squash merge `b260e5186ab9e9ec1f8bb5ce7f8a890700528337`.
+Branch: `feat/live-001-sse-contract`.
+Pull request: https://github.com/armanpreet-singh/feature-flags-platform/pull/51
 
 ### Objective
 
@@ -276,14 +283,12 @@ Freeze the authorization, privacy, event payload and recovery semantics for real
 - Add `@feature-flags/contracts/realtime` with a versioned `EvaluationRefreshEvent` contract, canonical payload factory and strict parser.
 - Define `GET /evaluation/events` as an environment-scoped subscription authenticated by the same `ff_eval_` Bearer credential as `POST /evaluation`.
 - Forbid management JWTs, URL/query-string credentials, request bodies and caller-selected organization/project/environment/flag/user selectors.
-- Emit only `evaluation.refresh` v1 with the exact payload `{ "type": "evaluation.refresh", "version": 1 }`. It is an invalidation hint; clients re-evaluate with `POST /evaluation`. No flags, values, user context, tenant IDs or credentials appear in event payloads.
+- Emit only `evaluation.refresh` v1 with the exact payload `{ "type": "evaluation.refresh", "version": 1 }`. It is an invalidation hint; clients re-evaluate with `POST /evaluation`; no flags, values, user context, tenant IDs or credentials appear in event payloads.
 - Specify Fetch streaming for custom Authorization headers, best-effort delivery without durable event IDs/replay, bounded connection admission separate from the evaluation quota, and termination when a credential is revoked or its environment/project becomes inactive.
-- Add strict parser tests, a dedicated API package script, CI step, DEC-057, architecture/roadmap updates and this handoff.
+- Add strict parser tests, a dedicated API package script, CI step, DEC-057, architecture/roadmap/handoff updates.
 
 ### Boundaries and acceptance
 
 - No server event stream/controller, notification publisher, persistent event log, Redis, runtime dependency, API/database schema change, migration, Neon/production write or Render deployment.
-- Verify the parser tests and run full frozen-install/typecheck/integration/build/smoke/Compose CI on the exact final PR head.
+- Run parser tests and full frozen-install/typecheck/integration/build/smoke/Compose CI on the exact final PR head.
 - Stop after LIVE-001 for review; do not begin LIVE-002 without explicit approval.
-
-Latest completed chunk: SDK-006, PR #50 squash-merged as `b260e5186ab9e9ec1f8bb5ce7f8a890700528337`. Final PR CI [#45027705688](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45027705688) and post-merge `main` CI [#45028167525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45028167525) passed all 31 steps.

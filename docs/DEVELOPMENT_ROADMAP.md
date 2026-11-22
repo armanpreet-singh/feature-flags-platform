@@ -319,15 +319,13 @@ Only after the core platform is stable:
 - Adds deterministic cache, retry, cancellation, timeout, sanitization and lifecycle tests.
 - No runtime dependency, Redis, API/database schema change, migration, Neon/production write or deployment.
 
-## SDK-006 current scope — user documentation and integration example
+## SDK-006 completion — user documentation and integration example
 
-- Branch: `feat/sdk-006-docs-integration-example`, based on verified SDK-005 merge commit `1c6f1bf830a0eaa7bfc7bbd7781bd29f81fc23ac`.
-- Expand `docs/SDK_API.md` into a server-side quickstart covering one-time environment credential issuance/revocation, secret handling, environment variables, build/run commands and the evaluation contract.
-- Add an executable Node.js example under `packages/sdk/examples` using environment variables, the public client factory and typed error reporting without logging credentials.
-- Add deterministic tests that exercise the example's request URL, Bearer header, request body, defaults and configuration validation using a Fetch stub.
-- Add a package-level `example` script and link the quickstart from README.
-- Acceptance: all SDK tests, strict workspace checks, existing isolated integration suites, SDK/web/API builds, smoke checks and Compose validation pass on the exact final PR head.
-- No new runtime dependency, package publication, API/database schema change, migration, Neon/production write or deployment. Keep the package private until its declarations no longer depend on private `@feature-flags/contracts`.
+- PR #50: https://github.com/armanpreet-singh/feature-flags-platform/pull/50
+- Squash merge: `b260e5186ab9e9ec1f8bb5ce7f8a890700528337`.
+- Final PR-head CI [#45027705688](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45027705688) and post-merge main CI [#45028167525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45028167525) passed all 31 workflow steps.
+- Added the server-side quickstart, credential issue/revoke and secret-storage guidance, executable Node.js example, package runner and deterministic Fetch-stub tests.
+- The SDK remains private pending a public contracts/declaration strategy; no new runtime dependency, schema migration, Neon/production write or deployment was included.
 
 
 ## LIVE-001 current scope — authorized refresh-only SSE contract
