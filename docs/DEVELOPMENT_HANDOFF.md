@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at RULE-001 PR #40 squash merge `2a427d3047817b8069596fc62dd7006e352c9f4c`; current RULE-002 branch: `feat/rule-002-attribute-predicates`. |
+| Branch inspected | `main` at RULE-005 PR #44 squash merge `45d3cbcb347659528485ce95aea70a766a27f6f3`; SDK-001 review branch: `feat/sdk-001-public-api-contract`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | Disabled on the inspected `main` branch |
-| Current phase | Module 7 — Targeting and segmentation; ROLL-001 through ROLL-003, ROLL-004 verification, and RULE-001 are complete; RULE-002 is active |
+| Current phase | Module 8 — TypeScript SDK; RULE-001 through RULE-005 are complete on main; SDK-001 public API contract is in review |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,8 +54,8 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | RULE-004 — reusable user segments. PR #43 squash-merged as `3d2510e1c2fe72e8568f41fc16d74d5cbd10cde1`; final PR-head CI [#45013121624](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013121624) and post-merge main CI [#45013437369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013437369) passed all 30 workflow steps. |
-| Current chunk | RULE-005 — persist environment targeting and integrate ordered rules/segments into flag evaluation with rollout fallback. In progress on `feat/rule-005-evaluation-targeting-integration`. |
+| Last completed chunk | RULE-005 — persisted targeting and evaluation integration. PR #44 squash-merged as `45d3cbcb347659528485ce95aea70a766a27f6f3`; final PR-head CI [#45014357507](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014357507) and post-merge main CI [#45014770819](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014770819) passed. |
+| Current chunk | SDK-001 — define the public TypeScript SDK API from the stable evaluation contract. Implemented on `feat/sdk-001-public-api-contract`; awaiting final PR-head CI and review. |
 | Main head | `3d2510e1c2fe72e8568f41fc16d74d5cbd10cde1` (PR #43 merge: RULE-004 reusable user segments). Main CI [#45013437369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013437369) passed all 30 workflow steps. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
@@ -348,7 +348,7 @@ PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/
 
 **Database boundary:** These CI runs used disposable PostgreSQL only. No Neon or production application migration was applied.
 
-**Next engineering chunk:** EVAL-001 — shared evaluation request/response contract and fail-closed defaults. FLAG-006 dashboard basics are merged in PR #31. Prisma + Neon remains the selected persistence stack; production remains unmigrated.
+Historical continuation note: EVAL-001 through EVAL-005 are complete and merged. Current phase and next approved task are recorded in Section Q below.
 
 ## J. Important continuation context
 
@@ -434,18 +434,32 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Tests cover strict/duplicate/bounded definitions, all/any membership, positive/negative reuse and unknown refs.
 - No schema migration, persistence, Neon/production write or deployment.
 
-## P. Current work — RULE-005 evaluation integration and fallback behavior
+## P. Completed chunk — RULE-005 persisted targeting and evaluation integration
 
-**Branch:** `feat/rule-005-evaluation-targeting-integration`, based on RULE-004 PR #43 squash merge `3d2510e1c2fe72e8568f41fc16d74d5cbd10cde1`.
+**Status:** Complete and merged in [PR #44](https://github.com/armanpreet-singh/feature-flags-platform/pull/44) as squash commit `45d3cbcb347659528485ce95aea70a766a27f6f3`. Final PR-head CI [#45014357507](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014357507) and post-merge main CI [#45014770819](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014770819) passed.
 
-- Persist a non-null JSONB `targeting` document per flag/environment configuration, exactly `{ rules, segments }`, defaulting to empty arrays.
-- Extend the existing owner/admin environment config PATCH to validate/store targeting while preserving `enabled` and `rolloutPercentage` for partial updates.
-- Resolve evaluation in this order: unknown flag or missing config → `false/DEFAULT`; `enabled=false` → `false/CONFIGURED`; first matching targeting rule → its value/`TARGETING`; no rule match → existing percentage rollout or 100% configured fallback.
-- Revalidate stored targeting JSON at evaluation time and fail closed on corruption or unresolved references.
-- Keep user identity/attributes as evaluation data only; they never select environment or authorize operations.
+- Added non-null per-environment JSONB targeting with strict shared validation and default `{ rules: [], segments: [] }`.
+- Extended the authorized environment config PATCH with partial-update preservation.
+- Integrated ordered targeting/segments before percentage-rollout fallback while preserving disabled hard-off and missing-config defaults.
+- Invalid persisted targeting and unresolved references fail closed.
+- CI migration/schema tests use disposable PostgreSQL only. No Neon/production migration or Render deployment.
 
-**Acceptance:** migration/default/check; authorized management update and invalid document rejection; partial-update preservation; targeted true/false; first-match ordering; disabled hard-off; unmatched rollout fallback; unknown flag/missing config defaults; service and HTTP integration; full PR-head CI.
+## Q. Current chunk — SDK-001 public TypeScript SDK API (in review)
 
-**Scope boundary:** migration is tested only against disposable PostgreSQL in CI. No Neon/production migration, Render deployment or new dependency.
+**Branch:** `feat/sdk-001-public-api-contract`, based on RULE-005 merge commit `45d3cbcb347659528485ce95aea70a766a27f6f3`.
 
-**Next after RULE-005:** next phase SDK-001 — define the public TypeScript SDK API.
+**Objective:** Freeze a minimal, typed SDK surface against the now-stable environment-scoped Boolean evaluation API without introducing the SDK runtime package yet.
+
+**Public contract:**
+- `FeatureFlagsClientOptions` requires `apiUrl` (API base URL) and `credential` (an environment-scoped `ff_eval_` bearer token).
+- `FeatureFlagsContext` aliases the shared `EvaluationUserContext`: stable `userId` and optional shallow scalar attributes.
+- `FeatureFlagsClient.evaluateBoolean(flagKey, context, defaultValue)` returns `Promise<boolean>`.
+- `CreateFeatureFlagsClient` describes the synchronous `createFeatureFlagsClient` factory signature.
+- Client context and options do not accept organization, project or environment selectors; the credential determines the environment. Better Auth management JWTs must never be reused as SDK credentials.
+- A successful API `DEFAULT` response maps to the caller's default. Configured, rollout and targeting responses use the server Boolean. Transport/auth/rate-limit/server failures remain distinct errors; SDK-005 will define their implementation behavior.
+
+**Implementation:** Added type-only `@feature-flags/contracts/sdk` exports, extended the strict root TypeScript smoke fixture with valid/invalid consumer examples, and added `docs/SDK_API.md` plus DEC-052. No SDK runtime package, build config, HTTP implementation, cache, dependency, migration, Neon write or deployment is included.
+
+**Acceptance:** Root strict typecheck must compile the valid client factory and context; compile-time checks must reject a context with tenant selectors. Full PR-head CI must pass.
+
+**Next chunk after SDK-001 approval:** SDK-002 — create the `packages/sdk` workspace package and build configuration. Do not implement SDK-002 before this PR is reviewed/merged.
