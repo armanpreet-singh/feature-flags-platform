@@ -104,6 +104,9 @@ jobs:
           DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
         run: pnpm typecheck
 
+      - name: Test SDK client initialization and credential scope
+        run: pnpm test:sdk
+
       - name: Test Better Auth configuration and principal mapping
         run: pnpm --filter @feature-flags/web test:auth
 
