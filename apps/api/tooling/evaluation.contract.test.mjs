@@ -21,6 +21,7 @@ import {
   evaluateEvaluationTargetingRules,
   evaluateEvaluationUserSegment,
   parseEvaluationTargetingRules,
+  parseEvaluationTargetingConfiguration,
   parseEvaluationUserSegment,
   isEvaluationUserSegmentKey,
   parseEvaluationUserSegments,
@@ -640,5 +641,48 @@ test("fails closed for missing segment references and invalid segment registries
     { matched: false },
     "malformed attributes must not satisfy negative segment references",
   );
+});
+
+test("parses complete RULE-005 targeting documents and requires references to resolve", () => {
+  const valid = {
+    rules: [
+      {
+        conditions: [{ segment: "paid-customers" }],
+        match: "all",
+        value: true,
+      },
+    ],
+    segments: [
+      {
+        key: "paid-customers",
+        match: "any",
+        conditions: [condition("plan", "equals", "pro")],
+      },
+    ],
+  };
+
+  assert.deepEqual(parseEvaluationTargetingConfiguration(valid), valid);
+  assert.deepEqual(
+    parseEvaluationTargetingConfiguration({ rules: [], segments: [] }),
+    { rules: [], segments: [] },
+  );
+
+  for (const invalid of [
+    null,
+    {},
+    { rules: [], segments: [], extra: true },
+    {
+      rules: [{ conditions: [{ segment: "missing" }], match: "all", value: true }],
+      segments: [],
+    },
+    {
+      rules: [{ conditions: [{ notSegment: "missing" }], match: "all", value: true }],
+      segments: [],
+    },
+    { rules: [{}], segments: [] },
+    { rules: [], segments: [{ key: "duplicate", match: "all", conditions: [condition("plan", "exists", true)] }, { key: "duplicate", match: "any", conditions: [condition("plan", "exists", true)] }] },
+  ]) {
+    assert.equal(parseEvaluationTargetingConfiguration(invalid), null);
+  }
 });
 
