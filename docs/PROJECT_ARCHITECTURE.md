@@ -436,3 +436,13 @@ The shared `@feature-flags/contracts/evaluation` module publishes the 12 atomic 
 - Presence uses own-property semantics. A missing attribute only matches `exists=false`; missing is not null.
 - Equality/membership use scalar type-aware comparisons; negative predicates do not match on a type mismatch. Strings are case-sensitive; numeric comparisons require numeric attributes.
 - These are pure shared-contract utilities. No rule persistence, compound condition groups, ordered rule resolution, segments, API management or evaluation integration is introduced in these chunks.
+
+## 30. Ordered targeting rules and conflict resolution (RULE-003)
+
+The shared `@feature-flags/contracts/evaluation` module composes RULE-002 atomic predicates into bounded ordered targeting rules.
+
+- A rule has the strict shape `{ conditions, match, value }`. Its condition group contains 1–10 dense valid atomic conditions; `match` explicitly selects `all` (conjunction) or `any` (disjunction); `value` is Boolean.
+- A rule set is an ordered dense array of 0–100 rules. The parser rejects sparse arrays, unknown object properties, malformed predicates, empty condition groups and bounds violations.
+- Evaluation checks rules in array order. The first matching rule wins, even when its Boolean result is false; later matching rules cannot override it. The result includes the zero-based rule index.
+- A valid empty or unmatched set returns `{ matched: false }`; invalid rule input returns `null`. The pure helper deliberately does not choose fallback behavior or call the evaluation service.
+- Empty condition groups do not represent unconditional rules. Nested groups, persistent rule IDs/priorities, database storage, management endpoints, segments and evaluation integration remain outside RULE-003. Rule matching is never an authorization control.
