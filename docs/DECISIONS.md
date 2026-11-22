@@ -523,3 +523,14 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Credential handling:** Store the normalized URL and raw credential in private instance fields; do not expose public properties, serialization or logs containing either. Freeze the constructed client instance. The token alone determines environment scope.
 - **Scope boundary:** SDK-003 is initialization/validation only. It does not make network requests or implement response/default/cache/error behavior. SDK-004 adds evaluation; SDK-005 defines transport/error/cache/lifecycle semantics. No runtime dependency, database migration, Neon/production write or deployment is required.
 - **References:** [SDK API](SDK_API.md); DEC-052; [evaluation credential format](../apps/api/src/evaluation/evaluation-credential.service.ts).
+
+
+## DEC-055 — Evaluate Boolean flags over the environment-scoped API
+
+- **Status:** Accepted for SDK-004.
+- **Context:** SDK-001 defines `evaluateBoolean(flagKey, context, defaultValue)`; SDK-003 constructs a client with a strictly validated API base and a raw environment credential kept in private fields. The SDK now needs to consume the existing evaluation endpoint without allowing request data to select a tenant or environment.
+- **Request:** Send `POST {apiUrl}/evaluation` using the runtime Fetch API. Set JSON accept/content headers and the environment credential in `Authorization: Bearer`. The JSON body contains only `flagKey` and `context`; it never contains the credential, organization, project or environment selectors.
+- **Response:** Accept only an exact three-field `EvaluationResponse` with the requested flag key, Boolean `value` and one of `CONFIGURED`, `DEFAULT`, `ROLLOUT` or `TARGETING`. Return the explicit caller default only for a successful `DEFAULT` response; return the server value for the other reasons.
+- **Failure boundary:** Non-success HTTP responses reject with status-only detail; their bodies are not read. Malformed/mismatched successful responses reject. Fetch and JSON parsing failures propagate and must never be converted into a caller default. SDK-005 may refine these into a stable public error/retry/cache policy.
+- **Scope boundary:** SDK-004 does not add caching, request deduplication, retries, custom timeouts/abort, public typed errors or lifecycle controls. It adds no runtime dependency, schema migration, Neon/production write or deployment.
+- **References:** [SDK API](SDK_API.md); DEC-052 and DEC-054; the existing [evaluation controller](../apps/api/src/evaluation/evaluation.controller.ts) and [response contract](../packages/contracts/src/evaluation/index.ts).
