@@ -458,3 +458,139 @@ export function createRolloutEvaluationResponse(
     reason: EVALUATION_REASON.ROLLOUT,
   };
 }
+
+/** Maximum number of ordered targeting rules accepted in one rule set. */
+export const EVALUATION_TARGETING_RULE_MAX_RULES = 100;
+
+/** Maximum number of atomic predicates in one rule's condition group. */
+export const EVALUATION_TARGETING_RULE_MAX_CONDITIONS = 10;
+
+/** Boolean composition applied to a rule's condition group. */
+export const EVALUATION_TARGETING_MATCH = {
+  ALL: "all",
+  ANY: "any",
+} as const;
+
+export type EvaluationTargetingMatch =
+  (typeof EVALUATION_TARGETING_MATCH)[keyof typeof EVALUATION_TARGETING_MATCH];
+
+/**
+ * One ordered targeting rule. Conditions are combined using the explicit
+ * match mode; the first matching rule in the supplied array wins.
+ */
+export type EvaluationTargetingRule = {
+  readonly conditions: readonly EvaluationAttributeCondition[];
+  readonly match: EvaluationTargetingMatch;
+  readonly value: boolean;
+};
+
+/** A bounded, ordered sequence of targeting rules. */
+export type EvaluationTargetingRules = readonly EvaluationTargetingRule[];
+
+export type EvaluationTargetingResult =
+  | {
+      readonly matched: true;
+      readonly ruleIndex: number;
+      readonly value: boolean;
+    }
+  | {
+      readonly matched: false;
+    };
+
+/**
+ * Parse an untrusted ordered targeting rule set.
+ *
+ * Each rule must contain 1–10 valid atomic conditions, an explicit all/any
+ * composition mode, and a Boolean result. The ordered list may be empty
+ * (meaning no rule applies) and is bounded to 100 rules. Sparse arrays and
+ * unknown object properties are rejected.
+ */
+export function parseEvaluationTargetingRules(
+  value: unknown,
+): EvaluationTargetingRules | null {
+  if (!Array.isArray(value) || value.length > EVALUATION_TARGETING_RULE_MAX_RULES) {
+    return null;
+  }
+
+  const rules: EvaluationTargetingRule[] = [];
+  for (let ruleIndex = 0; ruleIndex < value.length; ruleIndex += 1) {
+    if (!Object.hasOwn(value, ruleIndex)) return null;
+    const candidate = value[ruleIndex];
+
+    if (
+      !isPlainRecord(candidate) ||
+      !hasOnlyKeys(candidate, ["conditions", "match", "value"]) ||
+      Object.keys(candidate).length !== 3 ||
+      (candidate.match !== EVALUATION_TARGETING_MATCH.ALL &&
+        candidate.match !== EVALUATION_TARGETING_MATCH.ANY) ||
+      typeof candidate.value !== "boolean" ||
+      !Array.isArray(candidate.conditions) ||
+      candidate.conditions.length === 0 ||
+      candidate.conditions.length > EVALUATION_TARGETING_RULE_MAX_CONDITIONS
+    ) {
+      return null;
+    }
+
+    const conditions: EvaluationAttributeCondition[] = [];
+    for (
+      let conditionIndex = 0;
+      conditionIndex < candidate.conditions.length;
+      conditionIndex += 1
+    ) {
+      if (!Object.hasOwn(candidate.conditions, conditionIndex)) return null;
+      const condition = parseEvaluationAttributeCondition(
+        candidate.conditions[conditionIndex],
+      );
+      if (!condition) return null;
+      conditions.push(condition);
+    }
+
+    rules.push({
+      conditions,
+      match: candidate.match,
+      value: candidate.value,
+    });
+  }
+
+  return rules;
+}
+
+/**
+ * Evaluate an ordered targeting rule set against a flat attribute map.
+ *
+ * All conditions in an "all" rule must match; any condition in an "any" rule
+ * may match. Rules are checked in array order and the first match wins,
+ * including a matching rule whose result is false. A valid set with no match
+ * returns { matched: false }; an invalid rule set returns null. No fallback
+ * value is selected here—callers own fallback/evaluation integration.
+ */
+export function evaluateEvaluationTargetingRules(
+  attributes: unknown,
+  input: unknown,
+): EvaluationTargetingResult | null {
+  const rules = parseEvaluationTargetingRules(input);
+  if (!rules) return null;
+
+  for (let ruleIndex = 0; ruleIndex < rules.length; ruleIndex += 1) {
+    const rule = rules[ruleIndex];
+    const matched =
+      rule.match === EVALUATION_TARGETING_MATCH.ALL
+        ? rule.conditions.every((condition) =>
+            evaluateEvaluationAttributeCondition(attributes, condition),
+          )
+        : rule.conditions.some((condition) =>
+            evaluateEvaluationAttributeCondition(attributes, condition),
+          );
+
+    if (matched) {
+      return {
+        matched: true,
+        ruleIndex,
+        value: rule.value,
+      };
+    }
+  }
+
+  return { matched: false };
+}
+
