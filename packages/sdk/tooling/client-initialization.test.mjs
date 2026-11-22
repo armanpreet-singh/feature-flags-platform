@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createFeatureFlagsClient } from "../dist/index.js";
+import { normalizeApiUrl } from "../dist/client.js";
 
 const credential = `ff_eval_${"a".repeat(43)}`;
 const validOptions = () => ({
@@ -29,6 +30,11 @@ test("accepts absolute HTTP and HTTPS API base URLs", () => {
   assert.doesNotThrow(() =>
     createFeatureFlagsClient({ apiUrl: "https://api.example.test/platform/v1/", credential }),
   );
+});
+
+test("normalizes trailing separators and preserves an API path prefix", () => {
+  assert.equal(normalizeApiUrl("https://api.example.test/v1/"), "https://api.example.test/v1");
+  assert.equal(normalizeApiUrl("http://localhost:4000/"), "http://localhost:4000");
 });
 
 test("rejects non-absolute, non-HTTP(S), or ambiguous API URLs", () => {
