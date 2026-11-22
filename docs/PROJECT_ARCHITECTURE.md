@@ -353,7 +353,7 @@ Response body for an unknown/archived flag or missing environment configuration:
 
 ## 23. Boolean evaluation service (EVAL-002)
 
-`EvaluationService.evaluate(environmentId, input)` performs the internal Boolean lookup. The environment ID must be resolved on the server from a validated environment-scoped evaluation credential; it is not a request selector. The service validates the shared request contract, then executes one Prisma `featureFlag.findFirst` query constrained to the requested key, an unarchived flag, an unarchived parent project and an active environment with the trusted ID. The query selects only the matching environment configuration's `enabled` value. The validated user context is not currently included in the Prisma query or used for targeting.
+`EvaluationService.evaluate(environmentId, input)` performs the internal Boolean lookup. The environment ID must be resolved on the server from a validated environment-scoped evaluation credential; it is not a request selector. The service validates the shared request contract, then executes one Prisma `featureFlag.findFirst` query constrained to the requested key, an unarchived flag, an unarchived parent project and an active environment with the trusted ID. The query selects only the matching environment configuration's `enabled` value. RULE-005 now selects the environment's validated targeting JSON alongside the enabled switch and rollout percentage; the service evaluates caller attributes against ordered rules and reusable segments after the hard-off check and before rollout fallback.
 
 - Active flag + active same-project environment configuration returns the persisted Boolean with reason `CONFIGURED`. A configured `false` is distinct from a missing configuration.
 - Unknown or archived flags, archived projects/environments, and an absent environment configuration use the contract's common `value: false`, `reason: DEFAULT` response.
@@ -362,7 +362,7 @@ Response body for an unknown/archived flag or missing environment configuration:
 
 ## 24. User context and request validation (EVAL-003)
 
-The request body extends the original EVAL-001 `{ flagKey }` shape with required `context.userId` and optional `context.attributes`. The example above uses a stable opaque user ID. The context exists for subsequent deterministic assignment and targeting work; this chunk validates it but does not yet apply it.
+The request body extends the original EVAL-001 `{ flagKey }` shape with required `context.userId` and optional `context.attributes`. The example above uses a stable opaque user ID. The context is strictly validated before persistence access. Stable `userId` supplies deterministic rollout bucketing, while the optional flat scalar `attributes` are passed only to the environment's targeting-rule/segment evaluator; neither is an authorization or tenant selector.
 
 - `userId` must be a non-empty, trimmed string, at most 256 characters, without control characters.
 - `attributes` is an optional flat record of at most 32 entries. Attribute keys are 1–64 characters and values are strings of at most 256 characters, finite numbers, booleans or null.
@@ -456,3 +456,16 @@ The shared evaluation contract defines reusable named audiences on top of RULE-0
 - RULE-003 ordered rules accept a positive `{ segment: key }` or negative `{ notSegment: key }` condition alongside atomic predicates. A definition can be reused across multiple rules; each rule retains its normal all/any composition and first-match precedence.
 - Unknown segment references, malformed segment registries and malformed attribute maps fail closed. A missing negative reference is not interpreted as a match.
 - Segment parsing and membership evaluation are pure shared-contract helpers. No persistence, CRUD/management API, organization/project scoping, schema migration, dynamic cohorts or EvaluationService integration is introduced. Segment matching is not an authorization mechanism.
+
+## 32. Persisted environment targeting and evaluation precedence (RULE-005)
+
+Each `flag_environment_config` has a non-null JSONB `targeting` document shaped as `{ rules, segments }`. Its database default is an empty rules/segments configuration, preserving behavior for existing flags. The existing owner/admin environment configuration PATCH accepts the document with `enabled` and `rolloutPercentage`; partial updates preserve fields not supplied. The shared parser validates rule shape and bounds, segment uniqueness and bounds, atomic conditions, and that all segment references resolve.
+
+Evaluation uses the authenticated credential's environment as before and follows this precedence:
+
+1. Unknown/archived flag or missing environment configuration returns `false/DEFAULT`.
+2. `enabled=false` is a hard-off and returns `false/CONFIGURED`, regardless of targeting or rollout.
+3. The first matching ordered targeting rule returns its Boolean result with reason `TARGETING`; explicit false matches stop later rules and override percentage rollout.
+4. If no targeting rule matches, existing percentage rollout behavior applies. A 100% allocation returns `true/CONFIGURED`; a smaller allocation uses the stable ROLL-002 bucket and `ROLLOUT` reason.
+
+A corrupted persisted targeting document or unresolved segment reference fails closed to the safe default response. User context is not a tenant/authorization input. The schema migration is exercised only against disposable PostgreSQL in CI; this PR does not migrate Neon or production and does not deploy Render.
