@@ -27,7 +27,7 @@ export type CreateFeatureFlagsClient = (
 ) => FeatureFlagsClient;
 ```
 
-The `@feature-flags/sdk` package entry exports the runtime `createFeatureFlagsClient` factory and the public types. A client is constructed synchronously; each network evaluation is asynchronous. During the SDK-003/SDK-004 boundary, `evaluateBoolean` rejects with an explicit SDK-004 not-implemented error rather than returning a guessed value.
+The `@feature-flags/sdk` package entry exports the runtime `createFeatureFlagsClient` factory and the public types. A client is constructed synchronously; each network evaluation is asynchronous.
 
 ## Initialization and scope
 
@@ -41,11 +41,11 @@ The `@feature-flags/sdk` package entry exports the runtime `createFeatureFlagsCl
 
 `evaluateBoolean(flagKey, context, defaultValue)` accepts the same flag-key and user-context contract as `@feature-flags/contracts/evaluation`. The context requires a stable `userId` and may include up to 32 shallow scalar attributes; it is evaluation data, not authorization input.
 
-The client sends `{ flagKey, context }` to the existing environment-scoped evaluation endpoint. The API returns the shared `EvaluationResponse` shape: `{ flagKey, value, reason }`.
+The client sends an authenticated `POST` to `{apiUrl}/evaluation` with JSON body exactly `{ flagKey, context }`, `Accept: application/json`, `Content-Type: application/json` and `Authorization: Bearer <credential>`. The credential is never placed in JSON. The API returns the shared `EvaluationResponse` shape: `{ flagKey, value, reason }`. The SDK requires the response to contain exactly these three fields, the requested flag key, a Boolean value and one of the known reasons.
 
 - For `CONFIGURED`, `ROLLOUT` or `TARGETING`, return the server's Boolean `value`.
 - For `DEFAULT` (unknown/archived flag or missing configuration), return the caller-supplied `defaultValue`.
-- Authentication, rate-limit, transport and server failures are not `DEFAULT` evaluations and must not be silently converted to the supplied default. SDK-005 defines the concrete error and cache behavior.
+- Non-success HTTP responses reject with an error containing the HTTP status; response bodies are not read. Transport and JSON parsing failures also reject. None are silently converted to the supplied default. SDK-005 will specify the public error taxonomy, retry and cache behavior.
 
 The current evaluator is Boolean-only. Multivariate values, streaming updates, browser-specific ergonomics and React bindings are outside this API slice.
 
@@ -53,9 +53,9 @@ The current evaluator is Boolean-only. Multivariate values, streaming updates, b
 
 - **SDK-001:** define and type-check the public interfaces only (this change).
 - **SDK-002:** create the private `packages/sdk` workspace package, ESM entry and strict TypeScript build configuration (merged).
-- **SDK-003:** implement `createFeatureFlagsClient`, strict URL/options validation, private credential retention and initialization tests (implemented on the current review branch).
-- **SDK-004:** implement the authenticated `POST /evaluation` request, validate the typed response and map `DEFAULT` to the caller default.
+- **SDK-003:** implement `createFeatureFlagsClient`, strict URL/options validation, private credential retention and initialization tests (merged).
+- **SDK-004:** implement the authenticated `POST /evaluation` request, validate the typed response and map `DEFAULT` to the caller default (current review branch).
 - **SDK-005:** specify and test caching, transport, retry/error and lifecycle semantics.
 - **SDK-006:** add user documentation and an executable integration example.
 
-SDK-003 adds no runtime dependency or network request; Boolean evaluation remains explicitly unavailable until SDK-004. SDK-001 through SDK-003 require no database migration, Neon write or deployment. The package remains private until its private contracts declaration dependency can be bundled or published separately.
+SDK-004 uses the Fetch API supplied by the runtime and adds no SDK runtime dependency. SDK-001 through SDK-004 require no database migration, Neon write or deployment. The package remains private until its private contracts declaration dependency can be bundled or published separately.
