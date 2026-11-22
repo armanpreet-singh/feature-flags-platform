@@ -562,7 +562,7 @@ export function parseEvaluationTargetingRules(
       return null;
     }
 
-    const conditions: EvaluationAttributeCondition[] = [];
+    const conditions: EvaluationTargetingCondition[] = [];
     for (
       let conditionIndex = 0;
       conditionIndex < candidate.conditions.length;
