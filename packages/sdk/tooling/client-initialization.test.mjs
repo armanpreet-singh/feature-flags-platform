@@ -109,16 +109,3 @@ test("rejects missing, inherited, accessor and extra tenant-selector options", (
   }
 });
 
-test("keeps evaluation explicitly unavailable until SDK-004 without exposing the credential", async () => {
-  const client = createFeatureFlagsClient(validOptions());
-
-  await assert.rejects(
-    client.evaluateBoolean("checkout", { userId: "user-1" }, false),
-    (error) => {
-      assert.ok(error instanceof Error);
-      assert.match(error.message, /SDK-004/);
-      assert.equal(error.message.includes(credential), false);
-      return true;
-    },
-  );
-});

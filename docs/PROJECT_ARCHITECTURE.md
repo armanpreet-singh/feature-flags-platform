@@ -508,3 +508,12 @@ The `@feature-flags/sdk` package exports a synchronous `createFeatureFlagsClient
 - The environment remains determined exclusively by the credential; there are no caller-selectable organization/project/environment options.
 
 SDK-003 performs no network request. Its `evaluateBoolean` method rejects explicitly until SDK-004 supplies the typed authenticated `POST /evaluation` implementation and `DEFAULT` mapping. SDK-005 remains responsible for cache, retry, transport/error and lifecycle semantics. The package stays private while declarations refer to the private contracts workspace. No database migration, Neon/production write or Render deployment is part of SDK-003.
+
+
+## 36. Authenticated Boolean evaluation from the TypeScript SDK (SDK-004)
+
+The runtime SDK client uses its private API base URL and environment-scoped credential to call `POST {apiUrl}/evaluation`. It sends a JSON body containing exactly `flagKey` and `context`, plus JSON accept/content headers and `Authorization: Bearer <credential>`. The credential is not part of the JSON request, and the environment is never caller-selected.
+
+The response boundary accepts only an object containing exactly `flagKey`, Boolean `value` and one known `reason`; the flag key must match the request. A `DEFAULT` result returns the explicit caller default, while `CONFIGURED`, `ROLLOUT` and `TARGETING` return the API Boolean. Non-success HTTP responses and malformed/mismatched response objects reject; transport and JSON parse failures are not converted into defaults.
+
+SDK-004 uses the runtime Fetch API with no new SDK dependency. Caching, deduplication, retries, timeout/abort configuration, typed public errors and lifecycle semantics remain SDK-005. The SDK package stays private while declarations still depend on the private contracts workspace. No database migration, Neon/production write or deployment is part of SDK-004.
