@@ -144,7 +144,7 @@ jobs:
           AUTH_JWKS_URL: "https://auth.example.test/api/auth/jwks"
         run: pnpm --filter @feature-flags/api test:flags-api
 
-      - name: Test evaluation context and RULE-001/002/003 targeting contract
+      - name: Test evaluation context and RULE-001/002/003/004 targeting contract
         run: pnpm --filter @feature-flags/api test:evaluation-contract
 
       - name: Test Boolean and percentage-rollout evaluation with validated user context and environment scope
