@@ -207,7 +207,7 @@ test("rejects invalid RULE-002 condition keys and operator operands", () => {
     condition("plan", "in", tooManyCandidates),
     condition("plan", "contains", ""),
     condition("plan", "startsWith", 1),
-    condition("plan", "endsWith", "bad\\nvalue"),
+    condition("plan", "endsWith", "bad\nvalue"),
     condition("seats", "greaterThan", "2"),
     condition("seats", "lessThanOrEqual", Number.POSITIVE_INFINITY),
     condition("not valid", "equals", "pro"),
