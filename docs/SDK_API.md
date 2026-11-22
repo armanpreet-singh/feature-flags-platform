@@ -4,7 +4,7 @@
 
 ## Public surface
 
-The TypeScript SDK is a small environment-scoped client. Its public types live in `@feature-flags/contracts/sdk` until the SDK package re-exports them.
+The TypeScript SDK is a small environment-scoped client. The canonical type definitions live in the private workspace package at `@feature-flags/contracts/sdk`; the publishable `@feature-flags/sdk` package will re-export or bundle those declarations so consumers do not depend on the private contracts package.
 
 ```ts
 export type FeatureFlagsContext = EvaluationUserContext;
