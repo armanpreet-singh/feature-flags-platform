@@ -9,7 +9,7 @@ import type {
   FeatureFlagsClient,
   FeatureFlagsClientOptions,
   FeatureFlagsContext,
-} from "../packages/contracts/src/sdk/index.js";
+} from "../packages/sdk/src/index.js";
 
 type FlagAttributeValue = boolean | number | string;
 type FlagAttributes = Readonly<Record<string, FlagAttributeValue>>;
