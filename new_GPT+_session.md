@@ -189,32 +189,50 @@ Final PR-head CI [#45011492650](https://github.com/armanpreet-singh/feature-flag
 - Valid no-match returns `{ matched: false }`; invalid rule input returns `null`; fallback remains caller-owned.
 - No persistence, schema migration, dependency, Neon/production write or deployment.
 
-## Current work — RULE-004 reusable user segments (2026-11-22)
+## Completed chunk — RULE-004 reusable user segments (2026-11-22)
 
 Repository: `armanpreet-singh/feature-flags-platform`.
-Base: RULE-003 PR #42 squash merge `a1e01be7d0f0cbe858c1be0ddb83b1011c36d2f4`.
-Branch: `feat/rule-004-reusable-user-segments`.
+PR #43 squash-merged as `3d2510e1c2fe72e8568f41fc16d74d5cbd10cde1`.
+Final PR-head CI [#45013121624](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013121624) and post-merge main CI [#45013437369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013437369) passed all 30 workflow steps.
+
+- Added strict named segment definitions and unique bounded registries.
+- Added positive and negative reusable segment references within ordered rules.
+- Segment membership uses all/any atomic predicates. Segment definitions cannot nest.
+- Unknown refs and malformed attribute maps fail closed.
+- No persistence, schema migration, Neon/production write or deployment.
+
+## Current work — RULE-005 evaluation targeting integration (2026-11-22)
+
+Repository: `armanpreet-singh/feature-flags-platform`.
+Base: RULE-004 PR #43 squash merge `3d2510e1c2fe72e8568f41fc16d74d5cbd10cde1`.
+Branch: `feat/rule-005-evaluation-targeting-integration`.
 
 ### Objective
-Add reusable named user segments to targeting and let RULE-003 ordered rules reference segment membership or non-membership.
+Persist targeting configuration per flag/environment and apply ordered rules/segments in the live evaluation service, preserving existing disabled, rollout and default behavior.
 
-### Contract
-- Segment shape: strict `{ key, conditions, match }`; key is lowercase kebab-case, 1–63 characters.
-- Conditions are 1–10 dense valid RULE-002 atomic predicates; `match` is explicit `all` or `any`.
-- Registry is a dense array of 0–100 unique-key segments.
-- Ordered rules may use `{ segment: key }` for membership and `{ notSegment: key }` for non-membership. Segment definitions cannot nest.
-- Unknown refs and malformed attributes fail closed, including negative references. A segment can be reused by multiple rules.
+### Persisted contract and management
+- Add non-null JSONB `flag_environment_config.targeting`, strict shape `{ rules, segments }`, default `{ rules: [], segments: [] }`.
+- Existing owner/admin environment configuration PATCH accepts `targeting` alongside `enabled` and `rolloutPercentage`.
+- Validate strict rule/segment documents, bounds, uniqueness and reference resolution before storage.
+- Targeting-only updates preserve enabled and percentage settings. Existing fields continue to preserve targeting on partial updates.
+
+### Evaluation precedence
+1. Unknown/archived flag or missing environment configuration → `false/DEFAULT`.
+2. `enabled=false` → `false/CONFIGURED` (hard-off).
+3. First matching targeting rule → its Boolean result with reason `TARGETING`; a false match also stops later rules.
+4. No targeting match → existing percentage rollout or 100% configured behavior (`ROLLOUT` / `CONFIGURED`).
+5. Malformed persisted targeting or unresolved references fail closed.
 
 ### Scope boundary
-Pure shared-contract parsing and evaluation. No persistence, CRUD/management API, schema migration, organization/project scoping, dynamic cohorts, EvaluationService integration or new dependency. Segment matches are not authorization.
+No Neon/production migration or Render deployment. Migration tested only against disposable PostgreSQL in CI. User context remains data, never a tenant or authorization selector.
 
 ### Acceptance
-- Strict segment parser and bounded unique-key registry.
-- All/any membership tests.
-- Positive and negative rule references and segment reuse across rules.
-- Unknown references, invalid registries and malformed attributes fail closed.
-- Full PR-head CI: strict TypeScript, contract tests, all integrations, builds, smoke tests and Compose validation.
-- No Neon/production write or deployment.
+- Strict targeting document parser with resolved segment refs.
+- JSONB migration, default and shape constraint.
+- Authorized configuration update, validation and partial-update preservation.
+- Service tests for target match, false match, ordering, disabled override, no-match fallback, unknown flag/config defaults and corrupt stored state.
+- End-to-end evaluation HTTP behavior with persisted targeting configuration.
+- Full PR-head CI (typecheck, all integration suites, builds, smoke and Compose).
 
-### Next task after RULE-004
-RULE-005 — integrate targeting and segments into flag evaluation and test defaults/fallbacks.
+### Next after RULE-005
+SDK-001 — define the public TypeScript SDK API from the stable evaluation contract.

@@ -432,12 +432,61 @@ test("feature flag management HTTP routes enforce membership, role and project s
       assert.equal(percentageConfig.enabled, true, "percentage-only updates preserve the enabled switch");
       assert.equal(percentageConfig.rolloutPercentage, 53);
 
+      const targeting = {
+        rules: [
+          {
+            conditions: [{ segment: "paid-customers" }],
+            match: "all",
+            value: true,
+          },
+        ],
+        segments: [
+          {
+            key: "paid-customers",
+            match: "all",
+            conditions: [
+              { attribute: "plan", operator: "equals", value: "pro" },
+            ],
+          },
+        ],
+      };
+      const targetingResponse = await request(
+        "PATCH",
+        configPath,
+        tokens.admin,
+        { targeting },
+      );
+      assert.equal(targetingResponse.status, 200);
+      const targetingConfig = await targetingResponse.json();
+      assert.deepEqual(targetingConfig.targeting, targeting);
+      assert.equal(targetingConfig.enabled, true, "targeting-only updates preserve enabled");
+      assert.equal(targetingConfig.rolloutPercentage, 53, "targeting-only updates preserve rollout");
+
       for (const invalid of [
         { rolloutPercentage: -1 },
         { rolloutPercentage: 101 },
         { rolloutPercentage: 53.5 },
         { rolloutPercentage: "53" },
         { rolloutPercentage: null },
+        {
+          targeting: {
+            rules: [
+              {
+                conditions: [{ segment: "unknown-segment" }],
+                match: "all",
+                value: true,
+              },
+            ],
+            segments: [],
+          },
+        },
+        {
+          targeting: {
+            rules: [{ conditions: [], match: "all", value: true }],
+            segments: [],
+          },
+        },
+        { targeting: { rules: [], segments: [], extra: true } },
         {},
       ]) {
         assert.equal(

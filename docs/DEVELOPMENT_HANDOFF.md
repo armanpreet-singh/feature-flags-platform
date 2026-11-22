@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | RULE-003 — ordered targeting rules. PR #42 squash-merged as `a1e01be7d0f0cbe858c1be0ddb83b1011c36d2f4`; final PR-head CI [#45011492650](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45011492650) and post-merge main CI [#45012426935](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45012426935) passed all 30 workflow steps. |
-| Current chunk | RULE-004 — reusable named user segments and positive/negative rule references. In progress on `feat/rule-004-reusable-user-segments`. |
-| Main head | `a1e01be7d0f0cbe858c1be0ddb83b1011c36d2f4` (PR #42 merge: RULE-003 ordered targeting rules). Main CI [#45012426935](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45012426935) passed all 30 workflow steps. |
+| Last completed chunk | RULE-004 — reusable user segments. PR #43 squash-merged as `3d2510e1c2fe72e8568f41fc16d74d5cbd10cde1`; final PR-head CI [#45013121624](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013121624) and post-merge main CI [#45013437369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013437369) passed all 30 workflow steps. |
+| Current chunk | RULE-005 — persist environment targeting and integrate ordered rules/segments into flag evaluation with rollout fallback. In progress on `feat/rule-005-evaluation-targeting-integration`. |
+| Main head | `3d2510e1c2fe72e8568f41fc16d74d5cbd10cde1` (PR #43 merge: RULE-004 reusable user segments). Main CI [#45013437369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013437369) passed all 30 workflow steps. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 through RULE-003 are merged on `main`; ROLL-004 verification is covered by ROLL-003. RULE-003 PR #42 merge `a1e01be7d0f0cbe858c1be0ddb83b1011c36d2f4`; final PR-head CI [#45011492650](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45011492650) and post-merge main CI [#45012426935](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45012426935) passed all 30 steps. RULE-004 is current on `feat/rule-004-reusable-user-segments`. No Neon/production migration or deployment is part of this work. Render web dashboard activation still awaits `FEATURE_FLAGS_API_URL` configuration and redeployment. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 through RULE-004 are merged on `main`; ROLL-004 verification is covered by ROLL-003. RULE-004 PR #43 merge `3d2510e1c2fe72e8568f41fc16d74d5cbd10cde1`; final PR-head CI [#45013121624](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013121624) and post-merge main CI [#45013437369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013437369) passed all 30 steps. RULE-005 is current on `feat/rule-005-evaluation-targeting-integration`. No Neon/production migration or deployment is part of this work. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -424,16 +424,28 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Tests cover invalid shapes/bounds, all/any behavior, no-match and conflicting matching rules.
 - No schema migration, dependency, Neon/production write or deployment.
 
-## O. Current work — RULE-004 reusable user segments
+## O. Completed chunk — RULE-004 reusable user segments
 
-**Branch:** `feat/rule-004-reusable-user-segments`, based on RULE-003 PR #42 squash merge `a1e01be7d0f0cbe858c1be0ddb83b1011c36d2f4`.
+**Status:** Complete and merged in [PR #43](https://github.com/armanpreet-singh/feature-flags-platform/pull/43) as squash merge `3d2510e1c2fe72e8568f41fc16d74d5cbd10cde1`. Final PR-head CI [#45013121624](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013121624) and post-merge main CI [#45013437369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013437369) passed all 30 workflow steps.
 
-- Define named reusable segments with strict `{ key, conditions, match }` shape, lowercase kebab-case keys and 1–10 dense atomic conditions using all/any composition.
-- Parse segment registries as dense arrays of 0–100 unique-key definitions.
-- Extend ordered targeting rule conditions with `{ segment: key }` and `{ notSegment: key }` references; allow the same segment to be reused across rules.
-- Segment definitions cannot nest. Unknown references and malformed attributes fail closed, including negative references.
-- Keep definitions/evaluation in the pure shared contract. No persistence, API management, schema migration, EvaluationService integration, new dependency or deployment.
+- Added strict reusable segment definitions with unique keys, bounded all/any atomic predicates and a dense registry.
+- Extended ordered targeting rules with positive `segment` and negative `notSegment` references; unknown references and malformed attributes fail closed.
+- Segment definitions cannot nest; the same segment can be reused across rules.
+- Tests cover strict/duplicate/bounded definitions, all/any membership, positive/negative reuse and unknown refs.
+- No schema migration, persistence, Neon/production write or deployment.
 
-**Acceptance:** strict segment and registry parsing, duplicate-key rejection, all/any membership, positive/negative references, reuse across rules, unknown refs, malformed attribute behavior, full PR-head CI.
+## P. Current work — RULE-005 evaluation integration and fallback behavior
 
-**Next after RULE-004:** RULE-005 — integrate targeting and segments into flag evaluation and test defaults/fallbacks.
+**Branch:** `feat/rule-005-evaluation-targeting-integration`, based on RULE-004 PR #43 squash merge `3d2510e1c2fe72e8568f41fc16d74d5cbd10cde1`.
+
+- Persist a non-null JSONB `targeting` document per flag/environment configuration, exactly `{ rules, segments }`, defaulting to empty arrays.
+- Extend the existing owner/admin environment config PATCH to validate/store targeting while preserving `enabled` and `rolloutPercentage` for partial updates.
+- Resolve evaluation in this order: unknown flag or missing config → `false/DEFAULT`; `enabled=false` → `false/CONFIGURED`; first matching targeting rule → its value/`TARGETING`; no rule match → existing percentage rollout or 100% configured fallback.
+- Revalidate stored targeting JSON at evaluation time and fail closed on corruption or unresolved references.
+- Keep user identity/attributes as evaluation data only; they never select environment or authorize operations.
+
+**Acceptance:** migration/default/check; authorized management update and invalid document rejection; partial-update preservation; targeted true/false; first-match ordering; disabled hard-off; unmatched rollout fallback; unknown flag/missing config defaults; service and HTTP integration; full PR-head CI.
+
+**Scope boundary:** migration is tested only against disposable PostgreSQL in CI. No Neon/production migration, Render deployment or new dependency.
+
+**Next after RULE-005:** next phase SDK-001 — define the public TypeScript SDK API.

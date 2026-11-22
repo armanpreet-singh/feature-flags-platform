@@ -188,6 +188,69 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       assert.deepEqual(await anotherContext.json(), firstResult);
     });
 
+
+    await t.test("applies environment targeting before rollout and preserves the disabled override", async () => {
+      const targeting = {
+        rules: [
+          {
+            conditions: [{ segment: "paid-customers" }],
+            match: "all",
+            value: true,
+          },
+        ],
+        segments: [
+          {
+            key: "paid-customers",
+            match: "all",
+            conditions: [
+              { attribute: "plan", operator: "equals", value: "pro" },
+            ],
+          },
+        ],
+      };
+      await pool.query(
+        "UPDATE public.flag_environment_config SET enabled = true, rollout_percentage = 0, targeting = $3::jsonb WHERE flag_id = $1 AND environment_id = $2",
+        [flagId, environments[0], JSON.stringify(targeting)],
+      );
+
+      const targeted = await request("POST", "/evaluation", developmentCredential.token, {
+        flagKey: "checkout-v2",
+        context: { userId: "targeted-user", attributes: { plan: "pro" } },
+      });
+      assert.equal(targeted.status, 200);
+      assert.deepEqual(await targeted.json(), {
+        flagKey: "checkout-v2",
+        value: true,
+        reason: "TARGETING",
+      });
+
+      const unmatched = await request("POST", "/evaluation", developmentCredential.token, {
+        flagKey: "checkout-v2",
+        context: { userId: "unmatched-user", attributes: { plan: "free" } },
+      });
+      assert.equal(unmatched.status, 200);
+      assert.deepEqual(await unmatched.json(), {
+        flagKey: "checkout-v2",
+        value: false,
+        reason: "ROLLOUT",
+      });
+
+      await pool.query(
+        "UPDATE public.flag_environment_config SET enabled = false WHERE flag_id = $1 AND environment_id = $2",
+        [flagId, environments[0]],
+      );
+      const disabled = await request("POST", "/evaluation", developmentCredential.token, {
+        flagKey: "checkout-v2",
+        context: { userId: "targeted-user", attributes: { plan: "pro" } },
+      });
+      assert.equal(disabled.status, 200);
+      assert.deepEqual(await disabled.json(), {
+        flagKey: "checkout-v2",
+        value: false,
+        reason: "CONFIGURED",
+      });
+    });
+
     await t.test("rate limits each valid evaluation credential and returns Retry-After", async () => {
       const issued = await request("POST", credentialPath(environments[0]), ownerToken, {
         name: "Rate Limit Integration",

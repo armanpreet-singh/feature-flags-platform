@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-22  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001, RULE-002 and RULE-003 are complete on main. RULE-003 PR #42 squash-merged as `a1e01be7d0f0cbe858c1be0ddb83b1011c36d2f4`; final PR-head CI [#45011492650](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45011492650) and post-merge main CI [#45012426935](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45012426935) passed all 30 workflow steps. RULE-004 is in progress on `feat/rule-004-reusable-user-segments`, adding named reusable audience definitions and positive/negative references in ordered targeting rules. RULE-004 is pure shared-contract logic and uses no database migration, Neon/production write or deployment.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-004 are complete on main. RULE-004 PR #43 squash-merged as `3d2510e1c2fe72e8568f41fc16d74d5cbd10cde1`; final PR-head CI [#45013121624](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013121624) and post-merge main CI [#45013437369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013437369) passed all 30 workflow steps. RULE-005 is in progress on `feat/rule-005-evaluation-targeting-integration`, persisting validated environment targeting and applying ordered targeting before percentage rollout fallback. Its migration is tested only in disposable CI PostgreSQL; no Neon/production migration or deployment is part of this work.
 
 ## Delivery rules
 
@@ -96,8 +96,8 @@ Exit evidence: assignments remain stable across repeated evaluations and satisfy
 - RULE-001: **Complete and merged** — publishes the 12-operator targeting vocabulary and typed operand shapes with DEC-048 semantics. PR #40 squash-merged as `2a427d3047817b8069596fc62dd7006e352c9f4c`; final PR-head CI [#44905057215](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44905057215) passed all 30 workflow steps.
 - RULE-002: **Complete and merged** — runtime parsing/validation and pure evaluation for all 12 atomic predicates. PR #41 squash-merged as `1e26a0c945c02db3b95f39e67d768f2bf21abfdd`; final PR-head CI [#45009427811](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45009427811) and post-merge main CI [#45010802791](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45010802791) passed all 30 workflow steps.
 - RULE-003: **Complete and merged** — bounded compound conditions with explicit all/any semantics and deterministic first-match-wins resolution. PR #42 squash-merged as `a1e01be7d0f0cbe858c1be0ddb83b1011c36d2f4`; final PR-head CI [#45011492650](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45011492650) and post-merge main CI [#45012426935](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45012426935) passed all 30 workflow steps.
-- RULE-004: **In progress** on `feat/rule-004-reusable-user-segments` — named all/any user-segment definitions, unique-key registry validation, reusable positive/negative segment references in ordered rules and pure membership evaluation.
-- RULE-005: integrate targeting into flag evaluation and test defaults/fallbacks.
+- RULE-004: **Complete and merged** — named all/any segment definitions, unique-key registry validation, positive/negative references and fail-closed membership evaluation. PR #43 squash-merged as `3d2510e1c2fe72e8568f41fc16d74d5cbd10cde1`; final PR-head CI [#45013121624](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013121624) and post-merge main CI [#45013437369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013437369) passed all 30 workflow steps.
+- RULE-005: **In progress** on `feat/rule-005-evaluation-targeting-integration` — persist a validated per-environment `{ rules, segments }` document, apply first-match targeting ahead of percentage rollout, preserve disabled/default precedence and test no-match fallback.
 
 Exit evidence: rule ordering, matching semantics and fallback behavior are documented and tested.
 
@@ -240,3 +240,22 @@ Only after the core platform is stable:
 - RULE-003 targeting rules may reference `{ segment: key }` or `{ notSegment: key }`. Unknown definitions and malformed attributes fail closed; segment definitions cannot nest or create cycles.
 - Pure shared-contract behavior only. No persistence, management API, schema migration, EvaluationService integration, Neon/production write or deployment.
 - Acceptance: strict parser and unique-key registry, positive/negative membership, all/any semantics, reusable references across rules, unknown-reference and malformed-input fail-closed behavior, full PR-head CI.
+
+
+## RULE-004 completion — reusable user segments (2026-11-22)
+
+- PR #43: https://github.com/armanpreet-singh/feature-flags-platform/pull/43
+- Squash merge: `3d2510e1c2fe72e8568f41fc16d74d5cbd10cde1`.
+- Final PR-head CI [#45013121624](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013121624) and post-merge main CI [#45013437369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013437369) passed all 30 workflow steps.
+- Adds named all/any segments, unique bounded registries, positive/negative references, and fail-closed membership.
+- No persistence, migration, management endpoint, Neon/production write or deployment.
+
+## RULE-005 current scope — evaluator integration and fallback behavior
+
+- Branch: `feat/rule-005-evaluation-targeting-integration`, based on RULE-004 merge commit `3d2510e1c2fe72e8568f41fc16d74d5cbd10cde1`.
+- Persist a non-null JSONB `targeting` document on `flag_environment_config` with `{ rules, segments }` and empty defaults.
+- Extend the existing owner/admin environment config PATCH to validate and update targeting without overwriting enabled or rollout settings.
+- Evaluation precedence: missing config → false/DEFAULT; disabled → false/CONFIGURED; first matching rule → its Boolean/TARGETING; no match → existing rollout/CONFIGURED fallback.
+- Invalid persisted targeting fails closed. Target config is environment-specific and user attributes remain data, never authorization.
+- Acceptance: migration/default/JSONB shape; strict management validation and preservation of existing config fields; positive/negative targeting and segment integration; first-match precedence; enabled override; no-match rollout fallback; unknown flag/config defaults; full CI.
+- Migration applies only in disposable PostgreSQL CI. No Neon/production migration or deployment.

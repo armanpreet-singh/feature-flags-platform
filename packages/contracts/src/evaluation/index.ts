@@ -121,6 +121,7 @@ export const EVALUATION_REASON = {
   CONFIGURED: "CONFIGURED",
   DEFAULT: "DEFAULT",
   ROLLOUT: "ROLLOUT",
+  TARGETING: "TARGETING",
 } as const;
 
 export type EvaluationReason =
@@ -458,6 +459,18 @@ export function createRolloutEvaluationResponse(
   };
 }
 
+/** Return a Boolean decision made by an explicit matching targeting rule. */
+export function createTargetingEvaluationResponse(
+  flagKey: string,
+  value: boolean,
+): EvaluationResponse {
+  return {
+    flagKey,
+    value,
+    reason: EVALUATION_REASON.TARGETING,
+  };
+}
+
 /** Maximum number of ordered targeting rules accepted in one rule set. */
 export const EVALUATION_TARGETING_RULE_MAX_RULES = 100;
 
@@ -730,6 +743,56 @@ export function parseEvaluationUserSegments(
   }
 
   return segments;
+}
+
+
+/** Persistable, environment-scoped targeting definitions consumed by evaluation. */
+export type EvaluationTargetingConfiguration = {
+  readonly rules: EvaluationTargetingRules;
+  readonly segments: EvaluationUserSegments;
+};
+
+/**
+ * Parse the complete persisted targeting document.
+ *
+ * Besides strict nested parsing, all segment references must resolve inside
+ * this document. This is the management/storage validation boundary; the
+ * lower-level rule evaluator still fails closed for missing references.
+ */
+export function parseEvaluationTargetingConfiguration(
+  value: unknown,
+): EvaluationTargetingConfiguration | null {
+  if (
+    !isPlainRecord(value) ||
+    !hasOnlyKeys(value, ["rules", "segments"]) ||
+    Object.keys(value).length !== 2
+  ) {
+    return null;
+  }
+
+  const rules = parseEvaluationTargetingRules(value.rules);
+  const segments = parseEvaluationUserSegments(value.segments);
+  if (!rules || !segments) return null;
+
+  const segmentKeys = new Set(segments.map((segment) => segment.key));
+  for (const rule of rules) {
+    for (const condition of rule.conditions) {
+      if (
+        "segment" in condition &&
+        !segmentKeys.has(condition.segment)
+      ) {
+        return null;
+      }
+      if (
+        "notSegment" in condition &&
+        !segmentKeys.has(condition.notSegment)
+      ) {
+        return null;
+      }
+    }
+  }
+
+  return { rules, segments };
 }
 
 /**

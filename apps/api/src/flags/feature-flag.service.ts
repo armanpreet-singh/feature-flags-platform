@@ -5,6 +5,8 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import type { ApplicationPrincipal } from "@feature-flags/contracts/auth";
+import { parseEvaluationTargetingConfiguration } from "@feature-flags/contracts/evaluation";
+import type { Prisma } from "../generated/prisma/client.js";
 import { z } from "zod";
 
 import {
@@ -46,11 +48,14 @@ const setEnvironmentConfigurationSchema = z
   .object({
     enabled: z.boolean().optional(),
     rolloutPercentage: z.number().int().min(0).max(100).optional(),
+    targeting: z.unknown().optional(),
   })
   .strict()
   .refine(
     (value) =>
-      value.enabled !== undefined || value.rolloutPercentage !== undefined,
+      value.enabled !== undefined ||
+      value.rolloutPercentage !== undefined ||
+      value.targeting !== undefined,
   );
 
 type UpdateFlagInput = z.infer<typeof updateFlagSchema>;
@@ -314,10 +319,10 @@ export class FeatureFlagService {
   }
 
   /**
-   * Update one environment's enabled switch and/or rollout percentage. Both
-   * parent records are resolved inside the trusted organization/project before
-   * the unique config is upserted. A percentage-only upsert stays disabled by
-   * default; all new configurations start at 100% allocation.
+   * Update one environment's enabled switch, rollout percentage and/or
+   * validated targeting document. Both parent records are resolved inside the
+   * trusted organization/project before the unique config is upserted. A
+   * percentage-only/targeting-only upsert stays disabled by default.
    */
   async setEnvironmentConfiguration(
     principal: ApplicationPrincipal,
@@ -336,6 +341,17 @@ export class FeatureFlagService {
     const id = parseInput(flagIdSchema, flagId);
     const targetEnvironmentId = parseInput(flagIdSchema, environmentId);
     const parsed = parseInput(setEnvironmentConfigurationSchema, input);
+    const parsedTargeting =
+      parsed.targeting === undefined
+        ? undefined
+        : parseEvaluationTargetingConfiguration(parsed.targeting);
+    if (parsed.targeting !== undefined && parsedTargeting === null) {
+      throw new BadRequestException("Targeting configuration is invalid.");
+    }
+    const targetingJson =
+      parsedTargeting === undefined
+        ? undefined
+        : (JSON.parse(JSON.stringify(parsedTargeting)) as Prisma.InputJsonValue);
 
     return this.prisma.$transaction(async (transaction) => {
       const flag = await transaction.featureFlag.findFirst({
@@ -377,12 +393,14 @@ export class FeatureFlagService {
           environmentId: environment.id,
           enabled: parsed.enabled ?? false,
           rolloutPercentage: parsed.rolloutPercentage ?? 100,
+          ...(targetingJson !== undefined ? { targeting: targetingJson } : {}),
         },
         update: {
           ...(parsed.enabled !== undefined ? { enabled: parsed.enabled } : {}),
           ...(parsed.rolloutPercentage !== undefined
             ? { rolloutPercentage: parsed.rolloutPercentage }
             : {}),
+          ...(targetingJson !== undefined ? { targeting: targetingJson } : {}),
         },
         include: {
           environment: {
