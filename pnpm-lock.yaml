@@ -274,6 +274,12 @@ importers:
         specifier: npm:@typescript/typescript6@6.0.2
         version: '@typescript/typescript6@6.0.2'
 
+  packages/sdk:
+    dependencies:
+      '@feature-flags/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+
   packages/contracts: {}
 
 packages:
