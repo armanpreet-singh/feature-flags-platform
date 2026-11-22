@@ -446,3 +446,13 @@ The shared `@feature-flags/contracts/evaluation` module composes RULE-002 atomic
 - Evaluation checks rules in array order. The first matching rule wins, even when its Boolean result is false; later matching rules cannot override it. The result includes the zero-based rule index.
 - A valid empty or unmatched set returns `{ matched: false }`; invalid rule input returns `null`. The pure helper deliberately does not choose fallback behavior or call the evaluation service.
 - Empty condition groups do not represent unconditional rules. Nested groups, persistent rule IDs/priorities, database storage, management endpoints, segments and evaluation integration remain outside RULE-003. Rule matching is never an authorization control.
+
+## 31. Reusable named user segments (RULE-004)
+
+The shared evaluation contract defines reusable named audiences on top of RULE-002 atomic attribute predicates.
+
+- A segment is exactly `{ key, conditions, match }`: a lowercase kebab-case key (1–63 characters), 1–10 dense atomic conditions and explicit `all` or `any` composition.
+- A supplied segment registry contains 0–100 dense definitions with unique keys. Segment definitions cannot refer to other segments, so there are no recursive/cyclic membership dependencies.
+- RULE-003 ordered rules accept a positive `{ segment: key }` or negative `{ notSegment: key }` condition alongside atomic predicates. A definition can be reused across multiple rules; each rule retains its normal all/any composition and first-match precedence.
+- Unknown segment references, malformed segment registries and malformed attribute maps fail closed. A missing negative reference is not interpreted as a match.
+- Segment parsing and membership evaluation are pure shared-contract helpers. No persistence, CRUD/management API, organization/project scoping, schema migration, dynamic cohorts or EvaluationService integration is introduced. Segment matching is not an authorization mechanism.

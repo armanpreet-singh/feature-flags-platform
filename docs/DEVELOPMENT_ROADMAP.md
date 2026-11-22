@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-22  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 and RULE-002 are complete on main. RULE-002 PR #41 squash-merged as `1e26a0c945c02db3b95f39e67d768f2bf21abfdd`; final PR-head CI [#45009427811](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45009427811) and post-merge main CI [#45010802791](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45010802791) passed all 30 workflow steps. RULE-003 is in progress on `feat/rule-003-ordered-targeting-rules`, adding bounded all/any condition groups and first-match-wins conflict resolution. RULE-003 is pure shared-contract logic and uses no database migration, Neon/production write or deployment.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001, RULE-002 and RULE-003 are complete on main. RULE-003 PR #42 squash-merged as `a1e01be7d0f0cbe858c1be0ddb83b1011c36d2f4`; final PR-head CI [#45011492650](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45011492650) and post-merge main CI [#45012426935](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45012426935) passed all 30 workflow steps. RULE-004 is in progress on `feat/rule-004-reusable-user-segments`, adding named reusable audience definitions and positive/negative references in ordered targeting rules. RULE-004 is pure shared-contract logic and uses no database migration, Neon/production write or deployment.
 
 ## Delivery rules
 
@@ -95,8 +95,8 @@ Exit evidence: assignments remain stable across repeated evaluations and satisfy
 
 - RULE-001: **Complete and merged** — publishes the 12-operator targeting vocabulary and typed operand shapes with DEC-048 semantics. PR #40 squash-merged as `2a427d3047817b8069596fc62dd7006e352c9f4c`; final PR-head CI [#44905057215](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44905057215) passed all 30 workflow steps.
 - RULE-002: **Complete and merged** — runtime parsing/validation and pure evaluation for all 12 atomic predicates. PR #41 squash-merged as `1e26a0c945c02db3b95f39e67d768f2bf21abfdd`; final PR-head CI [#45009427811](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45009427811) and post-merge main CI [#45010802791](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45010802791) passed all 30 workflow steps.
-- RULE-003: **In progress** on `feat/rule-003-ordered-targeting-rules` — bounded compound condition groups with explicit all/any semantics, ordered first-match-wins conflict resolution and pure shared-contract evaluation.
-- RULE-004: add reusable user segments.
+- RULE-003: **Complete and merged** — bounded compound conditions with explicit all/any semantics and deterministic first-match-wins resolution. PR #42 squash-merged as `a1e01be7d0f0cbe858c1be0ddb83b1011c36d2f4`; final PR-head CI [#45011492650](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45011492650) and post-merge main CI [#45012426935](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45012426935) passed all 30 workflow steps.
+- RULE-004: **In progress** on `feat/rule-004-reusable-user-segments` — named all/any user-segment definitions, unique-key registry validation, reusable positive/negative segment references in ordered rules and pure membership evaluation.
 - RULE-005: integrate targeting into flag evaluation and test defaults/fallbacks.
 
 Exit evidence: rule ordering, matching semantics and fallback behavior are documented and tested.
@@ -221,3 +221,22 @@ Only after the core platform is stable:
 - Rule sets are dense ordered arrays of at most 100 rules. First matching rule wins, including an explicit false result; valid no-match returns `{ matched: false }`; invalid input returns `null`.
 - No nested groups, persistence, schema migration, API management, segments, EvaluationService integration, Neon/production write or deployment.
 - Acceptance: parser bounds and strictness; all/any semantics; first-match precedence when multiple rules match; false-match short-circuit; empty/no-match and invalid-input handling; full PR-head CI.
+
+
+## RULE-003 completion — ordered targeting rules (2026-11-22)
+
+- PR #42: https://github.com/armanpreet-singh/feature-flags-platform/pull/42
+- Squash merge: `a1e01be7d0f0cbe858c1be0ddb83b1011c36d2f4`.
+- Final PR-head CI [#45011492650](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45011492650) and post-merge main CI [#45012426935](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45012426935) passed all 30 workflow steps.
+- Added bounded dense rule parsing, 1–10 condition groups, explicit all/any composition, first-match-wins resolution and deterministic false-result precedence.
+- Tests cover invalid shapes/bounds, all/any behavior, empty/no-match and conflicting rules.
+- No schema migration, dependency, Neon/production write or deployment.
+
+## RULE-004 current scope — reusable user segments
+
+- Branch: `feat/rule-004-reusable-user-segments`, based on RULE-003 merge commit `a1e01be7d0f0cbe858c1be0ddb83b1011c36d2f4`.
+- Named segment shape: strict `{ key, conditions, match }`; lowercase kebab-case key, 1–10 dense atomic predicates, explicit all/any composition.
+- Segment registries are dense arrays of 0–100 definitions with unique keys.
+- RULE-003 targeting rules may reference `{ segment: key }` or `{ notSegment: key }`. Unknown definitions and malformed attributes fail closed; segment definitions cannot nest or create cycles.
+- Pure shared-contract behavior only. No persistence, management API, schema migration, EvaluationService integration, Neon/production write or deployment.
+- Acceptance: strict parser and unique-key registry, positive/negative membership, all/any semantics, reusable references across rules, unknown-reference and malformed-input fail-closed behavior, full PR-head CI.
