@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-22  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-004 are complete on `main`. SDK-004 PR #48 squash-merged as `10d1227883c5eed106c78da0c7e608dd98e5559d`; final PR-head CI [#45025390318](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45025390318) and post-merge main CI [#45025743035](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45025743035) passed all 31 workflow steps. SDK-005 is the current implementation chunk on `feat/sdk-005-cache-error-lifecycle`.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-005 are complete on `main`. SDK-005 PR #49 squash-merged as `1c6f1bf830a0eaa7bfc7bbd7781bd29f81fc23ac`; final PR-head CI [#45026849516](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45026849516) and post-merge main CI [#45027241173](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45027241173) passed all 31 workflow steps. SDK-006 is the current documentation/example chunk on `feat/sdk-006-docs-integration-example`.
 
 ## Delivery rules
 
@@ -313,13 +313,21 @@ Only after the core platform is stable:
 - Adds authenticated Boolean evaluation with strict response validation, request/body credential isolation and `DEFAULT` to caller-default mapping.
 - No runtime dependency, database migration, Neon/production write or deployment.
 
-## SDK-005 current scope — cache, retry, error and lifecycle semantics
+## SDK-005 completion — cache, error and lifecycle semantics (2026-11-22)
 
-- Branch: `feat/sdk-005-cache-error-lifecycle`, based on SDK-004 merge commit `10d1227883c5eed106c78da0c7e608dd98e5559d`.
-- Add a 30-second per-client, bounded 1,000-entry LRU cache that stores validated API responses, preserving caller-specific defaults for cached `DEFAULT` results.
-- Coalesce concurrent identical requests only when no caller AbortSignal or custom timeout is supplied.
-- Retry transient network/timeouts and HTTP 408/429/5xx under a two-retry limit; respect `Retry-After`, with no automatic wait above 30 seconds.
-- Add per-call timeout/AbortSignal controls and exported typed errors with sanitized messages and optional safe HTTP metadata.
-- Tests must cover cache expiry, caller-default isolation, in-flight sharing, retries, 429 handling, error classification, malformed JSON/payloads, timeout and cancellation.
-- Acceptance: SDK unit tests and full final-head CI, including existing database-isolated integrations and all app builds/smoke checks.
-- No Redis, runtime dependency, API/DB schema change, migration, Neon/production write or deployment.
+- PR #49: https://github.com/armanpreet-singh/feature-flags-platform/pull/49
+- Squash merge: `1c6f1bf830a0eaa7bfc7bbd7781bd29f81fc23ac`.
+- Final PR-head CI [#45026849516](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45026849516) and post-merge main CI [#45027241173](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45027241173) passed all 31 workflow steps.
+- Adds a bounded per-client response LRU, caller-safe default mapping, guarded request coalescing, bounded transient retries, Retry-After handling, timeout/abort controls and typed errors.
+- Adds deterministic cache, retry, cancellation, timeout, sanitization and lifecycle tests.
+- No runtime dependency, Redis, API/database schema change, migration, Neon/production write or deployment.
+
+## SDK-006 current scope — user documentation and integration example
+
+- Branch: `feat/sdk-006-docs-integration-example`, based on verified SDK-005 merge commit `1c6f1bf830a0eaa7bfc7bbd7781bd29f81fc23ac`.
+- Expand `docs/SDK_API.md` into a server-side quickstart covering one-time environment credential issuance/revocation, secret handling, environment variables, build/run commands and the evaluation contract.
+- Add an executable Node.js example under `packages/sdk/examples` using environment variables, the public client factory and typed error reporting without logging credentials.
+- Add deterministic tests that exercise the example's request URL, Bearer header, request body, defaults and configuration validation using a Fetch stub.
+- Add a package-level `example` script and link the quickstart from README.
+- Acceptance: all SDK tests, strict workspace checks, existing isolated integration suites, SDK/web/API builds, smoke checks and Compose validation pass on the exact final PR head.
+- No new runtime dependency, package publication, API/database schema change, migration, Neon/production write or deployment. Keep the package private until its declarations no longer depend on private `@feature-flags/contracts`.
