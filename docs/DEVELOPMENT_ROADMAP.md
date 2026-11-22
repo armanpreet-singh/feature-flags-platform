@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-22  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, and RULE-001 are complete on main. RULE-001 PR #40 squash-merged as `2a427d3047817b8069596fc62dd7006e352c9f4c`; final PR-head CI [#44905057215](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44905057215) passed all 30 workflow steps. RULE-002 is in progress on `feat/rule-002-attribute-predicates`, implementing validated single-attribute predicates against DEC-048. RULE-002 is pure application logic and uses no database migration, Neon/production write or deployment.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 and RULE-002 are complete on main. RULE-002 PR #41 squash-merged as `1e26a0c945c02db3b95f39e67d768f2bf21abfdd`; final PR-head CI [#45009427811](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45009427811) and post-merge main CI [#45010802791](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45010802791) passed all 30 workflow steps. RULE-003 is in progress on `feat/rule-003-ordered-targeting-rules`, adding bounded all/any condition groups and first-match-wins conflict resolution. RULE-003 is pure shared-contract logic and uses no database migration, Neon/production write or deployment.
 
 ## Delivery rules
 
@@ -94,8 +94,8 @@ Exit evidence: assignments remain stable across repeated evaluations and satisfy
 ## Phase 7 — Targeting and segmentation (RULE)
 
 - RULE-001: **Complete and merged** — publishes the 12-operator targeting vocabulary and typed operand shapes with DEC-048 semantics. PR #40 squash-merged as `2a427d3047817b8069596fc62dd7006e352c9f4c`; final PR-head CI [#44905057215](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44905057215) passed all 30 workflow steps.
-- RULE-002: **In progress** on `feat/rule-002-attribute-predicates` — add runtime condition parsing/validation and pure evaluators for each atomic operator with unit tests.
-- RULE-003: add ordered targeting rules and conflict resolution.
+- RULE-002: **Complete and merged** — runtime parsing/validation and pure evaluation for all 12 atomic predicates. PR #41 squash-merged as `1e26a0c945c02db3b95f39e67d768f2bf21abfdd`; final PR-head CI [#45009427811](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45009427811) and post-merge main CI [#45010802791](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45010802791) passed all 30 workflow steps.
+- RULE-003: **In progress** on `feat/rule-003-ordered-targeting-rules` — bounded compound condition groups with explicit all/any semantics, ordered first-match-wins conflict resolution and pure shared-contract evaluation.
 - RULE-004: add reusable user segments.
 - RULE-005: integrate targeting into flag evaluation and test defaults/fallbacks.
 
@@ -204,3 +204,20 @@ Only after the core platform is stable:
 6. Add asynchronous infrastructure only when a verified workload requires it.
 7. Apply security and test practices continuously; the SEC phase is a system-wide audit, not permission to defer security.
 8. Treat deployment readiness as evidence-based, not as a milestone reached by feature count.
+
+
+## RULE-002 completion — atomic attribute predicates (2026-11-22)
+
+- PR #41: https://github.com/armanpreet-singh/feature-flags-platform/pull/41
+- Squash merge: `1e26a0c945c02db3b95f39e67d768f2bf21abfdd`.
+- Final PR-head CI [#45009427811](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45009427811) and post-merge main CI [#45010802791](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45010802791) passed all 30 workflow steps.
+- Implements strict condition parsing and fail-closed evaluation for all 12 DEC-048 operators, preserving missing-versus-null, own-property and type-aware comparison semantics.
+- No schema migration, dependency, Neon/production write or deployment.
+
+## RULE-003 current scope — ordered targeting rules
+
+- Branch: `feat/rule-003-ordered-targeting-rules`, based on RULE-002 merge commit `1e26a0c945c02db3b95f39e67d768f2bf21abfdd`.
+- Rule shape: strict `{ conditions, match, value }`; 1–10 dense atomic conditions per rule; explicit `match: "all" | "any"`; Boolean result.
+- Rule sets are dense ordered arrays of at most 100 rules. First matching rule wins, including an explicit false result; valid no-match returns `{ matched: false }`; invalid input returns `null`.
+- No nested groups, persistence, schema migration, API management, segments, EvaluationService integration, Neon/production write or deployment.
+- Acceptance: parser bounds and strictness; all/any semantics; first-match precedence when multiple rules match; false-match short-circuit; empty/no-match and invalid-input handling; full PR-head CI.

@@ -461,3 +461,14 @@ This log distinguishes repository facts, requirements from the project specifica
 - Equality and membership compare only same-typed scalar values, with `null` equal only to `null`. For `notEquals` and `notIn`, an attribute/operand type mismatch also returns `false` rather than creating a broader negative match. For `notIn`, at least one candidate must have the same scalar type as the actual attribute.
 - String matching uses case-sensitive JavaScript substring/prefix/suffix semantics; numeric ordering is applied only to finite numeric attributes. There is no coercion, regex evaluation, locale folding or implicit access to `userId`.
 - This is a pure contract utility only. API rule persistence, compound condition groups, rule order/conflict resolution, segments, and evaluation integration remain separate RULE chunks.
+
+## DEC-049 — Compose targeting predicates into ordered rules
+
+- **Status:** Accepted for RULE-003.
+- **Context:** RULE-001 publishes the atomic condition vocabulary and RULE-002 implements each predicate. The targeting layer needs a bounded way to combine multiple predicates into individual rules and resolve overlapping rule matches deterministically before evaluation integration.
+- **Rule shape:** Each rule contains exactly `conditions`, `match` and `value`. `conditions` is a dense, non-empty array of 1–10 valid RULE-002 atomic conditions. `match` is explicitly `all` or `any`; `value` is Boolean.
+- **Composition:** `all` matches only when every condition matches. `any` matches when at least one condition matches. Empty condition groups are invalid so a rule cannot accidentally become an unconditional match.
+- **Ordering/conflict resolution:** A rule set is a dense ordered array of at most 100 rules. Evaluate in array order and return the first matching rule's Boolean value and zero-based index. A matching `false` is still a match and stops evaluation; later matching rules do not override it.
+- **No match/invalid input:** An empty valid rule set or a set with no matching rule returns `{ matched: false }`. Invalid rule sets return `null`. The rule evaluator does not choose the flag's fallback or configured value; the caller owns that integration.
+- **Safety:** Atomic predicate semantics remain those of DEC-048. Malformed attributes fail closed through RULE-002. Rule results are evaluation inputs only and never authorization controls.
+- **Scope boundaries:** RULE-003 adds shared parsing/composition and pure deterministic evaluation only. Nested groups, rule IDs/priority fields, persistence, schema migration, management APIs, reusable segments (RULE-004) and EvaluationService integration (RULE-005) remain out of scope. No new dependency, Neon/production write or deployment is required.

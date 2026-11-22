@@ -167,29 +167,44 @@ This chunk published the types, stable operator registry and contract tests/docs
 - PR #40 was reviewed, approved for merge and squash-merged as `2a427d3047817b8069596fc62dd7006e352c9f4c`.
 
 
-## Current work — RULE-002 atomic attribute predicates (2026-11-22)
+## Completed chunk — RULE-002 atomic attribute predicates (2026-11-22)
 
 Repository: `armanpreet-singh/feature-flags-platform`.
-Base: RULE-001 PR #40 squash merge `2a427d3047817b8069596fc62dd7006e352c9f4c`.
-Branch: `feat/rule-002-attribute-predicates`.
+PR #41 squash-merged as `1e26a0c945c02db3b95f39e67d768f2bf21abfdd`.
+Final PR-head CI [#45009427811](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45009427811) and post-merge main CI [#45010802791](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45010802791) passed all 30 workflow steps.
+
+- Added strict runtime parsing and pure evaluation for all 12 RULE-001 atomic operators.
+- Conditions are revalidated at evaluation time; invalid conditions/containers fail closed.
+- Missing keys only match `exists=false`; explicit null differs from missing; scalar comparisons are type-aware and do not coerce.
+- No database migration, dependency, Neon/production write or deployment.
+
+## Current work — RULE-003 ordered targeting rules (2026-11-22)
+
+Repository: `armanpreet-singh/feature-flags-platform`.
+Base: RULE-002 PR #41 squash merge `1e26a0c945c02db3b95f39e67d768f2bf21abfdd`.
+Branch: `feat/rule-003-ordered-targeting-rules`.
 
 ### Objective
-Implement runtime parsing/validation and pure predicate evaluation for each RULE-001 atomic operator.
+Compose atomic RULE-002 predicates into bounded targeting rules, support explicit all/any condition groups, and define deterministic conflict resolution for ordered rules.
 
-### Current implementation
-- `parseEvaluationAttributeCondition(input)` accepts only `{ attribute, operator, value }`; applies the existing attribute key grammar/reserved-key checks and validates operator-specific operands. Invalid conditions return `null`.
-- `evaluateEvaluationAttributeCondition(attributes, input)` revalidates the condition and fails closed on invalid condition/attribute input.
-- All 12 operators are implemented. Missing keys only match `exists=false`; explicit null is different from missing.
-- Equality and membership are strict and type-aware. `notEquals`/`notIn` also return false on runtime type mismatch to avoid widening negative matches.
-- String operators are case-sensitive; numeric operators apply only to numeric attributes.
+### Rule contract
+- Strict rule shape: `{ conditions, match, value }`; no additional keys.
+- Conditions are a dense, non-empty array of 1–10 valid atomic conditions.
+- `match` is explicit `all` or `any`; `value` is Boolean.
+- Rule sets are dense arrays of 0–100 rules.
+- Evaluate rules in array order; the first match wins, including a false result. Return the zero-based rule index.
+- Valid no-match returns `{ matched: false }`; invalid rule sets return `null`. The caller owns fallback behavior.
 
 ### Scope boundary
-Pure shared-contract functionality only. No rules database schema, persistence, compound groups/order, segments, management API or evaluation service integration. No new dependency or Neon/production migration.
+Pure shared-contract logic and tests only. No nested groups, rule IDs/priority fields, persistence/schema migration, management API, reusable segments, EvaluationService integration or new dependencies. Rule matching is never authorization.
 
-### Acceptance and verification
-- Tests cover parsing of valid operand types, rejection of unknown operators and malformed/unbounded operands, all operator result paths, type mismatch, missing/null, case sensitivity, own-property and invalid attribute containers.
-- Run full PR CI, including the evaluation contract test, strict TypeScript, all existing integration tests, app builds, smoke and Compose validation.
-- Open a PR and stop for review; do not merge without explicit approval.
+### Acceptance
+- Strict shape, operand reuse, sparse/empty/oversized collection rejection.
+- All and any composition tests.
+- First-match-wins when two rules match, including false-result short-circuit.
+- Empty set, no-match and invalid-input behavior.
+- Full PR-head CI: strict TypeScript, contract tests, all existing integration tests, app builds, smoke checks and Compose validation.
+- No Neon/production write or deployment.
 
-### Next task after RULE-002
-RULE-003 — add ordered targeting rules and conflict resolution.
+### Next task after RULE-003
+RULE-004 — reusable user segments.
