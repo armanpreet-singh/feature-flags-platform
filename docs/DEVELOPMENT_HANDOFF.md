@@ -2,7 +2,7 @@
 
 > **Source of truth:** this document plus the actual repository state on GitHub. Read this file first when resuming work.
 
-Last updated: 2026-11-21  
+Last updated: 2026-11-22  
 Project: Feature Flags & Experimentation Platform  
 Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpreet-singh/feature-flags-platform)
 
@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at ROLL-003 PR #39 squash merge `1426810fdb631a5e1f4fc5a348ea34e9bc24c369`; current RULE-001 branch: `feat/rule-001-targeting-contract`. |
+| Branch inspected | `main` at RULE-001 PR #40 squash merge `2a427d3047817b8069596fc62dd7006e352c9f4c`; current RULE-002 branch: `feat/rule-002-attribute-predicates`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | Disabled on the inspected `main` branch |
-| Current phase | Module 7 — Targeting and segmentation; ROLL-001 through ROLL-003 are merged, ROLL-004 verification is covered by ROLL-003, and RULE-001 is active |
+| Current phase | Module 7 — Targeting and segmentation; ROLL-001 through ROLL-003, ROLL-004 verification, and RULE-001 are complete; RULE-002 is active |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | ROLL-003 — per-environment percentage allocation and deterministic evaluation. PR #39 squash-merged as `1426810fdb631a5e1f4fc5a348ea34e9bc24c369`; final PR-head CI [#44903997580](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903997580) passed all 30 workflow steps. |
-| Current chunk | RULE-001 — define shared targeting attribute operators and typed operand shapes. In progress on `feat/rule-001-targeting-contract`. |
-| Main head | `1426810fdb631a5e1f4fc5a348ea34e9bc24c369` (PR #39 merge: ROLL-003 percentage rollout evaluation). |
+| Last completed chunk | RULE-001 — shared targeting operator contract. PR #40 squash-merged as `2a427d3047817b8069596fc62dd7006e352c9f4c`; final PR-head CI [#44905057215](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44905057215) passed all 30 workflow steps. |
+| Current chunk | RULE-002 — implement validated single-attribute predicates and unit tests. In progress on `feat/rule-002-attribute-predicates`. |
+| Main head | `2a427d3047817b8069596fc62dd7006e352c9f4c` (PR #40 merge: RULE-001 targeting contract). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005 and ROLL-001 through ROLL-003 are merged on `main`; ROLL-004 verification is covered by ROLL-003. PR #39 merge `1426810fdb631a5e1f4fc5a348ea34e9bc24c369`; final PR-head CI [#44903997580](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903997580) passed all 30 workflow steps. RULE-001 is active on `feat/rule-001-targeting-contract`. Neon development remains the existing development target; ROLL-003's new migration was validated in disposable CI PostgreSQL only and has not been applied to Neon or production. Render web dashboard activation still awaits `FEATURE_FLAGS_API_URL` configuration and redeployment. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003 and RULE-001 are merged on `main`; ROLL-004 verification is covered by ROLL-003. RULE-001 PR #40 merge `2a427d3047817b8069596fc62dd7006e352c9f4c`; final PR-head CI [#44905057215](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44905057215) passed all 30 steps. RULE-002 is active on `feat/rule-002-attribute-predicates`. No Neon/production migration or deployment is part of this work. Render web dashboard activation still awaits `FEATURE_FLAGS_API_URL` configuration and redeployment. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -392,14 +392,30 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 
 **Boundary:** No Neon or production migration and no Render deployment was performed.
 
-## L. Current work — RULE-001 targeting contract
+## L. Latest completed chunk — RULE-001 targeting contract
 
-**Branch:** `feat/rule-001-targeting-contract`, based on ROLL-003 merge `1426810fdb631a5e1f4fc5a348ea34e9bc24c369`.
+**Status:** Complete and merged in [PR #40](https://github.com/armanpreet-singh/feature-flags-platform/pull/40) as squash merge `2a427d3047817b8069596fc62dd7006e352c9f4c`. Final PR-head CI [#44905057215](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44905057215) passed all 30 workflow steps.
 
-- Publish the shared atomic operator vocabulary: `exists`, `equals`, `notEquals`, `in`, `notIn`, `contains`, `startsWith`, `endsWith`, `greaterThan`, `greaterThanOrEqual`, `lessThan` and `lessThanOrEqual`.
-- Type each operand by operator: Boolean for `exists`; scalar string/finite number/Boolean/null for equality; a 1–50 scalar tuple for membership; string for string matching; finite number for numeric ordering.
-- Define missing-key, type-mismatch, null and case-sensitivity semantics in DEC-048.
-- Verify that the operator registry remains stable in the existing evaluation contract CI step. Predicate execution, rule composition/order, persistence and API management are explicitly deferred to later RULE chunks.
+- Published the shared atomic operator vocabulary: `exists`, `equals`, `notEquals`, `in`, `notIn`, `contains`, `startsWith`, `endsWith`, `greaterThan`, `greaterThanOrEqual`, `lessThan` and `lessThanOrEqual`.
+- Typed each operand by operator: Boolean for `exists`; scalar string/finite number/Boolean/null for equality; a 1–50 scalar tuple for membership; string for string matching; finite number for numeric ordering.
+- Recorded missing-key, type-mismatch, null and case-sensitivity semantics in DEC-048.
+- The existing evaluation contract CI test asserts the exact operator registry and membership limit. Predicate execution, rule composition/order, persistence and API management were explicitly deferred to later RULE chunks.
 - No database migration or dependency is required.
 
-**Next task after RULE-001:** RULE-002 — implement one attribute predicate at a time with unit tests, using the accepted semantics in DEC-048.
+**Next task:** RULE-002 — implement atomic attribute predicates and runtime condition validation. This is now the current chunk on `feat/rule-002-attribute-predicates`.
+
+## M. Current work — RULE-002 atomic attribute predicates
+
+**Branch:** `feat/rule-002-attribute-predicates`, based on RULE-001 PR #40 squash merge `2a427d3047817b8069596fc62dd7006e352c9f4c`.
+
+- Add a runtime parser for the strict `{ attribute, operator, value }` condition shape, enforcing DEC-048 attribute key rules and each operator's operand type/bounds.
+- Implement a pure evaluator for all 12 atomic operators: exists, equality/inequality, membership/non-membership, case-sensitive string substring/prefix/suffix, and finite-number ordering.
+- Treat missing attributes as non-matches for all but `exists=false`; keep explicit null separate from missing.
+- Do not widen negative matches: `notEquals`/`notIn` fail closed when runtime attribute and operand types differ.
+- Keep this layer independent from persistence, compound groups/order, segments, API management and feature evaluation integration.
+
+**Acceptance:** all operators have positive/negative tests; invalid conditions/operands are rejected; own-property and missing/null behavior is covered; type mismatches fail closed; full PR CI passes.
+
+**Expected verification:** existing `pnpm --filter @feature-flags/api test:evaluation-contract` runs the shared parser/evaluator tests. Full CI also runs typecheck, current integration suites, builds, HTTP smoke and Compose validation. No migration/dependency/Neon write/deployment.
+
+**Next after RULE-002:** RULE-003 — ordered targeting rules and conflict resolution.

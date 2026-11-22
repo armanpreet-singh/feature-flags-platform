@@ -7,8 +7,8 @@
 - **Migration state:** On 2026-11-21, the Render API deployment successfully applied Better Auth auth-schema/constraints first, then all three Prisma product migrations to the Neon development branch `main`. Prisma Client generation and the live schema check succeeded. CI remains isolated on disposable PostgreSQL; no production database was migrated.
 
 
-Last updated: 2026-11-21  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003 and ROLL-004 verification are complete on main. ROLL-003 PR #39 squash-merged as `1426810fdb631a5e1f4fc5a348ea34e9bc24c369`; final PR-head CI [#44903997580](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44903997580) passed all 30 workflow steps. ROLL-004 coverage for allocation boundaries, invalid/missing identifiers and cross-environment consistency was delivered within ROLL-003 rather than duplicated. RULE-001 is in progress on `feat/rule-001-targeting-contract`, defining the shared targeting operators and operand types. CI remains isolated on disposable PostgreSQL; no Neon/production migration or Render deployment was part of ROLL-003.
+Last updated: 2026-11-22  
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, and RULE-001 are complete on main. RULE-001 PR #40 squash-merged as `2a427d3047817b8069596fc62dd7006e352c9f4c`; final PR-head CI [#44905057215](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44905057215) passed all 30 workflow steps. RULE-002 is in progress on `feat/rule-002-attribute-predicates`, implementing validated single-attribute predicates against DEC-048. RULE-002 is pure application logic and uses no database migration, Neon/production write or deployment.
 
 ## Delivery rules
 
@@ -93,9 +93,8 @@ Exit evidence: assignments remain stable across repeated evaluations and satisfy
 
 ## Phase 7 — Targeting and segmentation (RULE)
 
-- RULE-001: **In progress** on `feat/rule-001-targeting-contract` — publish the atomic attribute operator vocabulary, typed operand shapes and missing/type-mismatch semantics. Predicate execution remains deferred to RULE-002.
-
-- RULE-002: implement one attribute predicate at a time with unit tests.
+- RULE-001: **Complete and merged** — publishes the 12-operator targeting vocabulary and typed operand shapes with DEC-048 semantics. PR #40 squash-merged as `2a427d3047817b8069596fc62dd7006e352c9f4c`; final PR-head CI [#44905057215](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44905057215) passed all 30 workflow steps.
+- RULE-002: **In progress** on `feat/rule-002-attribute-predicates` — add runtime condition parsing/validation and pure evaluators for each atomic operator with unit tests.
 - RULE-003: add ordered targeting rules and conflict resolution.
 - RULE-004: add reusable user segments.
 - RULE-005: integrate targeting into flag evaluation and test defaults/fallbacks.

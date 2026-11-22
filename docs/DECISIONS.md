@@ -452,3 +452,12 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Missing attributes:** A key is present only when it is an own property of the validated flat attributes object. `exists` compares that presence with its Boolean operand. Every other operator returns no match for a missing key, including negative operators; a missing key is not treated as null.
 - **Invalid combinations:** Type mismatch, invalid/empty/oversized operands, unknown operators, reserved or malformed keys, and nested/array-valued context attributes are invalid conditions and must fail validation rather than coerce or broaden a match.
 - **Scope boundaries:** RULE-001 defines the vocabulary and data types only. RULE-002 implements individual predicates and tests; RULE-003 defines compound condition composition, ordering and conflict resolution; RULE-005 connects rules to evaluation. Rule matches affect flag evaluation only and are never authorization controls.
+
+
+### RULE-002 implementation semantics
+
+- `parseEvaluationAttributeCondition` is the runtime validation boundary. It accepts exactly `attribute`, `operator` and `value`; applies the existing attribute-key grammar/reserved-name rules; checks operator-specific operand types; rejects non-finite numbers, control characters, sparse membership arrays, empty string-match operands, and membership lists outside 1–50 values; and returns a copied canonical condition or `null`.
+- `evaluateEvaluationAttributeCondition` re-validates untrusted conditions and returns `false` for malformed conditions or malformed attribute containers. The missing-attribute behavior above is enforced using own-property checks; an omitted attributes object behaves as an empty attribute map.
+- Equality and membership compare only same-typed scalar values, with `null` equal only to `null`. For `notEquals` and `notIn`, an attribute/operand type mismatch also returns `false` rather than creating a broader negative match. For `notIn`, at least one candidate must have the same scalar type as the actual attribute.
+- String matching uses case-sensitive JavaScript substring/prefix/suffix semantics; numeric ordering is applied only to finite numeric attributes. There is no coercion, regex evaluation, locale folding or implicit access to `userId`.
+- This is a pure contract utility only. API rule persistence, compound condition groups, rule order/conflict resolution, segments, and evaluation integration remain separate RULE chunks.
