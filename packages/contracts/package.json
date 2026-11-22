@@ -10,6 +10,9 @@
     "./evaluation": {
       "types": "./src/evaluation/index.ts",
       "import": "./src/evaluation/index.ts"
+    },
+    "./sdk": {
+      "types": "./src/sdk/index.ts"
     }
   }
 }
