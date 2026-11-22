@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at RULE-005 PR #44 squash merge `45d3cbcb347659528485ce95aea70a766a27f6f3`; SDK-001 review branch: `feat/sdk-001-public-api-contract`. |
+| Branch inspected | `main` at SDK-001 PR #45 squash merge `7cc97913c89653e294a02d7ebd2df45bb34177cb`; SDK-002 branch: `feat/sdk-002-package-build`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | Disabled on the inspected `main` branch |
-| Current phase | Module 8 — TypeScript SDK; RULE-001 through RULE-005 are complete on main; SDK-001 public API contract is in review |
+| Current phase | Module 8 — TypeScript SDK; SDK-001 is complete on main; SDK-002 package/build configuration is in progress |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | RULE-005 — persisted targeting and evaluation integration. PR #44 squash-merged as `45d3cbcb347659528485ce95aea70a766a27f6f3`; final PR-head CI [#45014357507](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014357507) and post-merge main CI [#45014770819](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014770819) passed. |
-| Current chunk | SDK-001 — define the public TypeScript SDK API from the stable evaluation contract. Implemented on `feat/sdk-001-public-api-contract`; awaiting final PR-head CI and review. |
-| Main head | `45d3cbcb347659528485ce95aea70a766a27f6f3` (PR #44 merge: RULE-005 persisted targeting and evaluation integration). Main CI [#45014770819](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45014770819) passed. |
+| Last completed chunk | SDK-001 — public TypeScript SDK API. PR #45 squash-merged as `7cc97913c89653e294a02d7ebd2df45bb34177cb`; final PR-head CI [#45015702210](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45015702210) and post-merge main CI [#45016166436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45016166436) passed all 30 steps. |
+| Current chunk | SDK-002 — create the `@feature-flags/sdk` workspace package and build configuration on `feat/sdk-002-package-build`. |
+| Main head | `7cc97913c89653e294a02d7ebd2df45bb34177cb` (PR #45 merge: SDK-001 public TypeScript SDK API). Main CI [#45016166436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45016166436) passed all 30 steps. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 through RULE-004 are merged on `main`; ROLL-004 verification is covered by ROLL-003. RULE-004 PR #43 merge `3d2510e1c2fe72e8568f41fc16d74d5cbd10cde1`; final PR-head CI [#45013121624](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013121624) and post-merge main CI [#45013437369](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45013437369) passed all 30 steps. RULE-005 is current on `feat/rule-005-evaluation-targeting-integration`. No Neon/production migration or deployment is part of this work. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 through RULE-005 and SDK-001 are merged on `main`; ROLL-004 verification is covered by ROLL-003. SDK-001 PR #45 merge `7cc97913c89653e294a02d7ebd2df45bb34177cb`; final PR-head CI [#45015702210](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45015702210) and post-merge main CI [#45016166436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45016166436) passed. SDK-002 is current on `feat/sdk-002-package-build`. No Neon/production migration or deployment is part of this work. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -444,22 +444,30 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Invalid persisted targeting and unresolved references fail closed.
 - CI migration/schema tests use disposable PostgreSQL only. No Neon/production migration or Render deployment.
 
-## Q. Current chunk — SDK-001 public TypeScript SDK API (in review)
+## Q. Completed chunk — SDK-001 public TypeScript SDK API
 
-**Branch:** `feat/sdk-001-public-api-contract`, based on RULE-005 merge commit `45d3cbcb347659528485ce95aea70a766a27f6f3`.
+**Status:** Complete and merged in [PR #45](https://github.com/armanpreet-singh/feature-flags-platform/pull/45) as squash commit `7cc97913c89653e294a02d7ebd2df45bb34177cb`. Final PR-head CI [#45015702210](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45015702210) and post-merge main CI [#45016166436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45016166436) passed all 30 workflow steps.
 
-**Objective:** Freeze a minimal, typed SDK surface against the now-stable environment-scoped Boolean evaluation API without introducing the SDK runtime package yet.
+- Added type-only `@feature-flags/contracts/sdk` exports for client options, evaluation context, Boolean evaluation and factory signature.
+- Reused the stable EVAL request/context contract; required an explicit Boolean caller default and excluded tenant/environment selectors from options/context.
+- Added compile-time consumer checks and `docs/SDK_API.md` plus DEC-052.
+- No runtime SDK package, HTTP client, cache, dependency or deployment was included.
 
-**Public contract:**
-- `FeatureFlagsClientOptions` requires `apiUrl` (API base URL) and `credential` (an environment-scoped `ff_eval_` bearer token).
-- `FeatureFlagsContext` aliases the shared `EvaluationUserContext`: stable `userId` and optional shallow scalar attributes.
-- `FeatureFlagsClient.evaluateBoolean(flagKey, context, defaultValue)` returns `Promise<boolean>`.
-- `CreateFeatureFlagsClient` describes the synchronous `createFeatureFlagsClient` factory signature.
-- Client context and options do not accept organization, project or environment selectors; the credential determines the environment. Better Auth management JWTs must never be reused as SDK credentials.
-- A successful API `DEFAULT` response maps to the caller's default. Configured, rollout and targeting responses use the server Boolean. Transport/auth/rate-limit/server failures remain distinct errors; SDK-005 will define their implementation behavior.
+## R. Current chunk — SDK-002 SDK package and build configuration
 
-**Implementation:** Added type-only `@feature-flags/contracts/sdk` exports, extended the strict root TypeScript smoke fixture with valid/invalid consumer examples, and added `docs/SDK_API.md` plus DEC-052. No SDK runtime package, build config, HTTP implementation, cache, dependency, migration, Neon write or deployment is included.
+**Branch:** `feat/sdk-002-package-build`, based on SDK-001 merge commit `7cc97913c89653e294a02d7ebd2df45bb34177cb`.
 
-**Acceptance:** Root strict typecheck must compile valid client factory/context/options; compile-time checks require the explicit default argument and reject organization/environment selectors in context/options. Full PR-head CI must pass.
+**Objective:** Create the `@feature-flags/sdk` workspace package and a strict, reproducible TypeScript build surface without implementing runtime initialization or evaluation yet.
 
-**Next chunk after SDK-001 approval:** SDK-002 — create the `packages/sdk` workspace package and build configuration. Do not implement SDK-002 before this PR is reviewed/merged.
+**Implementation:**
+- Add the SDK workspace package with ESM package metadata, explicit package exports, build/typecheck scripts and an SDK entry point that re-exports SDK-001 public types.
+- Add a strict NodeNext compiler configuration that emits ESM JavaScript, declarations and source maps into `dist/`.
+- Add the workspace dependency on `@feature-flags/contracts` and update the pnpm lockfile importer.
+- Integrate SDK package typecheck and build into root commands and the permanent CI build step.
+- Keep the package private for this scaffold: the emitted declaration entry still refers to the private contracts workspace. Public publication must wait for declaration bundling or a publishable contracts strategy.
+
+**Acceptance:** Frozen pnpm install; SDK package typecheck and build; root typecheck and build; complete PR-head CI including existing integrations, web/API builds, smoke checks and Compose validation.
+
+**Scope boundary:** No runtime factory, HTTP request logic, credential handling, cache/error semantics, additional runtime dependency, database migration, Neon/production write or deployment. Those remain SDK-003 through SDK-005.
+
+**Next after SDK-002 approval:** SDK-003 — implement client initialization and scoped credential handling. Stop for review before proceeding.
