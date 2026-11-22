@@ -477,8 +477,40 @@ export type EvaluationTargetingMatch =
  * One ordered targeting rule. Conditions are combined using the explicit
  * match mode; the first matching rule in the supplied array wins.
  */
-export type EvaluationTargetingRule = {
+/**
+ * A reference to a reusable named user segment inside a targeting rule.
+ * Missing segment definitions fail closed for both positive and negative refs.
+ */
+export type EvaluationSegmentReference =
+  | { readonly segment: string }
+  | { readonly notSegment: string };
+
+export type EvaluationTargetingCondition =
+  | EvaluationAttributeCondition
+  | EvaluationSegmentReference;
+
+/** Maximum number of reusable user segments in one supplied segment registry. */
+export const EVALUATION_USER_SEGMENT_MAX_SEGMENTS = 100;
+
+/** Maximum number of atomic predicates in one reusable segment. */
+export const EVALUATION_USER_SEGMENT_MAX_CONDITIONS =
+  EVALUATION_TARGETING_RULE_MAX_CONDITIONS;
+
+/** Stable kebab-case identifier for a reusable user segment. */
+export const EVALUATION_USER_SEGMENT_KEY_MAX_LENGTH = 63;
+
+/** A named reusable user audience, defined only by atomic attribute predicates. */
+export type EvaluationUserSegment = {
+  readonly key: string;
   readonly conditions: readonly EvaluationAttributeCondition[];
+  readonly match: EvaluationTargetingMatch;
+};
+
+/** A validated registry of reusable segments, unique by key. */
+export type EvaluationUserSegments = readonly EvaluationUserSegment[];
+
+export type EvaluationTargetingRule = {
+  readonly conditions: readonly EvaluationTargetingCondition[];
   readonly match: EvaluationTargetingMatch;
   readonly value: boolean;
 };
@@ -537,7 +569,7 @@ export function parseEvaluationTargetingRules(
       conditionIndex += 1
     ) {
       if (!Object.hasOwn(candidate.conditions, conditionIndex)) return null;
-      const condition = parseEvaluationAttributeCondition(
+      const condition = parseEvaluationTargetingCondition(
         candidate.conditions[conditionIndex],
       );
       if (!condition) return null;
@@ -566,9 +598,13 @@ export function parseEvaluationTargetingRules(
 export function evaluateEvaluationTargetingRules(
   attributes: unknown,
   input: unknown,
+  segmentInput: unknown = [],
 ): EvaluationTargetingResult | null {
   const rules = parseEvaluationTargetingRules(input);
-  if (!rules) return null;
+  const segments = parseEvaluationUserSegments(segmentInput);
+  if (!rules || !segments) return null;
+
+  const segmentMap = new Map(segments.map((segment) => [segment.key, segment]));
 
   for (let ruleIndex = 0; ruleIndex < rules.length; ruleIndex += 1) {
     const rule = rules[ruleIndex];
@@ -576,10 +612,10 @@ export function evaluateEvaluationTargetingRules(
     const matched =
       rule.match === EVALUATION_TARGETING_MATCH.ALL
         ? rule.conditions.every((condition) =>
-            evaluateEvaluationAttributeCondition(attributes, condition),
+            evaluateEvaluationTargetingCondition(attributes, condition, segmentMap),
           )
         : rule.conditions.some((condition) =>
-            evaluateEvaluationAttributeCondition(attributes, condition),
+            evaluateEvaluationTargetingCondition(attributes, condition, segmentMap),
           );
 
     if (matched) {
@@ -592,5 +628,186 @@ export function evaluateEvaluationTargetingRules(
   }
 
   return { matched: false };
+}
+
+/** Return whether a segment identifier follows the stable kebab-case key rules. */
+export function isEvaluationUserSegmentKey(value: string): boolean {
+  return (
+    value.length > 0 &&
+    value.length <= EVALUATION_USER_SEGMENT_KEY_MAX_LENGTH &&
+    isEvaluationFlagKey(value)
+  );
+}
+
+function parseEvaluationTargetingCondition(
+  value: unknown,
+): EvaluationTargetingCondition | null {
+  const attributeCondition = parseEvaluationAttributeCondition(value);
+  if (attributeCondition) return attributeCondition;
+
+  if (!isPlainRecord(value) || Object.keys(value).length !== 1) return null;
+
+  if (
+    hasOnlyKeys(value, ["segment"]) &&
+    typeof value.segment === "string" &&
+    isEvaluationUserSegmentKey(value.segment)
+  ) {
+    return { segment: value.segment };
+  }
+
+  if (
+    hasOnlyKeys(value, ["notSegment"]) &&
+    typeof value.notSegment === "string" &&
+    isEvaluationUserSegmentKey(value.notSegment)
+  ) {
+    return { notSegment: value.notSegment };
+  }
+
+  return null;
+}
+
+/**
+ * Parse one reusable segment definition.
+ *
+ * A segment has a stable kebab-case key and 1–10 atomic predicates combined
+ * with explicit all/any semantics. Segment definitions cannot reference other
+ * segments, which prevents recursive membership and dependency cycles.
+ */
+export function parseEvaluationUserSegment(
+  value: unknown,
+): EvaluationUserSegment | null {
+  if (
+    !isPlainRecord(value) ||
+    !hasOnlyKeys(value, ["key", "conditions", "match"]) ||
+    Object.keys(value).length !== 3 ||
+    typeof value.key !== "string" ||
+    !isEvaluationUserSegmentKey(value.key) ||
+    (value.match !== EVALUATION_TARGETING_MATCH.ALL &&
+      value.match !== EVALUATION_TARGETING_MATCH.ANY) ||
+    !Array.isArray(value.conditions) ||
+    value.conditions.length === 0 ||
+    value.conditions.length > EVALUATION_USER_SEGMENT_MAX_CONDITIONS
+  ) {
+    return null;
+  }
+
+  const conditions: EvaluationAttributeCondition[] = [];
+  for (let conditionIndex = 0; conditionIndex < value.conditions.length; conditionIndex += 1) {
+    if (!Object.hasOwn(value.conditions, conditionIndex)) return null;
+    const condition = parseEvaluationAttributeCondition(value.conditions[conditionIndex]);
+    if (!condition) return null;
+    conditions.push(condition);
+  }
+
+  return {
+    key: value.key,
+    conditions,
+    match: value.match,
+  };
+}
+
+/**
+ * Parse a dense segment registry and reject duplicate keys.
+ * An empty registry is valid; a registry may contain at most 100 segments.
+ */
+export function parseEvaluationUserSegments(
+  value: unknown,
+): EvaluationUserSegments | null {
+  if (!Array.isArray(value) || value.length > EVALUATION_USER_SEGMENT_MAX_SEGMENTS) {
+    return null;
+  }
+
+  const segments: EvaluationUserSegment[] = [];
+  const keys = new Set<string>();
+  for (let segmentIndex = 0; segmentIndex < value.length; segmentIndex += 1) {
+    if (!Object.hasOwn(value, segmentIndex)) return null;
+    const segment = parseEvaluationUserSegment(value[segmentIndex]);
+    if (!segment || keys.has(segment.key)) return null;
+    keys.add(segment.key);
+    segments.push(segment);
+  }
+
+  return segments;
+}
+
+/**
+ * Validate/copy the same bounded flat scalar attribute domain as EVAL-003.
+ * undefined represents an omitted attributes object; every other malformed
+ * container or invalid key/value causes a null result.
+ */
+function parseEvaluationSegmentAttributes(
+  value: unknown,
+): Record<string, EvaluationAttributeValue> | null {
+  if (value === undefined) return {};
+  if (
+    !isPlainRecord(value) ||
+    Object.keys(value).length > EVALUATION_CONTEXT_MAX_ATTRIBUTES
+  ) {
+    return null;
+  }
+
+  const attributes: Record<string, EvaluationAttributeValue> = {};
+  for (const [key, attributeValue] of Object.entries(value)) {
+    if (
+      key.length === 0 ||
+      key.length > EVALUATION_ATTRIBUTE_KEY_MAX_LENGTH ||
+      !EVALUATION_ATTRIBUTE_KEY_PATTERN.test(key) ||
+      RESERVED_ATTRIBUTE_KEYS.has(key) ||
+      !isEvaluationAttributeValue(attributeValue)
+    ) {
+      return null;
+    }
+    attributes[key] = attributeValue;
+  }
+
+  return attributes;
+}
+
+function evaluateParsedEvaluationUserSegment(
+  attributes: Record<string, EvaluationAttributeValue>,
+  segment: EvaluationUserSegment,
+): boolean {
+  return segment.match === EVALUATION_TARGETING_MATCH.ALL
+    ? segment.conditions.every((condition) =>
+        evaluateEvaluationAttributeCondition(attributes, condition),
+      )
+    : segment.conditions.some((condition) =>
+        evaluateEvaluationAttributeCondition(attributes, condition),
+      );
+}
+
+/**
+ * Evaluate one segment against user attributes.
+ *
+ * Returns null for an invalid definition or malformed attribute map. The
+ * Boolean result is membership; this helper has no external side effects.
+ */
+export function evaluateEvaluationUserSegment(
+  attributes: unknown,
+  input: unknown,
+): boolean | null {
+  const segment = parseEvaluationUserSegment(input);
+  const parsedAttributes = parseEvaluationSegmentAttributes(attributes);
+  if (!segment || !parsedAttributes) return null;
+  return evaluateParsedEvaluationUserSegment(parsedAttributes, segment);
+}
+
+function evaluateEvaluationTargetingCondition(
+  attributes: unknown,
+  condition: EvaluationTargetingCondition,
+  segments: ReadonlyMap<string, EvaluationUserSegment>,
+): boolean {
+  if ("attribute" in condition) {
+    return evaluateEvaluationAttributeCondition(attributes, condition);
+  }
+
+  const isNegated = "notSegment" in condition;
+  const segmentKey = isNegated ? condition.notSegment : condition.segment;
+  const segment = segments.get(segmentKey);
+  if (!segment) return false;
+
+  const membership = evaluateEvaluationUserSegment(attributes, segment);
+  if (membership === null) return false;
+  return isNegated ? !membership : membership;
 }
 
