@@ -34,7 +34,7 @@ The `@feature-flags/sdk` package entry exports the runtime `createFeatureFlagsCl
 - `apiUrl` must be an absolute HTTP(S) base URL, without the `/evaluation` path, credentials, query or fragment. Trailing path separators are normalized; an optional API path prefix is retained.
 - `credential` must be the raw server-issued `ff_eval_` token: the prefix plus exactly 43 base64url characters. A pre-prefixed Bearer value or Better Auth management JWT is rejected.
 - The options object is strict: it accepts only own data properties `apiUrl` and `credential`; extra fields (including tenant/environment selectors), inherited values and accessors are rejected.
-- The normalized API base and credential are retained in private client instance fields. They are not public properties, serialized output, request-body data or log content.
+- The normalized API base and credential are retained in private client instance fields. SDK-004 sends the credential as an HTTP Bearer token; it is not a request-body field or public property and is never serialized or logged.
 - The credential determines the environment. One client instance is bound to that environment; use a separately issued credential and client for each environment.
 
 ## Evaluation semantics
