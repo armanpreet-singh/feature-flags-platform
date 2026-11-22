@@ -573,6 +573,7 @@ export function evaluateEvaluationTargetingRules(
 
   for (let ruleIndex = 0; ruleIndex < rules.length; ruleIndex += 1) {
     const rule = rules[ruleIndex];
+    if (!rule) return null;
     const matched =
       rule.match === EVALUATION_TARGETING_MATCH.ALL
         ? rule.conditions.every((condition) =>
