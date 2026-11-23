@@ -573,10 +573,10 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 
 **Boundaries:** no Neon or production migration/write, deployment, Redis/BullMQ, queue/worker, aggregation, reporting or retention job. CI applies the migration only to disposable PostgreSQL.
 
-**Acceptance:** strict typecheck, existing integration tests, analytics ingestion HTTP tests, full SDK/web/API builds, smoke tests and Compose validation pass on the exact final PR head. Stop after opening the PR; do not merge or start ANALYTICS-003 without explicit approval.
+**Completion evidence:** PR #58 squash merge `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af`; final PR-head CI [#45182762437](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45182762437) and post-merge main CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773) passed all 33 steps. The migration ran only against disposable PostgreSQL in CI.
 
 
-## AD. ANALYTICS-002 review status
+## AD. ANALYTICS-002 merge and verification evidence
 
 - PR #58 squash-merged to `main` as `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af`.
 - Branch: `feat/analytics-002-authenticated-ingestion`; implementation head before this documentation update: `281f9620c99f9b3a09efc617da567f0623cdc396`.
