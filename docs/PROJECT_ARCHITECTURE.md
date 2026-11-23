@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-23  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged on `main`. LIVE-001 through LIVE-004 are merged; LIVE-004 PR #55 squash commit `e8ec29d7644f7ccdb90d4ed53def8e2d441d8188` has final PR-head CI [#45168637031](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45168637031) and post-merge main CI [#45171672525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45171672525) passing all 32 workflow steps. LIVE-005 is implemented in [PR #56](https://github.com/armanpreet-singh/feature-flags-platform/pull/56), open and unmerged for review; check the PR's latest exact-head CI before approval.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged on `main`. LIVE-001 through LIVE-005 are merged; LIVE-005 PR #56 squash commit `88cd581a1e0c6134fe26b532b2df475994ced489` passed final PR-head CI [#45176638800](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45176638800) and post-merge main CI [#45177547771](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45177547771), both at 32/32. ANALYTICS-001 is implemented in [PR #57](https://github.com/armanpreet-singh/feature-flags-platform/pull/57); final head `cae25f55d272edf6770bf9733f8b8a060b258c26` passed all 33 steps in [CI #45178894686](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45178894686). PR #57 remains open and unmerged for review.
 
 ## 1. Architectural goals
 
@@ -570,3 +570,13 @@ A second configuration mutation is made with the authenticated stream connected.
 Credential revocation is tested across the complete lifecycle: the management endpoint revokes the active environment credential, the stream service revalidates and closes the connection, and the SDK's reconnect receives terminal HTTP 401. A terminal 401/403 also clears the SDK's cached evaluation and in-flight coalescing entries before reporting the authentication error and closing the subscription. Subsequent evaluations therefore reach the API and fail with an authentication error instead of returning a value cached before revocation.
 
 All persistence in this flow is isolated to disposable PostgreSQL in CI. No application schema change, migration, production/Neon write, deployment, event persistence or replay guarantee is added.
+
+## 42. Evaluation and exposure analytics contracts (ANALYTICS-001)
+
+The shared `@feature-flags/contracts/analytics` subpath defines two canonical version-1 event forms. `feature_flag.evaluated` represents one Boolean evaluation and includes its flag key, decision value and existing evaluation reason. `feature_flag.exposed` represents an actual product exposure and references the `eventId` of the evaluation that led to it; the exposure does not repeat the decision value or reason.
+
+Both forms use a UUIDv4 event ID for future idempotency, a canonical UTC timestamp with millisecond precision, a validated flag key and an optional subject identifier. The subject identifier, when permitted, is an environment-scoped HMAC-SHA-256 pseudonym; it is omitted for aggregate-only attribution. It is not a raw user ID and must not be treated as anonymous data.
+
+Tenant scope is intentionally absent from the event payload. The future ingestion service will derive organization/project/environment ownership from the authenticated environment-scoped evaluation credential and store trusted scope as separate metadata. Events do not carry raw user context, targeting attributes, credentials, authorization headers, IP addresses or user-agent strings. A strict parser rejects additional fields and malformed identifiers or timestamps.
+
+ANALYTICS-001 adds contracts and validation only. It does not create an ingestion endpoint, database table, migration, queue, Redis/BullMQ worker or runtime dependency. ANALYTICS-002 will own authenticated ingestion, idempotency storage, server-side subject pseudonymization and retention policy.

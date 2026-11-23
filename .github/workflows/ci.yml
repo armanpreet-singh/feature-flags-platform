@@ -153,6 +153,9 @@ jobs:
       - name: Test the authorized evaluation SSE event contract
         run: pnpm --filter @feature-flags/api test:realtime-contract
 
+      - name: Test versioned evaluation and exposure analytics event contracts
+        run: pnpm --filter @feature-flags/api test:analytics-contract
+
       - name: Test Boolean and percentage-rollout evaluation with validated user context and environment scope
         run: pnpm --filter @feature-flags/api test:evaluation
 

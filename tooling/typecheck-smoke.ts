@@ -10,6 +10,11 @@ import type {
   FeatureFlagsClientOptions,
   FeatureFlagsContext,
 } from "../packages/sdk/src/index.js";
+import {
+  parseFeatureFlagAnalyticsEvent,
+  type FeatureFlagEvaluationEvent,
+  type FeatureFlagExposureEvent,
+} from "../packages/contracts/src/analytics/index.js";
 
 type FlagAttributeValue = boolean | number | string;
 type FlagAttributes = Readonly<Record<string, FlagAttributeValue>>;
@@ -90,3 +95,33 @@ const invalidOptions = {
   environmentId: "environment-1",
 } satisfies FeatureFlagsClientOptions;
 void invalidOptions;
+
+const evaluationAnalyticsEvent = {
+  schemaVersion: 1,
+  eventId: "a7c1b8d2-4f32-4d9a-8b11-7c9d1e5a2f30",
+  occurredAt: "2026-11-23T12:00:00.123Z",
+  flagKey: "checkout-v2",
+  type: "feature_flag.evaluated",
+  value: true,
+  reason: "CONFIGURED",
+} satisfies FeatureFlagEvaluationEvent;
+
+const exposureAnalyticsEvent = {
+  schemaVersion: 1,
+  eventId: "b8d2c9e3-5a43-4eab-9c22-8d0e2f6b3a41",
+  occurredAt: "2026-11-23T12:00:01.123Z",
+  flagKey: "checkout-v2",
+  type: "feature_flag.exposed",
+  evaluationEventId: evaluationAnalyticsEvent.eventId,
+} satisfies FeatureFlagExposureEvent;
+
+void parseFeatureFlagAnalyticsEvent(evaluationAnalyticsEvent);
+void parseFeatureFlagAnalyticsEvent(exposureAnalyticsEvent);
+
+// Analytics payloads must not accept raw identities or caller-selected scope.
+const invalidAnalyticsEvent = {
+  ...evaluationAnalyticsEvent,
+  // @ts-expect-error raw user identifiers are excluded from analytics events.
+  userId: "user-123",
+} satisfies FeatureFlagEvaluationEvent;
+void invalidAnalyticsEvent;
