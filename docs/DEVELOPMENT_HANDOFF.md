@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at PR #62 ANALYTICS-005 squash merge `9ccc7ca41bc42a3d4c605d806f81aaa7add363eb`; active branch `feat/analytics-006-dashboard`. |
+| Branch inspected | `main` at PR #63 ANALYTICS-006 squash merge `b3b0644621d123b7e098f931f8bedc12495a059e`; active branch `feat/exp-001-experiment-variant-model`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | Disabled on the inspected `main` branch |
-| Current phase | Module 10 — Analytics and event processing; LIVE-001 through LIVE-005 and ANALYTICS-001 through ANALYTICS-005 are merged. ANALYTICS-003 queue work remains deferred by DEC-064; ANALYTICS-006 is the active web dashboard slice. |
+| Current phase | Module 11 — A/B experimentation. ANALYTICS-001 through ANALYTICS-006 are merged; ANALYTICS-003 queue infrastructure remains deferred under DEC-064. EXP-001 is the active experiment/variant persistence model slice. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | ANALYTICS-005 — authenticated read-only environment statistics. PR #62 squash-merged as `9ccc7ca41bc42a3d4c605d806f81aaa7add363eb`; final PR-head CI #45194152545 and post-merge main CI #45196506414 passed all 33 steps. |
-| Current chunk | ANALYTICS-006 — server-rendered dashboard page for read-only environment analytics, with active project/environment selectors, UTC range and optional flag filters, decimal-string totals and daily rows. |
-| Main head | `9ccc7ca41bc42a3d4c605d806f81aaa7add363eb` (PR #62 merge); post-merge main CI [#45196506414](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45196506414) passed 33/33. |
+| Last completed chunk | ANALYTICS-006 — authenticated server-rendered environment analytics dashboard. PR #63 squash-merged as `b3b0644621d123b7e098f931f8bedc12495a059e`; final PR-head CI #45198207734 passed 34/34. Post-merge main CI #45204046423 is running. |
+| Current chunk | EXP-001 — project-scoped experiment and variant data model: same-project feature-flag relation, project/experiment-scoped stable keys, checked lifecycle values, JSON-object variant payload and at-most-one-control constraint. |
+| Main head | `b3b0644621d123b7e098f931f8bedc12495a059e` (PR #63 merge); post-merge main CI [#45204046423](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45204046423) is running. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | All chunks through ANALYTICS-005 are merged. ANALYTICS-003 remains intentionally deferred under DEC-064. ANALYTICS-006 is in progress on `feat/analytics-006-dashboard`; no production/Neon migration or deployment is in scope. |
+| Overall status | All planned work through ANALYTICS-006 is merged. EXP-001 is in progress on `feat/exp-001-experiment-variant-model`; validation will use disposable PostgreSQL only. No Neon/production migration or deployment is in scope. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -621,3 +621,11 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Keeps the Better Auth management JWT on the server, restricts environments to the selected project, defaults to seven UTC days, caps inclusive filters at 31 days and validates optional flag keys.
 - Shows aggregate totals and daily rows while retaining BIGINT counters as decimal strings. Empty rollup rows are explained; the view never triggers the operator aggregation command.
 - Adds deterministic filter tests and a dedicated web CI step. No schema, API, production/Neon, migration or deployment work.
+
+## EXP-001 current implementation status
+
+- Branch: `feat/exp-001-experiment-variant-model`, based on PR #63 merge commit `b3b0644621d123b7e098f931f8bedc12495a059e`.
+- Adds Prisma `Experiment` and `ExperimentVariant` models plus a SQL migration. Experiments are project-scoped and reference a same-project feature flag through a composite foreign key.
+- Experiment keys are unique per project; variant keys are unique per experiment. Lifecycle is a checked string with a draft default.
+- Variants store a JSON object payload and control designation; a PostgreSQL partial unique index permits at most one control per experiment while drafts may remain incomplete.
+- Adds disposable-PostgreSQL schema integration assertions and a permanent CI step. Does not add assignment, allocation, routes, analytics events, reporting or production data changes.
