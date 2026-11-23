@@ -1,7 +1,7 @@
 import {
   Controller,
   Get,
-  InternalServerErrorException,
+  UnauthorizedException,
   Param,
   Query,
   Req,
@@ -42,9 +42,7 @@ export class AnalyticsStatsController {
       typeof request.principal.subject !== "string" ||
       request.principal.subject.trim().length === 0
     ) {
-      throw new InternalServerErrorException(
-        "Authenticated principal was not attached by the guards.",
-      );
+      throw new UnauthorizedException("A verified bearer principal is required.");
     }
     return request.principal;
   }
