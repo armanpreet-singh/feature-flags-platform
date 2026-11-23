@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+language: "en-US"
+
+reviews:
+  profile: "assertive"
+  # Keep AI review advisory until the team explicitly opts into blocking reviews.
+  request_changes_workflow: false
+  auto_review:
+    enabled: true
+    drafts: false
+  path_instructions:
+    - path: "apps/api/src/**"
+      instructions: |
+        Review endpoints and services for authentication, canonical organization membership,
+        tenant scoping, and operation-level permissions. Verify service-layer authorization
+        remains independent of controller guards. Treat organization and project identifiers
+        from requests as untrusted. Ensure secrets, bearer tokens, and credentials are never
+        logged or exposed in API responses.
+    - path: "apps/api/prisma/**"
+      instructions: |
+        Review Prisma schema and migrations for PostgreSQL correctness, safe rollout
+        implications, foreign-key behavior, indexes, uniqueness constraints, and tenant
+        isolation. Confirm migrations preserve existing data and do not assume production
+        migration or deployment.
+    - path: "apps/web/**"
+      instructions: |
+        Review Next.js App Router server/client boundaries. Authentication tokens and
+        privileged API credentials must remain server-only; never expose them through client
+        components, NEXT_PUBLIC variables, logs, or browser network calls. Check session
+        enforcement and authorization in server actions and route handlers.
+    - path: "packages/sdk/**"
+      instructions: |
+        Review public SDK contracts for Node.js compatibility, ESM/NodeNext correctness,
+        type safety, credential scoping, retry and timeout behavior, and backward
+        compatibility. Never allow server-side credentials to be embedded in browser bundles.
+    - path: "packages/contracts/**"
+      instructions: |
+        Review shared API schemas and types for strict validation, consistent
+        request/response contracts, and compatibility between the API and SDK. Flag unsafe
+        widening or silently breaking contract changes.
+    - path: ".github/workflows/**"
+      instructions: |
+        Review workflow permissions using least privilege. Ensure secrets are not printed or
+        persisted and third-party actions are pinned appropriately. Preserve the repository's
+        validation, disposable-PostgreSQL test approach, and build, typecheck, and smoke checks.
