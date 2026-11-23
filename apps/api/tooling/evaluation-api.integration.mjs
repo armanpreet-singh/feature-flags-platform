@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { Pool } from "pg";
 import test from "node:test";
@@ -14,6 +14,7 @@ import { EvaluationEventStreamService } from "../dist/evaluation/evaluation-even
 import { createFeatureFlagsClient, FeatureFlagsError } from "../../../packages/sdk/dist/index.js";
 
 test("evaluation HTTP API enforces scoped credentials, request validation and revocation", async (t) => {
+  const previousAnalyticsSecret = process.env.ANALYTICS_SUBJECT_HMAC_SECRET;
   const connectionString = process.env.DATABASE_URL;
   assert.ok(connectionString, "DATABASE_URL must target disposable PostgreSQL");
   const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 5000 });
@@ -58,6 +59,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     process.env.AUTH_JWT_ISSUER = authOrigin;
     process.env.AUTH_JWT_AUDIENCE = "feature-flags-api";
     process.env.AUTH_JWKS_URL = authOrigin + "/api/auth/jwks";
+    process.env.ANALYTICS_SUBJECT_HMAC_SECRET = "analytics-subject-hmac-secret-for-ci-only-0001";
 
     await pool.query(
       'INSERT INTO auth.organization ("id", "name", "slug", "createdAt") VALUES ($1, $2, $3, NOW())',
@@ -537,6 +539,155 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       }
     });
 
+    await t.test("analytics ingestion is environment-authenticated, privacy-minimized and idempotent", async () => {
+      const evaluationEventId = randomUUID();
+      const exposureEventId = randomUUID();
+      const occurredAt = "2026-11-23T12:00:00.123Z";
+      const subjectKey = "analytics-test-subject-123";
+      const subjectSecret = process.env.ANALYTICS_SUBJECT_HMAC_SECRET;
+      assert.ok(subjectSecret);
+      const digestFor = (environmentId) =>
+        createHmac("sha256", subjectSecret)
+          .update("feature-flags:analytics-subject:v1\0", "utf8")
+          .update(environmentId, "utf8")
+          .update("\0", "utf8")
+          .update(subjectKey, "utf8")
+          .digest("hex");
+
+      const evaluationEvent = {
+        schemaVersion: 1,
+        eventId: evaluationEventId,
+        occurredAt,
+        flagKey: "checkout-v2",
+        type: "feature_flag.evaluated",
+        value: true,
+        reason: "CONFIGURED",
+        subjectKey,
+      };
+      const exposureEvent = {
+        schemaVersion: 1,
+        eventId: exposureEventId,
+        occurredAt: "2026-11-23T12:00:01.123Z",
+        flagKey: "checkout-v2",
+        type: "feature_flag.exposed",
+        evaluationEventId,
+        subjectKey,
+      };
+      const batch = { events: [evaluationEvent, exposureEvent] };
+
+      assert.equal((await request("POST", "/analytics/events", undefined, batch)).status, 401);
+      assert.equal((await request("POST", "/analytics/events", ownerToken, batch)).status, 401);
+
+      for (const invalid of [
+        { ...evaluationEvent, userId: "raw-user-id" },
+        { ...evaluationEvent, environmentId: environments[1] },
+        { ...evaluationEvent, subjectId: "a".repeat(64) },
+        { ...evaluationEvent, credential: "ff_eval_secret" },
+      ]) {
+        assert.equal((await request("POST", "/analytics/events", developmentCredential.token, {
+          events: [invalid],
+        })).status, 400);
+      }
+
+      const accepted = await request("POST", "/analytics/events", developmentCredential.token, batch);
+      assert.equal(accepted.status, 202);
+      assert.deepEqual(await accepted.json(), { accepted: 2, duplicates: 0 });
+
+      const stored = await pool.query(
+        "SELECT event_id, event_type, subject_id, source_evaluation_event_id, payload FROM public.analytics_event WHERE environment_id = $1 ORDER BY event_id",
+        [environments[0]],
+      );
+      assert.equal(stored.rows.length, 2);
+      const evaluated = stored.rows.find(row => row.event_id === evaluationEventId);
+      const exposed = stored.rows.find(row => row.event_id === exposureEventId);
+      assert.ok(evaluated);
+      assert.ok(exposed);
+      assert.equal(evaluated.subject_id, digestFor(environments[0]));
+      assert.equal(exposed.subject_id, digestFor(environments[0]));
+      assert.equal(exposed.source_evaluation_event_id, evaluationEventId);
+      assert.equal(Object.hasOwn(evaluated.payload, "subjectKey"), false);
+      assert.equal(Object.hasOwn(evaluated.payload, "userId"), false);
+      assert.equal(Object.hasOwn(evaluated.payload, "environmentId"), false);
+      assert.equal(evaluated.payload.subjectId, digestFor(environments[0]));
+
+      const repeated = await request("POST", "/analytics/events", developmentCredential.token, batch);
+      assert.equal(repeated.status, 202);
+      assert.deepEqual(await repeated.json(), { accepted: 0, duplicates: 2 });
+
+      const conflict = await request("POST", "/analytics/events", developmentCredential.token, {
+        events: [{ ...evaluationEvent, value: false }],
+      });
+      assert.equal(conflict.status, 409);
+
+      const orphanExposure = await request("POST", "/analytics/events", developmentCredential.token, {
+        events: [{
+          ...exposureEvent,
+          eventId: randomUUID(),
+          evaluationEventId: randomUUID(),
+        }],
+      });
+      assert.equal(orphanExposure.status, 400);
+
+      const mismatchedExposure = await request("POST", "/analytics/events", developmentCredential.token, {
+        events: [{
+          ...exposureEvent,
+          eventId: randomUUID(),
+          subjectKey: "different-subject",
+        }],
+      });
+      assert.equal(mismatchedExposure.status, 400);
+
+      const aggregateOnlyEvent = {
+        schemaVersion: 1,
+        eventId: randomUUID(),
+        occurredAt: "2026-11-23T12:00:02.123Z",
+        flagKey: "checkout-v2",
+        type: "feature_flag.evaluated",
+        value: false,
+        reason: "ROLLOUT",
+      };
+      const aggregateOnly = await request("POST", "/analytics/events", developmentCredential.token, {
+        events: [aggregateOnlyEvent],
+      });
+      assert.equal(aggregateOnly.status, 202);
+      const aggregateRow = await pool.query(
+        "SELECT subject_id, payload FROM public.analytics_event WHERE environment_id = $1 AND event_id = $2",
+        [environments[0], aggregateOnlyEvent.eventId],
+      );
+      assert.equal(aggregateRow.rows[0].subject_id, null);
+      assert.equal(Object.hasOwn(aggregateRow.rows[0].payload, "subjectId"), false);
+
+      const crossEnvironment = await request("POST", "/analytics/events", productionCredential.token, batch);
+      assert.equal(crossEnvironment.status, 202);
+      assert.deepEqual(await crossEnvironment.json(), { accepted: 2, duplicates: 0 });
+      const productionSubject = await pool.query(
+        "SELECT subject_id FROM public.analytics_event WHERE environment_id = $1 AND event_id = $2",
+        [environments[1], evaluationEventId],
+      );
+      assert.equal(productionSubject.rows[0].subject_id, digestFor(environments[1]));
+      assert.notEqual(productionSubject.rows[0].subject_id, evaluated.subject_id);
+
+      const priorSecret = process.env.ANALYTICS_SUBJECT_HMAC_SECRET;
+      delete process.env.ANALYTICS_SUBJECT_HMAC_SECRET;
+      try {
+        const secretUnavailable = await request("POST", "/analytics/events", developmentCredential.token, {
+          events: [{ ...aggregateOnlyEvent, eventId: randomUUID(), subjectKey }],
+        });
+        assert.equal(secretUnavailable.status, 503);
+      } finally {
+        process.env.ANALYTICS_SUBJECT_HMAC_SECRET = priorSecret;
+      }
+
+      const oversized = await request("POST", "/analytics/events", developmentCredential.token, {
+        events: Array.from({ length: 101 }, (_, index) => ({
+          ...aggregateOnlyEvent,
+          eventId: randomUUID(),
+          occurredAt: new Date(Date.parse(aggregateOnlyEvent.occurredAt) + index).toISOString(),
+        })),
+      });
+      assert.equal(oversized.status, 400);
+    });
+
     await t.test("rate limits each valid evaluation credential and returns Retry-After", async () => {
       const issued = await request("POST", credentialPath(environments[0]), ownerToken, {
         name: "Rate Limit Integration",
@@ -615,6 +766,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     });
   } finally {
     if (app && prisma) {
+      await prisma.analyticsEvent.deleteMany({ where: { environmentId: { in: environments } } });
       await prisma.evaluationCredential.deleteMany({ where: { environmentId: { in: environments } } });
       await prisma.flagEnvironmentConfig.deleteMany({ where: { projectId } });
       await prisma.featureFlag.deleteMany({ where: { projectId } });
@@ -628,6 +780,11 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     await pool.query('DELETE FROM auth.organization WHERE "id" = $1', [organizationId]);
     await pool.query('DELETE FROM auth."user" WHERE "id" = ANY($1::text[])', [[ownerId, memberId]]);
     await pool.end();
+    if (previousAnalyticsSecret === undefined) {
+      delete process.env.ANALYTICS_SUBJECT_HMAC_SECRET;
+    } else {
+      process.env.ANALYTICS_SUBJECT_HMAC_SECRET = previousAnalyticsSecret;
+    }
     await new Promise(resolve => jwksServer.close(resolve));
   }
 });

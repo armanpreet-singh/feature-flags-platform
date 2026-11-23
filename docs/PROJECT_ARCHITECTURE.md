@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-23  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged on `main`. LIVE-001 through LIVE-005 are merged; LIVE-005 PR #56 squash commit `88cd581a1e0c6134fe26b532b2df475994ced489` passed final PR-head CI [#45176638800](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45176638800) and post-merge main CI [#45177547771](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45177547771), both at 32/32. ANALYTICS-001 is implemented in [PR #57](https://github.com/armanpreet-singh/feature-flags-platform/pull/57); final head `cae25f55d272edf6770bf9733f8b8a060b258c26` passed all 33 steps in [CI #45178894686](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45178894686). PR #57 remains open and unmerged for review.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged on `main`. LIVE-001 through LIVE-005 and ANALYTICS-001 are merged; ANALYTICS-001 PR #57 squash commit `3b8613cced70c859f7e33e3d6e2d3d669e31cc77` passed final PR-head CI [#45179443248](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45179443248) and post-merge main CI [#45180309451](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45180309451), both at 33/33. ANALYTICS-002 implementation is complete in [PR #58](https://github.com/armanpreet-singh/feature-flags-platform/pull/58), open and unmerged for review; initial head `281f9620c99f9b3a09efc617da567f0623cdc396` passed all 33 steps in [CI #45181970605](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45181970605).
 
 ## 1. Architectural goals
 
@@ -580,3 +580,14 @@ Both forms use a UUIDv4 event ID for future idempotency, a canonical UTC timesta
 Tenant scope is intentionally absent from the event payload. The future ingestion service will derive organization/project/environment ownership from the authenticated environment-scoped evaluation credential and store trusted scope as separate metadata. Events do not carry raw user context, targeting attributes, credentials, authorization headers, IP addresses or user-agent strings. A strict parser rejects additional fields and malformed identifiers or timestamps.
 
 ANALYTICS-001 adds contracts and validation only. It does not create an ingestion endpoint, database table, migration, queue, Redis/BullMQ worker or runtime dependency. ANALYTICS-002 will own authenticated ingestion, idempotency storage, server-side subject pseudonymization and retention policy.
+
+
+## 43. Authenticated analytics ingestion and idempotent persistence (ANALYTICS-002)
+
+`POST /analytics/events` accepts a bounded batch (1–100) under the active environment-scoped evaluation credential. The shared v1 parser validates normalized evaluation/exposure events; the API additionally accepts an optional transport-only `subjectKey`, never `subjectId`, and converts it to an environment-domain-separated HMAC-SHA-256 digest using the dedicated `ANALYTICS_SUBJECT_HMAC_SECRET`. The raw subject key is not persisted. Without that optional secret the endpoint remains available for aggregate-only events and rejects subject-level batches with 503.
+
+The endpoint derives environment ownership from `EvaluationCredentialGuard` and accepts no organization/project/environment selectors. Exposure events must link to an evaluation event in the same authenticated environment with the same flag key and subject pseudonym. They may reference an evaluation in the same batch or an already persisted one.
+
+The `public.analytics_event` table stores normalized JSON plus indexed scope/type/flag/time/pseudonym/source columns. Its unique `(environment_id,event_id)` key scopes idempotency per environment. Batch writes run in one transaction, use conflict-safe inserts and compare canonical content: identical retries are accepted as duplicates, while reusing an event ID with different content produces 409 and rolls back other new rows in that batch. Database constraints enforce the supported event version/type, flag format, subject digest, object payload and event/source shape.
+
+The integration suite exercises the endpoint against disposable PostgreSQL. No production/Neon migration, write, Redis/BullMQ, background worker, aggregation, reporting, retention job or deployment is introduced in this chunk.

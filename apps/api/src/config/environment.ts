@@ -6,6 +6,7 @@ const environmentSchema = z.object({
   AUTH_JWKS_URL: z.string().min(1).max(2_048),
   AUTH_JWT_ISSUER: z.string().min(1).max(512),
   AUTH_JWT_AUDIENCE: z.string().min(1).max(256),
+  ANALYTICS_SUBJECT_HMAC_SECRET: z.string().min(32).max(512).optional(),
 });
 
 export interface ApiEnvironment {
@@ -14,6 +15,7 @@ export interface ApiEnvironment {
   authJwksUrl: string;
   authJwtIssuer: string;
   authJwtAudience: string;
+  analyticsSubjectHmacSecret?: string;
 }
 
 type EnvironmentSource = Record<string, string | undefined>;
@@ -122,5 +124,8 @@ export function loadEnvironment(
     authJwksUrl: jwksUrl.href,
     authJwtIssuer: issuerUrl.origin,
     authJwtAudience: audience,
+    ...(result.data.ANALYTICS_SUBJECT_HMAC_SECRET === undefined
+      ? {}
+      : { analyticsSubjectHmacSecret: result.data.ANALYTICS_SUBJECT_HMAC_SECRET }),
   };
 }
