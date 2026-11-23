@@ -211,6 +211,12 @@ export default async function DashboardPage({
                 <div>
                   <p className="eyebrow">Project / {selectedProject.slug}</p>
                   <h2 id="flags-title">{selectedProject.name} flags</h2>
+                  <Link
+                    className="dashboard-analytics-link"
+                    href={`/dashboard/analytics?projectId=${encodeURIComponent(selectedProject.id)}`}
+                  >
+                    View analytics
+                  </Link>
                 </div>
                 <span className="dashboard-count">{flags.length}</span>
               </div>
