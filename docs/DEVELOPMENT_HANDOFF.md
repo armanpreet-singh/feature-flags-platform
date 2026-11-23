@@ -613,3 +613,11 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Read only `analytics_daily_rollup`, return decimal-string BIGINT totals and daily rows, and omit raw event data/subject pseudonyms.
 - Disposable-PostgreSQL integration covers management auth, member access, SDK credential rejection, tenant/environment scope, filters, invalid dates, range bounds and empty results.
 - PR #61 has since merged as `4ee39e888562c1a44281ae12a32e4934c914066e`; final PR-head CI [#45190289744](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45190289744) and post-merge main CI [#45192360160](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45192360160) passed 33/33. This ANALYTICS-005 branch is based directly on that `main` commit and is independently reviewable. Do not merge this PR without explicit approval.
+
+## ANALYTICS-006 current implementation status
+
+- Branch: `feat/analytics-006-dashboard`, based on PR #62 merge commit `9ccc7ca41bc42a3d4c605d806f81aaa7add363eb`.
+- Adds `/dashboard/analytics` as a server-rendered consumer of the existing ANALYTICS-005 stats endpoint and membership-scoped project/environment list routes.
+- Keeps the Better Auth management JWT on the server, restricts environments to the selected project, defaults to seven UTC days, caps inclusive filters at 31 days and validates optional flag keys.
+- Shows aggregate totals and daily rows while retaining BIGINT counters as decimal strings. Empty rollup rows are explained; the view never triggers the operator aggregation command.
+- Adds deterministic filter tests and a dedicated web CI step. No schema, API, production/Neon, migration or deployment work.
