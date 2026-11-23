@@ -55,12 +55,12 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
 | Last completed chunk | ANALYTICS-006 — authenticated server-rendered environment analytics dashboard. PR #63 squash-merged as `b3b0644621d123b7e098f931f8bedc12495a059e`; final PR-head CI #45198207734 passed 34/34. Post-merge main CI #45204046423 is running. |
-| Current chunk | EXP-001 — project-scoped experiment and variant data model: same-project feature-flag relation, project/experiment-scoped stable keys, checked lifecycle values, JSON-object variant payload and at-most-one-control constraint. |
+| Current chunk | EXP-001 — PR #64 open for review. Project-scoped experiment/variant persistence, same-project feature-flag FK, checked lifecycle values, JSON-object variant payload and at-most-one-control constraint. Exact PR head `408e2e6139540e718f984776d2955b170f78cdbe` passed final CI #45205075994 (35/35). |
 | Main head | `b3b0644621d123b7e098f931f8bedc12495a059e` (PR #63 merge); post-merge main CI [#45204046423](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45204046423) passed 34/34. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | All planned work through ANALYTICS-006 is merged. EXP-001 is in progress on `feat/exp-001-experiment-variant-model`; validation will use disposable PostgreSQL only. No Neon/production migration or deployment is in scope. |
+| Overall status | All chunks through ANALYTICS-006 are merged. EXP-001 is implemented on `feat/exp-001-experiment-variant-model`; PR #64 is open and unmerged. Final-head CI #45205075994 passed 35/35; no production/Neon migration or deployment is in scope. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -262,12 +262,11 @@ FLAG-003 — project-scoped flag create/list/detail API. PR #25 merged as `f5de3
 EVAL-004 — credential-protected evaluation HTTP API, merged in PR #35. It introduces random per-environment `ff_eval_` bearer credentials, stores only SHA-256 hashes, and supports explicit revocation. Owners/admins with `environment:update` issue credentials for one active environment; the dedicated evaluation guard resolves that environment server-side and never accepts caller-provided tenant/environment selectors. The public route is `POST /evaluation`.
 
 ### Current module and next chunks
-- Module 11 — A/B experimentation. ANALYTICS-006 is complete and merged; EXP-001 is the active model-only chunk.
-- Last completed: ANALYTICS-006 — server-rendered, management-JWT-authenticated environment analytics dashboard. PR #63 squash-merged as `b3b0644621d123b7e098f931f8bedc12495a059e`; final PR-head CI [#45198207734](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45198207734) and post-merge main CI [#45204046423](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45204046423) both passed 34/34.
-- Current: EXP-001 on `feat/exp-001-experiment-variant-model`, based on `b3b0644621d123b7e098f931f8bedc12495a059e`. It defines project-scoped experiments linked to a same-project feature flag, checked lifecycle values, experiment-scoped variants, JSON-object payloads and an at-most-one-control partial unique index.
-- EXP-001 deliberately does not implement API endpoints, traffic weights/allocation, deterministic assignment, evaluation integration, exposure/conversion tracking, reports or statistical analysis. Those are EXP-002 through EXP-005.
-- The experiment schema migration and integration test are run only against disposable PostgreSQL in CI. Do not run it against Neon or production and do not deploy.
-- The existing Better Auth/Prisma separation remains unchanged: Better Auth owns identity/membership in `auth`; Prisma owns product records in `public`.
+- Module 11 — A/B experimentation. EXP-001 is implemented and open for review in PR #64.
+- Last completed: ANALYTICS-006 — PR #63 squash-merged as `b3b0644621d123b7e098f931f8bedc12495a059e`; final PR-head CI #45198207734 and post-merge main CI #45204046423 passed 34/34.
+- Current review: EXP-001 on `feat/exp-001-experiment-variant-model`, based on the PR #63 merge commit. Exact head `408e2e6139540e718f984776d2955b170f78cdbe` passed full CI [#45205075994](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45205075994), 35/35.
+- CodeRabbit completed its Free-tier high-level summary/walkthrough, with no inline findings; Robin could not return a review because the configured LLM provider returned HTTP 404.
+- Later EXP chunks own traffic allocation/deterministic assignment, exposure and conversion tracking, reporting and statistical assumptions. No production/Neon migration or deployment is included.
 ### Implemented
 - Original specification, strict workspace, PostgreSQL Compose service and persistent CI.
 - Next.js/Better Auth authentication pages, server-side cookie session, protected profile/sign-out and trusted organization provisioning/list/switch.
@@ -624,3 +623,10 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Experiment keys are unique per project; variant keys are unique per experiment. Lifecycle is a checked string with a draft default.
 - Variants store a JSON object payload and control designation; a PostgreSQL partial unique index permits at most one control per experiment while drafts may remain incomplete.
 - Adds disposable-PostgreSQL schema integration assertions and a permanent CI step. Does not add assignment, allocation, routes, analytics events, reporting or production data changes.
+## EXP-001 final implementation and review status
+
+- PR #64: https://github.com/armanpreet-singh/feature-flags-platform/pull/64
+- Branch: `feat/exp-001-experiment-variant-model`; base commit `b3b0644621d123b7e098f931f8bedc12495a059e`.
+- Exact PR head `408e2e6139540e718f984776d2955b170f78cdbe` passed final CI [#45205075994](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45205075994), all 35 steps.
+- CodeRabbit completed its Free-tier summary/walkthrough; no inline review findings were posted. Robin review failed before output because the configured provider returned HTTP 404.
+- PR #64 is open and unmerged pending review. The migration is exercised only by disposable PostgreSQL in CI.
