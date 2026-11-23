@@ -75,6 +75,17 @@ When the secret is unset, aggregate-only events without `subjectKey` remain avai
 
 The API rejects caller-supplied `subjectId`, raw identity/context, credentials, network metadata, unknown fields and tenant selectors. Normalized payloads are persisted only after strict validation. Idempotency is enforced by a database unique key on `(environment_id, event_id)`; insertion and conflict checks run in one database transaction.
 
-## Current scope
+## Daily aggregation (ANALYTICS-004)
 
-ANALYTICS-002 provides synchronous authenticated ingestion and PostgreSQL persistence. ANALYTICS-003 was assessed under DEC-064: no worker or downstream asynchronous workload currently exists, so Redis/BullMQ is intentionally deferred. ANALYTICS-004 will start with bounded database-native aggregation; queue infrastructure will be reconsidered only if measured processing/latency/backfill requirements justify it. Reporting and retention/deletion jobs are not included. CI applies the ingestion migration only to disposable PostgreSQL.
+Daily rollups are maintained in `public.analytics_daily_rollup`, keyed by environment, flag key and UTC calendar date. Each row contains 64-bit counts for evaluations, enabled evaluations, disabled evaluations and exposures. The rollup stores no event payload, subject pseudonym or raw subject key.
+
+The database-native rebuild is intentionally bounded to 1–31 complete UTC days. The start date is inclusive and the end date is exclusive; both must be UTC midnight boundaries. After building the API application, run:
+
+```sh
+pnpm --filter @feature-flags/api build
+pnpm --filter @feature-flags/api analytics:aggregate -- 2026-11-01 2026-11-08
+```
+
+The command recomputes every environment/flag/day bucket in the requested range from canonical `analytics_event` rows in one PostgreSQL transaction. Existing buckets in the range are deleted and rebuilt under a transaction-scoped advisory lock, so retries and concurrent rebuild commands do not increment counts twice. Event time (`occurred_at`), not ingestion time, determines the UTC day. Re-running a range incorporates late-arriving events and safely replaces buckets even if source rows have been removed. Events committed after a rebuild's aggregation statement are included on the next run.
+
+This is an operator-invoked maintenance command, not a scheduler or queue worker. There is no public statistics endpoint in this chunk; ANALYTICS-005 owns reporting reads. ANALYTICS-003 remains deferred under DEC-064 until measured processing or backfill requirements justify asynchronous infrastructure. CI applies the rollup migration and exercises aggregation only against disposable PostgreSQL; no Neon/production migration or write is performed.

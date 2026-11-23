@@ -43,6 +43,7 @@ model Environment {
   flagConfigs FlagEnvironmentConfig[]
   evaluationCredentials EvaluationCredential[]
   analyticsEvents AnalyticsEvent[]
+  analyticsDailyRollups AnalyticsDailyRollup[]
 
   // Supports a composite (id, project_id) reference from flag configuration rows.
   @@unique([id, projectId], map: "environment_id_project_id_key")
@@ -129,5 +130,23 @@ model AnalyticsEvent {
   @@index([environmentId, eventType, occurredAt], map: "analytics_event_environment_type_occurred_idx")
   @@index([environmentId, sourceEvaluationEventId], map: "analytics_event_source_evaluation_idx")
   @@map("analytics_event")
+  @@schema("public")
+}
+
+
+model AnalyticsDailyRollup {
+  environmentId          String      @map("environment_id") @db.Uuid
+  flagKey                String      @map("flag_key") @db.VarChar(63)
+  bucketDate             DateTime    @map("bucket_date") @db.Date
+  evaluationCount        BigInt      @default(0) @map("evaluation_count")
+  enabledEvaluationCount BigInt      @default(0) @map("enabled_evaluation_count")
+  disabledEvaluationCount BigInt     @default(0) @map("disabled_evaluation_count")
+  exposureCount          BigInt      @default(0) @map("exposure_count")
+  computedAt             DateTime    @default(now()) @map("computed_at") @db.Timestamptz(6)
+  environment            Environment @relation(fields: [environmentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@id([environmentId, flagKey, bucketDate], map: "analytics_daily_rollup_pkey")
+  @@index([environmentId, bucketDate], map: "analytics_daily_rollup_environment_date_idx")
+  @@map("analytics_daily_rollup")
   @@schema("public")
 }
