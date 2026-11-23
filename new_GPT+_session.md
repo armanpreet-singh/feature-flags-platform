@@ -327,7 +327,30 @@ Final PR-head CI [#45179443248](https://github.com/armanpreet-singh/feature-flag
 - Added versioned evaluation/exposure contracts, strict parser and privacy/scope boundaries.
 - No ingestion endpoint or persistence was included in that chunk.
 
-## Current work — ANALYTICS-002 authenticated ingestion and idempotency
+## Review-ready implementation — ANALYTICS-002 authenticated ingestion and idempotency
+
+Repository: `armanpreet-singh/feature-flags-platform`.
+Base: ANALYTICS-001 PR #57 squash merge `3b8613cced70c859f7e33e3d6e2d3d669e31cc77`.
+Branch: `feat/analytics-002-authenticated-ingestion`.
+Review PR: [#58](https://github.com/armanpreet-singh/feature-flags-platform/pull/58), open and unmerged.
+
+### Implementation
+
+- Authenticated `POST /analytics/events` derives environment scope from the active evaluation credential.
+- Validates batches of 1–100 normalized v1 evaluation/exposure events and checks exposure references against an evaluation in the same environment, flag and pseudonymous subject.
+- Optional non-PII `subjectKey` is converted to an environment-scoped HMAC-SHA-256 digest using dedicated `ANALYTICS_SUBJECT_HMAC_SECRET`. When absent, aggregate-only events remain available and subject-level attribution is rejected.
+- Persists normalized events with unique `(environment_id,event_id)`; identical replay is idempotent, conflicting reuse returns 409 atomically.
+- Adds the Prisma model/migration, integration and secret-config tests, DEC-063, `docs/ANALYTICS_API.md`, and project handoff updates.
+
+### Verification
+
+- Initial full PR-head CI [#45181970605](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45181970605) passed all 33 steps on `281f9620c99f9b3a09efc617da567f0623cdc396`, including migration, analytics API/DB integration, typecheck, builds, smoke and Compose checks.
+- This documentation commit advances the branch; verify the latest exact PR head has a fresh full green workflow before approval.
+
+### Boundaries
+
+- Migration is tested in disposable CI PostgreSQL only. No Neon/production migration/write, Render deployment, Redis/BullMQ, worker, aggregation/reporting or retention job.
+- PR #58 remains unmerged. Stop for review; do not begin ANALYTICS-003 without explicit approval.
 
 Repository: `armanpreet-singh/feature-flags-platform`.
 Base: ANALYTICS-001 PR #57 squash merge `3b8613cced70c859f7e33e3d6e2d3d669e31cc77`.
