@@ -63,7 +63,7 @@ test("experiment and variant schema enforces project ownership and stable model 
     );
     assert.equal(controlIndex.rows.length, 1, "one-control partial unique index must exist");
     assert.match(controlIndex.rows[0].indexdef, /UNIQUE INDEX/);
-    assert.match(controlIndex.rows[0].indexdef, /WHERE \(is_control\)/i);
+    assert.match(controlIndex.rows[0].indexdef, /WHERE\\s+\\(?is_control\\)?/i);
 
     await pool.query(
       'INSERT INTO auth.organization ("id", "name", "slug", "createdAt") VALUES ($1, $2, $3, NOW()), ($4, $5, $6, NOW())',
@@ -157,15 +157,11 @@ test("experiment and variant schema enforces project ownership and stable model 
       "experiment status must be one of the persisted lifecycle states",
     );
 
-    await pool.query(
-      "UPDATE public.experiment SET status = value WHERE id = $1",
-      [experimentIds[0]],
-    ).catch(async () => {
-      // Exercise each supported lifecycle value without relying on a generated enum.
-      for (const status of ["running", "paused", "completed", "archived", "draft"]) {
-        await pool.query("UPDATE public.experiment SET status = $2 WHERE id = $1", [experimentIds[0], status]);
-      }
-    });
+    // Status is stored as a checked string to keep the initial model independent
+    // from any future API/worker lifecycle implementation.
+    for (const status of ["running", "paused", "completed", "archived", "draft"]) {
+      await pool.query("UPDATE public.experiment SET status = $2 WHERE id = $1", [experimentIds[0], status]);
+    }
 
     await assert.rejects(
       () => pool.query(
@@ -220,6 +216,28 @@ test("experiment and variant schema enforces project ownership and stable model 
       ),
       { code: "23505" },
       "variant keys must be unique within an experiment",
+    );
+
+    await assert.rejects(
+      () => pool.query(
+        `INSERT INTO public.experiment_variant
+         (id, experiment_id, key, name, is_control, created_at, updated_at)
+         VALUES ($1, $2, 'Invalid_Key', 'Invalid key', FALSE, NOW(), NOW())`,
+        [randomUUID(), experimentIds[0]],
+      ),
+      { code: "23514" },
+      "variant keys must be lowercase kebab-case",
+    );
+
+    await assert.rejects(
+      () => pool.query(
+        `INSERT INTO public.experiment_variant
+         (id, experiment_id, key, name, is_control, created_at, updated_at)
+         VALUES ($1, $2, 'empty-name', '   ', FALSE, NOW(), NOW())`,
+        [randomUUID(), experimentIds[0]],
+      ),
+      { code: "23514" },
+      "variant names cannot be blank",
     );
 
     await assert.rejects(
