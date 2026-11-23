@@ -58,6 +58,12 @@ const sdkClient: FeatureFlagsClient = {
   async evaluateBoolean(_flagKey, _context, defaultValue) {
     return defaultValue;
   },
+  subscribeToRefresh(_onRefresh, _options) {
+    return {
+      closed: false,
+      close() {},
+    };
+  },
 };
 const createFeatureFlagsClient: CreateFeatureFlagsClient = (_options) => sdkClient;
 void sdkContext;

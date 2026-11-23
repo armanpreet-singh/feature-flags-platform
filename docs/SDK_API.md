@@ -1,6 +1,6 @@
 # TypeScript SDK public API contract
 
-**Status:** SDK-001 through SDK-005 are merged. SDK-006 adds the end-user quickstart and executable Node.js integration example.
+**Status:** SDK-001 through SDK-006 are merged. LIVE-004 adds authenticated Fetch-based refresh subscriptions, cache invalidation and reconnect recovery.
 
 ## Public surface
 
@@ -23,6 +23,16 @@ export interface FeatureFlagsClientOptions {
   readonly credential: string;
 }
 
+export interface FeatureFlagsRefreshSubscriptionOptions {
+  readonly signal?: FeatureFlagsAbortSignal;
+  readonly onError?: (error: Error) => void;
+}
+
+export interface FeatureFlagsRefreshSubscription {
+  readonly closed: boolean;
+  close(): void;
+}
+
 export interface FeatureFlagsClient {
   evaluateBoolean(
     flagKey: string,
@@ -30,6 +40,11 @@ export interface FeatureFlagsClient {
     defaultValue: boolean,
     options?: FeatureFlagsEvaluationOptions,
   ): Promise<boolean>;
+
+  subscribeToRefresh(
+    onRefresh: () => void,
+    options?: FeatureFlagsRefreshSubscriptionOptions,
+  ): FeatureFlagsRefreshSubscription;
 }
 
 export type FeatureFlagsErrorCode =
@@ -74,6 +89,37 @@ The successful API response must contain exactly flagKey, Boolean value and know
 - All valid successful responses, including DEFAULT, are cached. Failed, aborted, timed-out or malformed evaluations are never cached.
 - Concurrent identical serialized requests on the same client share one in-flight request when the default timeout is used and no caller AbortSignal is supplied. Calls with a signal or a custom timeout use independent requests so one caller cannot cancel another caller's work.
 - Cache and in-flight state are isolated per client/environment. They are released when the client becomes unreachable; there is no explicit close/dispose method and no background worker.
+
+## Refresh subscriptions and reconnect recovery
+
+`subscribeToRefresh(onRefresh, options?)` opens an authenticated Fetch stream at `GET {apiUrl}/evaluation/events`. The SDK sends `Accept: text/event-stream` and the client's raw evaluation credential only in the `Authorization: Bearer` header. Fetch is used instead of native `EventSource` because the custom Authorization header is mandatory.
+
+The subscription consumes SSE frames incrementally and accepts only the exact DEC-057 `evaluation.refresh` v1 event. Heartbeat comments, unknown events, malformed JSON and payloads containing extra fields are ignored. No event IDs, Last-Event-ID header or replay protocol is used.
+
+The SDK invalidates its per-client cache and in-flight request map when the stream first connects, on every valid refresh event and after every successful reconnect. It then invokes `onRefresh`. The callback also fires on initial connection and reconnect to catch up with changes that occurred before the stream was established or while it was disconnected. Applications should re-evaluate their tracked flags in this callback by calling `evaluateBoolean`; the SDK deliberately does not maintain an application-owned flag registry.
+
+An evaluation already in flight when invalidation happens may still resolve to its original caller, but newer evaluations do not coalesce with that old request and its response is not written back into the cache. This prevents a late response from overwriting the post-refresh state.
+
+Connection EOF and transient network failures, HTTP 408, 429 and 5xx responses are retried with exponential backoff beginning at 250 ms and capped at 30 seconds. A valid `Retry-After` header is respected within that cap. HTTP 401/403 and other non-transient 4xx errors terminate the subscription and are reported through `onError`; revoked credentials are not retried indefinitely.
+
+The returned subscription handle exposes `closed` and `close()`. The optional `signal` aborts the subscription. Closing or aborting stops Fetch, cancels the response reader, clears pending reconnect timers and removes abort listeners. The optional `onError(error)` callback receives sanitized terminal errors. Exceptions thrown by `onRefresh` or `onError` handlers are isolated from the transport lifecycle.
+
+Example:
+
+```ts
+const subscription = flags.subscribeToRefresh(() => {
+  void flags.evaluateBoolean("checkout-v2", { userId: "user-123" }, false)
+    .then((enabled) => renderCheckout(enabled))
+    .catch(reportEvaluationError);
+}, {
+  onError: reportSubscriptionError,
+});
+
+// On application teardown:
+subscription.close();
+```
+
+For server-side consumers, keep the client and environment credential in the trusted runtime. Each environment needs its own credential-scoped client and subscription.
 
 ## Timeout, abort and retry policy
 
@@ -191,5 +237,6 @@ For detailed cache, timeout, cancellation, retry and error behavior, see the sec
 - SDK-004: implement authenticated Boolean evaluation, exact response validation and caller-default mapping.
 - SDK-005: implement bounded per-client caching, in-flight coalescing, retry/timeout/abort policy, typed errors and lifecycle tests.
 - SDK-006: provide this server-side quickstart, environment-scoped credential issuance/revocation instructions and an executable/tested Node.js integration example.
+- LIVE-004: add an authenticated Fetch-based SSE subscription, strict refresh-event parsing, SDK cache/in-flight invalidation, reconnect catch-up with bounded backoff, and explicit close/AbortSignal lifecycle.
 
-SDK-005 and SDK-006 add no runtime dependency, database migration, Neon/production write or Render deployment. The package remains private until its private contracts declaration dependency can be bundled or separately published.
+SDK-005, SDK-006 and LIVE-004 add no runtime dependency, database migration, Neon/production write or Render deployment. The package remains private until its private contracts declaration dependency can be bundled or separately published.

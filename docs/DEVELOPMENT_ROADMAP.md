@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-23  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 PR #51 and LIVE-002 PR #52 are merged; LIVE-002 squash commit `d7239cf5fa25a9c5f9f61e4c087a41aec8b4c0ba` has final PR-head CI [#45162902103](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45162902103) and post-merge main CI [#45163512906](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45163512906) passing all 32 workflow steps. LIVE-003 is current on `feat/live-003-config-refresh-publisher`.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 through LIVE-003 are merged; LIVE-003 squash commit `4a51cac0b802ba024cc11dfba91e27647c3e5b35` has final PR-head CI [#45165295658](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45165295658) and post-merge main CI [#45166085999](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45166085999) passing all 32 steps. LIVE-004 is current on `feat/live-004-sdk-refresh-reconnection`.
 
 ## Delivery rules
 
@@ -113,9 +113,9 @@ Exit evidence: the server-side Node.js example builds and exercises the public S
 
 - LIVE-001: **Complete and merged** — versioned refresh-only event contract, strict parser, environment-derived scope and best-effort/no-replay semantics. PR #51 squash-merged as `2082acd15868c3c7a214da65a3562d134d17776f`; PR-head CI [#45029206602](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45029206602) and post-merge main CI [#45160229032](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45160229032) passed 32/32.
 - LIVE-002: **Complete and merged** — authenticated `GET /evaluation/events`, process-local connection caps, heartbeat comments, batched credential revalidation and disconnect/revocation cleanup. PR #52 squash-merged as `d7239cf5fa25a9c5f9f61e4c087a41aec8b4c0ba`; final PR-head CI [#45162902103](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45162902103) and post-merge main CI [#45163512906](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45163512906) passed 32/32.
-- LIVE-003: **Current on `feat/live-003-config-refresh-publisher`** — publish minimal refresh hints after committed evaluation-affecting flag creation, environment config upserts and flag archival; preserve environment isolation and best-effort delivery.
-- LIVE-004: add client refresh/reconnection behavior.
-- LIVE-005: test authentication, reconnects, credential revocation and stale configuration behavior.
+- LIVE-003: **Complete and merged** — process-local refresh publication after flag creation, per-environment configuration upserts and flag archival, with post-commit delivery, environment isolation and subscriber failure containment. PR #53 squash-merged as `4a51cac0b802ba024cc11dfba91e27647c3e5b35`; final PR-head CI [#45165295658](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45165295658) and post-merge main CI [#45166085999](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45166085999) passed 32/32.
+- LIVE-004: **Current on `feat/live-004-sdk-refresh-reconnection`** — add authenticated SDK Fetch streaming subscriptions, strict refresh event handling, cache/in-flight invalidation, reconnect catch-up with bounded backoff and explicit close/AbortSignal lifecycle.
+- LIVE-005: verify authentication, reconnects, credential revocation and stale configuration behavior end-to-end.
 
 Exit evidence: authenticated clients receive refresh hints and recover correctly from disconnections without exposing flag decisions or tenant data.
 
@@ -339,12 +339,20 @@ Only after the core platform is stable:
 - Boundaries: no event-stream controller, publisher, database schema/migration, Redis, runtime dependency, Neon/production write or deployment. LIVE-002/003/004/005 own transport, publishing, client recovery and integration verification.
 
 
-## LIVE-003 current scope — publish process-local configuration refresh notifications
+## LIVE-003 completion — publish process-local configuration refresh notifications
 
-- Branch: `feat/live-003-config-refresh-publisher`, based on LIVE-002 squash merge `d7239cf5fa25a9c5f9f61e4c087a41aec8b4c0ba`.
-- Wire `FeatureFlagService` to the existing `EvaluationEventStreamService.publishRefresh(environmentId)` seam.
-- Publish only after successful commits: flag creation sends to each active project environment initialized with its disabled config; a configuration upsert sends only to its validated environment; flag archival sends to all active environments in that project.
-- Name/description-only metadata updates and failed/missing/invalid mutations emit no refresh notification.
-- Preserve best-effort delivery: a subscriber write error closes that stream and does not fail a committed mutation or prevent delivery to healthy subscribers.
-- Acceptance: unit coverage proves socket write exception isolation; disposable-PostgreSQL/Fastify integration opens two environment subscriptions and verifies creation broadcasts to both, configuration updates are environment-scoped, metadata-only edits emit nothing, archive broadcasts to both, and temporary credentials are cleaned up. Full exact-head CI must pass.
-- Boundaries: no event log/replay, Redis, cross-instance fan-out, database schema/migration, runtime dependency, Neon/production write or deployment. LIVE-004 owns client refresh/reconnection; LIVE-005 expands stale-state recovery and revocation end-to-end.
+- PR #53 squash-merged as `4a51cac0b802ba024cc11dfba91e27647c3e5b35`.
+- Final PR-head CI [#45165295658](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45165295658) and post-merge main CI [#45166085999](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45166085999) passed all 32 workflow steps.
+- Added post-commit, environment-scoped refresh notifications for flag creation, environment configuration upserts and first-time flag archival. Metadata-only changes do not publish. Failed subscriber writes are isolated.
+- Added unit coverage and two-environment disposable-PostgreSQL/Fastify streaming integration. No migration, Redis, Neon/production write or deployment.
+
+## LIVE-004 current scope — SDK refresh subscriptions and reconnect recovery
+
+- Branch: `feat/live-004-sdk-refresh-reconnection`, based on LIVE-003 squash merge `4a51cac0b802ba024cc11dfba91e27647c3e5b35`.
+- Add `FeatureFlagsClient.subscribeToRefresh(onRefresh, options?)` and an explicit subscription handle with `close()`, `closed`, optional AbortSignal and sanitized terminal `onError`.
+- Use Fetch streaming (not native EventSource) to call `GET /evaluation/events` with the environment credential in the Authorization header only. Validate the SSE media type and accept only the exact DEC-057 `evaluation.refresh` v1 event.
+- Invalidate the client-local cache and in-flight coalescing map on initial connect, every valid refresh and every reconnect. Prevent pre-invalidation requests from repopulating or being reused by the post-invalidation cache generation.
+- Invoke `onRefresh` after initial connection, every valid refresh event and each reconnect. Applications re-evaluate their tracked flags using `evaluateBoolean`; no application flag registry is added to the SDK.
+- Reconnect on EOF/network failure/408/429/5xx with exponential backoff starting at 250 ms and capped at 30 seconds, respecting valid bounded `Retry-After`. Treat 401/403 and other non-transient 4xx as terminal.
+- Acceptance: deterministic SDK tests cover authorization headers, strict frame parsing, cache invalidation, stale in-flight races, initial connect, reconnect catch-up, transient failure recovery, terminal revoked credentials, invalid media type and close/AbortSignal cleanup. Full exact-head CI must pass.
+- Boundaries: no new runtime dependency, native EventSource, Redis, event persistence/replay, API/database schema change, migration, Neon/production write or deployment. LIVE-005 owns broader stale-state and revocation end-to-end verification.
