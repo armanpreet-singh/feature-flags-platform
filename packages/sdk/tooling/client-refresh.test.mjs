@@ -155,7 +155,12 @@ test("uses authenticated Fetch streaming, strictly parses refresh events and inv
 test("reconnects after an interrupted stream with bounded exponential backoff and refreshes after reconnect", async (t) => {
   const scheduled = [];
   globalThis.setTimeout = (callback, delay) => {
-    const timer = { callback, delay, cleared: false };
+    const timer = { delay, cleared: false, fire: undefined };
+    timer.fire = () => {
+      if (timer.cleared) return;
+      timer.cleared = true;
+      callback();
+    };
     scheduled.push(timer);
     return timer;
   };
@@ -182,7 +187,7 @@ test("reconnects after an interrupted stream with bounded exponential backoff an
 
   await eventually(() => scheduled.length === 1, "EOF should schedule reconnect");
   assert.equal(scheduled[0].delay, 250);
-  scheduled[0].callback();
+  scheduled[0].fire();
   await eventually(() => requests.length === 2);
   await eventually(() => notifications.length === 2, "reconnect should force an immediate refresh");
 
@@ -197,7 +202,12 @@ test("reconnects after an interrupted stream with bounded exponential backoff an
 test("retries transient connection failures before the first successful stream", async (t) => {
   const scheduled = [];
   globalThis.setTimeout = (callback, delay) => {
-    const timer = { callback, delay, cleared: false };
+    const timer = { delay, cleared: false, fire: undefined };
+    timer.fire = () => {
+      if (timer.cleared) return;
+      timer.cleared = true;
+      callback();
+    };
     scheduled.push(timer);
     return timer;
   };
@@ -223,7 +233,7 @@ test("retries transient connection failures before the first successful stream",
   await eventually(() => getCalls === 1);
   await eventually(() => scheduled.length === 1);
   assert.equal(scheduled[0].delay, 250);
-  scheduled[0].callback();
+  scheduled[0].fire();
   await eventually(() => getCalls === 2);
   await eventually(() => notifications.length === 1);
   subscription.close();
