@@ -10,6 +10,7 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { AppModule } from "../dist/app.module.js";
 import { PrismaService } from "../dist/prisma/prisma.service.js";
 import { EVALUATION_RATE_LIMIT_MAX_REQUESTS } from "../dist/evaluation/evaluation-rate-limiter.js";
+import { EvaluationEventStreamService } from "../dist/evaluation/evaluation-event-stream.service.js";
 
 test("evaluation HTTP API enforces scoped credentials, request validation and revocation", async (t) => {
   const connectionString = process.env.DATABASE_URL;
@@ -92,6 +93,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     await app.listen(0, "127.0.0.1");
     const apiOrigin = await app.getUrl();
     prisma = app.get(PrismaService);
+    const eventStreams = app.get(EvaluationEventStreamService);
 
     async function managementToken(subject) {
       return new SignJWT({})
@@ -116,6 +118,13 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
         headers,
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
+    }
+    async function waitForStreamCount(expected) {
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        if (eventStreams.activeConnectionCount === expected) return;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      assert.equal(eventStreams.activeConnectionCount, expected);
     }
 
     await t.test("credential issuance requires owner/admin environment-update permission", async () => {
@@ -197,7 +206,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       assert.equal(wrongAccept.status, 406);
     });
 
-    await t.test("SSE stream sets no-cache headers and enforces bounded per-credential capacity", async () => {
+    await t.test("SSE stream sets headers, publishes refreshes and enforces bounded per-credential capacity", async () => {
       const sessions = [];
       try {
         for (let index = 0; index < 5; index += 1) {
@@ -221,6 +230,15 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
           sessions.push({ controller, reader });
         }
 
+        assert.equal(eventStreams.publishRefresh(environments[0]), 5);
+        for (const session of sessions) {
+          const refresh = await session.reader.read();
+          assert.equal(
+            new TextDecoder().decode(refresh.value),
+            'event: evaluation.refresh\ndata: {"type":"evaluation.refresh","version":1}\n\n',
+          );
+        }
+
         const limited = await fetch(apiOrigin + "/evaluation/events", {
           headers: {
             accept: "text/event-stream",
@@ -230,7 +248,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
         assert.equal(limited.status, 429);
       } finally {
         for (const session of sessions) session.controller.abort();
-        await new Promise((resolve) => setTimeout(resolve, 50));
+        await waitForStreamCount(0);
       }
 
       const reopenedController = new AbortController();
@@ -243,7 +261,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       });
       assert.equal(reopened.status, 200);
       reopenedController.abort();
-      await new Promise((resolve) => setTimeout(resolve, 25));
+      await waitForStreamCount(0);
     });
 
     await t.test("a revoked evaluation credential closes its existing SSE stream on revalidation", async () => {
@@ -272,10 +290,6 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       );
       assert.equal(revoked.status, 200);
 
-      const { EvaluationEventStreamService } = await import(
-        "../dist/evaluation/evaluation-event-stream.service.js"
-      );
-      const eventStreams = app.get(EvaluationEventStreamService);
       await eventStreams.revalidateConnections();
       const ended = await reader.read();
       assert.equal(ended.done, true);
