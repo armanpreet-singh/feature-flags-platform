@@ -91,6 +91,11 @@ jobs:
           DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
         run: pnpm --filter @feature-flags/api test:flags-schema
 
+      - name: Verify experiment and variant data model constraints against disposable PostgreSQL
+        env:
+          DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
+        run: pnpm --filter @feature-flags/api test:experiments-schema
+
       - name: Verify Better Auth core, JWT and Organization plugin schema
         env:
           BETTER_AUTH_SECRET: "ci-only-secret-not-used-outside-build-and-smoke-tests-0001"

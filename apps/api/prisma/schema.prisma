@@ -23,6 +23,7 @@ model Project {
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
   environments   Environment[]
   featureFlags    FeatureFlag[]
+  experiments     Experiment[]
 
   @@unique([organizationId, slug], map: "project_organization_slug_key")
   @@index([organizationId, archivedAt], map: "project_organization_archived_idx")
@@ -65,6 +66,7 @@ model FeatureFlag {
   updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
   project           Project                 @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "feature_flag_project_id_fkey")
   environmentConfigs FlagEnvironmentConfig[]
+  experiments        Experiment[]
 
   // Composite uniqueness supports same-project references from environment configs.
   @@unique([id, projectId], map: "feature_flag_id_project_id_key")
@@ -148,5 +150,49 @@ model AnalyticsDailyRollup {
   @@id([environmentId, flagKey, bucketDate], map: "analytics_daily_rollup_pkey")
   @@index([environmentId, bucketDate], map: "analytics_daily_rollup_environment_date_idx")
   @@map("analytics_daily_rollup")
+  @@schema("public")
+}
+
+
+/// A project-scoped experiment attached to one feature flag in the same project.
+/// Assignment, traffic allocation and event reporting are implemented in later EXP chunks.
+model Experiment {
+  id          String             @id @default(uuid()) @db.Uuid
+  projectId   String             @map("project_id") @db.Uuid
+  flagId      String             @map("flag_id") @db.Uuid
+  key         String             @db.VarChar(63)
+  name        String             @db.VarChar(120)
+  description String?            @db.Text
+  status      String             @default("draft") @db.VarChar(16)
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project     Project            @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "experiment_project_id_fkey")
+  flag        FeatureFlag        @relation(fields: [flagId, projectId], references: [id, projectId], onDelete: Restrict, onUpdate: Cascade, map: "experiment_flag_project_fkey")
+  variants    ExperimentVariant[]
+
+  @@unique([projectId, key], map: "experiment_project_key_key")
+  @@index([projectId, status], map: "experiment_project_status_idx")
+  @@index([flagId, projectId], map: "experiment_flag_project_idx")
+  @@map("experiment")
+  @@schema("public")
+}
+
+/// A named experiment arm. The partial unique control index is enforced in SQL
+/// because Prisma schema syntax does not currently represent partial indexes.
+model ExperimentVariant {
+  id           String     @id @default(uuid()) @db.Uuid
+  experimentId String     @map("experiment_id") @db.Uuid
+  key          String     @db.VarChar(63)
+  name         String     @db.VarChar(120)
+  description  String?    @db.Text
+  payload      Json       @default("{}") @db.JsonB
+  isControl    Boolean    @default(false) @map("is_control")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  experiment   Experiment @relation(fields: [experimentId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "experiment_variant_experiment_id_fkey")
+
+  @@unique([experimentId, key], map: "experiment_variant_experiment_key_key")
+  @@index([experimentId, isControl], map: "experiment_variant_experiment_control_idx")
+  @@map("experiment_variant")
   @@schema("public")
 }

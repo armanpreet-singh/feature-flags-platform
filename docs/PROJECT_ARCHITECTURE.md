@@ -628,3 +628,12 @@ Totals and daily flag buckets expose decimal-string BIGINT counts for evaluation
 - BIGINT counters stay decimal strings. The display includes only aggregate totals and daily flag rows; no raw events or subject pseudonyms.
 - Rollups remain operator-refreshed by ANALYTICS-004. The web page neither aggregates nor schedules work.
 - See DEC-067 and [ANALYTICS_API.md](ANALYTICS_API.md).
+
+## 48. Experiment and variant persistence model (EXP-001)
+
+- `public.experiment` is owned by a project and references one feature flag through a composite `(flag_id, project_id)` foreign key, ensuring both belong to the same project.
+- Experiment `key` is unique within the project. A checked lifecycle string defaults to `draft` and permits `running`, `paused`, `completed` and `archived`; transition semantics are not part of this model-only chunk.
+- `public.experiment_variant` stores each experiment's stable variant key, display name, JSON-object `payload` and `is_control` marker. Variant keys are unique per experiment.
+- A PostgreSQL partial unique index enforces at most one control variant per experiment. Draft experiments are allowed to remain incomplete while variants are authored.
+- Foreign keys use restrictive deletes to preserve experiment definitions and their variants. No assignment, traffic weighting, evaluation behavior, event tracking, reports or statistical calculations are included.
+- See DEC-068; later EXP-002/003/004/005 own assignment, event tracking, reporting and statistical interpretation.
