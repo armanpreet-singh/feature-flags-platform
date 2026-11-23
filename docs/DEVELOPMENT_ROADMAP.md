@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-23  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 through LIVE-005 are merged; LIVE-005 PR #56 squash commit `88cd581a1e0c6134fe26b532b2df475994ced489` passed final PR-head CI [#45176638800](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45176638800) and post-merge main CI [#45177547771](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45177547771), both at 32/32. ANALYTICS-001 is implemented in [PR #57](https://github.com/armanpreet-singh/feature-flags-platform/pull/57), final head `cae25f55d272edf6770bf9733f8b8a060b258c26`, and [CI #45178894686](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45178894686) passed all 33 steps; PR is awaiting review.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 through LIVE-005 and ANALYTICS-001 are merged. ANALYTICS-001 PR #57 squash commit `3b8613cced70c859f7e33e3d6e2d3d669e31cc77` passed final PR-head CI [#45179443248](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45179443248) and post-merge main CI [#45180309451](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45180309451), both at 33/33. ANALYTICS-002 is current on `feat/analytics-002-authenticated-ingestion`.
 
 ## Delivery rules
 
@@ -121,8 +121,8 @@ Exit evidence: authenticated clients receive refresh hints and recover correctly
 
 ## Phase 10 — Analytics and event processing (ANALYTICS)
 
-- ANALYTICS-001: **Implemented; [PR #57](https://github.com/armanpreet-singh/feature-flags-platform/pull/57) open for review** — strict versioned evaluation/exposure event shapes, UUID/timestamp and flag/reason validation, optional environment-scoped pseudonymous subject attribution, and explicit privacy/tenant-scope boundaries. Exact PR head `cae25f55d272edf6770bf9733f8b8a060b258c26`; [CI #45178894686](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45178894686) passed all 33 steps. No ingestion or persistence yet; not merged.
-- ANALYTICS-002: implement event ingestion with validation and idempotency considerations.
+- ANALYTICS-001: **Complete and merged** — strict versioned evaluation/exposure event shapes, parser, privacy/tenant-scope boundaries and tests. PR #57 squash-merged as `3b8613cced70c859f7e33e3d6e2d3d669e31cc77`; final PR-head CI [#45179443248](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45179443248) and post-merge main CI [#45180309451](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45180309451) passed 33/33.
+- ANALYTICS-002: **Current on `feat/analytics-002-authenticated-ingestion`** — authenticated `POST /analytics/events`, trusted environment derivation, strict batch validation, optional server-side per-environment HMAC subject pseudonymization, PostgreSQL persistence and idempotent duplicate/conflict handling.
 - ANALYTICS-003: introduce Redis/BullMQ only when a concrete background-processing need is established.
 - ANALYTICS-004: implement a small aggregation pipeline.
 - ANALYTICS-005: expose basic statistics and test processing behavior.
@@ -371,3 +371,13 @@ Only after the core platform is stable:
 - Acceptance: strict parser/unit coverage for both variants, linkage, optional subject, malformed payloads and forbidden privacy/scope fields; full final-head CI.
 - Boundaries: contract-only; no ingestion endpoint, database table/migration, queue, Redis/BullMQ, runtime dependency, Neon/production write or deployment.
 - Final evidence: [PR #57](https://github.com/armanpreet-singh/feature-flags-platform/pull/57), exact head `cae25f55d272edf6770bf9733f8b8a060b258c26`; [CI #45178894686](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45178894686) passed all 33 workflow steps. Wait for explicit review/merge approval before continuing.
+
+
+## ANALYTICS-002 current scope — authenticated event ingestion and idempotency
+
+- Authentication: active environment-scoped `ff_eval_` Bearer credential only; no client-selected tenant/environment scope.
+- Batch: 1–100 strict v1 events, with evaluation/exposure linkage validation in the same environment/flag/subject.
+- Privacy: optional non-PII `subjectKey` is converted server-side to HMAC-SHA-256 using dedicated optional `ANALYTICS_SUBJECT_HMAC_SECRET` and environment domain separation. When unset, aggregate-only ingestion is allowed; subject attribution returns 503.
+- Persistence: Prisma `AnalyticsEvent` model and migration with unique `(environment_id,event_id)`, indexes, version/type/key/subject/payload/source checks. Same-payload retries are idempotent; conflicting reuse returns 409.
+- Tests: evaluation API integration against disposable PostgreSQL covers authentication, privacy rejection, environment-specific HMAC, exposure linkage, duplicate replay, conflicts and bounded batch size.
+- Boundaries: no Neon/production migration, Redis/BullMQ, worker, aggregation, reporting, retention or deployment.
