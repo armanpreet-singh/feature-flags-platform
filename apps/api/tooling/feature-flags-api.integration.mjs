@@ -869,6 +869,7 @@ test("feature flag management HTTP routes enforce membership, role and project s
         const session = {
           controller,
           reader: response.body.getReader(),
+          pendingRead: undefined,
           buffer: "",
           decoder: new TextDecoder(),
         };
@@ -879,12 +880,15 @@ test("feature flag management HTTP routes enforce membership, role and project s
         return session;
       }
       async function expectRefresh(session) {
-        const expected = 'event: evaluation.refresh\ndata: {"type":"evaluation.refresh","version":1}\n\n';
+        const expected = 'event: evaluation.refresh\\ndata: {"type":"evaluation.refresh","version":1}\\n\\n';
         for (;;) {
-          const next = await session.reader.read();
+          const next = session.pendingRead
+            ? await session.pendingRead
+            : await session.reader.read();
+          session.pendingRead = undefined;
           assert.equal(next.done, false, "the SSE session should remain open");
           session.buffer += session.decoder.decode(next.value, { stream: true });
-          const boundary = session.buffer.indexOf("\n\n");
+          const boundary = session.buffer.indexOf("\\n\\n");
           if (boundary < 0) continue;
           const frame = session.buffer.slice(0, boundary + 2);
           session.buffer = session.buffer.slice(boundary + 2);
@@ -892,6 +896,19 @@ test("feature flag management HTTP routes enforce membership, role and project s
           assert.equal(frame, expected);
           return;
         }
+      }
+      async function expectNoRefreshWithin(session) {
+        const pending = session.pendingRead ?? session.reader.read();
+        session.pendingRead = pending;
+        let timer;
+        const outcome = await Promise.race([
+          pending.then((next) => ({ kind: "frame", next })),
+          new Promise((resolve) => {
+            timer = setTimeout(() => resolve({ kind: "timeout" }), 60);
+          }),
+        ]);
+        if (timer) clearTimeout(timer);
+        assert.equal(outcome.kind, "timeout", "no refresh should be emitted for this mutation/scope");
       }
 
       try {
@@ -911,6 +928,18 @@ test("feature flag management HTTP routes enforce membership, role and project s
           expectRefresh(productionStream),
         ]);
 
+        const metadataUpdate = await request(
+          "PATCH",
+          flagsPathA + "/" + refreshFlag.id,
+          tokens.owner,
+          { name: "Live refresh target metadata only" },
+        );
+        assert.equal(metadataUpdate.status, 200);
+        await Promise.all([
+          expectNoRefreshWithin(developmentStream),
+          expectNoRefreshWithin(productionStream),
+        ]);
+
         const developmentConfig = await request(
           "PATCH",
           flagsPathA + "/" + refreshFlag.id + "/environments/" + environmentIds[0],
@@ -919,6 +948,7 @@ test("feature flag management HTTP routes enforce membership, role and project s
         );
         assert.equal(developmentConfig.status, 200);
         await expectRefresh(developmentStream);
+        await expectNoRefreshWithin(productionStream);
 
         const productionConfig = await request(
           "PATCH",
@@ -928,6 +958,7 @@ test("feature flag management HTTP routes enforce membership, role and project s
         );
         assert.equal(productionConfig.status, 200);
         await expectRefresh(productionStream);
+        await expectNoRefreshWithin(developmentStream);
 
         const archiveResponse = await request(
           "DELETE",
