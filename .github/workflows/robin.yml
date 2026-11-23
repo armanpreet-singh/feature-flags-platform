@@ -1,0 +1,58 @@
+name: Robin AI Review
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+  issue_comment:
+    types: [created]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+
+jobs:
+  preflight:
+    if: |
+      github.event_name == 'pull_request' ||
+      (
+        github.event_name == 'issue_comment' &&
+        github.event.issue.pull_request &&
+        (
+          startsWith(github.event.comment.body, '/robin') ||
+          startsWith(github.event.comment.body, '/review')
+        )
+      )
+    runs-on: ubuntu-latest
+    outputs:
+      configured: ${{ steps.secrets.outputs.configured }}
+    steps:
+      - name: Check Robin provider secrets
+        id: secrets
+        shell: bash
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
+          LLM_MODEL: ${{ secrets.LLM_MODEL }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$LLM_API_KEY" && -n "$LLM_BASE_URL" && -n "$LLM_MODEL" ]]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "Robin provider secrets are configured."
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Robin is not configured::Add LLM_API_KEY, LLM_BASE_URL, and LLM_MODEL under Settings > Secrets and variables > Actions. See docs/CODE_REVIEW.md."
+          fi
+
+  review:
+    needs: preflight
+    if: needs.preflight.outputs.configured == 'true'
+    uses: antongulin/robin/.github/workflows/review.yml@main
+    with:
+      agent-mode: off
+      request-changes: false
+      review-on-synchronize: false
+    secrets:
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+      LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
+      LLM_MODEL: ${{ secrets.LLM_MODEL }}
