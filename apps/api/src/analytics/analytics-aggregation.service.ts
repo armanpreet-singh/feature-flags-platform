@@ -55,7 +55,7 @@ export class AnalyticsAggregationService {
     const rowsRebuilt = await this.prisma.$transaction(async (transaction) => {
       // Serialize rebuild commands across API instances; the lock is released with this transaction.
       await transaction.$queryRaw(
-        Prisma.sql`SELECT pg_advisory_xact_lock(1263097907, 4)`,
+        Prisma.sql`SELECT pg_advisory_xact_lock(1263097907, 4) IS NULL AS "lock_result"`,
       );
 
       // Delete + insert in one transaction makes a retry a deterministic replacement, not an increment.
