@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-23  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged on `main`. LIVE-001 through LIVE-005 and ANALYTICS-001 are merged; ANALYTICS-001 PR #57 squash commit `3b8613cced70c859f7e33e3d6e2d3d669e31cc77` passed final PR-head CI [#45179443248](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45179443248) and post-merge main CI [#45180309451](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45180309451), both at 33/33. ANALYTICS-002 implementation is complete in [PR #58](https://github.com/armanpreet-singh/feature-flags-platform/pull/58), open and unmerged for review; initial head `281f9620c99f9b3a09efc617da567f0623cdc396` passed all 33 steps in [CI #45181970605](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45181970605).
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged on `main`. LIVE-001 through LIVE-005 and ANALYTICS-001/002 are merged. ANALYTICS-002 PR #58 squash commit `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af` passed final PR-head CI [#45182762437](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45182762437) and post-merge main CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773), both at 33/33. ANALYTICS-003 Redis/BullMQ is deferred by DEC-064 because no concrete asynchronous workload exists; ANALYTICS-004 database-native aggregation is next active.
 
 ## 1. Architectural goals
 
@@ -591,3 +591,12 @@ The endpoint derives environment ownership from `EvaluationCredentialGuard` and 
 The `public.analytics_event` table stores normalized JSON plus indexed scope/type/flag/time/pseudonym/source columns. Its unique `(environment_id,event_id)` key scopes idempotency per environment. Batch writes run in one transaction, use conflict-safe inserts and compare canonical content: identical retries are accepted as duplicates, while reusing an event ID with different content produces 409 and rolls back other new rows in that batch. Database constraints enforce the supported event version/type, flag format, subject digest, object payload and event/source shape.
 
 The integration suite exercises the endpoint against disposable PostgreSQL. No production/Neon migration, write, Redis/BullMQ, background worker, aggregation, reporting, retention job or deployment is introduced in this chunk.
+
+
+## 44. Analytics queue decision and database-native aggregation direction (ANALYTICS-003/004)
+
+ANALYTICS-003 is a conditional infrastructure gate, not an automatic requirement to install Redis and BullMQ. The current analytics flow is a bounded, authenticated 1–100 event batch: strict validation, exposure reference checks, persistence, idempotency and response all complete synchronously in a PostgreSQL transaction. There is no current event consumer, scheduler, external side effect or expensive transformation that needs asynchronous execution. No latency/throughput measurement demonstrates a queue requirement.
+
+DEC-064 therefore defers Redis/BullMQ. The next active work is ANALYTICS-004: begin with bounded database-native aggregation against the canonical event table, keeping PostgreSQL authoritative and avoiding a second stateful service until measurement justifies it. Revisit a queue if recurring aggregation/backfill cannot fit a measured processing window, event volume creates unacceptable ingestion latency, or a downstream consumer needs independent retries/backpressure.
+
+If a queue becomes necessary, use a PostgreSQL transactional outbox to bridge durable committed events to BullMQ. Do not perform an unprotected database-write-then-Redis-enqueue dual write. Jobs must have deterministic identities and idempotent consumers, bounded retry/backoff, failed-job/dead-letter handling, and queue health/lag observability. Redis should enter Compose and CI only alongside the first real producer/consumer.
