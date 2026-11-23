@@ -308,30 +308,36 @@ Final PR-head CI [#45168637031](https://github.com/armanpreet-singh/feature-flag
 - Added authenticated Fetch-based SDK refresh subscriptions with strict DEC-057 event parsing, cache/in-flight invalidation, catch-up callback on connect/reconnect, bounded retry and explicit close/AbortSignal.
 - No database schema change, migration, Redis, Neon/production write or deployment.
 
-## Review-ready implementation — LIVE-005 end-to-end refresh and credential-revocation verification
+## Completed work — LIVE-005 SDK refresh catch-up and credential revocation
 
 Repository: `armanpreet-singh/feature-flags-platform`.
-Base: LIVE-004 PR #55 squash merge `e8ec29d7644f7ccdb90d4ed53def8e2d441d8188`.
-Branch: `feat/live-005-refresh-e2e-verification`.
+PR #56 squash-merged to `main` as `88cd581a1e0c6134fe26b532b2df475994ced489`.
+Final PR-head CI [#45176638800](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45176638800) and post-merge main CI [#45177547771](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45177547771) both passed all 32 workflow steps.
+
+- Verified the built SDK against the real evaluation API for missed-event catch-up, active-stream cache invalidation and terminal credential revocation.
+- Terminal stream 401/403 invalidates cached evaluations and in-flight coalescing before subsequent calls re-check authorization.
+- No schema migration, Neon/production write, Render deployment, Redis or event persistence was introduced.
+
+## Current work — ANALYTICS-001 evaluation and exposure event contracts
+
+Repository: `armanpreet-singh/feature-flags-platform`.
+Base: LIVE-005 PR #56 squash merge `88cd581a1e0c6134fe26b532b2df475994ced489`.
+Branch: `feat/analytics-001-event-contracts`.
 
 ### Objective
 
-Verify the built public SDK against the real evaluation API and disposable PostgreSQL for missed-event catch-up, live refresh invalidation and fail-closed behavior after credential revocation.
+Define privacy-minimized, strictly validated version-1 event contracts before implementing event ingestion.
 
-### Implementation scope
+### Scope
 
-- Create an authenticated SDK client against the Nest/Fastify API fixture. Deliberately fail its initial stream Fetch, mutate configuration while it is disconnected, then allow reconnect and prove callback re-evaluation sees the new state.
-- With the stream connected, mutate the environment configuration through the management API and prove the refresh event invalidates the SDK cache before re-evaluation.
-- Revoke the active evaluation credential, force stream revalidation and verify the SDK treats 401 as terminal.
-- Fix and test terminal 401/403 cache invalidation: after the subscription closes, the next SDK evaluation must reach the API and surface authentication failure rather than returning a cached value.
-- Keep all database work in disposable CI PostgreSQL. No migration, Neon/production write, Render deployment, Redis, event persistence/replay or package publication.
+- Add `@feature-flags/contracts/analytics` with `feature_flag.evaluated` and `feature_flag.exposed` event variants.
+- Evaluation events carry the Boolean result and existing evaluation reason; exposure events link to the source evaluation event.
+- Validate UUIDv4 event IDs, canonical UTC timestamps, flag keys/reasons and an optional environment-scoped HMAC subject pseudonym.
+- Reject raw user identity/context, targeting attributes, credentials, IP/user-agent fields and client-supplied tenant/environment scope.
+- Add focused parser tests, a package export, an API test command, CI step and DEC-062/architecture/roadmap/handoff updates.
 
-### Completed verification
+### Boundaries and acceptance
 
-- Review PR: [#56](https://github.com/armanpreet-singh/feature-flags-platform/pull/56), open against `main` and not merged.
-- Verify CI on the latest exact PR head in the PR's Checks tab. Required coverage includes the real SDK/API refresh catch-up and revocation integration, strict typecheck, SDK tests, builds, smoke checks and Compose validation.
-- All integration persistence is confined to disposable GitHub Actions PostgreSQL. No Neon/production migration, write or deployment was performed.
-
-### Next action
-
-Wait for the user's review/merge approval of PR #56. Do not merge it or start another chunk without explicit approval.
+- Contract-only; no ingestion API, event table, migration, Redis/BullMQ, queue/worker, runtime dependency, Neon/production write or deployment.
+- Run full frozen-install, strict typecheck, SDK/API tests, full builds, app smoke checks and Compose validation on the exact PR head.
+- Open one review PR and stop. Do not merge or proceed to ANALYTICS-002 without explicit approval.
