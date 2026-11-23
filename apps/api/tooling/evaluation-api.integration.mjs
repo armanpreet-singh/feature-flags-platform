@@ -857,6 +857,14 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       assert.equal(filtered.status, 200);
       assert.deepEqual((await filtered.json()).daily, developmentBody.daily);
 
+      const maximumRange = await request(
+        "GET",
+        statsPath(environments[0], "from=2026-11-01&to=2026-12-01"),
+        ownerToken,
+      );
+      assert.equal(maximumRange.status, 200, "the inclusive 31-calendar-day maximum is accepted");
+      assert.deepEqual((await maximumRange.json()).totals, developmentBody.totals);
+
       const empty = await request(
         "GET",
         statsPath(environments[0], "from=2026-11-23&to=2026-11-23&flagKey=not-yet-created"),
