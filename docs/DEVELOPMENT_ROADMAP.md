@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-23  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 through LIVE-005 and ANALYTICS-001/002 are merged. ANALYTICS-002 PR #58 squash commit `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af` passed final PR-head CI [#45182762437](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45182762437) and post-merge main CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773), both at 33/33. ANALYTICS-003 is deferred by DEC-064; ANALYTICS-004 is merged to `main` as `4ee39e888562c1a44281ae12a32e4934c914066e`, with final PR CI #45190289744 and post-merge main CI #45192360160 both passing 33/33. ANALYTICS-005 is merged as PR #62 and ANALYTICS-006 is merged as PR #63; EXP-001 is the current implementation slice.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 through LIVE-005 and ANALYTICS-001/002 are merged. ANALYTICS-002 PR #58 squash commit `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af` passed final PR-head CI [#45182762437](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45182762437) and post-merge main CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773), both at 33/33. ANALYTICS-003 is deferred by DEC-064; ANALYTICS-004 is merged to `main` as `4ee39e888562c1a44281ae12a32e4934c914066e`, with final PR CI #45190289744 and post-merge main CI #45192360160 both passing 33/33. ANALYTICS-005 is merged as PR #62 and ANALYTICS-006 is merged as PR #63. EXP-001 is implemented on `feat/exp-001-experiment-variant-model`; PR #64 is open for review with final-head CI #45205075994 passing 35/35.
 
 ## Delivery rules
 
@@ -131,7 +131,7 @@ Exit evidence: event ingestion, background processing and aggregation are measur
 
 ## Phase 11 — A/B experimentation (EXP)
 
-- EXP-001: **Current implementation** — add a project-scoped experiment linked to a same-project feature flag and child variants with stable keys, JSON-object payloads, a draft lifecycle and at most one control arm. No allocation or assignment behavior.
+- EXP-001: **Implemented; review pending** — PR #64 adds a project-scoped experiment linked to a same-project feature flag and child variants with stable keys, JSON-object payloads, a checked lifecycle and at most one control arm. Final PR-head CI [#45205075994](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45205075994) passed all 35 steps. Allocation and assignment remain deferred.
 - EXP-002: implement traffic allocation and deterministic assignment.
 - EXP-003: track exposure and conversion events.
 - EXP-004: implement basic experiment reporting.
@@ -415,7 +415,7 @@ Only after the core platform is stable:
 - Add deterministic filter parsing tests and a permanent CI test step; preserve existing disposable-PostgreSQL API integration coverage.
 - No API/schema/migration/queue/scheduler change, Neon/production write, or deployment.
 
-## EXP-001 implementation — experiment and variant persistence model (review pending)
+## EXP-001 implementation — experiment and variant persistence model (PR #64 open)
 
 - Define a project-owned `Experiment` row linked to one `FeatureFlag`; a composite foreign key ensures the referenced flag belongs to the same project.
 - Scope experiment keys to a project and constrain keys/names to the existing lowercase kebab-case and non-empty naming conventions.
@@ -424,4 +424,4 @@ Only after the core platform is stable:
 - Use a partial unique index to permit at most one control variant per experiment. Draft experiments may have no variants or no control while being configured.
 - Apply restrictive foreign keys so projects, flags and experiments cannot be physically deleted while their experiment/variant records refer to them.
 - Verify migration constraints and defaults against disposable PostgreSQL in CI and generate the Prisma client from the updated schema.
-- Boundaries: no API/controller, permission, traffic allocation/weights, deterministic assignment, evaluation integration, exposure/conversion event, reporting, statistical computation, Neon/production migration/write or deployment.
+- Verification: PR #64 final head `408e2e6139540e718f984776d2955b170f78cdbe` passed [CI #45205075994](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45205075994), 35/35. CodeRabbit completed a high-level Free-tier walkthrough; Robin returned provider HTTP 404 before review output.
