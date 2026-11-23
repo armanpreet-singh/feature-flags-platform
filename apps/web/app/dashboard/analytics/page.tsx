@@ -125,7 +125,9 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsPageProps
     ? null
     : requestedEnvironmentId === null
       ? environments[0] ?? null
-      : environments.find((environment) => environment.id === requestedEnvironmentId) ?? null;
+      : environments.find((environment) => environment.id === requestedEnvironmentId) ??
+        environments[0] ??
+        null;
 
   const filters = resolveAnalyticsFilters({
     from: params.from,
