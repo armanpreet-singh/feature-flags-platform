@@ -62,6 +62,7 @@ export class AnalyticsStatsService {
     environmentId: string,
     input: unknown,
   ) {
+    // Repeat authorization at the service boundary so direct callers cannot bypass route guards.
     const membership = await this.membershipAuthorization.requirePermission(
       principal,
       organizationId,
