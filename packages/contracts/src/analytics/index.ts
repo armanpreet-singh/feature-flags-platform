@@ -10,7 +10,7 @@ import {
   EVALUATION_REASON,
   isEvaluationFlagKey,
   type EvaluationReason,
-} from "../evaluation/index.js";
+} from "@feature-flags/contracts/evaluation";
 
 export const FEATURE_FLAG_ANALYTICS_SCHEMA_VERSION = 1 as const;
 
