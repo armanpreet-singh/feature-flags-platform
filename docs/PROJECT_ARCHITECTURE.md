@@ -618,3 +618,13 @@ The API exposes `GET /organizations/:organizationId/projects/:projectId/environm
 The service validates the active environment under the requested project and organization using the trusted organization ID from membership authorization. The query requires inclusive UTC `from` and `to` dates, allows at most 31 calendar days and accepts an optional validated `flagKey`; unknown query properties are rejected. Results are read exclusively from `analytics_daily_rollup`.
 
 Totals and daily flag buckets expose decimal-string BIGINT counts for evaluations, enabled/disabled evaluations and exposures. Missing buckets are omitted, and an empty query returns zero totals with an empty daily list. No raw event payload, event row, subject pseudonym or subject key is exposed. The endpoint does not trigger aggregation; ANALYTICS-004's operator command controls rollup freshness.
+
+## 47. Read-only environment analytics dashboard (ANALYTICS-006)
+
+- The authenticated web app exposes `/dashboard/analytics` as a server-rendered reporting surface over the ANALYTICS-005 environment statistics endpoint.
+- The server obtains the Better Auth session and uses the server-only feature API client; the management JWT is never passed to client components or browser responses.
+- Projects and active environments are selected only from membership/project-scoped management API results. The server helper supplies the canonical active organization ID.
+- The UI defaults to seven UTC days and permits up to 31 inclusive UTC days plus an optional strict flag key. API checks remain authoritative.
+- BIGINT counters stay decimal strings. The display includes only aggregate totals and daily flag rows; no raw events or subject pseudonyms.
+- Rollups remain operator-refreshed by ANALYTICS-004. The web page neither aggregates nor schedules work.
+- See DEC-067 and [ANALYTICS_API.md](ANALYTICS_API.md).
