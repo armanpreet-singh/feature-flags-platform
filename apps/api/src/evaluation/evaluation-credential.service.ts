@@ -152,4 +152,44 @@ export class EvaluationCredentialService {
       });
     return credential?.environmentId ?? null;
   }
+
+  /**
+   * Revalidate an open stream without retaining its raw bearer token.
+   * A false result means the credential was revoked or its scope was archived.
+   */
+  async isActiveCredentialHash(
+    tokenHash: string,
+    environmentId: string,
+  ): Promise<boolean> {
+    if (
+      !/^[a-f0-9]{64}$/.test(tokenHash) ||
+      !environmentIdSchema.safeParse(environmentId).success
+    ) {
+      return false;
+    }
+
+    const credential = await this.prisma.evaluationCredential
+      .findFirst({
+        where: {
+          tokenHash,
+          environmentId,
+          revokedAt: null,
+          environment: {
+            is: {
+              id: environmentId,
+              archivedAt: null,
+              project: { is: { archivedAt: null } },
+            },
+          },
+        },
+        select: { id: true },
+      })
+      .catch(() => {
+        throw new ServiceUnavailableException(
+          "Evaluation stream authorization is temporarily unavailable.",
+        );
+      });
+
+    return credential !== null;
+  }
 }
