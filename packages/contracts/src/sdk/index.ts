@@ -26,6 +26,20 @@ export interface FeatureFlagsEvaluationOptions {
   readonly timeoutMs?: number;
 }
 
+/** Controls for a long-lived, environment-scoped refresh subscription. */
+export interface FeatureFlagsRefreshSubscriptionOptions {
+  /** Abort and close this subscription. */
+  readonly signal?: FeatureFlagsAbortSignal;
+  /** Receives terminal subscription failures with sanitized error metadata. */
+  readonly onError?: (error: Error) => void;
+}
+
+/** Handle for a refresh subscription. Closing it prevents all future reconnects. */
+export interface FeatureFlagsRefreshSubscription {
+  readonly closed: boolean;
+  close(): void;
+}
+
 /**
  * Configuration for a client bound to one environment.
  *
@@ -53,6 +67,16 @@ export interface FeatureFlagsClient {
     defaultValue: boolean,
     options?: FeatureFlagsEvaluationOptions,
   ): Promise<boolean>;
+
+  /**
+   * Subscribe to environment-scoped refresh hints. The SDK invalidates its
+   * cache before invoking onRefresh, and invokes it after reconnect because
+   * the best-effort stream does not replay missed events.
+   */
+  subscribeToRefresh(
+    onRefresh: () => void,
+    options?: FeatureFlagsRefreshSubscriptionOptions,
+  ): FeatureFlagsRefreshSubscription;
 }
 
 /** Signature of the createFeatureFlagsClient factory exported by the SDK. */

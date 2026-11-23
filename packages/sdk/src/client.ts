@@ -5,10 +5,13 @@ import type {
   FeatureFlagsClientOptions,
   FeatureFlagsContext,
   FeatureFlagsEvaluationOptions,
+  FeatureFlagsRefreshSubscription,
+  FeatureFlagsRefreshSubscriptionOptions,
 } from "@feature-flags/contracts/sdk";
 import type { EvaluationResponse } from "@feature-flags/contracts/evaluation";
 
 import { FeatureFlagsError } from "./errors.js";
+import { createRefreshSubscription } from "./refresh-subscription.js";
 
 const EVALUATION_CREDENTIAL_PATTERN = /^ff_eval_[A-Za-z0-9_-]{43}$/u;
 const CLIENT_OPTION_KEYS = ["apiUrl", "credential"] as const;
@@ -453,6 +456,7 @@ class EnvironmentScopedFeatureFlagsClient implements FeatureFlagsClient {
   readonly #credential: string;
   readonly #cache = new Map<string, CacheEntry>();
   readonly #inFlight = new Map<string, Promise<EvaluationResponse>>();
+  #cacheRevision = 0;
 
   constructor(options: ValidatedClientOptions) {
     this.#apiUrl = options.apiUrl;
@@ -524,6 +528,24 @@ class EnvironmentScopedFeatureFlagsClient implements FeatureFlagsClient {
     return evaluation.reason === "DEFAULT" ? defaultValue : evaluation.value;
   }
 
+  subscribeToRefresh(
+    onRefresh: () => void,
+    options?: FeatureFlagsRefreshSubscriptionOptions,
+  ): FeatureFlagsRefreshSubscription {
+    return createRefreshSubscription(
+      this.#apiUrl,
+      this.#credential,
+      onRefresh,
+      options,
+      () => this.#invalidateCache(),
+    );
+  }
+
+  #invalidateCache(): void {
+    this.#cacheRevision += 1;
+    this.#cache.clear();
+  }
+
   #getCached(key: string): EvaluationResponse | undefined {
     const entry = this.#cache.get(key);
     if (!entry) return undefined;
@@ -557,8 +579,12 @@ class EnvironmentScopedFeatureFlagsClient implements FeatureFlagsClient {
     signal: FeatureFlagsAbortSignal | undefined,
     timeoutMs: number,
   ): Promise<EvaluationResponse> {
+    const cacheRevision = this.#cacheRevision;
     const evaluation = await this.#fetchWithRetry(body, flagKey, signal, timeoutMs);
-    this.#storeCache(body, evaluation);
+    // A refresh event/reconnect racing this request must not repopulate stale cache.
+    if (cacheRevision === this.#cacheRevision) {
+      this.#storeCache(body, evaluation);
+    }
     return evaluation;
   }
 
