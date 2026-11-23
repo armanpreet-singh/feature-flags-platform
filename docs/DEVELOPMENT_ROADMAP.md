@@ -122,7 +122,7 @@ Exit evidence: authenticated clients receive refresh hints and recover correctly
 ## Phase 10 — Analytics and event processing (ANALYTICS)
 
 - ANALYTICS-001: **Complete and merged** — strict versioned evaluation/exposure event shapes, parser, privacy/tenant-scope boundaries and tests. PR #57 squash-merged as `3b8613cced70c859f7e33e3d6e2d3d669e31cc77`; final PR-head CI [#45179443248](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45179443248) and post-merge main CI [#45180309451](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45180309451) passed 33/33.
-- ANALYTICS-002: **Current on `feat/analytics-002-authenticated-ingestion`** — authenticated `POST /analytics/events`, trusted environment derivation, strict batch validation, optional server-side per-environment HMAC subject pseudonymization, PostgreSQL persistence and idempotent duplicate/conflict handling.
+- ANALYTICS-002: **Implemented; [PR #58](https://github.com/armanpreet-singh/feature-flags-platform/pull/58) open for review** — authenticated `POST /analytics/events`, trusted environment derivation, strict batch validation, optional server-side per-environment HMAC subject pseudonymization, PostgreSQL persistence and idempotent duplicate/conflict handling. Initial exact-head CI [#45181970605](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45181970605) passed all 33 steps on `281f9620c99f9b3a09efc617da567f0623cdc396`; verify the latest head after handoff updates. Not merged.
 - ANALYTICS-003: introduce Redis/BullMQ only when a concrete background-processing need is established.
 - ANALYTICS-004: implement a small aggregation pipeline.
 - ANALYTICS-005: expose basic statistics and test processing behavior.
@@ -373,7 +373,7 @@ Only after the core platform is stable:
 - Final evidence: [PR #57](https://github.com/armanpreet-singh/feature-flags-platform/pull/57), exact head `cae25f55d272edf6770bf9733f8b8a060b258c26`; [CI #45178894686](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45178894686) passed all 33 workflow steps. Wait for explicit review/merge approval before continuing.
 
 
-## ANALYTICS-002 current scope — authenticated event ingestion and idempotency
+## ANALYTICS-002 implementation and review — PR #58
 
 - Authentication: active environment-scoped `ff_eval_` Bearer credential only; no client-selected tenant/environment scope.
 - Batch: 1–100 strict v1 events, with evaluation/exposure linkage validation in the same environment/flag/subject.
@@ -381,3 +381,6 @@ Only after the core platform is stable:
 - Persistence: Prisma `AnalyticsEvent` model and migration with unique `(environment_id,event_id)`, indexes, version/type/key/subject/payload/source checks. Same-payload retries are idempotent; conflicting reuse returns 409.
 - Tests: evaluation API integration against disposable PostgreSQL covers authentication, privacy rejection, environment-specific HMAC, exposure linkage, duplicate replay, conflicts and bounded batch size.
 - Boundaries: no Neon/production migration, Redis/BullMQ, worker, aggregation, reporting, retention or deployment.
+
+
+Review evidence: [PR #58](https://github.com/armanpreet-singh/feature-flags-platform/pull/58) is open and unmerged. Initial exact-head CI [#45181970605](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45181970605) passed all 33 steps; rerun and verify the latest exact PR head after the handoff documentation commit before approval.
