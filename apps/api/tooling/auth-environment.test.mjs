@@ -108,3 +108,35 @@ test("rejects invalid ports", () => {
     /PORT/,
   );
 });
+
+
+test("accepts an optional dedicated analytics subject HMAC secret", () => {
+  const secret = "analytics-subject-hmac-secret-for-ci-only-0001";
+  assert.equal(
+    loadEnvironment({
+      ...validAuthEnvironment,
+      ANALYTICS_SUBJECT_HMAC_SECRET: secret,
+    }).analyticsSubjectHmacSecret,
+    secret,
+  );
+  assert.equal(
+    loadEnvironment(validAuthEnvironment).analyticsSubjectHmacSecret,
+    undefined,
+  );
+});
+
+test("rejects a short analytics HMAC secret without echoing its value", () => {
+  const secret = "too-short-secret";
+  assert.throws(
+    () =>
+      loadEnvironment({
+        ...validAuthEnvironment,
+        ANALYTICS_SUBJECT_HMAC_SECRET: secret,
+      }),
+    (error) => {
+      assert.match(error.message, /ANALYTICS_SUBJECT_HMAC_SECRET/);
+      assert.equal(error.message.includes(secret), false);
+      return true;
+    },
+  );
+});
