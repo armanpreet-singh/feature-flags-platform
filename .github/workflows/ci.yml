@@ -159,7 +159,7 @@ jobs:
       - name: Test Boolean and percentage-rollout evaluation with validated user context and environment scope
         run: pnpm --filter @feature-flags/api test:evaluation
 
-      - name: Test LIVE-005 recovery, ANALYTICS-002 ingestion and ANALYTICS-004 aggregation against disposable PostgreSQL
+      - name: Test LIVE-005, ANALYTICS-002 ingestion, ANALYTICS-004 rollups and ANALYTICS-005 stats against disposable PostgreSQL
         run: pnpm --filter @feature-flags/api test:evaluation-api
 
       - name: Build SDK, web and API applications

@@ -104,11 +104,16 @@ test("maps Better Auth default membership roles to product permissions", async (
     permissionsForOrganizationRoles("member").includes("flag:archive"),
     false,
   );
+  assert.equal(
+    permissionsForOrganizationRoles("member").includes("analytics:read"),
+    true,
+  );
   assert.deepEqual(permissionsForOrganizationRoles("member"), [
     "organization:read",
     "project:read",
     "environment:read",
     "flag:read",
+    "analytics:read",
   ]);
   assert.deepEqual(
     permissionsForOrganizationRoles("admin, member"),

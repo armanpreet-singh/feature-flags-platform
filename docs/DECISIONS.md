@@ -661,3 +661,14 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Correctness:** Rebuilds are deterministic and idempotent, handle late-arriving events when their event-time day is rebuilt, and serialize concurrent rebuild commands. Events committed after the aggregation statement are picked up by a subsequent run. A failed transaction leaves the previous rollups intact.
 - **Consequences:** No enqueue-on-ingest dual write, Redis/BullMQ, worker, scheduler, public statistics API or subject-level rollup is added. CI verifies migrations and processing only against disposable PostgreSQL. ANALYTICS-005 will expose read-only statistics.
 - **References:** DEC-063/064; [analytics aggregation service](../apps/api/src/analytics/analytics-aggregation.service.ts); [operator command](../apps/api/tooling/analytics-aggregate.mjs); [analytics API and aggregation contract](ANALYTICS_API.md).
+
+
+## DEC-066 — Protect aggregate analytics reads with management membership permissions
+
+- **Status:** Accepted for ANALYTICS-005.
+- **Context:** Analytics rollups are environment-scoped product data. They should be available in management/reporting surfaces, not to runtime SDK credentials, and authorization must not rely on caller-supplied body/query tenant IDs.
+- **Decision:** Expose read-only daily stats under the nested organization/project/environment route and protect it with the verified management JWT plus canonical Better Auth membership. Add explicit `analytics:read` to owner/admin/member roles. The route IDs select the requested scope; the service verifies active project/environment ownership against the trusted organization ID returned by membership authorization.
+- **Query contract:** Require inclusive UTC `from`/`to` date parameters, reject unknown properties and invalid/reversed dates, enforce a 31-calendar-day maximum, and optionally filter by a validated flag key.
+- **Response/privacy:** Read only precomputed daily rollups. Return decimal-string counters to preserve PostgreSQL BIGINT precision; omit buckets without stored rows. Do not return raw event rows, JSON payloads, subject IDs or subject keys. Missing aggregate buckets produce zero totals and an empty daily list.
+- **Consequences:** No runtime evaluation credential access, event-level export, subject analytics, public endpoint, schema change or additional infrastructure is introduced. Integration tests use disposable PostgreSQL. This PR is stacked on ANALYTICS-004 until its rollup schema reaches main.
+- **References:** DEC-063/064/065; [analytics stats controller](../apps/api/src/analytics/analytics-stats.controller.ts); [stats service](../apps/api/src/analytics/analytics-stats.service.ts); [analytics API](ANALYTICS_API.md).

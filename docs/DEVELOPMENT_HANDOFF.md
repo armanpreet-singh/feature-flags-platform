@@ -603,3 +603,13 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - The `analytics:aggregate` operator command accepts `YYYY-MM-DD YYYY-MM-DD` (end exclusive) after the API package has been built. Run it only with the intended API environment/database configuration.
 - Integration coverage exercises the existing authenticated ingest fixtures, exact daily counts, UTC/end-exclusive boundaries, late arrival, repeated/concurrent rebuilds and range validation against disposable PostgreSQL.
 - ANALYTICS-003 remains deferred by DEC-064. No queue, scheduler, public stats endpoint, Neon/production migration/write or deployment was added. ANALYTICS-005 is next.
+
+
+## ANALYTICS-005 — read-only environment statistics (review pending, stacked)
+
+- Add management route `GET /organizations/:organizationId/projects/:projectId/environments/:environmentId/analytics/stats`; authentication uses the verified management JWT, not an `ff_eval_` SDK credential.
+- Add explicit `analytics:read` organization permission for owner/admin/member roles; the service independently verifies membership and active environment/project ownership against the canonical organization ID.
+- Require inclusive UTC `from` and `to`, enforce 31 calendar days, optionally filter a valid `flagKey`, and reject unknown query parameters.
+- Read only `analytics_daily_rollup`, return decimal-string BIGINT totals and daily rows, and omit raw event data/subject pseudonyms.
+- Disposable-PostgreSQL integration covers management auth, member access, SDK credential rejection, tenant/environment scope, filters, invalid dates, range bounds and empty results.
+- PR #61 has since merged as `4ee39e888562c1a44281ae12a32e4934c914066e`; final PR-head CI [#45190289744](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45190289744) and post-merge main CI [#45192360160](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45192360160) passed 33/33. This ANALYTICS-005 branch is based directly on that `main` commit and is independently reviewable. Do not merge this PR without explicit approval.

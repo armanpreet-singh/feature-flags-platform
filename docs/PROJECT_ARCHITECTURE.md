@@ -609,3 +609,12 @@ The canonical `public.analytics_event` table remains the source of truth. `publi
 The API package provides an operator-invoked aggregation command for a 1–31 day UTC range with an inclusive start and exclusive end. It atomically deletes and reconstructs the requested buckets from `occurred_at` grouped by environment, flag and UTC date. A transaction-scoped PostgreSQL advisory lock serializes rebuilds. Re-running a range is safe and incorporates late-arriving events; later commits are included by the next run. The database transaction preserves the previous buckets if rebuild fails.
 
 This is deliberately not a queue, scheduled worker or public reporting API. ANALYTICS-005 will read the rollup; Redis/BullMQ remains deferred under DEC-064 until measured work warrants it.
+
+
+## 46. Read-only environment analytics statistics (ANALYTICS-005)
+
+The API exposes `GET /organizations/:organizationId/projects/:projectId/environments/:environmentId/analytics/stats` as a management surface. The route requires a verified management JWT and the canonical organization membership permission `analytics:read`; runtime `ff_eval_` SDK credentials are not interchangeable with management identity. Owner, admin and member roles may read aggregates.
+
+The service validates the active environment under the requested project and organization using the trusted organization ID from membership authorization. The query requires inclusive UTC `from` and `to` dates, allows at most 31 calendar days and accepts an optional validated `flagKey`; unknown query properties are rejected. Results are read exclusively from `analytics_daily_rollup`.
+
+Totals and daily flag buckets expose decimal-string BIGINT counts for evaluations, enabled/disabled evaluations and exposures. Missing buckets are omitted, and an empty query returns zero totals with an empty daily list. No raw event payload, event row, subject pseudonym or subject key is exposed. The endpoint does not trigger aggregation; ANALYTICS-004's operator command controls rollup freshness.
