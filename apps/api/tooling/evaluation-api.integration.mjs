@@ -10,6 +10,7 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { AppModule } from "../dist/app.module.js";
 import { PrismaService } from "../dist/prisma/prisma.service.js";
 import { EVALUATION_RATE_LIMIT_MAX_REQUESTS } from "../dist/evaluation/evaluation-rate-limiter.js";
+import { EvaluationEventStreamService } from "../dist/evaluation/evaluation-event-stream.service.js";
 
 test("evaluation HTTP API enforces scoped credentials, request validation and revocation", async (t) => {
   const connectionString = process.env.DATABASE_URL;
@@ -92,6 +93,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     await app.listen(0, "127.0.0.1");
     const apiOrigin = await app.getUrl();
     prisma = app.get(PrismaService);
+    const eventStreams = app.get(EvaluationEventStreamService);
 
     async function managementToken(subject) {
       return new SignJWT({})
@@ -116,6 +118,13 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
         headers,
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
+    }
+    async function waitForStreamCount(expected) {
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        if (eventStreams.activeConnectionCount === expected) return;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      assert.equal(eventStreams.activeConnectionCount, expected);
     }
 
     await t.test("credential issuance requires owner/admin environment-update permission", async () => {
@@ -163,6 +172,128 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       const prod = await request("POST", "/evaluation", productionCredential.token, body);
       assert.equal(prod.status, 200);
       assert.deepEqual(await prod.json(), { flagKey: "checkout-v2", value: false, reason: "CONFIGURED" });
+    });
+
+    await t.test("SSE stream authenticates with only the environment evaluation credential", async () => {
+      const streamUrl = apiOrigin + "/evaluation/events";
+      const noCredential = await fetch(streamUrl, {
+        headers: { accept: "text/event-stream" },
+      });
+      assert.equal(noCredential.status, 401);
+
+      const managementJwt = await fetch(streamUrl, {
+        headers: { accept: "text/event-stream", authorization: "Bearer " + ownerToken },
+      });
+      assert.equal(managementJwt.status, 401);
+
+      const querySelector = await fetch(
+        streamUrl + "?environmentId=" + environments[1],
+        {
+          headers: {
+            accept: "text/event-stream",
+            authorization: "Bearer " + developmentCredential.token,
+          },
+        },
+      );
+      assert.equal(querySelector.status, 400);
+
+      const wrongAccept = await fetch(streamUrl, {
+        headers: {
+          accept: "application/json",
+          authorization: "Bearer " + developmentCredential.token,
+        },
+      });
+      assert.equal(wrongAccept.status, 406);
+    });
+
+    await t.test("SSE stream sets headers, publishes refreshes and enforces bounded per-credential capacity", async () => {
+      const sessions = [];
+      try {
+        for (let index = 0; index < 5; index += 1) {
+          const controller = new AbortController();
+          const response = await fetch(apiOrigin + "/evaluation/events", {
+            headers: {
+              accept: "text/event-stream",
+              authorization: "Bearer " + developmentCredential.token,
+            },
+            signal: controller.signal,
+          });
+          assert.equal(response.status, 200);
+          assert.equal(response.headers.get("content-type"), "text/event-stream; charset=utf-8");
+          assert.equal(response.headers.get("cache-control"), "no-cache, no-transform");
+          assert.equal(response.headers.get("x-accel-buffering"), "no");
+          assert.ok(response.body);
+
+          const reader = response.body.getReader();
+          const firstChunk = await reader.read();
+          assert.equal(new TextDecoder().decode(firstChunk.value), ": connected\n\n");
+          sessions.push({ controller, reader });
+        }
+
+        assert.equal(eventStreams.publishRefresh(environments[0]), 5);
+        for (const session of sessions) {
+          const refresh = await session.reader.read();
+          assert.equal(
+            new TextDecoder().decode(refresh.value),
+            'event: evaluation.refresh\ndata: {"type":"evaluation.refresh","version":1}\n\n',
+          );
+        }
+
+        const limited = await fetch(apiOrigin + "/evaluation/events", {
+          headers: {
+            accept: "text/event-stream",
+            authorization: "Bearer " + developmentCredential.token,
+          },
+        });
+        assert.equal(limited.status, 429);
+      } finally {
+        for (const session of sessions) session.controller.abort();
+        await waitForStreamCount(0);
+      }
+
+      const reopenedController = new AbortController();
+      const reopened = await fetch(apiOrigin + "/evaluation/events", {
+        headers: {
+          accept: "text/event-stream",
+          authorization: "Bearer " + developmentCredential.token,
+        },
+        signal: reopenedController.signal,
+      });
+      assert.equal(reopened.status, 200);
+      reopenedController.abort();
+      await waitForStreamCount(0);
+    });
+
+    await t.test("a revoked evaluation credential closes its existing SSE stream on revalidation", async () => {
+      const issued = await request("POST", credentialPath(environments[0]), ownerToken, {
+        name: "SSE revocation integration",
+      });
+      assert.equal(issued.status, 201);
+      const streamCredential = await issued.json();
+      const controller = new AbortController();
+      const response = await fetch(apiOrigin + "/evaluation/events", {
+        headers: {
+          accept: "text/event-stream",
+          authorization: "Bearer " + streamCredential.token,
+        },
+        signal: controller.signal,
+      });
+      assert.equal(response.status, 200);
+      assert.ok(response.body);
+      const reader = response.body.getReader();
+      assert.equal(new TextDecoder().decode((await reader.read()).value), ": connected\n\n");
+
+      const revoked = await request(
+        "DELETE",
+        credentialPath(environments[0]) + "/" + streamCredential.id,
+        ownerToken,
+      );
+      assert.equal(revoked.status, 200);
+
+      await eventStreams.revalidateConnections();
+      const ended = await reader.read();
+      assert.equal(ended.done, true);
+      controller.abort();
     });
 
     await t.test("returns stable Boolean responses for repeated requests and different unused contexts", async () => {

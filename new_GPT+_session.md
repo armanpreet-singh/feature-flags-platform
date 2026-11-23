@@ -267,28 +267,39 @@ Final PR-head CI [#45027705688](https://github.com/armanpreet-singh/feature-flag
 - Preserved private SDK status pending a public contracts/declaration strategy.
 - No package publication, database migration, Neon/production write or deployment.
 
-## Current work — LIVE-001 authorized SSE subscription contract
+## Completed work — LIVE-001 authorized SSE subscription contract (2026-11-23)
 
 Repository: `armanpreet-singh/feature-flags-platform`.
-Base: SDK-006 PR #50 squash merge `b260e5186ab9e9ec1f8bb5ce7f8a890700528337`.
-Branch: `feat/live-001-sse-contract`.
-Pull request: https://github.com/armanpreet-singh/feature-flags-platform/pull/51
+PR #51 squash-merged as `2082acd15868c3c7a214da65a3562d134d17776f`.
+Final PR-head CI [#45029206602](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45029206602) and post-merge main CI [#45160229032](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45160229032) passed all 32 workflow steps.
+
+- Added the `@feature-flags/contracts/realtime` refresh-only versioned payload and strict parser, with dedicated API tests and CI.
+- Defined the environment-scoped bearer authorization, no-selector/no-sensitive-payload, best-effort/no-replay and bounded lifecycle semantics in DEC-057 and project docs.
+- No stream controller, publisher, database migration, Redis, Neon/production write or deployment.
+
+## Current work — LIVE-002 authenticated SSE server stream
+
+Repository: `armanpreet-singh/feature-flags-platform`.
+Base: LIVE-001 PR #51 squash merge `2082acd15868c3c7a214da65a3562d134d17776f`.
+Branch: `feat/live-002-sse-stream`.
 
 ### Objective
 
-Freeze the authorization, privacy, event payload and recovery semantics for real-time configuration invalidation before implementing the server stream.
+Implement the authenticated server event stream and bounded connection lifecycle specified by DEC-057.
 
 ### Implementation scope
 
-- Add `@feature-flags/contracts/realtime` with a versioned `EvaluationRefreshEvent` contract, canonical payload factory and strict parser.
-- Define `GET /evaluation/events` as an environment-scoped subscription authenticated by the same `ff_eval_` Bearer credential as `POST /evaluation`.
-- Forbid management JWTs, URL/query-string credentials, request bodies and caller-selected organization/project/environment/flag/user selectors.
-- Emit only `evaluation.refresh` v1 with the exact payload `{ "type": "evaluation.refresh", "version": 1 }`. It is an invalidation hint; clients re-evaluate with `POST /evaluation`; no flags, values, user context, tenant IDs or credentials appear in event payloads.
-- Specify Fetch streaming for custom Authorization headers, best-effort delivery without durable event IDs/replay, bounded connection admission separate from the evaluation quota, and termination when a credential is revoked or its environment/project becomes inactive.
-- Add strict parser tests, a dedicated API package script, CI step, DEC-057, architecture/roadmap/handoff updates.
+- Expose `GET /evaluation/events` behind the existing `EvaluationCredentialGuard`; require the same environment-scoped `ff_eval_` Authorization Bearer credential as `POST /evaluation`.
+- Reject query selectors and request bodies; require an SSE-compatible Accept header; keep stream connections outside the evaluation POST request quota.
+- Use Fastify reply hijacking and the raw Node response for SSE framing and no-cache/no-buffering headers.
+- Cap connections at five per credential digest and 1,000 total per API process.
+- Send a comment-only connection preamble and 15-second heartbeat comments. Expose `publishRefresh(environmentId)` for LIVE-003.
+- Revalidate the credential digest and active environment/project every 30 seconds without retaining the raw bearer secret; close on revocation, archival, store failure, backpressure, socket disconnect/error or API shutdown.
+- Add unit lifecycle tests and disposable-PostgreSQL HTTP integration for authorization, selector rejection, headers, connection limits and live revocation.
 
 ### Boundaries and acceptance
 
-- No server event stream/controller, notification publisher, persistent event log, Redis, runtime dependency, API/database schema change, migration, Neon/production write or Render deployment.
-- Run parser tests and full frozen-install/typecheck/integration/build/smoke/Compose CI on the exact final PR head.
-- Stop after LIVE-001 for review; do not begin LIVE-002 without explicit approval.
+- No event log/replay, Redis, multi-instance fan-out, configuration mutation publisher, client reconnection behavior, schema migration, Neon/production write or deployment.
+- Run the full frozen-install/typecheck/integration/build/smoke/Compose CI on the exact final PR head.
+- Stop after LIVE-002 for review; do not begin LIVE-003 without explicit approval.
+

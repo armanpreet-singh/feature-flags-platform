@@ -1,7 +1,7 @@
 # Project Architecture
 
-Last updated: 2026-11-22  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged on `main`. SDK-006 PR #50 squash-merged as `b260e5186ab9e9ec1f8bb5ce7f8a890700528337`; final PR-head CI [#45027705688](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45027705688) and post-merge main CI [#45028167525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45028167525) passed all 31 steps. LIVE-001 is in progress on `feat/live-001-sse-contract`.
+Last updated: 2026-11-23  
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged on `main`. LIVE-001 PR #51 squash-merged as `2082acd15868c3c7a214da65a3562d134d17776f`; final PR-head CI [#45029206602](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45029206602) and post-merge main CI [#45160229032](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45160229032) passed all 32 steps. LIVE-002 is in progress on `feat/live-002-sse-stream`.
 
 ## 1. Architectural goals
 
@@ -532,3 +532,12 @@ The shared `@feature-flags/contracts/realtime` subpath defines the strict, versi
 The planned subscription endpoint is `GET /evaluation/events` and reuses the environment-scoped `ff_eval_` Authorization Bearer credential. The environment must be derived from the verified credential, never from a request selector. Credentials are not accepted in URLs, query parameters or cookies. Clients needing the custom Authorization header use Fetch streaming rather than the browser's native EventSource API.
 
 Delivery is best-effort with no durable event log, event IDs or replay; reconnecting clients refresh/re-evaluate their tracked flags. Connection admission is bounded independently from the evaluation request quota, heartbeats are transport comments, and the server must terminate streams when credentials are revoked or an environment/project becomes inactive. The initial fan-out remains process-local; Redis/pub-sub is deferred until multi-instance delivery is a demonstrated requirement. LIVE-001 adds the contract and tests only; later LIVE chunks implement the stream, publisher and client recovery.
+
+
+## 38. Authenticated SSE server stream and bounded lifecycle (LIVE-002)
+
+The API exposes `GET /evaluation/events` using the existing `EvaluationCredentialGuard`; the raw `ff_eval_` credential must be supplied in the Authorization Bearer header and is resolved to its environment before the controller starts streaming. Management JWTs are not accepted. The endpoint rejects query parameters and request bodies, and expects an SSE-compatible Accept header. The GET route intentionally does not consume the evaluation POST quota.
+
+The controller takes over the Fastify response and streams `text/event-stream` with no-cache/no-transform and intermediary-buffering headers. It writes a comment-only connection preamble, then comment-only keep-alives every 15 seconds. The stream service implements the DEC-057 `publishRefresh(environmentId)` seam, which sends only the refresh event; LIVE-003 will call it when configuration changes.
+
+The process-local service caps connections at five per credential digest and 1,000 total. It stores only the credential digest and credential-derived environment ID, not the raw token. Every 30 seconds it batch-rechecks active credential-digest/environment pairs in one database query, verifying the credential remains unrevoked in the same active environment under a non-archived project; revoked/archived or unverifiable sessions are closed. Peer disconnect/error and application shutdown release the slot and timers. Backpressured writes close the stream rather than accumulating unbounded queued data. No database schema change, Redis, persistent event log or replay guarantee is introduced.

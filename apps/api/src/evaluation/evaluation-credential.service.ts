@@ -152,4 +152,46 @@ export class EvaluationCredentialService {
       });
     return credential?.environmentId ?? null;
   }
+
+  /**
+   * Batch-revalidate stream scopes with one bounded database query.
+   * Only credential digests and their derived environment IDs are accepted.
+   */
+  async findActiveCredentialScopes(
+    scopes: readonly { readonly tokenHash: string; readonly environmentId: string }[],
+  ): Promise<ReadonlySet<string>> {
+    const validScopes = scopes.filter(
+      ({ tokenHash, environmentId }) =>
+        /^[a-f0-9]{64}$/.test(tokenHash) &&
+        environmentIdSchema.safeParse(environmentId).success,
+    );
+    if (validScopes.length === 0) return new Set();
+
+    const tokenHashes = [...new Set(validScopes.map((scope) => scope.tokenHash))];
+    const credentials = await this.prisma.evaluationCredential
+      .findMany({
+        where: {
+          tokenHash: { in: tokenHashes },
+          revokedAt: null,
+          environment: {
+            is: {
+              archivedAt: null,
+              project: { is: { archivedAt: null } },
+            },
+          },
+        },
+        select: { tokenHash: true, environmentId: true },
+      })
+      .catch(() => {
+        throw new ServiceUnavailableException(
+          "Evaluation stream authorization is temporarily unavailable.",
+        );
+      });
+
+    return new Set(
+      credentials.map(
+        (credential) => `${credential.tokenHash}:${credential.environmentId}`,
+      ),
+    );
+  }
 }

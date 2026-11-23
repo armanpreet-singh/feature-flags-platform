@@ -14,6 +14,8 @@ import { EvaluationService } from "./evaluation/evaluation.service.js";
 import { EvaluationCredentialService } from "./evaluation/evaluation-credential.service.js";
 import { EvaluationCredentialGuard } from "./evaluation/evaluation-credential.guard.js";
 import { EvaluationController } from "./evaluation/evaluation.controller.js";
+import { EvaluationEventStreamService } from "./evaluation/evaluation-event-stream.service.js";
+import { EvaluationEventsController } from "./evaluation/evaluation-events.controller.js";
 import { EvaluationRateLimiter } from "./evaluation/evaluation-rate-limiter.js";
 import { EvaluationRateLimitGuard } from "./evaluation/evaluation-rate-limit.guard.js";
 import { EvaluationCredentialsController } from "./evaluation/evaluation-credentials.controller.js";
@@ -25,7 +27,15 @@ import { MembershipAuthorizationService } from "./organizations/membership-autho
 import { OrganizationPermissionGuard } from "./organizations/organization-permission.guard.js";
 
 @Module({
-  controllers: [AppController, ProjectsController, EnvironmentsController, FeatureFlagsController, EvaluationController, EvaluationCredentialsController],
+  controllers: [
+    AppController,
+    ProjectsController,
+    EnvironmentsController,
+    FeatureFlagsController,
+    EvaluationController,
+    EvaluationEventsController,
+    EvaluationCredentialsController,
+  ],
   providers: [
     {
       provide: AUTH_TOKEN_VERIFIER,
@@ -41,6 +51,7 @@ import { OrganizationPermissionGuard } from "./organizations/organization-permis
     EvaluationService,
     EvaluationCredentialService,
     EvaluationCredentialGuard,
+    EvaluationEventStreamService,
     EvaluationRateLimiter,
     EvaluationRateLimitGuard,
     FeatureFlagService,
