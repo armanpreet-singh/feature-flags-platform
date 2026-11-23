@@ -130,3 +130,13 @@ Response:
 ```
 
 Counts are decimal strings to preserve PostgreSQL `BIGINT` precision in JSON. `daily` contains one row per day/flag bucket that exists; dates/flags without a stored bucket are omitted. An empty result has zero-valued totals and an empty `daily` array. The endpoint reads rollups only; run the ANALYTICS-004 bounded aggregation command to refresh them. The response never includes raw events, event payloads, subject pseudonyms or subject keys.
+
+## Web dashboard analytics (ANALYTICS-006)
+
+The authenticated Next.js dashboard exposes the same read-only daily stats through `/dashboard/analytics`. A project can be selected, then an active environment within that project. The page defaults to the most recent seven UTC calendar days and accepts an inclusive range of up to 31 days, with an optional `flagKey` filter.
+
+The browser does not receive a management JWT. The server-rendered page calls the existing server-only feature API client, which derives the organization from the active Better Auth session and sends the verified management token to the API. The API's `analytics:read` authorization and project/environment scope checks remain authoritative.
+
+Counts remain decimal strings end-to-end so PostgreSQL `BIGINT` precision is preserved. The page shows totals and daily rows only; it never exposes raw event payloads or subject identifiers. Empty rollups are reported as missing/precomputed data rather than evidence that no canonical events exist. The page does not run aggregation: refresh rollups separately with the documented ANALYTICS-004 operator command.
+
+See [DEC-067](DECISIONS.md#dec-067--render-environment-analytics-in-the-authenticated-web-dashboard).
