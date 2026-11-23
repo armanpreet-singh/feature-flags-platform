@@ -544,6 +544,8 @@ class EnvironmentScopedFeatureFlagsClient implements FeatureFlagsClient {
   #invalidateCache(): void {
     this.#cacheRevision += 1;
     this.#cache.clear();
+    // Calls started before the invalidation must not be shared with re-evaluations.
+    this.#inFlight.clear();
   }
 
   #getCached(key: string): EvaluationResponse | undefined {

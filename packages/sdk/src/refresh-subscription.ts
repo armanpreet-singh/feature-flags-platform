@@ -133,6 +133,13 @@ function validateSubscriptionOptions(
       ) {
         throw new TypeError("signal must be an AbortSignal.");
       }
+      const methods = externalAbortMethods(value as FeatureFlagsAbortSignal);
+      if (
+        typeof methods?.addEventListener !== "function" ||
+        typeof methods.removeEventListener !== "function"
+      ) {
+        throw new TypeError("signal must support abort event listeners.");
+      }
       signal = value as FeatureFlagsAbortSignal;
     } else if (key === "onError") {
       if (descriptor.value !== undefined && typeof descriptor.value !== "function") {
@@ -413,8 +420,6 @@ export function createRefreshSubscription(
     }
 
     let reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
-    let hasConnected = false;
-
     while (!state.closed) {
       let nextDelay = reconnectDelay;
       const controller = new runtime.AbortController();
@@ -451,7 +456,7 @@ export function createRefreshSubscription(
           );
         } else {
           const contentType = response.headers?.get("content-type")?.toLowerCase() ?? "";
-          if (!contentType.split(";")[0]?.trim().includes("text/event-stream")) {
+          if (contentType.split(";")[0]?.trim() !== "text/event-stream") {
             terminalFailure(
               state,
               options.onError,
@@ -476,11 +481,9 @@ export function createRefreshSubscription(
 
           const reader = response.body.getReader();
           state.reader = reader;
-          if (hasConnected) {
-            // The stream has no event IDs or replay; refresh state after every reconnect.
-            notifyRefresh(onRefresh, invalidateCache, options.onError);
-          }
-          hasConnected = true;
+          // Refresh after the initial connect and every reconnect: no replay means
+          // state may have changed while the client was not subscribed.
+          notifyRefresh(onRefresh, invalidateCache, options.onError);
 
           try {
             await consumeEventStream(
@@ -493,6 +496,11 @@ export function createRefreshSubscription(
             );
           } finally {
             if (state.reader === reader) state.reader = undefined;
+            try {
+              await reader.cancel();
+            } catch {
+              // The stream may have ended or been aborted before cancellation.
+            }
             try {
               reader.releaseLock?.();
             } catch {
