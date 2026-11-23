@@ -327,12 +327,12 @@ Final PR-head CI [#45179443248](https://github.com/armanpreet-singh/feature-flag
 - Added versioned evaluation/exposure contracts, strict parser and privacy/scope boundaries.
 - No ingestion endpoint or persistence was included in that chunk.
 
-## Review-ready implementation — ANALYTICS-002 authenticated ingestion and idempotency
+## Completed work — ANALYTICS-002 authenticated ingestion and idempotency
 
 Repository: `armanpreet-singh/feature-flags-platform`.
 Base: ANALYTICS-001 PR #57 squash merge `3b8613cced70c859f7e33e3d6e2d3d669e31cc77`.
 Branch: `feat/analytics-002-authenticated-ingestion`.
-Review PR: [#58](https://github.com/armanpreet-singh/feature-flags-platform/pull/58), open and unmerged.
+PR #58 squash-merged to `main` as `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af`.
 
 ### Implementation
 
@@ -344,13 +344,12 @@ Review PR: [#58](https://github.com/armanpreet-singh/feature-flags-platform/pull
 
 ### Verification
 
-- Initial full PR-head CI [#45181970605](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45181970605) passed all 33 steps on `281f9620c99f9b3a09efc617da567f0623cdc396`, including migration, analytics API/DB integration, typecheck, builds, smoke and Compose checks.
-- This documentation commit advances the branch; verify the latest exact PR head has a fresh full green workflow before approval.
+- Final PR-head CI [#45182762437](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45182762437) and post-merge main CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773) passed all 33 steps.
 
 ### Boundaries
 
 - Migration is tested in disposable CI PostgreSQL only. No Neon/production migration/write, Render deployment, Redis/BullMQ, worker, aggregation/reporting or retention job.
-- PR #58 remains unmerged. Stop for review; do not begin ANALYTICS-003 without explicit approval.
+- No Neon/production migration/write or Render deployment occurred.
 
 Repository: `armanpreet-singh/feature-flags-platform`.
 Base: ANALYTICS-001 PR #57 squash merge `3b8613cced70c859f7e33e3d6e2d3d669e31cc77`.
@@ -374,3 +373,14 @@ Implement authenticated, environment-scoped ingestion of validated evaluation/ex
 - The migration is exercised only against disposable PostgreSQL in GitHub Actions. No Neon/production migration/write, Render deployment, Redis/BullMQ, background processing, aggregation, reporting or retention job.
 - Require strict TypeScript, analytics HTTP/DB integration, all existing tests, SDK/web/API builds, app smoke and Compose validation on the exact final PR head.
 - Open one review PR and stop. Do not merge or start ANALYTICS-003 without explicit approval.
+
+
+## Current decision — ANALYTICS-003 Redis/BullMQ assessment
+
+Base: `main` at `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af`; post-merge CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773) passed 33/33.
+
+- DEC-064 defers Redis/BullMQ. Current ingestion is synchronous, bounded (1–100 events) and transactional in PostgreSQL; no worker/consumer, scheduler, external side effect or measured asynchronous workload exists.
+- Do not introduce Redis packages, containers, hosted resources or environment configuration yet.
+- Keep PostgreSQL authoritative and begin ANALYTICS-004 with bounded database-native rollups.
+- Revisit BullMQ only when measured aggregation/backfill latency, throughput, or independent retry/backpressure makes background work necessary. At that point use transactional outbox, deterministic job identity, idempotent consumers and bounded retries.
+- Review PR #59 records this decision. After it is merged/approved, ANALYTICS-004 is next.
