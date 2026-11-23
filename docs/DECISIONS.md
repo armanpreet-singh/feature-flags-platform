@@ -672,3 +672,15 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Response/privacy:** Read only precomputed daily rollups. Return decimal-string counters to preserve PostgreSQL BIGINT precision; omit buckets without stored rows. Do not return raw event rows, JSON payloads, subject IDs or subject keys. Missing aggregate buckets produce zero totals and an empty daily list.
 - **Consequences:** No runtime evaluation credential access, event-level export, subject analytics, public endpoint, schema change or additional infrastructure is introduced. Integration tests use disposable PostgreSQL. This PR is stacked on ANALYTICS-004 until its rollup schema reaches main.
 - **References:** DEC-063/064/065; [analytics stats controller](../apps/api/src/analytics/analytics-stats.controller.ts); [stats service](../apps/api/src/analytics/analytics-stats.service.ts); [analytics API](ANALYTICS_API.md).
+
+## DEC-067 — Render environment analytics in the authenticated web dashboard
+
+- **Status:** Accepted for ANALYTICS-006.
+- **Context:** ANALYTICS-005 exposes authorized, read-only daily environment statistics. The existing web dashboard manages projects and flags but does not yet surface those aggregates to organization members.
+- **Decision:** Add a server-rendered `/dashboard/analytics` page in the Next.js application. It obtains the Better Auth session server-side and calls the existing management API helper; no management JWT or analytics response credential is sent to browser JavaScript.
+- **Scope selection:** Populate project choices from the membership-scoped project API and environment choices from the active project-scoped environment API. The organization ID continues to be derived by the server helper from the verified session. The page must not accept a browser-selected organization ID.
+- **Filters:** Default to the most recent seven UTC calendar days. Allow a caller-selected inclusive UTC date interval of up to 31 calendar days and an optional strict lowercase flag key. The API remains the authorization and validation boundary.
+- **Presentation/privacy:** Show aggregate totals and daily environment/flag rows for evaluations, enabled/disabled evaluations and exposures. Preserve PostgreSQL BIGINT values as decimal strings and format them without JavaScript floating-point conversion. Never render raw events, event payloads, subject IDs or subject keys.
+- **Refresh semantics:** The dashboard reads only precomputed daily rollups. It must not trigger the operator aggregation command or imply that missing rollup rows mean no canonical events exist; explain that aggregation is a separate operator action.
+- **Consequences:** No new API route, schema change, migration, queue, scheduler, browser credential, Neon/production write or deployment is introduced. Filter behavior is covered with deterministic tests and full workspace CI.
+- **References:** DEC-064/065/066; [analytics stats API](ANALYTICS_API.md); [web dashboard](../apps/web/app/dashboard/analytics/page.tsx).

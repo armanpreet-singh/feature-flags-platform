@@ -110,6 +110,9 @@ jobs:
       - name: Test Better Auth configuration and principal mapping
         run: pnpm --filter @feature-flags/web test:auth
 
+      - name: Test ANALYTICS-006 dashboard filter validation
+        run: pnpm --filter @feature-flags/web test:analytics
+
       - name: Test API JWT verification and environment configuration
         env:
           DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
