@@ -77,4 +77,4 @@ The API rejects caller-supplied `subjectId`, raw identity/context, credentials, 
 
 ## Current scope
 
-ANALYTICS-002 adds authenticated ingestion and PostgreSQL persistence. It does not yet add background processing, queues, Redis/BullMQ, aggregation, reporting, retention/deletion jobs or production deployment. CI applies the migration only to its disposable PostgreSQL service.
+ANALYTICS-002 provides synchronous authenticated ingestion and PostgreSQL persistence. ANALYTICS-003 was assessed under DEC-064: no worker or downstream asynchronous workload currently exists, so Redis/BullMQ is intentionally deferred. ANALYTICS-004 will start with bounded database-native aggregation; queue infrastructure will be reconsidered only if measured processing/latency/backfill requirements justify it. Reporting and retention/deletion jobs are not included. CI applies the ingestion migration only to disposable PostgreSQL.
