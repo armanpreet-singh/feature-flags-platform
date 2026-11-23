@@ -437,7 +437,10 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
           "/organizations/" + organizationId + "/projects/" + projectId +
             "/flags/" + flagId + "/environments/" + environments[0],
           ownerToken,
-          { enabled: false },
+          {
+            enabled: false,
+            targeting: { rules: [], segments: [] },
+          },
         );
         assert.equal(reset.status, 200);
         assert.equal(
