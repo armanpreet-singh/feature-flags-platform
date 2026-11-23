@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-23  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 through LIVE-005 and ANALYTICS-001/002 are merged. ANALYTICS-002 PR #58 squash commit `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af` passed final PR-head CI [#45182762437](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45182762437) and post-merge main CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773), both at 33/33. ANALYTICS-003 is deferred by DEC-064; ANALYTICS-004 is merged to `main` as `4ee39e888562c1a44281ae12a32e4934c914066e`, with final PR CI #45190289744 and post-merge main CI #45192360160 both passing 33/33. ANALYTICS-005 is the current separate review slice.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 through LIVE-005 and ANALYTICS-001/002 are merged. ANALYTICS-002 PR #58 squash commit `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af` passed final PR-head CI [#45182762437](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45182762437) and post-merge main CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773), both at 33/33. ANALYTICS-003 is deferred by DEC-064; ANALYTICS-004 is merged to `main` as `4ee39e888562c1a44281ae12a32e4934c914066e`, with final PR CI #45190289744 and post-merge main CI #45192360160 both passing 33/33. ANALYTICS-005 is merged as PR #62; ANALYTICS-006 is the current separate review slice.
 
 ## Delivery rules
 
@@ -395,11 +395,22 @@ Only after the core platform is stable:
 - PR #61 squash-merged as `4ee39e888562c1a44281ae12a32e4934c914066e`; final PR-head CI [#45190289744](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45190289744) and post-merge main CI [#45192360160](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45192360160) passed all 33 steps.
 
 
-## ANALYTICS-005 implementation — review pending
+## ANALYTICS-005 completion — PR #62 merged
 
 - Add `GET /organizations/:organizationId/projects/:projectId/environments/:environmentId/analytics/stats` for daily environment/flag counts from `analytics_daily_rollup`.
 - Use the existing verified management JWT and canonical Better Auth membership checks; add explicit `analytics:read` permission to owner/admin/member. Evaluation SDK credentials cannot access reporting.
 - Require inclusive UTC `from`/`to` dates, cap requests at 31 calendar days, allow an optional strict `flagKey` filter, and reject unknown query properties.
 - Serialize 64-bit database counts as decimal strings; omit missing day/flag buckets and never return raw event payloads or subject pseudonyms.
 - Extend disposable-PostgreSQL HTTP coverage for auth, RBAC, tenant/environment scope, filters, no-data responses, date validation and privacy boundaries.
-- This review branch is based directly on `main` at PR #61 merge commit `4ee39e888562c1a44281ae12a32e4934c914066e` and is independently reviewable. No merge is performed by this task.
+- PR #62 was squash-merged to `main` as `9ccc7ca41bc42a3d4c605d806f81aaa7add363eb`. Final PR-head CI [#45194152545](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45194152545) and post-merge main CI [#45196506414](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45196506414) passed all 33 steps.
+
+## ANALYTICS-006 implementation — read-only web dashboard (review pending)
+
+- Add a server-rendered `/dashboard/analytics` page linked from the selected project's management dashboard.
+- Use the authenticated server-side Better Auth session and the existing environment-list and ANALYTICS-005 stats endpoints. Do not expose the management JWT to browser code.
+- Allow selection of an active project and one of its active environments. Never trust a caller-supplied organization ID; existing server API helpers derive it from the verified session.
+- Default to the most recent seven UTC calendar days; allow an inclusive UTC date range up to 31 days and an optional strict `flagKey` filter. API authorization and validation remain authoritative.
+- Display exact decimal-string totals and daily environment/flag rows for evaluations, enabled/disabled evaluations and exposures. Do not convert BIGINT counts to JavaScript floating-point numbers or render raw events/subject identifiers.
+- Handle empty rollups explicitly: the page reads precomputed `analytics_daily_rollup` data and never triggers aggregation. Operators continue to use the ANALYTICS-004 bounded command.
+- Add deterministic filter parsing tests and a permanent CI test step; preserve existing disposable-PostgreSQL API integration coverage.
+- No API/schema/migration/queue/scheduler change, Neon/production write, or deployment.
