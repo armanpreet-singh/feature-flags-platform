@@ -11,6 +11,7 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 
 import { AppModule } from "../dist/app.module.js";
 import { PrismaService } from "../dist/prisma/prisma.service.js";
+import { EvaluationEventStreamService } from "../dist/evaluation/evaluation-event-stream.service.js";
 
 test("feature flag management HTTP routes enforce membership, role and project scope", async (t) => {
   const connectionString = process.env.DATABASE_URL;
@@ -124,6 +125,8 @@ test("feature flag management HTTP routes enforce membership, role and project s
     await app.listen(0, "127.0.0.1");
     apiOrigin = await app.getUrl();
     prisma = app.get(PrismaService);
+    const eventStreams = app.get(EvaluationEventStreamService);
+    const initialStreamCount = eventStreams.activeConnectionCount;
 
     await prisma.project.createMany({
       data: [
@@ -199,6 +202,13 @@ test("feature flag management HTTP routes enforce membership, role and project s
         headers,
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
+    }
+    async function waitForStreamCount(expected) {
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        if (eventStreams.activeConnectionCount === expected) return;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      assert.equal(eventStreams.activeConnectionCount, expected);
     }
 
     const organizationA = organizationIds[0];
@@ -819,6 +829,120 @@ test("feature flag management HTTP routes enforce membership, role and project s
       const archivedChild = await archiveAfterParent.json();
       assert.equal(archivedChild.id, secondProjectFlag.id);
       assert.ok(archivedChild.archivedAt, "child flags remain archivable after parent project archive");
+    });
+
+    await t.test("publishes refresh-only events after committed flag creation, environment configuration and archive", async () => {
+      const credentialPath = (environmentId) =>
+        "/organizations/" + organizationA + "/projects/" + projectA +
+        "/environments/" + environmentId + "/evaluation-credentials";
+
+      const developmentCredentialResponse = await request(
+        "POST",
+        credentialPath(environmentIds[0]),
+        tokens.owner,
+        { name: "LIVE-003 development subscriber" },
+      );
+      assert.equal(developmentCredentialResponse.status, 201);
+      const developmentCredential = await developmentCredentialResponse.json();
+
+      const productionCredentialResponse = await request(
+        "POST",
+        credentialPath(environmentIds[1]),
+        tokens.owner,
+        { name: "LIVE-003 production subscriber" },
+      );
+      assert.equal(productionCredentialResponse.status, 201);
+      const productionCredential = await productionCredentialResponse.json();
+
+      const sessions = [];
+      async function connect(environmentCredential) {
+        const controller = new AbortController();
+        const response = await fetch(apiOrigin + "/evaluation/events", {
+          headers: {
+            accept: "text/event-stream",
+            authorization: "Bearer " + environmentCredential.token,
+          },
+          signal: controller.signal,
+        });
+        assert.equal(response.status, 200);
+        assert.ok(response.body);
+        const session = {
+          controller,
+          reader: response.body.getReader(),
+          buffer: "",
+          decoder: new TextDecoder(),
+        };
+        const initial = await session.reader.read();
+        assert.equal(initial.done, false);
+        assert.equal(session.decoder.decode(initial.value), ": connected\n\n");
+        sessions.push(session);
+        return session;
+      }
+      async function expectRefresh(session) {
+        const expected = 'event: evaluation.refresh\ndata: {"type":"evaluation.refresh","version":1}\n\n';
+        for (;;) {
+          const next = await session.reader.read();
+          assert.equal(next.done, false, "the SSE session should remain open");
+          session.buffer += session.decoder.decode(next.value, { stream: true });
+          const boundary = session.buffer.indexOf("\n\n");
+          if (boundary < 0) continue;
+          const frame = session.buffer.slice(0, boundary + 2);
+          session.buffer = session.buffer.slice(boundary + 2);
+          if (frame.startsWith(":")) continue;
+          assert.equal(frame, expected);
+          return;
+        }
+      }
+
+      try {
+        const developmentStream = await connect(developmentCredential);
+        const productionStream = await connect(productionCredential);
+
+        const createResponse = await request("POST", flagsPathA, tokens.owner, {
+          key: "live-refresh-target",
+          name: "Live refresh target",
+        });
+        assert.equal(createResponse.status, 201);
+        const refreshFlag = await createResponse.json();
+
+        // Creating a flag initializes a disabled config in every active environment.
+        await Promise.all([
+          expectRefresh(developmentStream),
+          expectRefresh(productionStream),
+        ]);
+
+        const developmentConfig = await request(
+          "PATCH",
+          flagsPathA + "/" + refreshFlag.id + "/environments/" + environmentIds[0],
+          tokens.owner,
+          { enabled: true },
+        );
+        assert.equal(developmentConfig.status, 200);
+        await expectRefresh(developmentStream);
+
+        const productionConfig = await request(
+          "PATCH",
+          flagsPathA + "/" + refreshFlag.id + "/environments/" + environmentIds[1],
+          tokens.admin,
+          { rolloutPercentage: 25 },
+        );
+        assert.equal(productionConfig.status, 200);
+        await expectRefresh(productionStream);
+
+        const archiveResponse = await request(
+          "DELETE",
+          flagsPathA + "/" + refreshFlag.id,
+          tokens.owner,
+        );
+        assert.equal(archiveResponse.status, 200);
+        await Promise.all([
+          expectRefresh(developmentStream),
+          expectRefresh(productionStream),
+        ]);
+      } finally {
+        for (const session of sessions) session.controller.abort();
+        await waitForStreamCount(initialStreamCount);
+      }
     });
   } finally {
     if (app && prisma) {

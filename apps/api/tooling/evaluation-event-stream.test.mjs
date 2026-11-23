@@ -184,3 +184,35 @@ test("client disconnect releases its connection slot", (t) => {
   stream.close();
   assert.equal(service.activeConnectionCount, 0);
 });
+
+
+test("isolates subscriber write exceptions and continues publishing to healthy streams", (t) => {
+  const service = new EvaluationEventStreamService({
+    findActiveCredentialScopes: async (scopes) =>
+      new Set(scopes.map((scope) => `${scope.tokenHash}:${scope.environmentId}`)),
+  });
+  t.after(() => service.onModuleDestroy());
+
+  let failedSinkClosed = false;
+  const failedHandle = service.open(CREDENTIAL_A, ENVIRONMENT_A, {
+    write() {
+      throw new Error("socket already closed");
+    },
+    end() {
+      failedSinkClosed = true;
+    },
+    onClose() {},
+  });
+  const healthySink = createSink();
+  const healthyHandle = service.open(CREDENTIAL_B, ENVIRONMENT_A, healthySink);
+  assert.ok(failedHandle && healthyHandle);
+  failedHandle.start();
+  healthyHandle.start();
+
+  assert.doesNotThrow(() => service.publishRefresh(ENVIRONMENT_A));
+  assert.equal(failedSinkClosed, true);
+  assert.equal(healthySink.chunks.length, 1);
+  assert.equal(service.activeConnectionCount, 1);
+  healthyHandle.close();
+  assert.equal(service.activeConnectionCount, 0);
+});
