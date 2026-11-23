@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-23  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 through LIVE-005 and ANALYTICS-001 are merged. ANALYTICS-001 PR #57 squash commit `3b8613cced70c859f7e33e3d6e2d3d669e31cc77` passed final PR-head CI [#45179443248](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45179443248) and post-merge main CI [#45180309451](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45180309451), both at 33/33. ANALYTICS-002 is current on `feat/analytics-002-authenticated-ingestion`.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 through LIVE-005 and ANALYTICS-001/002 are merged. ANALYTICS-002 PR #58 squash commit `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af` passed final PR-head CI [#45182762437](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45182762437) and post-merge main CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773), both at 33/33. ANALYTICS-003 is deferred by DEC-064; ANALYTICS-004 is the next active chunk.
 
 ## Delivery rules
 
@@ -122,9 +122,9 @@ Exit evidence: authenticated clients receive refresh hints and recover correctly
 ## Phase 10 — Analytics and event processing (ANALYTICS)
 
 - ANALYTICS-001: **Complete and merged** — strict versioned evaluation/exposure event shapes, parser, privacy/tenant-scope boundaries and tests. PR #57 squash-merged as `3b8613cced70c859f7e33e3d6e2d3d669e31cc77`; final PR-head CI [#45179443248](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45179443248) and post-merge main CI [#45180309451](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45180309451) passed 33/33.
-- ANALYTICS-002: **Implemented; [PR #58](https://github.com/armanpreet-singh/feature-flags-platform/pull/58) open for review** — authenticated `POST /analytics/events`, trusted environment derivation, strict batch validation, optional server-side per-environment HMAC subject pseudonymization, PostgreSQL persistence and idempotent duplicate/conflict handling. Initial exact-head CI [#45181970605](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45181970605) passed all 33 steps on `281f9620c99f9b3a09efc617da567f0623cdc396`; verify the latest head after handoff updates. Not merged.
-- ANALYTICS-003: introduce Redis/BullMQ only when a concrete background-processing need is established.
-- ANALYTICS-004: implement a small aggregation pipeline.
+- ANALYTICS-002: **Complete and merged** — authenticated environment-scoped `POST /analytics/events`, strict bounded batches, optional server-side environment HMAC pseudonymization, PostgreSQL persistence, exposure linkage and idempotent replay/conflict handling. PR #58 squash-merged as `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af`; final PR-head CI [#45182762437](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45182762437) and post-merge main CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773) passed all 33 steps.
+- ANALYTICS-003: **Deferred by DEC-064** — current ingestion is bounded and transactionally synchronous; no analytics consumer, scheduler, external side effect or measured workload requires a queue. Reassess only when an evidenced asynchronous/retry/backpressure requirement exists. Do not add Redis/BullMQ speculatively.
+- ANALYTICS-004: **Next active chunk** — implement a small database-native aggregation pipeline over the canonical event table. Start with bounded PostgreSQL aggregation; introduce a queue only if measurements establish the need.
 - ANALYTICS-005: expose basic statistics and test processing behavior.
 
 Exit evidence: event ingestion, background processing and aggregation are measurable and tested.
@@ -373,7 +373,7 @@ Only after the core platform is stable:
 - Final evidence: [PR #57](https://github.com/armanpreet-singh/feature-flags-platform/pull/57), exact head `cae25f55d272edf6770bf9733f8b8a060b258c26`; [CI #45178894686](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45178894686) passed all 33 workflow steps. Wait for explicit review/merge approval before continuing.
 
 
-## ANALYTICS-002 implementation and review — PR #58
+## ANALYTICS-002 completion — PR #58 merged
 
 - Authentication: active environment-scoped `ff_eval_` Bearer credential only; no client-selected tenant/environment scope.
 - Batch: 1–100 strict v1 events, with evaluation/exposure linkage validation in the same environment/flag/subject.
@@ -384,3 +384,11 @@ Only after the core platform is stable:
 
 
 Review evidence: [PR #58](https://github.com/armanpreet-singh/feature-flags-platform/pull/58) is open and unmerged. Initial exact-head CI [#45181970605](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45181970605) passed all 33 steps; rerun and verify the latest exact PR head after the handoff documentation commit before approval.
+
+
+## ANALYTICS-003 assessment — deferred by DEC-064
+
+- No analytics worker, queue consumer, scheduled process or external side effect exists yet. Ingestion is a bounded 1–100 event transaction with PostgreSQL as the source of truth.
+- Redis/BullMQ is therefore not introduced. Reassess when ANALYTICS-004 reveals a measured aggregation/backfill bottleneck or a downstream retry/backpressure requirement.
+- When justified, use a transactional PostgreSQL outbox before enqueueing, deterministic job identity and idempotent workers; test with disposable Redis in CI.
+- Next active implementation: ANALYTICS-004, database-native bounded aggregation.
