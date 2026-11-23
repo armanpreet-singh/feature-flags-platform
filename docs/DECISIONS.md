@@ -684,3 +684,15 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Refresh semantics:** The dashboard reads only precomputed daily rollups. It must not trigger the operator aggregation command or imply that missing rollup rows mean no canonical events exist; explain that aggregation is a separate operator action.
 - **Consequences:** No new API route, schema change, migration, queue, scheduler, browser credential, Neon/production write or deployment is introduced. Filter behavior is covered with deterministic tests and full workspace CI.
 - **References:** DEC-064/065/066; [analytics stats API](ANALYTICS_API.md); [web dashboard](../apps/web/app/dashboard/analytics/page.tsx).
+
+## DEC-068 — Persist project-scoped experiments and variants before assignment logic
+
+- **Status:** Accepted for EXP-001.
+- **Context:** The platform now has project-owned flags, environment configuration and evaluation, but A/B experimentation needs an explicit durable experiment/variant identity model before it can allocate traffic or assign subjects.
+- **Decision:** Persist an `Experiment` under one project and link it to one feature flag in the same project. Enforce the project/flag relationship with a composite foreign key to `feature_flag(id, project_id)`; enforce a stable lowercase key unique within each project.
+- **Lifecycle:** Store one of `draft`, `running`, `paused`, `completed` or `archived`, defaulting to `draft`. EXP-001 constrains the stored values only; transitions, start/end semantics and activation preconditions belong in later work.
+- **Variants:** Persist named child variants with keys unique within the experiment, a JSON-object `payload` and an `is_control` marker. A partial unique index allows at most one control variant. A draft may temporarily have no variants or no control variant while it is being configured; minimum arm count and completeness are enforced when activation semantics are implemented.
+- **Integrity:** Keep restrictive foreign keys for project, feature flag and variant ownership so historical experiment definitions cannot be orphaned by physical deletion. Soft archive semantics remain separate.
+- **Deferred:** Traffic weights/allocation, deterministic assignment, mutual exclusion, runtime evaluation integration, assignment persistence, exposure/conversion events, reporting and statistical analysis are outside EXP-001 and are reserved for EXP-002 through EXP-005.
+- **Consequences:** No API route, organization permission, queue, scheduler, event schema, production/Neon migration/write or deployment is added. The migration is applied and tested only against disposable PostgreSQL in CI.
+- **References:** EXP-001 in [roadmap](DEVELOPMENT_ROADMAP.md); [Prisma schema](../apps/api/prisma/schema.prisma); [experiment schema test](../apps/api/tooling/experiment-schema.integration.mjs).
