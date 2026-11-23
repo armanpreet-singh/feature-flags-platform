@@ -2,9 +2,10 @@ import {
   BadRequestException,
   Controller,
   Get,
+  HttpException,
+  HttpStatus,
   InternalServerErrorException,
   NotAcceptableException,
-  TooManyRequestsException,
   UseGuards,
   Req,
   Res,
@@ -32,9 +33,10 @@ interface EvaluationEventsReply {
 }
 
 function acceptsEventStream(value: string | readonly string[] | undefined): boolean {
-  const headerValues = Array.isArray(value) ? value : [value ?? ""];
-  return headerValues.some((header) =>
-    header.split(",").some((entry) => {
+  const headerValues: readonly string[] =
+    typeof value === "string" ? [value] : value ?? [];
+  return headerValues.some((header: string) =>
+    header.split(",").some((entry: string) => {
       const mediaType = entry.split(";")[0]?.trim().toLowerCase();
       return mediaType === "text/event-stream" || mediaType === "*/*";
     }),
@@ -91,8 +93,9 @@ export class EvaluationEventsController {
       },
     );
     if (!handle) {
-      throw new TooManyRequestsException(
+      throw new HttpException(
         "The evaluation event stream connection limit has been reached.",
+        HttpStatus.TOO_MANY_REQUESTS,
       );
     }
 
