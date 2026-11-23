@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-23  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged on `main`. LIVE-001 PR #51, LIVE-002 PR #52 and LIVE-003 PR #53 are merged; LIVE-003 squash commit `4a51cac0b802ba024cc11dfba91e27647c3e5b35` has final PR-head CI [#45165295658](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45165295658) and post-merge main CI [#45166085999](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45166085999) passing all 32 workflow steps. LIVE-004 is in progress on `feat/live-004-sdk-refresh-reconnection`.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged on `main`. LIVE-001 through LIVE-004 are merged; LIVE-004 PR #55 squash commit `e8ec29d7644f7ccdb90d4ed53def8e2d441d8188` has final PR-head CI [#45168637031](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45168637031) and post-merge main CI [#45171672525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45171672525) passing all 32 workflow steps. LIVE-005 is implemented in [PR #56](https://github.com/armanpreet-singh/feature-flags-platform/pull/56), open and unmerged for review; check the PR's latest exact-head CI before approval.
 
 ## 1. Architectural goals
 
@@ -559,3 +559,14 @@ The TypeScript SDK now exposes `subscribeToRefresh(onRefresh, options?)` and ret
 The client accepts only strict DEC-057 `evaluation.refresh` v1 frames. On initial connection, after any reconnection and for each valid refresh event, it invalidates the client-local evaluation cache and in-flight coalescing map, then invokes the application callback. An evaluation request started before invalidation may still settle for its original caller but cannot repopulate the cache or be shared with new calls.
 
 EOF, network errors, 408, 429 and 5xx responses reconnect with bounded exponential backoff from 250 ms up to 30 seconds and respect a valid bounded `Retry-After`. 401/403 and other non-transient 4xx statuses are terminal so revoked credentials do not cause an endless retry loop. An AbortSignal or explicit close cancels the Fetch/read stream and clears reconnect timers. Applications re-evaluate their tracked flags inside `onRefresh`; the SDK does not maintain a separate flag registry. The implementation adds no runtime dependency, database schema change, event persistence, Redis or replay guarantee.
+
+
+## 41. End-to-end SDK refresh, catch-up and credential revocation verification (LIVE-005)
+
+The LIVE-005 integration flow uses the built public TypeScript SDK against the real Nest/Fastify evaluation API and the workflow's disposable PostgreSQL database. It deliberately interrupts the first Fetch stream attempt, changes an environment configuration while no stream is connected, and then allows the SDK to reconnect. The successful connection callback invalidates the client's cache and the application callback re-evaluates the tracked Boolean flag, demonstrating catch-up without durable event replay.
+
+A second configuration mutation is made with the authenticated stream connected. The API publishes the existing environment-scoped `evaluation.refresh` hint after commit; the SDK invalidates cached evaluation state before invoking the callback, and the next `evaluateBoolean` call observes the changed configuration.
+
+Credential revocation is tested across the complete lifecycle: the management endpoint revokes the active environment credential, the stream service revalidates and closes the connection, and the SDK's reconnect receives terminal HTTP 401. A terminal 401/403 also clears the SDK's cached evaluation and in-flight coalescing entries before reporting the authentication error and closing the subscription. Subsequent evaluations therefore reach the API and fail with an authentication error instead of returning a value cached before revocation.
+
+All persistence in this flow is isolated to disposable PostgreSQL in CI. No application schema change, migration, production/Neon write, deployment, event persistence or replay guarantee is added.

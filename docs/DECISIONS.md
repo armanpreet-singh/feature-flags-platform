@@ -603,3 +603,13 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Lifecycle and errors:** Return an explicit `close()` handle and support an optional AbortSignal. Closing/aborting cancels the reader, aborts Fetch, clears reconnect timers and removes listeners. An optional sanitized `onError` callback reports terminal errors; exceptions thrown by application callbacks do not corrupt the transport lifecycle.
 - **Consequences:** The SDK remains dependency-free. This is best-effort delivery with reconnect catch-up, not durable replay; no Redis, event persistence, schema change, migration, Neon/production write or deployment is added. LIVE-005 owns broader end-to-end stale-state and credential-revocation verification.
 - **References:** DEC-057 through DEC-059; [SDK client](../packages/sdk/src/client.ts); [refresh subscription](../packages/sdk/src/refresh-subscription.ts); [SDK refresh tests](../packages/sdk/tooling/client-refresh.test.mjs).
+
+
+## DEC-061 — Invalidate SDK evaluation cache on terminal stream authorization failure
+
+- **Status:** Accepted for LIVE-005.
+- **Context:** LIVE-004 makes HTTP 401/403 terminal for an authenticated refresh subscription. Credential revocation also invalidates the authority to continue using previously evaluated state. A still-valid local cache entry must not outlive the subscription's terminal authentication failure.
+- **Decision:** When `GET /evaluation/events` terminates with HTTP 401 or 403, increment the client's cache generation and clear both its evaluation cache and in-flight coalescing map before reporting the sanitized terminal error and closing the subscription.
+- **Consequences:** The next `evaluateBoolean` call performs a new authenticated `POST /evaluation` and surfaces the API authentication failure rather than returning a cached value. Pre-invalidation in-flight evaluations may complete for their original callers, but the generation guard prevents those results from repopulating the cache. No new token refresh behavior, persistence, replay, schema change or network dependency is introduced.
+- **Verification:** SDK unit test and LIVE-005 disposable-PostgreSQL/Fastify integration exercise cached evaluation followed by terminal stream 401 and verify that a subsequent evaluation reaches the API and fails authentication.
+- **References:** DEC-057/058/060; [SDK refresh subscription](../packages/sdk/src/refresh-subscription.ts); [SDK evaluation cache](../packages/sdk/src/client.ts); [evaluation API integration](../apps/api/tooling/evaluation-api.integration.mjs).

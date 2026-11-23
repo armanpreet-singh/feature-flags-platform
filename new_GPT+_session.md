@@ -299,30 +299,39 @@ Final PR-head CI [#45165295658](https://github.com/armanpreet-singh/feature-flag
 - Added two-environment disposable-PostgreSQL/Fastify SSE integration and stream subscriber failure unit coverage.
 - Recorded DEC-059 and updated architecture/roadmap/handoff. No migration, Redis, Neon/production write or deployment.
 
-## Current work — LIVE-004 SDK refresh subscriptions and reconnect recovery
+## Completed work — LIVE-004 SDK refresh subscriptions and reconnect recovery
 
 Repository: `armanpreet-singh/feature-flags-platform`.
-Base: LIVE-003 PR #53 squash merge `4a51cac0b802ba024cc11dfba91e27647c3e5b35`.
-Branch: `feat/live-004-sdk-refresh-reconnection`.
+PR #55 squash-merged as `e8ec29d7644f7ccdb90d4ed53def8e2d441d8188`.
+Final PR-head CI [#45168637031](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45168637031) and post-merge main CI [#45171672525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45171672525) both passed all 32 workflow steps.
+
+- Added authenticated Fetch-based SDK refresh subscriptions with strict DEC-057 event parsing, cache/in-flight invalidation, catch-up callback on connect/reconnect, bounded retry and explicit close/AbortSignal.
+- No database schema change, migration, Redis, Neon/production write or deployment.
+
+## Review-ready implementation — LIVE-005 end-to-end refresh and credential-revocation verification
+
+Repository: `armanpreet-singh/feature-flags-platform`.
+Base: LIVE-004 PR #55 squash merge `e8ec29d7644f7ccdb90d4ed53def8e2d441d8188`.
+Branch: `feat/live-005-refresh-e2e-verification`.
 
 ### Objective
 
-Extend the TypeScript SDK with an authenticated Fetch-based refresh subscription, strict event parsing, cache invalidation and bounded reconnect recovery.
+Verify the built public SDK against the real evaluation API and disposable PostgreSQL for missed-event catch-up, live refresh invalidation and fail-closed behavior after credential revocation.
 
 ### Implementation scope
 
-- Add `FeatureFlagsClient.subscribeToRefresh(onRefresh, options?)`, with a `close()`/ `closed` handle, optional AbortSignal and sanitized terminal `onError`.
-- Use Fetch streaming for `GET /evaluation/events` and pass the environment-scoped `ff_eval_` token in the Authorization header only; native EventSource is not suitable because it cannot set that header.
-- Accept only the strict DEC-057 `evaluation.refresh` v1 event and ignore comments, unknown events and malformed/extra-field payloads.
-- Invalidate SDK cache and in-flight coalescing entries on initial stream connection, each valid refresh and every successful reconnection. A request started before invalidation may finish for its original caller but cannot repopulate cache or be reused for subsequent evaluations.
-- Invoke `onRefresh` on initial connect, each event and each reconnect. Applications re-evaluate their own tracked flags using `evaluateBoolean`.
-- Reconnect on EOF/network/408/429/5xx with 250 ms exponential backoff capped at 30 seconds and bounded Retry-After handling. Make 401/403 and other non-transient 4xx terminal so revoked credentials do not retry forever.
-- Ensure AbortSignal/close aborts Fetch, cancels reader, clears timers and listeners. Add deterministic SDK tests for parsing, cache invalidation, stale in-flight requests, reconnect, auth terminal behavior and cleanup.
-- Record DEC-060, update SDK API, architecture, roadmap, handoff and continuation prompt.
+- Create an authenticated SDK client against the Nest/Fastify API fixture. Deliberately fail its initial stream Fetch, mutate configuration while it is disconnected, then allow reconnect and prove callback re-evaluation sees the new state.
+- With the stream connected, mutate the environment configuration through the management API and prove the refresh event invalidates the SDK cache before re-evaluation.
+- Revoke the active evaluation credential, force stream revalidation and verify the SDK treats 401 as terminal.
+- Fix and test terminal 401/403 cache invalidation: after the subscription closes, the next SDK evaluation must reach the API and surface authentication failure rather than returning a cached value.
+- Keep all database work in disposable CI PostgreSQL. No migration, Neon/production write, Render deployment, Redis, event persistence/replay or package publication.
 
-### Boundaries and acceptance
+### Completed verification
 
-- No durable replay, event IDs, Redis, event persistence, new runtime dependency, API/database schema change, migration, Neon/production write or deployment.
-- Run full frozen-install, strict typecheck, all SDK/API integration tests, builds, smoke tests and Compose validation on the exact final PR head.
-- Stop after LIVE-004 for review; do not begin LIVE-005 without explicit approval.
+- Review PR: [#56](https://github.com/armanpreet-singh/feature-flags-platform/pull/56), open against `main` and not merged.
+- Verify CI on the latest exact PR head in the PR's Checks tab. Required coverage includes the real SDK/API refresh catch-up and revocation integration, strict typecheck, SDK tests, builds, smoke checks and Compose validation.
+- All integration persistence is confined to disposable GitHub Actions PostgreSQL. No Neon/production migration, write or deployment was performed.
 
+### Next action
+
+Wait for the user's review/merge approval of PR #56. Do not merge it or start another chunk without explicit approval.
