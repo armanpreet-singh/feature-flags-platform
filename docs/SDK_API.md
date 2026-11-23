@@ -1,6 +1,6 @@
 # TypeScript SDK public API contract
 
-**Status:** SDK-001 through SDK-006 are merged. LIVE-004 adds authenticated Fetch-based refresh subscriptions, cache invalidation and reconnect recovery.
+**Status:** SDK-001 through SDK-006 and LIVE-004 are merged. LIVE-005 verifies refresh catch-up and credential revocation against the real API and documents terminal-auth cache invalidation.
 
 ## Public surface
 
@@ -100,7 +100,7 @@ The SDK invalidates its per-client cache and in-flight request map when the stre
 
 An evaluation already in flight when invalidation happens may still resolve to its original caller, but newer evaluations do not coalesce with that old request and its response is not written back into the cache. This prevents a late response from overwriting the post-refresh state.
 
-Connection EOF and transient network failures, HTTP 408, 429 and 5xx responses are retried with exponential backoff beginning at 250 ms and capped at 30 seconds. A valid `Retry-After` header is respected within that cap. HTTP 401/403 and other non-transient 4xx errors terminate the subscription and are reported through `onError`; revoked credentials are not retried indefinitely.
+Connection EOF and transient network failures, HTTP 408, 429 and 5xx responses are retried with exponential backoff beginning at 250 ms and capped at 30 seconds. A valid `Retry-After` header is respected within that cap. HTTP 401/403 and other non-transient 4xx errors terminate the subscription and are reported through `onError`; revoked credentials are not retried indefinitely. A terminal 401/403 also invalidates the client's evaluation cache and in-flight coalescing map before the authentication error is reported. Pre-invalidation evaluations may finish for their original callers but cannot repopulate the new cache generation; subsequent evaluations therefore reach the API and surface the authorization failure rather than returning a cached Boolean.
 
 The returned subscription handle exposes `closed` and `close()`. The optional `signal` aborts the subscription. Closing or aborting stops Fetch, cancels the response reader, clears pending reconnect timers and removes abort listeners. The optional `onError(error)` callback receives sanitized terminal errors. Exceptions thrown by `onRefresh` or `onError` handlers are isolated from the transport lifecycle.
 
