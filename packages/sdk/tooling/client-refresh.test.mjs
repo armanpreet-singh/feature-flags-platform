@@ -312,6 +312,47 @@ test("stops permanently on revoked credentials and reports sanitized authenticat
   assert.equal(calls, 1, "revoked credentials must not create an endless reconnect loop");
 });
 
+test("invalidates cached evaluations when the refresh stream rejects a revoked credential", async (t) => {
+  let streamCalls = 0;
+  let evaluationCalls = 0;
+  let reported;
+  setFetch(t, async (_url, init) => {
+    if (init.method === "GET") {
+      streamCalls += 1;
+      return {
+        ok: false,
+        status: 401,
+        headers: { get: () => null },
+      };
+    }
+    evaluationCalls += 1;
+    return jsonResponse({
+      flagKey: "checkout-v2",
+      value: true,
+      reason: "CONFIGURED",
+    });
+  });
+
+  const sdk = makeClient();
+  assert.equal(await sdk.evaluateBoolean("checkout-v2", { userId: "revoked-user" }, false), true);
+  const subscription = sdk.subscribeToRefresh(() => {}, {
+    onError: (error) => {
+      reported = error;
+    },
+  });
+  await eventually(() => subscription.closed);
+  assert.ok(reported instanceof FeatureFlagsError);
+  assert.equal(reported.code, "AUTHENTICATION");
+  assert.equal(reported.status, 401);
+
+  await assert.rejects(
+    sdk.evaluateBoolean("checkout-v2", { userId: "revoked-user" }, false),
+    (error) => error instanceof FeatureFlagsError && error.code === "AUTHENTICATION" && error.status === 401,
+  );
+  assert.equal(streamCalls, 1, "revoked credentials must not trigger endless SSE reconnects");
+  assert.equal(evaluationCalls, 1, "the post-revocation evaluation must reach the API rather than use cache");
+});
+
 test("rejects invalid stream media types without retrying", async (t) => {
   let calls = 0;
   let reported;

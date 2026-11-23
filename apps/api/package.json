@@ -21,7 +21,7 @@
     "test:flags-api": "pnpm db:generate && nest build && node --test ./tooling/feature-flags-api.integration.mjs",
     "test:evaluation-contract": "node --test ./tooling/evaluation-contract.test.mjs",
     "test:evaluation": "pnpm db:generate && nest build && node --test ./tooling/evaluation.service.test.mjs ./tooling/rollout-bucketing.test.mjs",
-    "test:evaluation-api": "pnpm db:generate && nest build && node --test ./tooling/evaluation-credential.service.test.mjs ./tooling/evaluation-rate-limit.test.mjs ./tooling/evaluation-event-stream.test.mjs ./tooling/evaluation-api.integration.mjs",
+    "test:evaluation-api": "pnpm --filter @feature-flags/sdk build && pnpm db:generate && nest build && node --test ./tooling/evaluation-credential.service.test.mjs ./tooling/evaluation-rate-limit.test.mjs ./tooling/evaluation-event-stream.test.mjs ./tooling/evaluation-api.integration.mjs",
     "test:realtime-contract": "node --test ./tooling/realtime-contract.test.mjs"
   },
   "dependencies": {
