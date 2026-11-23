@@ -361,32 +361,24 @@ Only after the core platform is stable:
 - Verified SDK catch-up after a missed refresh, active-stream cache invalidation and terminal credential revocation against the real API and disposable PostgreSQL.
 - No database schema change, migration, Redis, Neon/production write or deployment.
 
-## ANALYTICS-001 implementation and verification — PR #57 awaiting review
+## ANALYTICS-001 completion — PR #57 merged
 
-- Branch: `feat/analytics-001-event-contracts`, based on LIVE-005 squash merge `88cd581a1e0c6134fe26b532b2df475994ced489`.
-- Define canonical `feature_flag.evaluated` and `feature_flag.exposed` v1 event variants. An exposure links to the evaluation event rather than repeating its decision.
-- Require UUIDv4 event identities, canonical UTC millisecond timestamps, existing validated flag keys and valid evaluation reasons.
-- Permit an optional environment-scoped HMAC-SHA-256 subject pseudonym; never include raw user IDs, user context, targeting attributes, credentials, IP addresses or user-agent metadata.
-- Derive tenant/project/environment scope from future authenticated ingestion, not from caller-supplied event fields.
-- Acceptance: strict parser/unit coverage for both variants, linkage, optional subject, malformed payloads and forbidden privacy/scope fields; full final-head CI.
-- Boundaries: contract-only; no ingestion endpoint, database table/migration, queue, Redis/BullMQ, runtime dependency, Neon/production write or deployment.
-- Final evidence: [PR #57](https://github.com/armanpreet-singh/feature-flags-platform/pull/57), exact head `cae25f55d272edf6770bf9733f8b8a060b258c26`; [CI #45178894686](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45178894686) passed all 33 workflow steps. Wait for explicit review/merge approval before continuing.
-
+- Added versioned evaluation/exposure event contracts, strict parser and privacy/tenant-scope boundaries.
+- PR #57 squash-merged as `3b8613cced70c859f7e33e3d6e2d3d669e31cc77`; final PR-head CI [#45179443248](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45179443248) and post-merge main CI [#45180309451](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45180309451) passed all 33 steps.
 
 ## ANALYTICS-002 completion — PR #58 merged
 
-- Authentication: active environment-scoped `ff_eval_` Bearer credential only; no client-selected tenant/environment scope.
-- Batch: 1–100 strict v1 events, with evaluation/exposure linkage validation in the same environment/flag/subject.
-- Privacy: optional non-PII `subjectKey` is converted server-side to HMAC-SHA-256 using dedicated optional `ANALYTICS_SUBJECT_HMAC_SECRET` and environment domain separation. When unset, aggregate-only ingestion is allowed; subject attribution returns 503.
-- Persistence: Prisma `AnalyticsEvent` model and migration with unique `(environment_id,event_id)`, indexes, version/type/key/subject/payload/source checks. Same-payload retries are idempotent; conflicting reuse returns 409.
-- Tests: evaluation API integration against disposable PostgreSQL covers authentication, privacy rejection, environment-specific HMAC, exposure linkage, duplicate replay, conflicts and bounded batch size.
-- Boundaries: no Neon/production migration, Redis/BullMQ, worker, aggregation, reporting, retention or deployment.
-
-
-Review evidence: [PR #58](https://github.com/armanpreet-singh/feature-flags-platform/pull/58) is open and unmerged. Initial exact-head CI [#45181970605](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45181970605) passed all 33 steps; rerun and verify the latest exact PR head after the handoff documentation commit before approval.
-
+- Authenticated environment-scoped POST /analytics/events; bounded v1 event batches, exposure linkage, optional dedicated HMAC pseudonymization and strict privacy/scope checks.
+- Prisma persistence with environment/event uniqueness, conflict-safe duplicate behavior and HTTP 409 for ID reuse with different content.
+- PR #58 squash-merged as `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af`; final PR-head CI [#45182762437](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45182762437) and post-merge main CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773) passed all 33 steps.
+- Migration was exercised only against disposable PostgreSQL in CI; no Neon/production write or deployment.
 
 ## ANALYTICS-003 assessment — deferred by DEC-064
+
+- No asynchronous analytics consumer, scheduler, external side effect or long-running transformation currently exists. Ingestion is a bounded 1–100 event transaction with PostgreSQL as the source of truth.
+- Redis/BullMQ is therefore not introduced. Reassess when ANALYTICS-004 reveals a measured aggregation/backfill bottleneck or downstream retry/backpressure requirement.
+- When justified, use a transactional PostgreSQL outbox before enqueueing, deterministic job identity and idempotent workers; test with disposable Redis in CI.
+- Next active implementation: ANALYTICS-004, database-native bounded aggregation.
 
 - No analytics worker, queue consumer, scheduled process or external side effect exists yet. Ingestion is a bounded 1–100 event transaction with PostgreSQL as the source of truth.
 - Redis/BullMQ is therefore not introduced. Reassess when ANALYTICS-004 reveals a measured aggregation/backfill bottleneck or a downstream retry/backpressure requirement.
