@@ -318,31 +318,36 @@ Final PR-head CI [#45176638800](https://github.com/armanpreet-singh/feature-flag
 - Terminal stream 401/403 invalidates cached evaluations and in-flight coalescing before subsequent calls re-check authorization.
 - No schema migration, Neon/production write, Render deployment, Redis or event persistence was introduced.
 
-## Current work — ANALYTICS-001 evaluation and exposure event contracts
+## Completed work — ANALYTICS-001 evaluation and exposure event contracts
 
 Repository: `armanpreet-singh/feature-flags-platform`.
-Base: LIVE-005 PR #56 squash merge `88cd581a1e0c6134fe26b532b2df475994ced489`.
-Branch: `feat/analytics-001-event-contracts`.
+PR #57 squash-merged to `main` as `3b8613cced70c859f7e33e3d6e2d3d669e31cc77`.
+Final PR-head CI [#45179443248](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45179443248) and post-merge main CI [#45180309451](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45180309451) passed all 33 workflow steps.
+
+- Added versioned evaluation/exposure contracts, strict parser and privacy/scope boundaries.
+- No ingestion endpoint or persistence was included in that chunk.
+
+## Current work — ANALYTICS-002 authenticated ingestion and idempotency
+
+Repository: `armanpreet-singh/feature-flags-platform`.
+Base: ANALYTICS-001 PR #57 squash merge `3b8613cced70c859f7e33e3d6e2d3d669e31cc77`.
+Branch: `feat/analytics-002-authenticated-ingestion`.
 
 ### Objective
 
-Define privacy-minimized, strictly validated version-1 event contracts before implementing event ingestion.
+Implement authenticated, environment-scoped ingestion of validated evaluation/exposure events with server-side optional subject pseudonymization and idempotent PostgreSQL writes.
 
 ### Scope
 
-- Add `@feature-flags/contracts/analytics` with `feature_flag.evaluated` and `feature_flag.exposed` event variants.
-- Evaluation events carry the Boolean result and existing evaluation reason; exposure events link to the source evaluation event.
-- Validate UUIDv4 event IDs, canonical UTC timestamps, flag keys/reasons and an optional environment-scoped HMAC subject pseudonym.
-- Reject raw user identity/context, targeting attributes, credentials, IP/user-agent fields and client-supplied tenant/environment scope.
-- Add focused parser tests, a package export, an API test command, CI step and DEC-062/architecture/roadmap/handoff updates.
-
-### Review-ready evidence
-
-- PR: [#57](https://github.com/armanpreet-singh/feature-flags-platform/pull/57), open against `main` and unmerged.
-- Final branch head before the handoff update: `cae25f55d272edf6770bf9733f8b8a060b258c26`.
-- [CI #45178894686](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45178894686) passed all 33 workflow steps, including strict typecheck, analytics contract tests, existing PostgreSQL integrations, builds, smoke checks and Compose validation.
+- Add `POST /analytics/events` behind the existing evaluation credential guard; derive environment scope only from the credential.
+- Accept 1–100 strict v1 evaluation/exposure events and reject tenant/environment selectors, raw user context/IDs, caller-provided subject IDs, credentials and network metadata.
+- Accept an optional non-PII `subjectKey`; convert it to an environment-scoped HMAC-SHA-256 digest using dedicated optional `ANALYTICS_SUBJECT_HMAC_SECRET` (minimum 32 chars). Without the secret, allow aggregate-only events but reject subject-attributed events.
+- Require each exposure to reference an evaluation in the same environment, flag and subject.
+- Persist to `public.analytics_event` with unique `(environment_id,event_id)`. Identical retries are duplicates; conflicting payload reuse returns 409 atomically.
+- Add Prisma schema/migration, integration tests, config validation, CI step naming, DEC-063, `docs/ANALYTICS_API.md`, architecture/roadmap/handoff updates.
 
 ### Boundaries and acceptance
 
-- Contract-only; no ingestion API, event table, migration, Redis/BullMQ, queue/worker, runtime dependency, Neon/production write or deployment.
-- Verify the latest exact-head CI after documentation updates. Stop for review; do not merge PR #57 or proceed to ANALYTICS-002 without explicit approval.
+- The migration is exercised only against disposable PostgreSQL in GitHub Actions. No Neon/production migration/write, Render deployment, Redis/BullMQ, background processing, aggregation, reporting or retention job.
+- Require strict TypeScript, analytics HTTP/DB integration, all existing tests, SDK/web/API builds, app smoke and Compose validation on the exact final PR head.
+- Open one review PR and stop. Do not merge or start ANALYTICS-003 without explicit approval.
