@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at LIVE-003 PR #53 squash merge `4a51cac0b802ba024cc11dfba91e27647c3e5b35`; LIVE-004 branch `feat/live-004-sdk-refresh-reconnection`. |
+| Branch inspected | `main` at LIVE-004 PR #55 squash merge `e8ec29d7644f7ccdb90d4ed53def8e2d441d8188`; LIVE-005 branch `feat/live-005-refresh-e2e-verification`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | Disabled on the inspected `main` branch |
-| Current phase | Module 9 — Real-time updates; LIVE-001 through LIVE-003 merged on `main`; LIVE-004 in progress. |
+| Current phase | Module 9 — Real-time updates; LIVE-001 through LIVE-004 merged on `main`; LIVE-005 in progress. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | LIVE-003 — process-local configuration refresh publication. PR #53 squash-merged as `4a51cac0b802ba024cc11dfba91e27647c3e5b35`; final PR-head CI [#45165295658](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45165295658) and post-merge main CI [#45166085999](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45166085999) passed all 32 steps. |
-| Current chunk | LIVE-004 — SDK Fetch-based refresh subscriptions, cache invalidation and reconnect recovery on `feat/live-004-sdk-refresh-reconnection`. |
-| Main head | `4a51cac0b802ba024cc11dfba91e27647c3e5b35` (PR #53 LIVE-003 squash merge). Post-merge main CI [#45166085999](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45166085999) passed all 32 workflow steps. |
+| Last completed chunk | LIVE-004 — SDK refresh subscriptions and reconnect recovery. PR #55 squash-merged as `e8ec29d7644f7ccdb90d4ed53def8e2d441d8188`; final PR-head CI [#45168637031](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45168637031) and post-merge main CI [#45171672525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45171672525) passed all 32 steps. |
+| Current chunk | LIVE-005 — end-to-end SDK refresh catch-up, live invalidation, authentication and credential-revocation verification on `feat/live-005-refresh-e2e-verification`. |
+| Main head | `e8ec29d7644f7ccdb90d4ed53def8e2d441d8188` (PR #55 LIVE-004 squash merge). Post-merge main CI [#45171672525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45171672525) passed all 32 workflow steps. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged; LIVE-001 PR #51, LIVE-002 PR #52 and LIVE-003 PR #53 are merged. LIVE-003 squash commit `4a51cac0b802ba024cc11dfba91e27647c3e5b35` has PR-head CI #45165295658 and post-merge main CI #45166085999 green at 32/32. LIVE-004 is current on `feat/live-004-sdk-refresh-reconnection`. No Neon/production migration or deployment is part of this work. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged; LIVE-001 through LIVE-004 are merged. LIVE-004 squash commit `e8ec29d7644f7ccdb90d4ed53def8e2d441d8188` has final PR-head CI #45168637031 and post-merge main CI #45171672525 green at 32/32. LIVE-005 is current on `feat/live-005-refresh-e2e-verification`. No Neon/production migration or deployment is part of this work. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -522,23 +522,30 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Added a write-error unit test and disposable-PostgreSQL/Fastify integration with two environment streams covering create, scoped updates, no-event metadata changes, archive broadcast and credential cleanup.
 - No schema migration, Redis, Neon/production write or deployment.
 
-## Z. Current chunk — LIVE-004 SDK refresh subscriptions and reconnect recovery
+## Z. Completed chunk — LIVE-004 SDK refresh subscriptions and reconnect recovery
 
-**Branch:** `feat/live-004-sdk-refresh-reconnection`, based on LIVE-003 squash merge `4a51cac0b802ba024cc11dfba91e27647c3e5b35`.
+- PR #55: https://github.com/armanpreet-singh/feature-flags-platform/pull/55
+- Squash merge: `e8ec29d7644f7ccdb90d4ed53def8e2d441d8188`.
+- Exact PR head `e126284f9664c3a80091e088908b2ff1f9c2ad5b` passed final PR-head CI [#45168637031](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45168637031); post-merge main CI [#45171672525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45171672525) passed all 32 workflow steps.
+- Added authenticated SDK Fetch streaming, strict refresh-event parsing, cache/in-flight invalidation, reconnect catch-up and bounded lifecycle controls.
+- No runtime dependency, Redis, schema change, migration, Neon/production write or deployment.
 
-**Objective:** Extend the existing TypeScript SDK so applications can subscribe to environment-scoped refresh notifications, invalidate stale local evaluations and recover from stream interruptions without replay support.
+## AA. Current chunk — LIVE-005 end-to-end refresh and credential-revocation verification
+
+**Branch:** `feat/live-005-refresh-e2e-verification`, based on LIVE-004 PR #55 squash merge `e8ec29d7644f7ccdb90d4ed53def8e2d441d8188`.
+
+**Objective:** Exercise the public SDK and API together to prove refresh catch-up, live stale-state invalidation and fail-closed behavior after environment credential revocation.
 
 **Implementation scope:**
-- Add `subscribeToRefresh(onRefresh, options?)` to `FeatureFlagsClient`, returning a handle with `close()` and `closed`, optional AbortSignal and sanitized terminal `onError`.
-- Use authenticated Fetch streaming to `GET /evaluation/events`, passing only the environment-scoped credential as Authorization Bearer. Do not use native EventSource.
-- Strictly accept only the DEC-057 `evaluation.refresh` v1 frame; ignore comments, unknown event names and invalid/extra-field payloads.
-- Invalidate the SDK cache and old in-flight map on initial connection, valid refresh events and every successful reconnect. Prevent stale pre-invalidation requests from being reused or written into the new cache generation.
-- Invoke `onRefresh` on initial connect, refresh event and reconnect so applications re-evaluate the flag keys they track. Do not add an application-owned flag registry to the SDK.
-- Reconnect after EOF/network failures/408/429/5xx with exponential backoff from 250 ms capped at 30 seconds; respect bounded Retry-After. Treat 401/403 and other non-transient 4xx as terminal.
-- Add deterministic SDK tests for auth headers, event parsing, cache invalidation/stale in-flight race, reconnect/backoff, terminal credential revocation, media type rejection and close/AbortSignal cleanup.
+- Use the built public SDK against the actual Nest/Fastify API backed only by disposable PostgreSQL.
+- Simulate a transient initial stream connection failure, mutate the flag while disconnected, then verify the reconnect callback re-evaluates and observes the latest configuration despite no durable replay.
+- Mutate configuration with the stream connected and prove a valid refresh event invalidates cached evaluation state before the callback re-evaluates.
+- Revoke the active environment credential through the authorized management route; force server stream revalidation; prove the SDK receives terminal 401 and does not retry indefinitely.
+- Invalidate SDK cache and in-flight work on terminal 401/403 so a subsequent `evaluateBoolean` request reaches the API and returns an authentication error instead of serving a pre-revocation cached result.
+- Add deterministic SDK unit coverage for terminal-auth cache invalidation and make the API integration command build the SDK before importing it.
 
-**Acceptance:** package typecheck/build and all SDK tests pass; full exact-final-head CI passes the repository's PostgreSQL, API, build, smoke and Compose checks.
+**Acceptance:** SDK and API integration tests plus full exact-final-head CI pass strict typecheck, disposable PostgreSQL suites, SDK/web/API builds, smoke tests and Compose validation.
 
-**Boundaries:** no new runtime dependency, native EventSource, Redis, event persistence/replay, API/database schema change, migration, Neon/production write or deployment. LIVE-005 owns broader stale-state and revocation end-to-end verification.
+**Boundaries:** no production/Neon writes, migration, Render deployment, Redis, event persistence/replay, package publication or runtime dependency.
 
-Stop after LIVE-004 for review. Do not begin LIVE-005 without explicit approval.
+Stop after LIVE-005 for review. Do not begin the next chunk without explicit approval.

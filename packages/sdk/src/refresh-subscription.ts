@@ -447,10 +447,6 @@ export function createRefreshSubscription(
             response.status !== 429 &&
             response.status < 500
           ) {
-            // Revocation must also invalidate cached evaluations and detach old work.
-            if (response.status === 401 || response.status === 403) {
-              invalidateCache();
-            }
             terminalFailure(state, options.onError, error);
             return;
           }
