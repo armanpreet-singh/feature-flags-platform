@@ -156,7 +156,7 @@ jobs:
       - name: Test Boolean and percentage-rollout evaluation with validated user context and environment scope
         run: pnpm --filter @feature-flags/api test:evaluation
 
-      - name: Test evaluation credentials, authenticated SSE streams and lifecycle against disposable PostgreSQL
+      - name: Test LIVE-005 SDK refresh catch-up, stale state and revocation against disposable PostgreSQL
         run: pnpm --filter @feature-flags/api test:evaluation-api
 
       - name: Build SDK, web and API applications
