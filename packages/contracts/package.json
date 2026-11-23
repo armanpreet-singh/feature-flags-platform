@@ -17,6 +17,10 @@
     "./realtime": {
       "types": "./src/realtime/index.ts",
       "import": "./src/realtime/index.ts"
+    },
+    "./analytics": {
+      "types": "./src/analytics/index.ts",
+      "import": "./src/analytics/index.ts"
     }
   }
 }
