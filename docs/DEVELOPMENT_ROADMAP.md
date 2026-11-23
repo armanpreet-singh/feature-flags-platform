@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-23  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 through LIVE-004 are merged; LIVE-004 PR #55 squash commit `e8ec29d7644f7ccdb90d4ed53def8e2d441d8188` has final PR-head CI [#45168637031](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45168637031) and post-merge main CI [#45171672525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45171672525) passing all 32 steps. LIVE-005 is current on `feat/live-005-refresh-e2e-verification`.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 through LIVE-004 are merged; LIVE-004 PR #55 squash commit `e8ec29d7644f7ccdb90d4ed53def8e2d441d8188` has final PR-head CI [#45168637031](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45168637031) and post-merge main CI [#45171672525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45171672525) passing all 32 steps. LIVE-005 implementation is complete in [PR #56](https://github.com/armanpreet-singh/feature-flags-platform/pull/56), final head `8c02705360552b84f50247e34bb8a721650a2410`, with CI [#45175738748](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45175738748) passing all 32 steps; PR is awaiting review.
 
 ## Delivery rules
 
@@ -115,7 +115,7 @@ Exit evidence: the server-side Node.js example builds and exercises the public S
 - LIVE-002: **Complete and merged** — authenticated `GET /evaluation/events`, process-local connection caps, heartbeat comments, batched credential revalidation and disconnect/revocation cleanup. PR #52 squash-merged as `d7239cf5fa25a9c5f9f61e4c087a41aec8b4c0ba`; final PR-head CI [#45162902103](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45162902103) and post-merge main CI [#45163512906](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45163512906) passed 32/32.
 - LIVE-003: **Complete and merged** — process-local refresh publication after flag creation, per-environment configuration upserts and flag archival, with post-commit delivery, environment isolation and subscriber failure containment. PR #53 squash-merged as `4a51cac0b802ba024cc11dfba91e27647c3e5b35`; final PR-head CI [#45165295658](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45165295658) and post-merge main CI [#45166085999](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45166085999) passed 32/32.
 - LIVE-004: **Complete and merged** — authenticated SDK Fetch streaming subscriptions, strict refresh event handling, cache/in-flight invalidation, reconnect catch-up with bounded backoff and explicit close/AbortSignal lifecycle. PR #55 squash-merged as `e8ec29d7644f7ccdb90d4ed53def8e2d441d8188`; final PR-head CI [#45168637031](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45168637031) and post-merge main CI [#45171672525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45171672525) passed 32/32.
-- LIVE-005: **Current on `feat/live-005-refresh-e2e-verification`** — exercise the real TypeScript SDK against the authenticated evaluation API and disposable PostgreSQL: missed refresh during a transient disconnect and reconnect catch-up, live config refresh/cache invalidation, terminal credential revocation, and fail-closed cache behavior.
+- LIVE-005: **Implemented; [PR #56](https://github.com/armanpreet-singh/feature-flags-platform/pull/56) open for review** — exercises the built TypeScript SDK against the authenticated evaluation API and disposable PostgreSQL: missed refresh during a transient disconnect and reconnect catch-up, live config refresh/cache invalidation, terminal credential revocation and fail-closed cache behavior. Final head `8c02705360552b84f50247e34bb8a721650a2410`; [CI #45175738748](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45175738748) passed all 32 workflow steps. Not merged yet.
 
 Exit evidence: authenticated clients receive refresh hints and recover correctly from disconnections without exposing flag decisions or tenant data.
 
@@ -354,7 +354,7 @@ Only after the core platform is stable:
 - Added authenticated Fetch-based `subscribeToRefresh`, strict DEC-057 parsing, SDK cache/in-flight invalidation, reconnect catch-up, bounded retry and explicit close/AbortSignal lifecycle.
 - No database schema change, migration, Redis, event persistence, Neon/production write or deployment.
 
-## LIVE-005 current scope — end-to-end refresh and revocation verification
+## LIVE-005 implementation and verification — PR #56 awaiting review
 
 - Branch: `feat/live-005-refresh-e2e-verification`, based on LIVE-004 squash merge `e8ec29d7644f7ccdb90d4ed53def8e2d441d8188`.
 - Exercise the built public TypeScript SDK against the actual Nest/Fastify evaluation API and disposable PostgreSQL fixture. No mocked SDK or API behavior in the integration flow.
@@ -364,3 +364,4 @@ Only after the core platform is stable:
 - Add isolated SDK coverage for cache invalidation on terminal 401. Ensure `test:evaluation-api` builds the SDK before importing the public package artifact.
 - Acceptance: API/SDK integration tests and full exact-final-head CI pass all PostgreSQL, typecheck, build, smoke and Compose checks.
 - Boundaries: disposable CI PostgreSQL only; no production/Neon writes, migrations, Render deploy, Redis, event persistence/replay or package publication.
+- Final verification: PR #56 final head `8c02705360552b84f50247e34bb8a721650a2410`; full CI [#45175738748](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45175738748) passed all 32 steps. Implementation is complete; wait for explicit review/merge approval before continuing.
