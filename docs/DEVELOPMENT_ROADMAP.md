@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-23  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 PR #51 squash-merged as `2082acd15868c3c7a214da65a3562d134d17776f`; final PR-head CI [#45029206602](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45029206602) and post-merge main CI [#45160229032](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45160229032) passed all 32 workflow steps. LIVE-002 is current on `feat/live-002-sse-stream`.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 PR #51 and LIVE-002 PR #52 are merged; LIVE-002 squash commit `d7239cf5fa25a9c5f9f61e4c087a41aec8b4c0ba` has final PR-head CI [#45162902103](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45162902103) and post-merge main CI [#45163512906](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45163512906) passing all 32 workflow steps. LIVE-003 is current on `feat/live-003-config-refresh-publisher`.
 
 ## Delivery rules
 
@@ -111,9 +111,9 @@ Exit evidence: the server-side Node.js example builds and exercises the public S
 
 ## Phase 9 — Real-time updates (LIVE)
 
-- LIVE-001: **Complete and merged** — versioned, refresh-only event contract and strict parser; environment-derived scope, no caller selectors, no credential in URL/payload, and best-effort/no-replay reconnection semantics. PR #51 squash-merged as `2082acd15868c3c7a214da65a3562d134d17776f`; final PR-head CI [#45029206602](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45029206602) and post-merge main CI [#45160229032](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45160229032) passed all 32 workflow steps.
-- LIVE-002: **Current on `feat/live-002-sse-stream`** — implement authenticated `GET /evaluation/events`, bounded process-local connection admission, comment heartbeats, digest-only authorization revalidation, and disconnect/revocation cleanup.
-- LIVE-003: publish process-local configuration-change refresh notifications through the stream service.
+- LIVE-001: **Complete and merged** — versioned refresh-only event contract, strict parser, environment-derived scope and best-effort/no-replay semantics. PR #51 squash-merged as `2082acd15868c3c7a214da65a3562d134d17776f`; PR-head CI [#45029206602](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45029206602) and post-merge main CI [#45160229032](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45160229032) passed 32/32.
+- LIVE-002: **Complete and merged** — authenticated `GET /evaluation/events`, process-local connection caps, heartbeat comments, batched credential revalidation and disconnect/revocation cleanup. PR #52 squash-merged as `d7239cf5fa25a9c5f9f61e4c087a41aec8b4c0ba`; final PR-head CI [#45162902103](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45162902103) and post-merge main CI [#45163512906](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45163512906) passed 32/32.
+- LIVE-003: **Current on `feat/live-003-config-refresh-publisher`** — publish minimal refresh hints after committed evaluation-affecting flag creation, environment config upserts and flag archival; preserve environment isolation and best-effort delivery.
 - LIVE-004: add client refresh/reconnection behavior.
 - LIVE-005: test authentication, reconnects, credential revocation and stale configuration behavior.
 
@@ -339,13 +339,12 @@ Only after the core platform is stable:
 - Boundaries: no event-stream controller, publisher, database schema/migration, Redis, runtime dependency, Neon/production write or deployment. LIVE-002/003/004/005 own transport, publishing, client recovery and integration verification.
 
 
-## LIVE-002 current scope — authenticated SSE server stream
+## LIVE-003 current scope — publish process-local configuration refresh notifications
 
-- Branch: `feat/live-002-sse-stream`, based on LIVE-001 squash merge `2082acd15868c3c7a214da65a3562d134d17776f`.
-- Implement `GET /evaluation/events` behind the existing evaluation credential guard. Require the environment-scoped `ff_eval_` Authorization Bearer token; reject management JWTs, query selectors and request bodies.
-- Stream the DEC-057 refresh-only protocol using Fastify response hijacking, `text/event-stream`, no-cache/no-transform and no-buffering headers.
-- Cap connections at five per credential and 1,000 total per process; keep connection admission independent from the evaluation POST rate limiter.
-- Send comment keep-alives every 15 seconds and revalidate credential digest/environment scope every 30 seconds without retaining the raw token. Close on revocation, environment/project archival, revalidation failure, peer disconnect, backpressure or application shutdown.
-- Expose the environment-scoped `publishRefresh` seam; LIVE-003 wires configuration changes to it.
-- Acceptance: unit tests cover both caps, environment isolation, event framing, heartbeat comments, revalidation/fail-closed cleanup and disconnect; disposable-PostgreSQL HTTP integration covers auth, selectors, headers, limits and active-stream revocation; full PR-head CI passes.
-- Boundaries: no event persistence/replay, Redis, cross-instance fan-out, client reconnect UI/SDK integration, schema change, migration, Neon/production write or deployment.
+- Branch: `feat/live-003-config-refresh-publisher`, based on LIVE-002 squash merge `d7239cf5fa25a9c5f9f61e4c087a41aec8b4c0ba`.
+- Wire `FeatureFlagService` to the existing `EvaluationEventStreamService.publishRefresh(environmentId)` seam.
+- Publish only after successful commits: flag creation sends to each active project environment initialized with its disabled config; a configuration upsert sends only to its validated environment; flag archival sends to all active environments in that project.
+- Name/description-only metadata updates and failed/missing/invalid mutations emit no refresh notification.
+- Preserve best-effort delivery: a subscriber write error closes that stream and does not fail a committed mutation or prevent delivery to healthy subscribers.
+- Acceptance: unit coverage proves socket write exception isolation; disposable-PostgreSQL/Fastify integration opens two environment subscriptions and verifies creation broadcasts to both, configuration updates are environment-scoped, metadata-only edits emit nothing, archive broadcasts to both, and temporary credentials are cleaned up. Full exact-head CI must pass.
+- Boundaries: no event log/replay, Redis, cross-instance fan-out, database schema/migration, runtime dependency, Neon/production write or deployment. LIVE-004 owns client refresh/reconnection; LIVE-005 expands stale-state recovery and revocation end-to-end.

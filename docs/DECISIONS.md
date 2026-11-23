@@ -575,3 +575,17 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Event delivery seam:** The process-local stream service exposes environment-scoped `publishRefresh(environmentId)`, which sends only the DEC-057 refresh event and no event ID. LIVE-003 will connect configuration mutations to this seam. No durable queue/replay is added.
 - **Consequences:** The implementation is process-local and best-effort. Multi-instance fan-out, configuration-change publishers and client reconnection remain later LIVE chunks. No Redis, runtime dependency, database schema change, migration, Neon/production write or deployment is included.
 - **References:** DEC-057; [evaluation credential guard](../apps/api/src/evaluation/evaluation-credential.guard.ts); [credential service](../apps/api/src/evaluation/evaluation-credential.service.ts); [stream service](../apps/api/src/evaluation/evaluation-event-stream.service.ts); [stream controller](../apps/api/src/evaluation/evaluation-events.controller.ts).
+
+
+## DEC-059 — Publish environment-scoped refresh hints after evaluation-affecting mutations
+
+- **Status:** Accepted for LIVE-003.
+- **Context:** LIVE-001/002 define and implement a process-local, environment-authorized stream whose only domain event is the minimal `evaluation.refresh` hint. Persisted flag/configuration changes must invalidate connected SDK caches without sending evaluation results or cross-environment data.
+- **Publish after commit:** Invoke the stream service only after a successful database transaction has committed. Failed validation, missing/unauthorized records and rolled-back writes do not publish. Stream delivery is best-effort and never turns a committed management mutation into an HTTP failure.
+- **Environment configuration upsert:** After a successful `setEnvironmentConfiguration` upsert, publish to that validated environment only.
+- **Flag creation:** A new flag creates disabled configuration rows for all active project environments. After commit, publish one refresh hint to each of those environment streams.
+- **Flag archival:** Soft-archiving a flag changes evaluation results to the safe default. In the same transaction, collect the project's active environment IDs and archive the flag; after commit, publish to those active environment streams. Idempotent repeated archival does not publish again.
+- **Non-evaluation metadata:** Name/description-only flag edits and environment metadata updates do not affect Boolean evaluation and do not publish. Project/environment archival continues to invalidate open streams through LIVE-002 authorization revalidation; no duplicate configuration event is required.
+- **Failure isolation:** A subscriber write returning false or throwing is treated as a disconnected/backpressured subscriber: close and remove that stream, continue delivery to other subscribers, and do not propagate the socket error to the management request.
+- **Consequences:** Notifications remain process-local, best-effort and without replay. SDKs still re-evaluate via `POST /evaluation`; LIVE-004 implements automatic client refresh/reconnect. No Redis, event persistence, database schema change, migration, runtime dependency, Neon/production write or deployment is included.
+- **References:** DEC-057/058; [FeatureFlagService](../apps/api/src/flags/feature-flag.service.ts); [stream service](../apps/api/src/evaluation/evaluation-event-stream.service.ts); [flag integration suite](../apps/api/tooling/feature-flags-api.integration.mjs).

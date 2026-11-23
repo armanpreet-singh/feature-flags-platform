@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-23  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged on `main`. LIVE-001 PR #51 squash-merged as `2082acd15868c3c7a214da65a3562d134d17776f`; final PR-head CI [#45029206602](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45029206602) and post-merge main CI [#45160229032](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45160229032) passed all 32 steps. LIVE-002 is in progress on `feat/live-002-sse-stream`.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged on `main`. LIVE-001 PR #51 squash-merged as `2082acd15868c3c7a214da65a3562d134d17776f`; LIVE-002 PR #52 squash-merged as `d7239cf5fa25a9c5f9f61e4c087a41aec8b4c0ba`; final PR-head CI [#45162902103](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45162902103) and post-merge main CI [#45163512906](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45163512906) passed all 32 workflow steps. LIVE-003 is in progress on `feat/live-003-config-refresh-publisher`.
 
 ## 1. Architectural goals
 
@@ -541,3 +541,12 @@ The API exposes `GET /evaluation/events` using the existing `EvaluationCredentia
 The controller takes over the Fastify response and streams `text/event-stream` with no-cache/no-transform and intermediary-buffering headers. It writes a comment-only connection preamble, then comment-only keep-alives every 15 seconds. The stream service implements the DEC-057 `publishRefresh(environmentId)` seam, which sends only the refresh event; LIVE-003 will call it when configuration changes.
 
 The process-local service caps connections at five per credential digest and 1,000 total. It stores only the credential digest and credential-derived environment ID, not the raw token. Every 30 seconds it batch-rechecks active credential-digest/environment pairs in one database query, verifying the credential remains unrevoked in the same active environment under a non-archived project; revoked/archived or unverifiable sessions are closed. Peer disconnect/error and application shutdown release the slot and timers. Backpressured writes close the stream rather than accumulating unbounded queued data. No database schema change, Redis, persistent event log or replay guarantee is introduced.
+
+
+## 39. Process-local configuration-change refresh publication (LIVE-003)
+
+The existing `FeatureFlagService` now uses the process-local `EvaluationEventStreamService.publishRefresh(environmentId)` seam after evaluation-affecting management transactions commit. Flag creation notifies each active project environment because it creates a disabled configuration for each one. A per-environment configuration upsert notifies only that environment. Soft-archiving a flag atomically captures active project environments and, after commit, notifies each because the flag now resolves to the safe default.
+
+Metadata-only flag name/description edits intentionally do not emit refresh events, because they do not alter Boolean evaluation. A failed transaction, invalid request or missing record emits nothing. Publication is best-effort: a subscriber write failure closes and removes only that connection and delivery continues to other subscribers. Notification errors are isolated from the committed management mutation response.
+
+The event payload remains the DEC-057 minimal `evaluation.refresh` v1 contract; no flag values, keys, user context, tenant IDs or configuration snapshots are included. Delivery remains process-local and non-durable, with no replay or Redis. Integration tests exercise two live environment streams, after-commit flag creation, per-environment updates, metadata-only no-op behavior, archive broadcasts and disposable credential cleanup.

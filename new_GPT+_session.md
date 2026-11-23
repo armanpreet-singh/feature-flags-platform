@@ -277,29 +277,41 @@ Final PR-head CI [#45029206602](https://github.com/armanpreet-singh/feature-flag
 - Defined the environment-scoped bearer authorization, no-selector/no-sensitive-payload, best-effort/no-replay and bounded lifecycle semantics in DEC-057 and project docs.
 - No stream controller, publisher, database migration, Redis, Neon/production write or deployment.
 
-## Current work — LIVE-002 authenticated SSE server stream
+## Completed work — LIVE-002 authenticated SSE server stream (2026-11-23)
 
 Repository: `armanpreet-singh/feature-flags-platform`.
-Base: LIVE-001 PR #51 squash merge `2082acd15868c3c7a214da65a3562d134d17776f`.
-Branch: `feat/live-002-sse-stream`.
+PR #52 squash-merged as `d7239cf5fa25a9c5f9f61e4c087a41aec8b4c0ba`.
+Final PR-head CI [#45162902103](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45162902103) and post-merge main CI [#45163512906](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45163512906) passed all 32 workflow steps.
+
+- Added the authenticated `GET /evaluation/events` endpoint and bounded process-local stream registry.
+- Added five-per-credential / 1,000-total caps, 15-second comment heartbeats, 30-second batched digest/environment credential revalidation, and cleanup on revocation, archival, write backpressure, disconnect and app shutdown.
+- Exposed the environment-scoped `publishRefresh` seam, unit tests and disposable-PostgreSQL HTTP integration.
+- No schema change, Redis, Neon/production write or deployment.
+
+## Current work — LIVE-003 process-local configuration refresh publisher
+
+Repository: `armanpreet-singh/feature-flags-platform`.
+Base: LIVE-002 PR #52 squash merge `d7239cf5fa25a9c5f9f61e4c087a41aec8b4c0ba`.
+Branch: `feat/live-003-config-refresh-publisher`.
 
 ### Objective
 
-Implement the authenticated server event stream and bounded connection lifecycle specified by DEC-057.
+Connect committed evaluation-affecting flag/configuration mutations to the existing environment-scoped SSE publisher.
 
 ### Implementation scope
 
-- Expose `GET /evaluation/events` behind the existing `EvaluationCredentialGuard`; require the same environment-scoped `ff_eval_` Authorization Bearer credential as `POST /evaluation`.
-- Reject query selectors and request bodies; require an SSE-compatible Accept header; keep stream connections outside the evaluation POST request quota.
-- Use Fastify reply hijacking and the raw Node response for SSE framing and no-cache/no-buffering headers.
-- Cap connections at five per credential digest and 1,000 total per API process.
-- Send a comment-only connection preamble and 15-second heartbeat comments. Expose `publishRefresh(environmentId)` for LIVE-003.
-- Revalidate the credential digest and active environment/project every 30 seconds without retaining the raw bearer secret; close on revocation, archival, store failure, backpressure, socket disconnect/error or API shutdown.
-- Add unit lifecycle tests and disposable-PostgreSQL HTTP integration for authorization, selector rejection, headers, connection limits and live revocation.
+- After a flag-creation transaction commits, publish to every active project environment initialized with the new disabled configuration.
+- After a per-environment config upsert commits, publish only to that validated environment.
+- After flag archival commits, publish to all active environments in that project. Idempotent repeated archive operations do not publish.
+- Do not publish after metadata-only name/description edits, invalid requests, missing records or rolled-back transactions.
+- Keep delivery best-effort: a throwing/backpressured subscriber is closed and removed; healthy subscribers still receive the event, and management mutations remain successful after commit.
+- Add stream unit coverage and disposable-PostgreSQL/Fastify integration across two active environments for create broadcasts, per-environment config updates, metadata no-op behavior, archive broadcasts and temporary credential cleanup.
+- Record DEC-059 and update the architecture, roadmap, handoff and continuation prompt.
 
 ### Boundaries and acceptance
 
-- No event log/replay, Redis, multi-instance fan-out, configuration mutation publisher, client reconnection behavior, schema migration, Neon/production write or deployment.
+- Emit only the DEC-057 `evaluation.refresh` v1 payload after persisted changes. No flag keys/values, user context, tenant IDs or configuration snapshots are included.
+- No event log/replay, Redis, cross-instance fan-out, schema migration, runtime dependency, Neon/production write or deployment.
 - Run the full frozen-install/typecheck/integration/build/smoke/Compose CI on the exact final PR head.
-- Stop after LIVE-002 for review; do not begin LIVE-003 without explicit approval.
+- Stop after LIVE-003 for review; do not begin LIVE-004 without explicit approval.
 
