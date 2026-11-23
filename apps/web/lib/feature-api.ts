@@ -214,3 +214,64 @@ export function createFlagForProject(
     input,
   );
 }
+
+
+export interface EnvironmentSummary {
+  id: string;
+  projectId: string;
+  name: string;
+  key: string;
+  description: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AnalyticsCounts {
+  evaluationCount: string;
+  enabledEvaluationCount: string;
+  disabledEvaluationCount: string;
+  exposureCount: string;
+}
+
+export interface EnvironmentDailyStats {
+  date: string;
+  flagKey: string;
+  evaluationCount: string;
+  enabledEvaluationCount: string;
+  disabledEvaluationCount: string;
+  exposureCount: string;
+}
+
+export interface EnvironmentAnalyticsStats {
+  environmentId: string;
+  from: string;
+  to: string;
+  totals: AnalyticsCounts;
+  daily: EnvironmentDailyStats[];
+}
+
+export function listEnvironmentsForProject(
+  projectId: string,
+): Promise<EnvironmentSummary[]> {
+  return requestActiveOrganizationApi<EnvironmentSummary[]>(
+    `/projects/${encodeURIComponent(projectId)}/environments`,
+    "GET",
+  );
+}
+
+export function getDailyStatsForEnvironment(
+  projectId: string,
+  environmentId: string,
+  filters: { from: string; to: string; flagKey?: string },
+): Promise<EnvironmentAnalyticsStats> {
+  const query = new URLSearchParams({
+    from: filters.from,
+    to: filters.to,
+  });
+  if (filters.flagKey !== undefined) query.set("flagKey", filters.flagKey);
+
+  return requestActiveOrganizationApi<EnvironmentAnalyticsStats>(
+    `/projects/${encodeURIComponent(projectId)}/environments/${encodeURIComponent(environmentId)}/analytics/stats?${query.toString()}`,
+    "GET",
+  );
+}
