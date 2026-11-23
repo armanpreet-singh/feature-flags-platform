@@ -55,12 +55,12 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
 | Last completed chunk | ANALYTICS-001 — versioned evaluation/exposure event contracts and privacy boundary. PR #57 squash-merged as `3b8613cced70c859f7e33e3d6e2d3d669e31cc77`; final PR-head CI [#45179443248](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45179443248) and post-merge main CI [#45180309451](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45180309451) passed all 33 steps. |
-| Current chunk | ANALYTICS-002 — authenticated analytics event ingestion, environment-derived scope, per-environment subject HMAC pseudonymization, PostgreSQL persistence and idempotent batch acceptance on `feat/analytics-002-authenticated-ingestion`. |
+| Current chunk | ANALYTICS-002 implementation complete; [PR #58](https://github.com/armanpreet-singh/feature-flags-platform/pull/58) open for review on `feat/analytics-002-authenticated-ingestion`. Head `281f9620c99f9b3a09efc617da567f0623cdc396`; [CI #45181970605](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45181970605) passed all 33 steps. |
 | Main head | `3b8613cced70c859f7e33e3d6e2d3d669e31cc77` (PR #57 ANALYTICS-001 squash merge). Post-merge main CI [#45180309451](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45180309451) passed all 33 workflow steps. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged; LIVE-001 through LIVE-005 and ANALYTICS-001 are merged. ANALYTICS-001 PR #57 squash commit `3b8613cced70c859f7e33e3d6e2d3d669e31cc77` has final PR-head CI #45179443248 and post-merge main CI #45180309451 green at 33/33. ANALYTICS-002 is current on `feat/analytics-002-authenticated-ingestion`. No Neon/production migration or deployment is part of this work. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged; LIVE-001 through LIVE-005 and ANALYTICS-001 are merged. ANALYTICS-001 PR #57 squash commit `3b8613cced70c859f7e33e3d6e2d3d669e31cc77` has final PR-head CI #45179443248 and post-merge main CI #45180309451 green at 33/33. ANALYTICS-002 is implemented in [PR #58](https://github.com/armanpreet-singh/feature-flags-platform/pull/58), head `281f9620c99f9b3a09efc617da567f0623cdc396`, with CI [#45181970605](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45181970605) green at 33/33; PR remains open and unmerged for review. No Neon/production migration or deployment is part of this work. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -574,3 +574,12 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 **Boundaries:** no Neon or production migration/write, deployment, Redis/BullMQ, queue/worker, aggregation, reporting or retention job. CI applies the migration only to disposable PostgreSQL.
 
 **Acceptance:** strict typecheck, existing integration tests, analytics ingestion HTTP tests, full SDK/web/API builds, smoke tests and Compose validation pass on the exact final PR head. Stop after opening the PR; do not merge or start ANALYTICS-003 without explicit approval.
+
+
+## AD. ANALYTICS-002 review status
+
+- Review PR: [#58](https://github.com/armanpreet-singh/feature-flags-platform/pull/58), open against `main`, not merged.
+- Branch: `feat/analytics-002-authenticated-ingestion`; implementation head before this documentation update: `281f9620c99f9b3a09efc617da567f0623cdc396`.
+- Initial full-head CI [#45181970605](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45181970605) passed all 33 workflow steps, including Prisma migration, analytics HTTP/DB integration, strict typecheck, SDK/web/API builds, smoke checks and Compose validation.
+- The handoff documentation commit advances the branch; require a new full CI run on the latest exact PR head before approval.
+- The migration was exercised only against disposable PostgreSQL in CI. No Neon/production migration/write or Render deployment occurred.
