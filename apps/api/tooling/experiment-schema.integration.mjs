@@ -63,7 +63,7 @@ test("experiment and variant schema enforces project ownership and stable model 
     );
     assert.equal(controlIndex.rows.length, 1, "one-control partial unique index must exist");
     assert.match(controlIndex.rows[0].indexdef, /UNIQUE INDEX/);
-    assert.match(controlIndex.rows[0].indexdef, /WHERE\\s+\\(?is_control\\)?/i);
+    assert.match(controlIndex.rows[0].indexdef, /WHERE\s+\(?is_control\)?/i);
 
     await pool.query(
       'INSERT INTO auth.organization ("id", "name", "slug", "createdAt") VALUES ($1, $2, $3, NOW()), ($4, $5, $6, NOW())',
