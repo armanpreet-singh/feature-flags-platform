@@ -384,6 +384,15 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     });
 
     await t.test("SDK refresh subscriptions catch up after reconnect, invalidate live state and fail closed after credential revocation", async () => {
+      const sdkCredentialResponse = await request(
+        "POST",
+        credentialPath(environments[0]),
+        ownerToken,
+        { name: "LIVE-005 SDK end-to-end test" },
+      );
+      assert.equal(sdkCredentialResponse.status, 201);
+      const sdkCredential = await sdkCredentialResponse.json();
+
       const originalFetch = globalThis.fetch;
       let rejectInitialConnection;
       const initialConnection = new Promise((_, reject) => {
@@ -403,7 +412,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
 
       const sdk = createFeatureFlagsClient({
         apiUrl: apiOrigin,
-        credential: developmentCredential.token,
+        credential: sdkCredential.token,
       });
       const context = { userId: "live-005-sdk-user" };
       const refreshResults = [];
@@ -484,7 +493,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
 
         const revoked = await request(
           "DELETE",
-          credentialPath(environments[0]) + "/" + developmentCredential.id,
+          credentialPath(environments[0]) + "/" + sdkCredential.id,
           ownerToken,
         );
         assert.equal(revoked.status, 200);
@@ -499,7 +508,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
         assert.ok(terminalErrors[0] instanceof FeatureFlagsError);
         assert.equal(terminalErrors[0].code, "AUTHENTICATION");
         assert.equal(terminalErrors[0].status, 401);
-        assert.equal(terminalErrors[0].message.includes(developmentCredential.token), false);
+        assert.equal(terminalErrors[0].message.includes(sdkCredential.token), false);
 
         await assert.rejects(
           sdk.evaluateBoolean("checkout-v2", context, true),

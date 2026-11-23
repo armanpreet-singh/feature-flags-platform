@@ -1,26 +1,34 @@
 import assert from "node:assert/strict";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { Pool } from "pg";
 import test from "node:test";
 import "dotenv/config";
+
 import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter } from "@nestjs/platform-fastify";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
+
 import { AppModule } from "../dist/app.module.js";
 import { PrismaService } from "../dist/prisma/prisma.service.js";
-import { EVALUATION_RATE_LIMIT_MAX_REQUESTS } from "../dist/evaluation/evaluation-rate-limiter.js";
 import { EvaluationEventStreamService } from "../dist/evaluation/evaluation-event-stream.service.js";
-import { createFeatureFlagsClient, FeatureFlagsError } from "../../../packages/sdk/dist/index.js";
 
-test("evaluation HTTP API enforces scoped credentials, request validation and revocation", async (t) => {
+test("feature flag management HTTP routes enforce membership, role and project scope", async (t) => {
   const connectionString = process.env.DATABASE_URL;
-  assert.ok(connectionString, "DATABASE_URL must target disposable PostgreSQL");
-  const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 5000 });
+  assert.ok(
+    connectionString,
+    "DATABASE_URL must target disposable PostgreSQL for this integration test",
+  );
+
+  const pool = new Pool({
+    connectionString,
+    max: 1,
+    connectionTimeoutMillis: 5_000,
+  });
   const keyPair = await generateKeyPair("EdDSA");
   const publicJwk = {
     ...(await exportJWK(keyPair.publicKey)),
-    kid: "evaluation-api-test-key",
+    kid: "feature-flags-api-test-key",
     alg: "EdDSA",
     use: "sig",
     key_ops: ["verify"],
@@ -37,68 +45,138 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     response.end(JSON.stringify({ keys: [publicJwk] }));
   });
 
-  const organizationId = randomUUID();
-  const ownerId = randomUUID();
-  const memberId = randomUUID();
-  const projectId = randomUUID();
-  const environments = [randomUUID(), randomUUID()];
-  const flagId = randomUUID();
   let app;
   let prisma;
+  let apiOrigin;
+  const organizationIds = [randomUUID(), randomUUID()];
+  const projectIds = [randomUUID(), randomUUID()];
+  const environmentIds = [
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+  ];
+  const users = {
+    owner: randomUUID(),
+    admin: randomUUID(),
+    reader: randomUUID(),
+    secondOrganizationOwner: randomUUID(),
+    outsider: randomUUID(),
+  };
+  const userIds = Object.values(users);
 
   try {
     await new Promise((resolve, reject) => {
       jwksServer.once("error", reject);
       jwksServer.listen(0, "127.0.0.1", resolve);
     });
-    const address = jwksServer.address();
-    assert.ok(address && typeof address === "object");
-    const authOrigin = `http://127.0.0.1:${address.port}`;
+    const jwksAddress = jwksServer.address();
+    assert.ok(jwksAddress && typeof jwksAddress === "object");
+    const authOrigin = "http://127.0.0.1:" + jwksAddress.port;
+
     process.env.NODE_ENV = "test";
     process.env.AUTH_JWT_ISSUER = authOrigin;
     process.env.AUTH_JWT_AUDIENCE = "feature-flags-api";
     process.env.AUTH_JWKS_URL = authOrigin + "/api/auth/jwks";
 
     await pool.query(
-      'INSERT INTO auth.organization ("id", "name", "slug", "createdAt") VALUES ($1, $2, $3, NOW())',
-      [organizationId, "Evaluation API", "evaluation-api-" + organizationId],
+      'INSERT INTO auth.organization ("id", "name", "slug", "createdAt") VALUES ($1, $2, $3, NOW()), ($4, $5, $6, NOW())',
+      [
+        organizationIds[0],
+        "Flags API Organization One",
+        "flags-api-org-one-" + organizationIds[0],
+        organizationIds[1],
+        "Flags API Organization Two",
+        "flags-api-org-two-" + organizationIds[1],
+      ],
     );
-    for (const [id, name] of [[ownerId, "Owner"], [memberId, "Member"]]) {
+
+    for (const [role, userId] of Object.entries(users)) {
       await pool.query(
         'INSERT INTO auth."user" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt") VALUES ($1, $2, $3, false, NOW(), NOW())',
-        [id, name, id + "@example.test"],
+        [
+          userId,
+          "Flags API " + role,
+          "flags-api-" + role + "-" + userId + "@example.test",
+        ],
       );
     }
-    await pool.query(
-      'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW()), ($5, $2, $6, $7, NOW())',
-      [randomUUID(), organizationId, ownerId, "owner", randomUUID(), memberId, "member"],
-    );
-    await pool.query(
-      "INSERT INTO public.project (id, organization_id, name, slug, created_at, updated_at) VALUES ($1, $2, 'Evaluation API', $3, NOW(), NOW())",
-      [projectId, organizationId, "evaluation-api-" + projectId],
-    );
-    await pool.query(
-      "INSERT INTO public.environment (id, project_id, name, key, created_at, updated_at) VALUES ($1, $3, 'Development', 'development', NOW(), NOW()), ($2, $3, 'Production', 'production', NOW(), NOW())",
-      [environments[0], environments[1], projectId],
-    );
-    await pool.query(
-      "INSERT INTO public.feature_flag (id, project_id, key, name, created_at, updated_at) VALUES ($1, $2, 'checkout-v2', 'Checkout v2', NOW(), NOW())",
-      [flagId, projectId],
-    );
-    await pool.query(
-      "INSERT INTO public.flag_environment_config (id, project_id, flag_id, environment_id, enabled, created_at, updated_at) VALUES ($1, $2, $3, $4, true, NOW(), NOW()), ($5, $2, $3, $6, false, NOW(), NOW())",
-      [randomUUID(), projectId, flagId, environments[0], randomUUID(), environments[1]],
-    );
 
-    app = await NestFactory.create(AppModule, new FastifyAdapter({ logger: false }), { logger: false });
+    const memberships = [
+      [users.owner, organizationIds[0], "owner"],
+      [users.admin, organizationIds[0], "admin"],
+      [users.reader, organizationIds[0], "member"],
+      [users.owner, organizationIds[1], "member"],
+      [users.secondOrganizationOwner, organizationIds[1], "owner"],
+    ];
+    for (const [userId, organizationId, role] of memberships) {
+      await pool.query(
+        'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
+        [randomUUID(), organizationId, userId, role],
+      );
+    }
+
+    app = await NestFactory.create(
+      AppModule,
+      new FastifyAdapter({ logger: false }),
+      { logger: ["error"] },
+    );
     await app.listen(0, "127.0.0.1");
-    const apiOrigin = await app.getUrl();
+    apiOrigin = await app.getUrl();
     prisma = app.get(PrismaService);
     const eventStreams = app.get(EvaluationEventStreamService);
+    const initialStreamCount = eventStreams.activeConnectionCount;
 
-    async function managementToken(subject) {
+    await prisma.project.createMany({
+      data: [
+        {
+          id: projectIds[0],
+          organizationId: organizationIds[0],
+          name: "Flags Project One",
+          slug: "flags-project-one-" + projectIds[0].slice(0, 8),
+        },
+        {
+          id: projectIds[1],
+          organizationId: organizationIds[1],
+          name: "Flags Project Two",
+          slug: "flags-project-two-" + projectIds[1].slice(0, 8),
+        },
+      ],
+    });
+    await prisma.environment.createMany({
+      data: [
+        {
+          id: environmentIds[0],
+          projectId: projectIds[0],
+          name: "Development",
+          key: "development",
+        },
+        {
+          id: environmentIds[1],
+          projectId: projectIds[0],
+          name: "Production",
+          key: "production",
+        },
+        {
+          id: environmentIds[2],
+          projectId: projectIds[0],
+          name: "Archived",
+          key: "archived",
+          archivedAt: new Date(),
+        },
+        {
+          id: environmentIds[3],
+          projectId: projectIds[1],
+          name: "Production",
+          key: "production",
+        },
+      ],
+    });
+
+    async function issueToken(subject) {
       return new SignJWT({})
-        .setProtectedHeader({ alg: "EdDSA", kid: "evaluation-api-test-key" })
+        .setProtectedHeader({ alg: "EdDSA", kid: "feature-flags-api-test-key" })
         .setIssuer(authOrigin)
         .setAudience("feature-flags-api")
         .setSubject(subject)
@@ -106,10 +184,15 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
         .setExpirationTime("5m")
         .sign(keyPair.privateKey);
     }
-    const ownerToken = await managementToken(ownerId);
-    const memberToken = await managementToken(memberId);
-    const credentialPath = (environmentId) =>
-      `/organizations/${organizationId}/projects/${projectId}/environments/${environmentId}/evaluation-credentials`;
+
+    const tokens = {
+      owner: await issueToken(users.owner),
+      admin: await issueToken(users.admin),
+      reader: await issueToken(users.reader),
+      secondOrganizationOwner: await issueToken(users.secondOrganizationOwner),
+      outsider: await issueToken(users.outsider),
+    };
+
     async function request(method, path, token, body) {
       const headers = {};
       if (token) headers.authorization = "Bearer " + token;
@@ -128,200 +211,237 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       assert.equal(eventStreams.activeConnectionCount, expected);
     }
 
-    await t.test("credential issuance requires owner/admin environment-update permission", async () => {
-      assert.equal((await request("POST", credentialPath(environments[0]), undefined, { name: "SDK" })).status, 401);
-      assert.equal((await request("POST", credentialPath(environments[0]), memberToken, { name: "SDK" })).status, 403);
-    });
+    const organizationA = organizationIds[0];
+    const organizationB = organizationIds[1];
+    const projectA = projectIds[0];
+    const projectB = projectIds[1];
+    const flagsPathA =
+      "/organizations/" + organizationA + "/projects/" + projectA + "/flags";
+    const flagsPathB =
+      "/organizations/" + organizationB + "/projects/" + projectB + "/flags";
 
-    let developmentCredential;
-    let productionCredential;
-    await t.test("issues environment-specific tokens once and stores only their hashes", async () => {
-      const dev = await request("POST", credentialPath(environments[0]), ownerToken, { name: "Development SDK" });
-      assert.equal(dev.status, 201);
-      developmentCredential = await dev.json();
-      assert.match(developmentCredential.token, /^ff_eval_[A-Za-z0-9_-]{43}$/);
-      assert.equal(developmentCredential.environmentId, environments[0]);
-
-      const prod = await request("POST", credentialPath(environments[1]), ownerToken, { name: "Production SDK" });
-      assert.equal(prod.status, 201);
-      productionCredential = await prod.json();
-      assert.equal(productionCredential.environmentId, environments[1]);
-
-      const stored = await pool.query(
-        "SELECT token_hash FROM public.evaluation_credential WHERE id = ANY($1::uuid[])",
-        [[developmentCredential.id, productionCredential.id]],
+    await t.test("requires verified bearer identity and organization membership", async () => {
+      assert.equal((await request("GET", flagsPathA)).status, 401);
+      assert.equal(
+        (await request("GET", flagsPathA, tokens.outsider)).status,
+        403,
       );
-      const hashes = stored.rows.map(row => row.token_hash);
-      assert.ok(hashes.includes(createHash("sha256").update(developmentCredential.token).digest("hex")));
-      assert.ok(hashes.includes(createHash("sha256").update(productionCredential.token).digest("hex")));
-      assert.equal(hashes.includes(developmentCredential.token), false);
-      assert.equal(hashes.includes(productionCredential.token), false);
-    });
-
-    await t.test("credential alone determines environment scope; management JWT is not interchangeable", async () => {
-      const body = {
-        flagKey: "checkout-v2",
-        context: { userId: "evaluation-test-user", attributes: { plan: "pro" } },
-      };
-      assert.equal((await request("POST", "/evaluation", undefined, body)).status, 401);
-      assert.equal((await request("POST", "/evaluation", ownerToken, body)).status, 401);
-
-      const dev = await request("POST", "/evaluation", developmentCredential.token, body);
-      assert.equal(dev.status, 200);
-      assert.deepEqual(await dev.json(), { flagKey: "checkout-v2", value: true, reason: "CONFIGURED" });
-
-      const prod = await request("POST", "/evaluation", productionCredential.token, body);
-      assert.equal(prod.status, 200);
-      assert.deepEqual(await prod.json(), { flagKey: "checkout-v2", value: false, reason: "CONFIGURED" });
-    });
-
-    await t.test("SSE stream authenticates with only the environment evaluation credential", async () => {
-      const streamUrl = apiOrigin + "/evaluation/events";
-      const noCredential = await fetch(streamUrl, {
-        headers: { accept: "text/event-stream" },
-      });
-      assert.equal(noCredential.status, 401);
-
-      const managementJwt = await fetch(streamUrl, {
-        headers: { accept: "text/event-stream", authorization: "Bearer " + ownerToken },
-      });
-      assert.equal(managementJwt.status, 401);
-
-      const querySelector = await fetch(
-        streamUrl + "?environmentId=" + environments[1],
-        {
-          headers: {
-            accept: "text/event-stream",
-            authorization: "Bearer " + developmentCredential.token,
-          },
-        },
+      assert.equal(
+        (await request("GET", flagsPathA, tokens.reader)).status,
+        200,
       );
-      assert.equal(querySelector.status, 400);
-
-      const wrongAccept = await fetch(streamUrl, {
-        headers: {
-          accept: "application/json",
-          authorization: "Bearer " + developmentCredential.token,
-        },
-      });
-      assert.equal(wrongAccept.status, 406);
-    });
-
-    await t.test("SSE stream sets headers, publishes refreshes and enforces bounded per-credential capacity", async () => {
-      const sessions = [];
-      try {
-        for (let index = 0; index < 5; index += 1) {
-          const controller = new AbortController();
-          const response = await fetch(apiOrigin + "/evaluation/events", {
-            headers: {
-              accept: "text/event-stream",
-              authorization: "Bearer " + developmentCredential.token,
-            },
-            signal: controller.signal,
-          });
-          assert.equal(response.status, 200);
-          assert.equal(response.headers.get("content-type"), "text/event-stream; charset=utf-8");
-          assert.equal(response.headers.get("cache-control"), "no-cache, no-transform");
-          assert.equal(response.headers.get("x-accel-buffering"), "no");
-          assert.ok(response.body);
-
-          const reader = response.body.getReader();
-          const firstChunk = await reader.read();
-          assert.equal(new TextDecoder().decode(firstChunk.value), ": connected\n\n");
-          sessions.push({ controller, reader });
-        }
-
-        assert.equal(eventStreams.publishRefresh(environments[0]), 5);
-        for (const session of sessions) {
-          const refresh = await session.reader.read();
-          assert.equal(
-            new TextDecoder().decode(refresh.value),
-            'event: evaluation.refresh\ndata: {"type":"evaluation.refresh","version":1}\n\n',
-          );
-        }
-
-        const limited = await fetch(apiOrigin + "/evaluation/events", {
-          headers: {
-            accept: "text/event-stream",
-            authorization: "Bearer " + developmentCredential.token,
-          },
-        });
-        assert.equal(limited.status, 429);
-      } finally {
-        for (const session of sessions) session.controller.abort();
-        await waitForStreamCount(0);
-      }
-
-      const reopenedController = new AbortController();
-      const reopened = await fetch(apiOrigin + "/evaluation/events", {
-        headers: {
-          accept: "text/event-stream",
-          authorization: "Bearer " + developmentCredential.token,
-        },
-        signal: reopenedController.signal,
-      });
-      assert.equal(reopened.status, 200);
-      reopenedController.abort();
-      await waitForStreamCount(0);
-    });
-
-    await t.test("a revoked evaluation credential closes its existing SSE stream on revalidation", async () => {
-      const issued = await request("POST", credentialPath(environments[0]), ownerToken, {
-        name: "SSE revocation integration",
-      });
-      assert.equal(issued.status, 201);
-      const streamCredential = await issued.json();
-      const controller = new AbortController();
-      const response = await fetch(apiOrigin + "/evaluation/events", {
-        headers: {
-          accept: "text/event-stream",
-          authorization: "Bearer " + streamCredential.token,
-        },
-        signal: controller.signal,
-      });
-      assert.equal(response.status, 200);
-      assert.ok(response.body);
-      const reader = response.body.getReader();
-      assert.equal(new TextDecoder().decode((await reader.read()).value), ": connected\n\n");
-
-      const revoked = await request(
-        "DELETE",
-        credentialPath(environments[0]) + "/" + streamCredential.id,
-        ownerToken,
+      assert.equal(
+        (await request("POST", flagsPathA, tokens.reader, {
+          key: "member-write",
+          name: "Member write",
+        })).status,
+        403,
+        "organization members may read flags but cannot create them",
       );
-      assert.equal(revoked.status, 200);
-
-      await eventStreams.revalidateConnections();
-      const ended = await reader.read();
-      assert.equal(ended.done, true);
-      controller.abort();
+      assert.equal(
+        (await request("PATCH", flagsPathA + "/" + randomUUID(), tokens.reader, {
+          name: "Member cannot update",
+        })).status,
+        403,
+        "organization members may not update flag metadata",
+      );
+      assert.equal(
+        (await request(
+          "PATCH",
+          flagsPathA + "/" + randomUUID() + "/environments/" + environmentIds[0],
+          tokens.reader,
+          { enabled: true },
+        )).status,
+        403,
+        "organization members may not change environment flag state",
+      );
+      assert.equal(
+        (await request("DELETE", flagsPathA + "/" + randomUUID(), tokens.reader)).status,
+        403,
+        "organization members may not archive flags",
+      );
     });
 
-    await t.test("returns stable Boolean responses for repeated requests and different unused contexts", async () => {
-      const first = await request("POST", "/evaluation", developmentCredential.token, {
-        flagKey: "checkout-v2",
-        context: { userId: "stable-user", attributes: { plan: "pro" } },
+    let createdFlag;
+    let secondProjectFlag;
+    await t.test("owner creates a flag with safe configurations for active environments", async () => {
+      const response = await request("POST", flagsPathA, tokens.owner, {
+        key: "Checkout-Flow",
+        name: "  Checkout flow  ",
+        description: "  Controlled checkout experience  ",
       });
-      assert.equal(first.status, 200);
-      const firstResult = await first.json();
-
-      const repeated = await request("POST", "/evaluation", developmentCredential.token, {
-        flagKey: "checkout-v2",
-        context: { userId: "stable-user", attributes: { plan: "pro" } },
-      });
-      assert.equal(repeated.status, 200);
-      assert.deepEqual(await repeated.json(), firstResult);
-
-      const anotherContext = await request("POST", "/evaluation", developmentCredential.token, {
-        flagKey: "checkout-v2",
-        context: { userId: "another-user", attributes: { plan: "free" } },
-      });
-      assert.equal(anotherContext.status, 200);
-      assert.deepEqual(await anotherContext.json(), firstResult);
+      assert.equal(response.status, 201);
+      createdFlag = await response.json();
+      assert.equal(createdFlag.projectId, projectA);
+      assert.equal(createdFlag.key, "checkout-flow");
+      assert.equal(createdFlag.name, "Checkout flow");
+      assert.equal(
+        createdFlag.description,
+        "Controlled checkout experience",
+      );
+      assert.equal(createdFlag.archivedAt, null);
+      assert.deepEqual(
+        createdFlag.environmentConfigs.map((config) => config.environmentId),
+        [environmentIds[0], environmentIds[1]].sort(),
+      );
+      assert.ok(
+        createdFlag.environmentConfigs.every((config) => config.enabled === false),
+        "every generated environment config must be disabled by default",
+      );
+      assert.ok(
+        createdFlag.environmentConfigs.every(
+          (config) => config.environment && config.environment.id === config.environmentId,
+        ),
+      );
+      assert.ok(
+        !createdFlag.environmentConfigs.some(
+          (config) => config.environmentId === environmentIds[2],
+        ),
+        "archived environments must not receive a new config",
+      );
     });
 
+    await t.test("owner/admin update metadata without changing the immutable flag key", async () => {
+      const memberUpdate = await request(
+        "PATCH",
+        flagsPathA + "/" + createdFlag.id,
+        tokens.reader,
+        { name: "Member update attempt" },
+      );
+      assert.equal(memberUpdate.status, 403);
 
-    await t.test("applies environment targeting before rollout and preserves the disabled override", async () => {
+      const adminUpdate = await request(
+        "PATCH",
+        flagsPathA + "/" + createdFlag.id,
+        tokens.admin,
+        { name: "  Checkout rollout  ", description: "  Admin-managed text  " },
+      );
+      assert.equal(adminUpdate.status, 200);
+      const adminFlag = await adminUpdate.json();
+      assert.equal(adminFlag.name, "Checkout rollout");
+      assert.equal(adminFlag.description, "Admin-managed text");
+      assert.equal(adminFlag.key, "checkout-flow");
+
+      const ownerUpdate = await request(
+        "PATCH",
+        flagsPathA + "/" + createdFlag.id,
+        tokens.owner,
+        { name: "Checkout experience", description: null },
+      );
+      assert.equal(ownerUpdate.status, 200);
+      const updatedFlag = await ownerUpdate.json();
+      assert.equal(updatedFlag.name, "Checkout experience");
+      assert.equal(updatedFlag.description, null);
+      assert.equal(updatedFlag.key, "checkout-flow");
+
+      assert.equal(
+        (await request("PATCH", flagsPathA + "/" + createdFlag.id, tokens.owner, {})).status,
+        400,
+        "empty metadata updates are rejected",
+      );
+      assert.equal(
+        (await request("PATCH", flagsPathA + "/" + createdFlag.id, tokens.owner, {
+          key: "new-key",
+        })).status,
+        400,
+        "flag keys remain immutable",
+      );
+      assert.equal(
+        (await request("PATCH", flagsPathA + "/" + createdFlag.id, tokens.owner, {
+          name: "   ",
+        })).status,
+        400,
+      );
+      assert.equal(
+        (await request("PATCH", flagsPathA + "/" + createdFlag.id, tokens.owner, {
+          name: "Forged project",
+          projectId: projectB,
+        })).status,
+        400,
+        "metadata payloads cannot override project ownership",
+      );
+      assert.equal(
+        (await request("PATCH", flagsPathA + "/not-a-uuid", tokens.owner, {
+          name: "Invalid route",
+        })).status,
+        400,
+      );
+      assert.equal(
+        (await request("PATCH", flagsPathA + "/" + randomUUID(), tokens.owner, {
+          name: "Missing flag",
+        })).status,
+        404,
+      );
+    });
+
+    await t.test("member can list and read flags but cannot escape the project scope", async () => {
+      const listResponse = await request("GET", flagsPathA, tokens.reader);
+      assert.equal(listResponse.status, 200);
+      const flags = await listResponse.json();
+      assert.deepEqual(flags.map((flag) => flag.id), [createdFlag.id]);
+
+      const detailResponse = await request(
+        "GET",
+        flagsPathA + "/" + createdFlag.id,
+        tokens.reader,
+      );
+      assert.equal(detailResponse.status, 200);
+      const detail = await detailResponse.json();
+      assert.equal(detail.id, createdFlag.id);
+      assert.equal(detail.environmentConfigs.length, 2);
+
+      assert.equal(
+        (await request(
+          "GET",
+          flagsPathA + "/not-a-uuid",
+          tokens.reader,
+        )).status,
+        400,
+      );
+      assert.equal(
+        (await request(
+          "GET",
+          flagsPathA + "/" + randomUUID(),
+          tokens.reader,
+        )).status,
+        404,
+      );
+    });
+
+    await t.test("owner/admin can toggle environment state and create configs for later environments", async () => {
+      const configPath =
+        flagsPathA + "/" + createdFlag.id + "/environments/" + environmentIds[0];
+
+      assert.equal(
+        (await request("PATCH", configPath, tokens.reader, { enabled: true })).status,
+        403,
+      );
+
+      const enabledResponse = await request(
+        "PATCH",
+        configPath,
+        tokens.owner,
+        { enabled: true },
+      );
+      assert.equal(enabledResponse.status, 200);
+      const enabledConfig = await enabledResponse.json();
+      assert.equal(enabledConfig.flagId, createdFlag.id);
+      assert.equal(enabledConfig.environmentId, environmentIds[0]);
+      assert.equal(enabledConfig.enabled, true);
+      assert.equal(enabledConfig.rolloutPercentage, 100);
+      assert.equal(enabledConfig.environment.id, environmentIds[0]);
+
+      const percentageResponse = await request(
+        "PATCH",
+        configPath,
+        tokens.admin,
+        { rolloutPercentage: 53 },
+      );
+      assert.equal(percentageResponse.status, 200);
+      const percentageConfig = await percentageResponse.json();
+      assert.equal(percentageConfig.enabled, true, "percentage-only updates preserve the enabled switch");
+      assert.equal(percentageConfig.rolloutPercentage, 53);
+
       const targeting = {
         rules: [
           {
@@ -340,290 +460,556 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
           },
         ],
       };
-      await pool.query(
-        "UPDATE public.flag_environment_config SET enabled = true, rollout_percentage = 0, targeting = $3::jsonb WHERE flag_id = $1 AND environment_id = $2",
-        [flagId, environments[0], JSON.stringify(targeting)],
+      const targetingResponse = await request(
+        "PATCH",
+        configPath,
+        tokens.admin,
+        { targeting },
+      );
+      assert.equal(targetingResponse.status, 200);
+      const targetingConfig = await targetingResponse.json();
+      assert.deepEqual(targetingConfig.targeting, targeting);
+      assert.equal(targetingConfig.enabled, true, "targeting-only updates preserve enabled");
+      assert.equal(targetingConfig.rolloutPercentage, 53, "targeting-only updates preserve rollout");
+
+      for (const invalid of [
+        { rolloutPercentage: -1 },
+        { rolloutPercentage: 101 },
+        { rolloutPercentage: 53.5 },
+        { rolloutPercentage: "53" },
+        { rolloutPercentage: null },
+        {
+          targeting: {
+            rules: [
+              {
+                conditions: [{ segment: "unknown-segment" }],
+                match: "all",
+                value: true,
+              },
+            ],
+            segments: [],
+          },
+        },
+        {
+          targeting: {
+            rules: [{ conditions: [], match: "all", value: true }],
+            segments: [],
+          },
+        },
+        { targeting: { rules: [], segments: [], extra: true } },
+        {},
+      ]) {
+        assert.equal(
+          (await request("PATCH", configPath, tokens.owner, invalid)).status,
+          400,
+          JSON.stringify(invalid),
+        );
+      }
+
+      const disabledResponse = await request(
+        "PATCH",
+        configPath,
+        tokens.admin,
+        { enabled: false },
+      );
+      assert.equal(disabledResponse.status, 200);
+      const disabledConfig = await disabledResponse.json();
+      assert.equal(disabledConfig.enabled, false);
+      assert.equal(disabledConfig.rolloutPercentage, 53, "disabling preserves the allocation percentage");
+
+      assert.equal(
+        (await request(
+          "PATCH",
+          flagsPathA + "/" + createdFlag.id + "/environments/" + environmentIds[2],
+          tokens.owner,
+          { enabled: true },
+        )).status,
+        404,
+        "archived environments cannot be configured",
+      );
+      assert.equal(
+        (await request(
+          "PATCH",
+          flagsPathA + "/" + createdFlag.id + "/environments/" + environmentIds[3],
+          tokens.owner,
+          { enabled: true },
+        )).status,
+        404,
+        "an environment from another project cannot be configured",
+      );
+      assert.equal(
+        (await request(
+          "PATCH",
+          flagsPathA + "/" + randomUUID() + "/environments/" + environmentIds[0],
+          tokens.owner,
+          { enabled: true },
+        )).status,
+        404,
+      );
+      assert.equal(
+        (await request(
+          "PATCH",
+          flagsPathA + "/" + createdFlag.id + "/environments/not-a-uuid",
+          tokens.owner,
+          { enabled: true },
+        )).status,
+        400,
+      );
+      assert.equal(
+        (await request("PATCH", configPath, tokens.owner, { enabled: "true" })).status,
+        400,
+      );
+      assert.equal(
+        (await request("PATCH", configPath, tokens.owner, {
+          enabled: true,
+          environmentId: environmentIds[3],
+        })).status,
+        400,
+        "configuration payloads cannot override environment ownership",
       );
 
-      const targeted = await request("POST", "/evaluation", developmentCredential.token, {
-        flagKey: "checkout-v2",
-        context: { userId: "targeted-user", attributes: { plan: "pro" } },
+      await prisma.environment.create({
+        data: {
+          id: environmentIds[4],
+          projectId: projectA,
+          name: "Quality assurance",
+          key: "quality-assurance",
+        },
       });
-      assert.equal(targeted.status, 200);
-      assert.deepEqual(await targeted.json(), {
-        flagKey: "checkout-v2",
-        value: true,
-        reason: "TARGETING",
-      });
-
-      const unmatched = await request("POST", "/evaluation", developmentCredential.token, {
-        flagKey: "checkout-v2",
-        context: { userId: "unmatched-user", attributes: { plan: "free" } },
-      });
-      assert.equal(unmatched.status, 200);
-      assert.deepEqual(await unmatched.json(), {
-        flagKey: "checkout-v2",
-        value: false,
-        reason: "ROLLOUT",
-      });
-
-      await pool.query(
-        "UPDATE public.flag_environment_config SET enabled = false WHERE flag_id = $1 AND environment_id = $2",
-        [flagId, environments[0]],
+      const laterEnvironmentPath =
+        flagsPathA + "/" + createdFlag.id + "/environments/" + environmentIds[4];
+      const percentageOnlyResponse = await request(
+        "PATCH",
+        laterEnvironmentPath,
+        tokens.owner,
+        { rolloutPercentage: 25 },
       );
-      const disabled = await request("POST", "/evaluation", developmentCredential.token, {
-        flagKey: "checkout-v2",
-        context: { userId: "targeted-user", attributes: { plan: "pro" } },
-      });
-      assert.equal(disabled.status, 200);
-      assert.deepEqual(await disabled.json(), {
-        flagKey: "checkout-v2",
-        value: false,
-        reason: "CONFIGURED",
-      });
+      assert.equal(percentageOnlyResponse.status, 200);
+      const percentageOnlyConfig = await percentageOnlyResponse.json();
+      assert.equal(percentageOnlyConfig.enabled, false, "new percentage-only config stays disabled");
+      assert.equal(percentageOnlyConfig.rolloutPercentage, 25);
+
+      const laterEnvironmentResponse = await request(
+        "PATCH",
+        laterEnvironmentPath,
+        tokens.owner,
+        { enabled: true },
+      );
+      assert.equal(laterEnvironmentResponse.status, 200);
+      const laterConfig = await laterEnvironmentResponse.json();
+      assert.equal(laterConfig.enabled, true);
+      assert.equal(laterConfig.rolloutPercentage, 25);
+      assert.equal(laterConfig.environment.id, environmentIds[4]);
+
+      const refreshed = await request(
+        "GET",
+        flagsPathA + "/" + createdFlag.id,
+        tokens.reader,
+      );
+      assert.equal(refreshed.status, 200);
+      const refreshedFlag = await refreshed.json();
+      assert.equal(refreshedFlag.environmentConfigs.length, 3);
+      const laterEnvironmentConfig = refreshedFlag.environmentConfigs.find(
+        (config) => config.environmentId === environmentIds[4],
+      );
+      assert.equal(laterEnvironmentConfig?.enabled, true);
+      assert.equal(laterEnvironmentConfig?.rolloutPercentage, 25);
     });
 
-    await t.test("SDK refresh subscriptions catch up after reconnect, invalidate live state and fail closed after credential revocation", async () => {
-      const sdkCredentialResponse = await request(
-        "POST",
-        credentialPath(environments[0]),
-        ownerToken,
-        { name: "LIVE-005 SDK end-to-end test" },
+    await t.test("owner/admin archive flags idempotently without deleting configuration or freeing the key", async () => {
+      const createResponse = await request("POST", flagsPathA, tokens.owner, {
+        key: "archive-lifecycle-target",
+        name: "Archive lifecycle target",
+      });
+      assert.equal(createResponse.status, 201);
+      const archiveTarget = await createResponse.json();
+      const configCountBefore = await prisma.flagEnvironmentConfig.count({
+        where: { flagId: archiveTarget.id },
+      });
+      assert.equal(configCountBefore, 3);
+
+      assert.equal(
+        (await request("DELETE", flagsPathA + "/not-a-uuid", tokens.owner)).status,
+        400,
       );
-      assert.equal(sdkCredentialResponse.status, 201);
-      const sdkCredential = await sdkCredentialResponse.json();
+      assert.equal(
+        (await request("DELETE", flagsPathA + "/" + randomUUID(), tokens.owner)).status,
+        404,
+      );
+      assert.equal(
+        (await request("DELETE", flagsPathA + "/" + archiveTarget.id, tokens.reader)).status,
+        403,
+      );
 
-      const originalFetch = globalThis.fetch;
-      let rejectInitialConnection;
-      const initialConnection = new Promise((_, reject) => {
-        rejectInitialConnection = reject;
-      });
-      let initialConnectionSettled = false;
-      let streamAttempts = 0;
-      const baselineConnectionCount = eventStreams.activeConnectionCount;
-      globalThis.fetch = async (input, init) => {
-        const target = typeof input === "string" ? input : input?.url;
-        if (target === apiOrigin + "/evaluation/events") {
-          streamAttempts += 1;
-          if (streamAttempts === 1) return initialConnection;
-        }
-        return originalFetch(input, init);
-      };
+      const archiveResponse = await request(
+        "DELETE",
+        flagsPathA + "/" + archiveTarget.id,
+        tokens.admin,
+      );
+      assert.equal(archiveResponse.status, 200);
+      const archived = await archiveResponse.json();
+      assert.equal(archived.id, archiveTarget.id);
+      assert.ok(archived.archivedAt);
+      assert.equal(archived.environmentConfigs.length, configCountBefore);
+      const firstArchivedAt = archived.archivedAt;
 
-      const sdk = createFeatureFlagsClient({
-        apiUrl: apiOrigin,
-        credential: sdkCredential.token,
-      });
-      const context = { userId: "live-005-sdk-user" };
-      const refreshResults = [];
-      const terminalErrors = [];
-      const subscription = sdk.subscribeToRefresh(() => {
-        refreshResults.push(
-          sdk.evaluateBoolean("checkout-v2", context, true).then(
-            (value) => ({ value }),
-            (error) => ({ error }),
-          ),
-        );
-      }, {
-        onError: (error) => terminalErrors.push(error),
-      });
+      const repeatedArchive = await request(
+        "DELETE",
+        flagsPathA + "/" + archiveTarget.id,
+        tokens.owner,
+      );
+      assert.equal(repeatedArchive.status, 200);
+      const repeatedArchived = await repeatedArchive.json();
+      assert.equal(repeatedArchived.archivedAt, firstArchivedAt);
 
-      async function waitFor(predicate, message) {
-        for (let attempt = 0; attempt < 600; attempt += 1) {
-          if (predicate()) return;
-          await new Promise((resolve) => setTimeout(resolve, 10));
-        }
-        assert.ok(predicate(), message);
+      assert.equal(
+        (await request("GET", flagsPathA + "/" + archiveTarget.id, tokens.reader)).status,
+        404,
+      );
+      assert.equal(
+        (await request("PATCH", flagsPathA + "/" + archiveTarget.id, tokens.owner, {
+          name: "Cannot update archived flag",
+        })).status,
+        404,
+      );
+      assert.equal(
+        (await request(
+          "PATCH",
+          flagsPathA + "/" + archiveTarget.id + "/environments/" + environmentIds[0],
+          tokens.owner,
+          { enabled: true },
+        )).status,
+        404,
+      );
+      const listed = await request("GET", flagsPathA, tokens.reader);
+      assert.equal(listed.status, 200);
+      assert.ok(!(await listed.json()).some((flag) => flag.id === archiveTarget.id));
+      assert.equal(
+        (await request("POST", flagsPathA, tokens.owner, {
+          key: "archive-lifecycle-target",
+          name: "Attempt to reuse archived key",
+        })).status,
+        409,
+        "archived keys remain reserved by the project-scoped unique constraint",
+      );
+      const retained = await prisma.featureFlag.findUnique({
+        where: { id: archiveTarget.id },
+      });
+      assert.ok(retained?.archivedAt);
+      assert.equal(
+        await prisma.flagEnvironmentConfig.count({ where: { flagId: archiveTarget.id } }),
+        configCountBefore,
+        "archiving retains environment configuration rows",
+      );
+    });
+
+    await t.test("create validates strict input and reports project-scoped key conflicts", async () => {
+      assert.equal(
+        (await request("POST", flagsPathA, tokens.owner, {
+          key: "checkout-flow",
+          name: "Duplicate",
+        })).status,
+        409,
+      );
+      assert.equal(
+        (await request("POST", flagsPathA, tokens.owner, {
+          key: "not_a_kebab_key",
+          name: "Invalid key",
+        })).status,
+        400,
+      );
+      assert.equal(
+        (await request("POST", flagsPathA, tokens.owner, {
+          key: "forged-project",
+          name: "Forged project",
+          projectId: projectB,
+        })).status,
+        400,
+        "payloads cannot override the route project",
+      );
+      assert.equal(
+        (await request("POST", flagsPathA, tokens.owner, {
+          key: "forged-config",
+          name: "Forged config",
+          enabled: true,
+          environmentConfigs: [{ environmentId: environmentIds[3], enabled: true }],
+        })).status,
+        400,
+        "create payloads cannot inject environment configuration or enabled state",
+      );
+      assert.equal(
+        (await request(
+          "POST",
+          "/organizations/" + organizationA + "/projects/not-a-uuid/flags",
+          tokens.owner,
+          { key: "invalid-project", name: "Invalid project" },
+        )).status,
+        400,
+      );
+      assert.equal(
+        (await request("POST", flagsPathA, tokens.owner, {
+          key: "valid-key",
+          name: "   ",
+        })).status,
+        400,
+      );
+    });
+
+    await t.test("the same key is isolated by project and tenant selectors cannot substitute ownership", async () => {
+      const crossTenantList = await request(
+        "GET",
+        "/organizations/" + organizationB + "/projects/" + projectA + "/flags",
+        tokens.owner,
+      );
+      assert.equal(crossTenantList.status, 200);
+      assert.deepEqual(
+        await crossTenantList.json(),
+        [],
+        "a different organization membership cannot expose another tenant's flags",
+      );
+      assert.equal(
+        (await request("POST",
+          "/organizations/" + organizationB + "/projects/" + projectA + "/flags",
+          tokens.secondOrganizationOwner,
+          { key: "forbidden-cross-tenant", name: "Cross tenant" },
+        )).status,
+        404,
+      );
+
+      const secondProjectResponse = await request(
+        "POST",
+        flagsPathB,
+        tokens.secondOrganizationOwner,
+        { key: "checkout-flow", name: "Checkout flow in project two" },
+      );
+      assert.equal(secondProjectResponse.status, 201);
+      secondProjectFlag = await secondProjectResponse.json();
+      assert.equal(secondProjectFlag.key, createdFlag.key);
+      assert.equal(secondProjectFlag.projectId, projectB);
+      assert.equal(secondProjectFlag.environmentConfigs.length, 1);
+      assert.equal(secondProjectFlag.environmentConfigs[0].enabled, false);
+    });
+
+    await t.test("archived parent projects are hidden from flag read routes", async () => {
+      await prisma.project.update({
+        where: { id: projectB },
+        data: { archivedAt: new Date() },
+      });
+      assert.equal(
+        (await request(
+          "GET",
+          flagsPathB + "/" + randomUUID(),
+          tokens.secondOrganizationOwner,
+        )).status,
+        404,
+      );
+      const archivedList = await request(
+        "GET",
+        flagsPathB,
+        tokens.secondOrganizationOwner,
+      );
+      assert.equal(archivedList.status, 200);
+      assert.deepEqual(await archivedList.json(), []);
+
+      assert.equal(
+        (await request(
+          "DELETE",
+          flagsPathA + "/" + secondProjectFlag.id,
+          tokens.owner,
+        )).status,
+        404,
+        "a flag owned by another project/organization cannot be archived through this route",
+      );
+      const archiveAfterParent = await request(
+        "DELETE",
+        flagsPathB + "/" + secondProjectFlag.id,
+        tokens.secondOrganizationOwner,
+      );
+      assert.equal(archiveAfterParent.status, 200);
+      const archivedChild = await archiveAfterParent.json();
+      assert.equal(archivedChild.id, secondProjectFlag.id);
+      assert.ok(archivedChild.archivedAt, "child flags remain archivable after parent project archive");
+    });
+
+    await t.test("publishes refresh-only events after committed flag creation, environment configuration and archive", async () => {
+      const credentialPath = (environmentId) =>
+        "/organizations/" + organizationA + "/projects/" + projectA +
+        "/environments/" + environmentId + "/evaluation-credentials";
+
+      const developmentCredentialResponse = await request(
+        "POST",
+        credentialPath(environmentIds[0]),
+        tokens.owner,
+        { name: "LIVE-003 development subscriber" },
+      );
+      assert.equal(developmentCredentialResponse.status, 201);
+      const developmentCredential = await developmentCredentialResponse.json();
+
+      const productionCredentialResponse = await request(
+        "POST",
+        credentialPath(environmentIds[1]),
+        tokens.owner,
+        { name: "LIVE-003 production subscriber" },
+      );
+      assert.equal(productionCredentialResponse.status, 201);
+      const productionCredential = await productionCredentialResponse.json();
+
+      const sessions = [];
+      async function connect(environmentCredential) {
+        const controller = new AbortController();
+        const response = await fetch(apiOrigin + "/evaluation/events", {
+          headers: {
+            accept: "text/event-stream",
+            authorization: "Bearer " + environmentCredential.token,
+          },
+          signal: controller.signal,
+        });
+        assert.equal(response.status, 200);
+        assert.ok(response.body);
+        const session = {
+          controller,
+          reader: response.body.getReader(),
+          pendingRead: undefined,
+          buffer: "",
+          decoder: new TextDecoder(),
+        };
+        const initial = await session.reader.read();
+        assert.equal(initial.done, false);
+        assert.equal(session.decoder.decode(initial.value), ": connected\n\n");
+        sessions.push(session);
+        return session;
       }
-      async function refreshResult(index) {
-        await waitFor(() => refreshResults.length > index, "the SDK should invoke the refresh callback");
-        return refreshResults[index];
+      async function expectRefresh(session) {
+        const expected = 'event: evaluation.refresh\ndata: {"type":"evaluation.refresh","version":1}\n\n';
+        for (;;) {
+          const next = session.pendingRead
+            ? await session.pendingRead
+            : await session.reader.read();
+          session.pendingRead = undefined;
+          assert.equal(next.done, false, "the SSE session should remain open");
+          session.buffer += session.decoder.decode(next.value, { stream: true });
+          const boundary = session.buffer.indexOf("\n\n");
+          if (boundary < 0) continue;
+          const frame = session.buffer.slice(0, boundary + 2);
+          session.buffer = session.buffer.slice(boundary + 2);
+          if (frame.startsWith(":")) continue;
+          assert.equal(frame, expected);
+          return;
+        }
+      }
+      async function expectNoRefreshWithin(session) {
+        const pending = session.pendingRead ?? session.reader.read();
+        session.pendingRead = pending;
+        let timer;
+        const outcome = await Promise.race([
+          pending.then((next) => ({ kind: "frame", next })),
+          new Promise((resolve) => {
+            timer = setTimeout(() => resolve({ kind: "timeout" }), 60);
+          }),
+        ]);
+        if (timer) clearTimeout(timer);
+        assert.equal(outcome.kind, "timeout", "no refresh should be emitted for this mutation/scope");
       }
 
       try {
-        const reset = await request(
-          "PATCH",
-          "/organizations/" + organizationId + "/projects/" + projectId +
-            "/flags/" + flagId + "/environments/" + environments[0],
-          ownerToken,
-          { enabled: false },
-        );
-        assert.equal(reset.status, 200);
-        assert.equal(
-          await sdk.evaluateBoolean("checkout-v2", context, true),
-          false,
-          "the initial evaluation should establish a cached disabled value",
-        );
+        const developmentStream = await connect(developmentCredential);
+        const productionStream = await connect(productionCredential);
 
-        await waitFor(() => streamAttempts === 1, "the first SDK stream connection should be attempted");
+        const createResponse = await request("POST", flagsPathA, tokens.owner, {
+          key: "live-refresh-target",
+          name: "Live refresh target",
+        });
+        assert.equal(createResponse.status, 201);
+        const refreshFlag = await createResponse.json();
 
-        // The event is deliberately missed: fail the first transport attempt while
-        // the config changes, then let the SDK reconnect and catch up by re-evaluating.
-        const enabled = await request(
+        // Creating a flag initializes a disabled config in every active environment.
+        await Promise.all([
+          expectRefresh(developmentStream),
+          expectRefresh(productionStream),
+        ]);
+
+        const metadataUpdate = await request(
           "PATCH",
-          "/organizations/" + organizationId + "/projects/" + projectId +
-            "/flags/" + flagId + "/environments/" + environments[0],
-          ownerToken,
+          flagsPathA + "/" + refreshFlag.id,
+          tokens.owner,
+          { name: "Live refresh target metadata only" },
+        );
+        assert.equal(metadataUpdate.status, 200);
+        await Promise.all([
+          expectNoRefreshWithin(developmentStream),
+          expectNoRefreshWithin(productionStream),
+        ]);
+
+        const developmentConfig = await request(
+          "PATCH",
+          flagsPathA + "/" + refreshFlag.id + "/environments/" + environmentIds[0],
+          tokens.owner,
           { enabled: true },
         );
-        assert.equal(enabled.status, 200);
-        initialConnectionSettled = true;
-        rejectInitialConnection(new TypeError("simulated transient stream interruption"));
+        assert.equal(developmentConfig.status, 200);
+        await expectRefresh(developmentStream);
+        await expectNoRefreshWithin(productionStream);
 
-        const caughtUp = await refreshResult(0);
-        assert.deepEqual(caughtUp, { value: true });
-        await waitFor(
-          () => eventStreams.activeConnectionCount === baselineConnectionCount + 1,
-          "the SDK should hold one authenticated SSE connection after reconnect",
-        );
-
-        const disabled = await request(
+        const productionConfig = await request(
           "PATCH",
-          "/organizations/" + organizationId + "/projects/" + projectId +
-            "/flags/" + flagId + "/environments/" + environments[0],
-          ownerToken,
-          { enabled: false },
+          flagsPathA + "/" + refreshFlag.id + "/environments/" + environmentIds[1],
+          tokens.admin,
+          { rolloutPercentage: 25 },
         );
-        assert.equal(disabled.status, 200);
-        const liveRefresh = await refreshResult(1);
-        assert.deepEqual(liveRefresh, { value: false });
+        assert.equal(productionConfig.status, 200);
+        await expectRefresh(productionStream);
+        await expectNoRefreshWithin(developmentStream);
 
-        const revoked = await request(
+        const archiveResponse = await request(
           "DELETE",
-          credentialPath(environments[0]) + "/" + sdkCredential.id,
-          ownerToken,
+          flagsPathA + "/" + refreshFlag.id,
+          tokens.owner,
         );
-        assert.equal(revoked.status, 200);
-        assert.deepEqual(await revoked.json(), { revoked: true });
-        await eventStreams.revalidateConnections();
-
-        await waitFor(
-          () => subscription.closed && terminalErrors.length === 1,
-          "the SDK should stop reconnecting after the server rejects the revoked credential",
-        );
-        await waitFor(() => streamAttempts >= 3, "the SDK should retry the closed stream and receive HTTP 401");
-        assert.ok(terminalErrors[0] instanceof FeatureFlagsError);
-        assert.equal(terminalErrors[0].code, "AUTHENTICATION");
-        assert.equal(terminalErrors[0].status, 401);
-        assert.equal(terminalErrors[0].message.includes(sdkCredential.token), false);
-
-        await assert.rejects(
-          sdk.evaluateBoolean("checkout-v2", context, true),
-          (error) =>
-            error instanceof FeatureFlagsError &&
-            error.code === "AUTHENTICATION" &&
-            error.status === 401,
-          "a revoked client must not keep returning its previously cached evaluation",
-        );
-        await waitFor(
-          () => eventStreams.activeConnectionCount === baselineConnectionCount,
-          "the revoked SSE stream should be removed from the server registry",
-        );
+        assert.equal(archiveResponse.status, 200);
+        await Promise.all([
+          expectRefresh(developmentStream),
+          expectRefresh(productionStream),
+        ]);
       } finally {
-        if (!initialConnectionSettled) {
-          initialConnectionSettled = true;
-          rejectInitialConnection(new TypeError("test cleanup closed the pending stream attempt"));
-        }
-        subscription.close();
-        globalThis.fetch = originalFetch;
-        await waitFor(
-          () => eventStreams.activeConnectionCount === baselineConnectionCount,
-          "the integration test must release its SSE connection",
-        );
+        for (const session of sessions) session.controller.abort();
+        await waitForStreamCount(initialStreamCount);
       }
-    });
-
-    await t.test("rate limits each valid evaluation credential and returns Retry-After", async () => {
-      const issued = await request("POST", credentialPath(environments[0]), ownerToken, {
-        name: "Rate Limit Integration",
-      });
-      assert.equal(issued.status, 201);
-      const rateLimitedCredential = await issued.json();
-      const body = {
-        flagKey: "checkout-v2",
-        context: { userId: "rate-limit-user" },
-      };
-
-      for (let index = 0; index < EVALUATION_RATE_LIMIT_MAX_REQUESTS; index += 1) {
-        const response = await request(
-          "POST",
-          "/evaluation",
-          rateLimitedCredential.token,
-          body,
-        );
-        assert.equal(response.status, 200, `request ${index + 1} should remain within the configured budget`);
-      }
-
-      const limited = await request(
-        "POST",
-        "/evaluation",
-        rateLimitedCredential.token,
-        body,
-      );
-      assert.equal(limited.status, 429);
-      const retryAfter = Number(limited.headers.get("retry-after"));
-      assert.ok(Number.isInteger(retryAfter) && retryAfter >= 1 && retryAfter <= 60);
-    });
-
-    await t.test("invalid payloads return 400 and unknown flags share the safe default", async () => {
-      for (const body of [
-        { flagKey: "checkout-v2" },
-        { flagKey: "checkout-v2", context: { userId: "user-1" }, environmentId: environments[1] },
-      ]) {
-        assert.equal((await request("POST", "/evaluation", developmentCredential.token, body)).status, 400);
-      }
-      const unknown = await request("POST", "/evaluation", developmentCredential.token, {
-        flagKey: "unknown-flag",
-        context: { userId: "evaluation-test-user" },
-      });
-      assert.equal(unknown.status, 200);
-      assert.deepEqual(await unknown.json(), { flagKey: "unknown-flag", value: false, reason: "DEFAULT" });
-    });
-
-    await t.test("revocation is environment-scoped and immediately invalidates only that token", async () => {
-      const wrongEnvironment = await request(
-        "DELETE",
-        credentialPath(environments[1]) + "/" + developmentCredential.id,
-        ownerToken,
-      );
-      assert.equal(wrongEnvironment.status, 404);
-
-      const revoke = await request(
-        "DELETE",
-        credentialPath(environments[0]) + "/" + developmentCredential.id,
-        ownerToken,
-      );
-      assert.equal(revoke.status, 200);
-      assert.deepEqual(await revoke.json(), { revoked: true });
-
-      assert.equal(
-        (await request("POST", "/evaluation", developmentCredential.token, {
-          flagKey: "checkout-v2", context: { userId: "evaluation-test-user" },
-        })).status,
-        401,
-      );
-      assert.equal(
-        (await request("POST", "/evaluation", productionCredential.token, {
-          flagKey: "checkout-v2", context: { userId: "evaluation-test-user" },
-        })).status,
-        200,
-      );
     });
   } finally {
     if (app && prisma) {
-      await prisma.evaluationCredential.deleteMany({ where: { environmentId: { in: environments } } });
-      await prisma.flagEnvironmentConfig.deleteMany({ where: { projectId } });
-      await prisma.featureFlag.deleteMany({ where: { projectId } });
-      await prisma.environment.deleteMany({ where: { projectId } });
-      await prisma.project.deleteMany({ where: { id: projectId } });
+      await prisma.evaluationCredential.deleteMany({
+        where: { environmentId: { in: environmentIds } },
+      });
+      await prisma.flagEnvironmentConfig.deleteMany({
+        where: { projectId: { in: projectIds } },
+      });
+      await prisma.featureFlag.deleteMany({
+        where: { projectId: { in: projectIds } },
+      });
+      await prisma.environment.deleteMany({
+        where: { projectId: { in: projectIds } },
+      });
+      await prisma.project.deleteMany({
+        where: { id: { in: projectIds } },
+      });
       await app.close();
     } else if (app) {
       await app.close();
     }
-    await pool.query('DELETE FROM auth.member WHERE "userId" = ANY($1::text[])', [[ownerId, memberId]]);
-    await pool.query('DELETE FROM auth.organization WHERE "id" = $1', [organizationId]);
-    await pool.query('DELETE FROM auth."user" WHERE "id" = ANY($1::text[])', [[ownerId, memberId]]);
+
+    await pool.query(
+      'DELETE FROM auth.member WHERE "organizationId" = ANY($1::text[])',
+      [organizationIds],
+    );
+    await pool.query(
+      'DELETE FROM auth.organization WHERE "id" = ANY($1::text[])',
+      [organizationIds],
+    );
+    await pool.query(
+      'DELETE FROM auth."user" WHERE "id" = ANY($1::text[])',
+      [userIds],
+    );
     await pool.end();
-    await new Promise(resolve => jwksServer.close(resolve));
+    await new Promise((resolve) => jwksServer.close(resolve));
   }
 });
