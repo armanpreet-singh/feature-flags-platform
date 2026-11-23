@@ -5,7 +5,7 @@ import { AppModule } from "../dist/app.module.js";
 import { AnalyticsAggregationService } from "../dist/analytics/analytics-aggregation.service.js";
 
 function parseUtcDay(value) {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/u.test(value)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(value)) {
     throw new Error("Dates must use YYYY-MM-DD format.");
   }
   const parsed = new Date(`${value}T00:00:00.000Z`);
@@ -32,7 +32,7 @@ async function main() {
     const result = await application
       .get(AnalyticsAggregationService)
       .rebuildDailyRollups(start, end);
-    process.stdout.write(`${JSON.stringify(result)}\\n`);
+    process.stdout.write(`${JSON.stringify(result)}\n`);
   } finally {
     await application.close();
   }
@@ -40,6 +40,6 @@ async function main() {
 
 main().catch((error) => {
   const message = error instanceof Error ? error.message : "Analytics aggregation failed.";
-  process.stderr.write(`Analytics aggregation failed: ${message}\\n`);
+  process.stderr.write(`Analytics aggregation failed: ${message}\n`);
   process.exitCode = 1;
 });
