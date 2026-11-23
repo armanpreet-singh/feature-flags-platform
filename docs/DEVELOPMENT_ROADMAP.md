@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-23  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 through LIVE-004 are merged; LIVE-004 PR #55 squash commit `e8ec29d7644f7ccdb90d4ed53def8e2d441d8188` has final PR-head CI [#45168637031](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45168637031) and post-merge main CI [#45171672525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45171672525) passing all 32 steps. LIVE-005 implementation is complete in [PR #56](https://github.com/armanpreet-singh/feature-flags-platform/pull/56), which remains open and unmerged for review; use the PR's Checks tab to verify CI against the latest exact head.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 through LIVE-005 are merged; LIVE-005 PR #56 squash commit `88cd581a1e0c6134fe26b532b2df475994ced489` passed final PR-head CI [#45176638800](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45176638800) and post-merge main CI [#45177547771](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45177547771), both at 32/32. ANALYTICS-001 is current on `feat/analytics-001-event-contracts`.
 
 ## Delivery rules
 
@@ -115,13 +115,13 @@ Exit evidence: the server-side Node.js example builds and exercises the public S
 - LIVE-002: **Complete and merged** — authenticated `GET /evaluation/events`, process-local connection caps, heartbeat comments, batched credential revalidation and disconnect/revocation cleanup. PR #52 squash-merged as `d7239cf5fa25a9c5f9f61e4c087a41aec8b4c0ba`; final PR-head CI [#45162902103](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45162902103) and post-merge main CI [#45163512906](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45163512906) passed 32/32.
 - LIVE-003: **Complete and merged** — process-local refresh publication after flag creation, per-environment configuration upserts and flag archival, with post-commit delivery, environment isolation and subscriber failure containment. PR #53 squash-merged as `4a51cac0b802ba024cc11dfba91e27647c3e5b35`; final PR-head CI [#45165295658](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45165295658) and post-merge main CI [#45166085999](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45166085999) passed 32/32.
 - LIVE-004: **Complete and merged** — authenticated SDK Fetch streaming subscriptions, strict refresh event handling, cache/in-flight invalidation, reconnect catch-up with bounded backoff and explicit close/AbortSignal lifecycle. PR #55 squash-merged as `e8ec29d7644f7ccdb90d4ed53def8e2d441d8188`; final PR-head CI [#45168637031](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45168637031) and post-merge main CI [#45171672525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45171672525) passed 32/32.
-- LIVE-005: **Implemented; [PR #56](https://github.com/armanpreet-singh/feature-flags-platform/pull/56) open for review** — exercises the built TypeScript SDK against the authenticated evaluation API and disposable PostgreSQL: missed refresh during a transient disconnect and reconnect catch-up, live config refresh/cache invalidation, terminal credential revocation and fail-closed cache behavior. Verify the latest exact-head workflow in the PR's Checks tab. Not merged yet.
+- LIVE-005: **Complete and merged** — end-to-end SDK/API verification of disconnected catch-up, active-stream cache invalidation and terminal credential revocation. PR #56 squash-merged as `88cd581a1e0c6134fe26b532b2df475994ced489`; final PR-head CI [#45176638800](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45176638800) and post-merge main CI [#45177547771](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45177547771) passed 32/32.
 
 Exit evidence: authenticated clients receive refresh hints and recover correctly from disconnections without exposing flag decisions or tenant data.
 
 ## Phase 10 — Analytics and event processing (ANALYTICS)
 
-- ANALYTICS-001: define evaluation/exposure event contracts and privacy boundaries.
+- ANALYTICS-001: **Current on `feat/analytics-001-event-contracts`** — define strict versioned evaluation/exposure event shapes, UUID/timestamp and flag/reason validation, optional environment-scoped pseudonymous subject attribution, and explicit privacy/tenant-scope boundaries. No ingestion or persistence yet.
 - ANALYTICS-002: implement event ingestion with validation and idempotency considerations.
 - ANALYTICS-003: introduce Redis/BullMQ only when a concrete background-processing need is established.
 - ANALYTICS-004: implement a small aggregation pipeline.
@@ -354,14 +354,19 @@ Only after the core platform is stable:
 - Added authenticated Fetch-based `subscribeToRefresh`, strict DEC-057 parsing, SDK cache/in-flight invalidation, reconnect catch-up, bounded retry and explicit close/AbortSignal lifecycle.
 - No database schema change, migration, Redis, event persistence, Neon/production write or deployment.
 
-## LIVE-005 implementation and verification — PR #56 awaiting review
+## LIVE-005 completion — SDK refresh and revocation verification
 
-- Branch: `feat/live-005-refresh-e2e-verification`, based on LIVE-004 squash merge `e8ec29d7644f7ccdb90d4ed53def8e2d441d8188`.
-- Exercise the built public TypeScript SDK against the actual Nest/Fastify evaluation API and disposable PostgreSQL fixture. No mocked SDK or API behavior in the integration flow.
-- Prove cache catch-up after a transient stream transport failure while a configuration mutation occurs without a connected subscriber; reconnect callback must force fresh evaluation.
-- Prove an authenticated live refresh event invalidates the SDK cache and returns the changed Boolean configuration on re-evaluation.
-- Revoke the active environment credential, force server-side stream revalidation and prove the SDK treats 401 as terminal, clears cached evaluations and surfaces an authentication error rather than serving stale cached state.
-- Add isolated SDK coverage for cache invalidation on terminal 401. Ensure `test:evaluation-api` builds the SDK before importing the public package artifact.
-- Acceptance: API/SDK integration tests and full exact-final-head CI pass all PostgreSQL, typecheck, build, smoke and Compose checks.
-- Boundaries: disposable CI PostgreSQL only; no production/Neon writes, migrations, Render deploy, Redis, event persistence/replay or package publication.
-- Final verification: require the full permanent CI workflow to pass on the latest exact PR #56 head. Implementation is complete; wait for explicit review/merge approval before continuing.
+- PR #56 squash-merged as `88cd581a1e0c6134fe26b532b2df475994ced489`.
+- Final PR-head CI [#45176638800](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45176638800) and post-merge main CI [#45177547771](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45177547771) both passed all 32 workflow steps.
+- Verified SDK catch-up after a missed refresh, active-stream cache invalidation and terminal credential revocation against the real API and disposable PostgreSQL.
+- No database schema change, migration, Redis, Neon/production write or deployment.
+
+## ANALYTICS-001 current scope — versioned evaluation/exposure contracts
+
+- Branch: `feat/analytics-001-event-contracts`, based on LIVE-005 squash merge `88cd581a1e0c6134fe26b532b2df475994ced489`.
+- Define canonical `feature_flag.evaluated` and `feature_flag.exposed` v1 event variants. An exposure links to the evaluation event rather than repeating its decision.
+- Require UUIDv4 event identities, canonical UTC millisecond timestamps, existing validated flag keys and valid evaluation reasons.
+- Permit an optional environment-scoped HMAC-SHA-256 subject pseudonym; never include raw user IDs, user context, targeting attributes, credentials, IP addresses or user-agent metadata.
+- Derive tenant/project/environment scope from future authenticated ingestion, not from caller-supplied event fields.
+- Acceptance: strict parser/unit coverage for both variants, linkage, optional subject, malformed payloads and forbidden privacy/scope fields; full final-head CI.
+- Boundaries: contract-only; no ingestion endpoint, database table/migration, queue, Redis/BullMQ, runtime dependency, Neon/production write or deployment.
