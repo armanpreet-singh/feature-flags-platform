@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -62,7 +63,7 @@ function Metric({ label, value }: { label: string; value: string }) {
   );
 }
 
-function EmptyState({ children }: { children: React.ReactNode }) {
+function EmptyState({ children }: { children: ReactNode }) {
   return <p className="dashboard-analytics-empty">{children}</p>;
 }
 
@@ -215,12 +216,12 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsPageProps
 
             <label className="dashboard-field">
               <span>From (UTC)</span>
-              <input name="from" type="date" value={rangeFrom} readOnly={false} />
+              <input defaultValue={rangeFrom} name="from" type="date" />
             </label>
 
             <label className="dashboard-field">
               <span>To (UTC)</span>
-              <input name="to" type="date" value={rangeTo} readOnly={false} />
+              <input defaultValue={rangeTo} name="to" type="date" />
             </label>
 
             <label className="dashboard-field">
@@ -232,8 +233,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsPageProps
                 name="flagKey"
                 pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
                 placeholder="all flags"
-                value={flagKeyValue}
-                readOnly={false}
+                defaultValue={flagKeyValue}
               />
             </label>
 
