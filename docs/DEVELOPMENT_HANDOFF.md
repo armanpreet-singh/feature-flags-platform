@@ -605,14 +605,14 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - ANALYTICS-003 remains deferred by DEC-064. No queue, scheduler, public stats endpoint, Neon/production migration/write or deployment was added. ANALYTICS-005 is next.
 
 
-## ANALYTICS-005 — read-only environment statistics (review pending, stacked)
+## ANALYTICS-005 completion — PR #62 merged
 
-- Add management route `GET /organizations/:organizationId/projects/:projectId/environments/:environmentId/analytics/stats`; authentication uses the verified management JWT, not an `ff_eval_` SDK credential.
-- Add explicit `analytics:read` organization permission for owner/admin/member roles; the service independently verifies membership and active environment/project ownership against the canonical organization ID.
-- Require inclusive UTC `from` and `to`, enforce 31 calendar days, optionally filter a valid `flagKey`, and reject unknown query parameters.
-- Read only `analytics_daily_rollup`, return decimal-string BIGINT totals and daily rows, and omit raw event data/subject pseudonyms.
+- Added management route `GET /organizations/:organizationId/projects/:projectId/environments/:environmentId/analytics/stats`; authentication uses the verified management JWT, not an `ff_eval_` SDK credential.
+- Added explicit `analytics:read` organization permission for owner/admin/member roles; the service independently verifies membership and active environment/project ownership against the canonical organization ID.
+- Required inclusive UTC `from` and `to`, enforced 31 calendar days, optionally filtered a valid `flagKey`, and rejected unknown query parameters.
+- Reads only `analytics_daily_rollup`, returns decimal-string BIGINT totals and daily rows, and omits raw event data/subject pseudonyms.
 - Disposable-PostgreSQL integration covers management auth, member access, SDK credential rejection, tenant/environment scope, filters, invalid dates, range bounds and empty results.
-- PR #61 has since merged as `4ee39e888562c1a44281ae12a32e4934c914066e`; final PR-head CI [#45190289744](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45190289744) and post-merge main CI [#45192360160](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45192360160) passed 33/33. This ANALYTICS-005 branch is based directly on that `main` commit and is independently reviewable. Do not merge this PR without explicit approval.
+- PR #62 squash-merged as `9ccc7ca41bc42a3d4c605d806f81aaa7add363eb`; final PR-head CI [#45194152545](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45194152545) and post-merge main CI [#45196506414](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45196506414) passed all 33 steps.
 
 ## ANALYTICS-006 current implementation status
 
