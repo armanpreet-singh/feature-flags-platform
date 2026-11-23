@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | Disabled on the inspected `main` branch |
-| Current phase | Module 10 — Analytics and event processing; LIVE-001 through LIVE-005 and ANALYTICS-001 merged on `main`; ANALYTICS-002 in progress. |
+| Current phase | Module 10 — Analytics and event processing; LIVE-001 through LIVE-005 and ANALYTICS-001/002 merged on `main`; ANALYTICS-003 queue assessment deferred by DEC-064; ANALYTICS-004 is next active. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | ANALYTICS-001 — versioned evaluation/exposure event contracts and privacy boundary. PR #57 squash-merged as `3b8613cced70c859f7e33e3d6e2d3d669e31cc77`; final PR-head CI [#45179443248](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45179443248) and post-merge main CI [#45180309451](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45180309451) passed all 33 steps. |
-| Current chunk | ANALYTICS-002 implementation complete; [PR #58](https://github.com/armanpreet-singh/feature-flags-platform/pull/58) open for review on `feat/analytics-002-authenticated-ingestion`. Head `281f9620c99f9b3a09efc617da567f0623cdc396`; [CI #45181970605](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45181970605) passed all 33 steps. |
-| Main head | `3b8613cced70c859f7e33e3d6e2d3d669e31cc77` (PR #57 ANALYTICS-001 squash merge). Post-merge main CI [#45180309451](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45180309451) passed all 33 workflow steps. |
+| Last completed chunk | ANALYTICS-002 — authenticated, privacy-minimized event ingestion, scoped PostgreSQL persistence and idempotency. PR #58 squash-merged as `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af`; final PR-head CI [#45182762437](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45182762437) and post-merge main CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773) passed all 33 steps. |
+| Current chunk | ANALYTICS-003 queue decision: defer Redis/BullMQ under DEC-064 because no current asynchronous consumer/workload exists; docs review PR #59 records the gate. ANALYTICS-004 database-native aggregation is the next active implementation. |
+| Main head | `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af` (PR #58 ANALYTICS-002 squash merge). Post-merge main CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773) passed all 33 workflow steps. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged; LIVE-001 through LIVE-005 and ANALYTICS-001 are merged. ANALYTICS-001 PR #57 squash commit `3b8613cced70c859f7e33e3d6e2d3d669e31cc77` has final PR-head CI #45179443248 and post-merge main CI #45180309451 green at 33/33. ANALYTICS-002 is implemented in [PR #58](https://github.com/armanpreet-singh/feature-flags-platform/pull/58), head `281f9620c99f9b3a09efc617da567f0623cdc396`, with CI [#45181970605](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45181970605) green at 33/33; PR remains open and unmerged for review. No Neon/production migration or deployment is part of this work. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged; LIVE-001 through LIVE-005 and ANALYTICS-001/002 are merged. ANALYTICS-002 PR #58 squash commit `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af` has final PR-head CI #45182762437 and post-merge main CI #45183360773 green at 33/33. ANALYTICS-003 queue work is deferred by DEC-064; ANALYTICS-004 is next active. No Neon/production migration or deployment is part of this work. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -557,7 +557,7 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Added strict evaluation/exposure v1 contracts, parser, privacy boundaries, compile/runtime tests and DEC-062.
 - No ingestion endpoint, database table or migration was added in ANALYTICS-001.
 
-## AC. Current chunk — ANALYTICS-002 authenticated ingestion and idempotency
+## AC. Completed chunk — ANALYTICS-002 authenticated ingestion and idempotency
 
 **Branch:** `feat/analytics-002-authenticated-ingestion`, based on ANALYTICS-001 squash merge `3b8613cced70c859f7e33e3d6e2d3d669e31cc77`.
 
@@ -573,13 +573,23 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 
 **Boundaries:** no Neon or production migration/write, deployment, Redis/BullMQ, queue/worker, aggregation, reporting or retention job. CI applies the migration only to disposable PostgreSQL.
 
-**Acceptance:** strict typecheck, existing integration tests, analytics ingestion HTTP tests, full SDK/web/API builds, smoke tests and Compose validation pass on the exact final PR head. Stop after opening the PR; do not merge or start ANALYTICS-003 without explicit approval.
+**Completion evidence:** PR #58 squash merge `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af`; final PR-head CI [#45182762437](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45182762437) and post-merge main CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773) passed all 33 steps. The migration ran only against disposable PostgreSQL in CI.
 
 
-## AD. ANALYTICS-002 review status
+## AD. ANALYTICS-002 merge and verification evidence
 
-- Review PR: [#58](https://github.com/armanpreet-singh/feature-flags-platform/pull/58), open against `main`, not merged.
+- PR #58 squash-merged to `main` as `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af`.
 - Branch: `feat/analytics-002-authenticated-ingestion`; implementation head before this documentation update: `281f9620c99f9b3a09efc617da567f0623cdc396`.
 - Initial full-head CI [#45181970605](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45181970605) passed all 33 workflow steps, including Prisma migration, analytics HTTP/DB integration, strict typecheck, SDK/web/API builds, smoke checks and Compose validation.
-- The handoff documentation commit advances the branch; require a new full CI run on the latest exact PR head before approval.
+- Final PR-head CI [#45182762437](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45182762437) and post-merge main CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773) passed all 33 workflow steps.
 - The migration was exercised only against disposable PostgreSQL in CI. No Neon/production migration/write or Render deployment occurred.
+
+
+## AE. ANALYTICS-003 queue assessment — deferred by DEC-064
+
+- No asynchronous analytics consumer, scheduler, external side effect or long-running transformation currently exists. ANALYTICS-002 validates 1–100 events and synchronously persists them in one PostgreSQL transaction.
+- Redis/BullMQ would add an operational dependency without serving current work. No Redis package, service, secret, worker or hosted resource is added.
+- Keep ingestion synchronous and PostgreSQL authoritative. Reassess when ANALYTICS-004 demonstrates measured aggregation/backfill latency, volume or retry/backpressure needs that bounded SQL cannot meet.
+- When a queue is justified, bridge committed DB state with a transactional outbox, deterministic jobs, idempotent consumers, bounded retry/dead-letter behavior and queue lag/health metrics.
+- DEC-064 records the gate. Next active implementation: ANALYTICS-004, database-native aggregation.
+- Base `main` commit: `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af`; post-merge CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773) passed 33/33.
