@@ -880,7 +880,7 @@ test("feature flag management HTTP routes enforce membership, role and project s
         return session;
       }
       async function expectRefresh(session) {
-        const expected = 'event: evaluation.refresh\\ndata: {"type":"evaluation.refresh","version":1}\\n\\n';
+        const expected = 'event: evaluation.refresh\ndata: {"type":"evaluation.refresh","version":1}\n\n';
         for (;;) {
           const next = session.pendingRead
             ? await session.pendingRead
@@ -888,7 +888,7 @@ test("feature flag management HTTP routes enforce membership, role and project s
           session.pendingRead = undefined;
           assert.equal(next.done, false, "the SSE session should remain open");
           session.buffer += session.decoder.decode(next.value, { stream: true });
-          const boundary = session.buffer.indexOf("\\n\\n");
+          const boundary = session.buffer.indexOf("\n\n");
           if (boundary < 0) continue;
           const frame = session.buffer.slice(0, boundary + 2);
           session.buffer = session.buffer.slice(boundary + 2);
