@@ -308,7 +308,7 @@ Final PR-head CI [#45168637031](https://github.com/armanpreet-singh/feature-flag
 - Added authenticated Fetch-based SDK refresh subscriptions with strict DEC-057 event parsing, cache/in-flight invalidation, catch-up callback on connect/reconnect, bounded retry and explicit close/AbortSignal.
 - No database schema change, migration, Redis, Neon/production write or deployment.
 
-## Current work — LIVE-005 end-to-end refresh and credential-revocation verification
+## Review-ready implementation — LIVE-005 end-to-end refresh and credential-revocation verification
 
 Repository: `armanpreet-singh/feature-flags-platform`.
 Base: LIVE-004 PR #55 squash merge `e8ec29d7644f7ccdb90d4ed53def8e2d441d8188`.
@@ -326,6 +326,13 @@ Verify the built public SDK against the real evaluation API and disposable Postg
 - Fix and test terminal 401/403 cache invalidation: after the subscription closes, the next SDK evaluation must reach the API and surface authentication failure rather than returning a cached value.
 - Keep all database work in disposable CI PostgreSQL. No migration, Neon/production write, Render deployment, Redis, event persistence/replay or package publication.
 
-### Acceptance
+### Completed verification
 
-Run the exact final PR-head workflow, including frozen install, strict typecheck, SDK/API integration tests, builds, smoke tests and Compose validation. Stop after the LIVE-005 PR is open for review; do not merge without explicit approval.
+- Review PR: [#56](https://github.com/armanpreet-singh/feature-flags-platform/pull/56), open against `main` and not merged.
+- Final head: `8c02705360552b84f50247e34bb8a721650a2410`.
+- Final-head CI [#45175738748](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45175738748) passed all 32 workflow steps, including the real SDK/API refresh catch-up and revocation integration, strict typecheck, SDK tests, builds, smoke checks and Compose validation.
+- All integration persistence is confined to disposable GitHub Actions PostgreSQL. No Neon/production migration, write or deployment was performed.
+
+### Next action
+
+Wait for the user's review/merge approval of PR #56. Do not merge it or start another chunk without explicit approval.
