@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at SDK-005 PR #49 squash merge `1c6f1bf830a0eaa7bfc7bbd7781bd29f81fc23ac`; SDK-006 branch: `feat/sdk-006-docs-integration-example`. |
+| Branch inspected | `main` at SDK-006 PR #50 squash merge `b260e5186ab9e9ec1f8bb5ce7f8a890700528337`; LIVE-001 branch `feat/live-001-sse-contract`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | Disabled on the inspected `main` branch |
-| Current phase | Module 8 — TypeScript SDK; SDK-001 through SDK-005 merged on main; SDK-006 documentation and integration example in progress. |
+| Current phase | Module 9 — Real-time updates; SDK-001 through SDK-006 merged on `main`; LIVE-001 in progress. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | SDK-005 — cache, error and lifecycle semantics. PR #49 squash-merged as `1c6f1bf830a0eaa7bfc7bbd7781bd29f81fc23ac`; final PR-head CI [#45026849516](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45026849516) and post-merge main CI [#45027241173](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45027241173) passed all 31 steps. |
-| Current chunk | SDK-006 — user documentation and Node.js integration example on `feat/sdk-006-docs-integration-example`. |
-| Main head | `1c6f1bf830a0eaa7bfc7bbd7781bd29f81fc23ac` (PR #49 merge: SDK-005 cache and resilience semantics). Main CI [#45027241173](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45027241173) passed all 31 steps. |
+| Last completed chunk | SDK-006 — server-side quickstart and Node.js integration example. PR #50 squash-merged as `b260e5186ab9e9ec1f8bb5ce7f8a890700528337`; final PR-head CI [#45027705688](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45027705688) and post-merge main CI [#45028167525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45028167525) passed all 31 steps. |
+| Current chunk | LIVE-001 — define the environment-authorized, refresh-only SSE contract on `feat/live-001-sse-contract`. |
+| Main head | `b260e5186ab9e9ec1f8bb5ce7f8a890700528337` (PR #50 SDK-006 squash merge). Post-merge main CI [#45028167525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45028167525) passed all 31 steps. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 through RULE-005 and SDK-001 through SDK-005 are merged on `main`; ROLL-004 verification is covered by ROLL-003. SDK-005 PR #49 merge `1c6f1bf830a0eaa7bfc7bbd7781bd29f81fc23ac`; final PR-head CI [#45026849516](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45026849516) and post-merge main CI [#45027241173](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45027241173) passed. SDK-006 is in progress on `feat/sdk-006-docs-integration-example`. No Neon/production migration or deployment is part of this work. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged. SDK-006 PR #50 merged at `b260e5186ab9e9ec1f8bb5ce7f8a890700528337`; PR-head CI #45027705688 and post-merge main CI #45028167525 passed all 31 steps. LIVE-001 is current on `feat/live-001-sse-contract`. No Neon/production migration or deployment is part of this work. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -489,20 +489,29 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Added deterministic SDK tests for cache expiry, coalescing, retry, HTTP/rate-limit errors, invalid responses, timeout, abort and error sanitization.
 - No runtime dependency, Redis, API/database schema change, migration, Neon/production write or deployment.
 
-## V. Current chunk — SDK-006 user documentation and Node.js integration example
+## V. Completed chunk — SDK-006 documentation and Node.js integration example
 
-**Branch:** `feat/sdk-006-docs-integration-example`, based on verified SDK-005 merge commit `1c6f1bf830a0eaa7bfc7bbd7781bd29f81fc23ac`.
+- PR #50: https://github.com/armanpreet-singh/feature-flags-platform/pull/50
+- Squash merge: `b260e5186ab9e9ec1f8bb5ce7f8a890700528337`.
+- Final PR-head CI [#45027705688](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45027705688) and post-merge main CI [#45028167525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45028167525) passed all 31 workflow steps.
+- Added the server-side SDK quickstart, credential issue/revoke and secret-storage guidance, executable Node.js example, package runner and deterministic Fetch-stub tests.
+- The SDK package remains private pending a public contracts/declaration strategy. No new runtime dependency, schema change, migration, Neon/production write or deployment.
 
-**Objective:** Make the private TypeScript SDK straightforward to configure and exercise from a server-side Node.js application without exposing an environment credential.
+## W. Current chunk — LIVE-001 authorized SSE contract
 
-**Implementation:**
-- Extend `docs/SDK_API.md` with a quickstart, authorized one-time environment credential issuance/revocation, secret-handling guidance, environment variable names and build/run commands.
-- Add a runnable package-local Node.js example that uses `createFeatureFlagsClient`, `evaluateBoolean`, per-call timeout configuration and sanitized `FeatureFlagsError` reporting.
-- Add deterministic tests for the example's request URL, bearer credential isolation, body, caller default and configuration parsing.
-- Add a package `example` script and README quickstart link; keep the SDK package private pending declaration bundling/public contracts.
+**Branch:** `feat/live-001-sse-contract`, based on SDK-006 squash merge `b260e5186ab9e9ec1f8bb5ce7f8a890700528337`.
 
-**Acceptance:** Frozen workspace install; strict root/SDK/web/API typechecks; all SDK tests; existing auth, management, targeting and evaluation integrations; SDK/web/API builds; smoke checks; Compose validation; green full final-head CI.
+**Objective:** Freeze the authorization, privacy and recovery semantics for real-time configuration invalidation before implementing the streaming endpoint.
 
-**Boundaries:** No package publication, new runtime dependency, API/database schema change, migration, Neon/production write or Render deployment.
+**Implementation scope:**
+- Add a versioned shared `EvaluationRefreshEvent` contract and strict parser under `@feature-flags/contracts/realtime`.
+- Define `GET /evaluation/events` as an environment-scoped subscription using only the existing `ff_eval_` Authorization Bearer credential; prohibit URL/query credentials, management JWTs and caller-selected tenant/environment/flag/user scope.
+- Emit only `evaluation.refresh` v1 with the exact minimal payload; clients re-evaluate through `POST /evaluation`.
+- Document Fetch streaming, best-effort delivery without durable replay, separate bounded connection admission, and termination when credentials are revoked or the environment/project becomes inactive.
+- Add strict parser tests and a dedicated CI step.
 
-Stop after SDK-006 for review. Do not begin any follow-on SDK chunk without approval.
+**Acceptance:** exact payload/version is accepted; malformed, additional, tenant-specific, decision-bearing, credential-bearing, inherited/accessor/symbol data is rejected; full CI passes on the exact final PR head.
+
+**Boundaries:** No SSE server/controller, notification publisher, persistent event log, Redis, API/database schema change, migration, Neon/production write or deployment. Those are later LIVE chunks.
+
+Stop after LIVE-001 for review. Do not begin LIVE-002 without explicit approval.
