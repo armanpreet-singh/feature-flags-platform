@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-23  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 through LIVE-005 are merged; LIVE-005 PR #56 squash commit `88cd581a1e0c6134fe26b532b2df475994ced489` passed final PR-head CI [#45176638800](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45176638800) and post-merge main CI [#45177547771](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45177547771), both at 32/32. ANALYTICS-001 is current on `feat/analytics-001-event-contracts`.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 through LIVE-005 are merged; LIVE-005 PR #56 squash commit `88cd581a1e0c6134fe26b532b2df475994ced489` passed final PR-head CI [#45176638800](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45176638800) and post-merge main CI [#45177547771](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45177547771), both at 32/32. ANALYTICS-001 is implemented in [PR #57](https://github.com/armanpreet-singh/feature-flags-platform/pull/57), final head `cae25f55d272edf6770bf9733f8b8a060b258c26`, and [CI #45178894686](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45178894686) passed all 33 steps; PR is awaiting review.
 
 ## Delivery rules
 
@@ -121,7 +121,7 @@ Exit evidence: authenticated clients receive refresh hints and recover correctly
 
 ## Phase 10 — Analytics and event processing (ANALYTICS)
 
-- ANALYTICS-001: **Current on `feat/analytics-001-event-contracts`** — define strict versioned evaluation/exposure event shapes, UUID/timestamp and flag/reason validation, optional environment-scoped pseudonymous subject attribution, and explicit privacy/tenant-scope boundaries. No ingestion or persistence yet.
+- ANALYTICS-001: **Implemented; [PR #57](https://github.com/armanpreet-singh/feature-flags-platform/pull/57) open for review** — strict versioned evaluation/exposure event shapes, UUID/timestamp and flag/reason validation, optional environment-scoped pseudonymous subject attribution, and explicit privacy/tenant-scope boundaries. Exact PR head `cae25f55d272edf6770bf9733f8b8a060b258c26`; [CI #45178894686](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45178894686) passed all 33 steps. No ingestion or persistence yet; not merged.
 - ANALYTICS-002: implement event ingestion with validation and idempotency considerations.
 - ANALYTICS-003: introduce Redis/BullMQ only when a concrete background-processing need is established.
 - ANALYTICS-004: implement a small aggregation pipeline.
@@ -361,7 +361,7 @@ Only after the core platform is stable:
 - Verified SDK catch-up after a missed refresh, active-stream cache invalidation and terminal credential revocation against the real API and disposable PostgreSQL.
 - No database schema change, migration, Redis, Neon/production write or deployment.
 
-## ANALYTICS-001 current scope — versioned evaluation/exposure contracts
+## ANALYTICS-001 implementation and verification — PR #57 awaiting review
 
 - Branch: `feat/analytics-001-event-contracts`, based on LIVE-005 squash merge `88cd581a1e0c6134fe26b532b2df475994ced489`.
 - Define canonical `feature_flag.evaluated` and `feature_flag.exposed` v1 event variants. An exposure links to the evaluation event rather than repeating its decision.
@@ -370,3 +370,4 @@ Only after the core platform is stable:
 - Derive tenant/project/environment scope from future authenticated ingestion, not from caller-supplied event fields.
 - Acceptance: strict parser/unit coverage for both variants, linkage, optional subject, malformed payloads and forbidden privacy/scope fields; full final-head CI.
 - Boundaries: contract-only; no ingestion endpoint, database table/migration, queue, Redis/BullMQ, runtime dependency, Neon/production write or deployment.
+- Final evidence: [PR #57](https://github.com/armanpreet-singh/feature-flags-platform/pull/57), exact head `cae25f55d272edf6770bf9733f8b8a060b258c26`; [CI #45178894686](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45178894686) passed all 33 workflow steps. Wait for explicit review/merge approval before continuing.
