@@ -192,9 +192,13 @@ export class AnalyticsIngestionService {
               },
             })
           : [];
-        const storedById = new Map(
-          storedEvaluations.map((item) => [item.eventId, item]),
-        );
+        const storedById = new Map<
+          string,
+          (typeof storedEvaluations)[number]
+        >();
+        for (const item of storedEvaluations) {
+          storedById.set(item.eventId, item);
+        }
 
         for (const item of uniqueEvents) {
           if (item.sourceEvaluationEventId === null) continue;
@@ -248,7 +252,10 @@ export class AnalyticsIngestionService {
           payload: true,
         },
       });
-      const storedById = new Map(stored.map((item) => [item.eventId, item]));
+      const storedById = new Map<string, (typeof stored)[number]>();
+      for (const item of stored) {
+        storedById.set(item.eventId, item);
+      }
 
       for (const { event, sourceEvaluationEventId } of uniqueEvents) {
         const row = storedById.get(event.eventId);
