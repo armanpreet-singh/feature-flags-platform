@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AnalyticsEventsController } from "./analytics/analytics-events.controller.js";
 import { AnalyticsIngestionService } from "./analytics/analytics-ingestion.service.js";
+import { AnalyticsAggregationService } from "./analytics/analytics-aggregation.service.js";
 import { AppController } from "./app.controller.js";
 import {
   AUTH_TOKEN_VERIFIER,
@@ -50,6 +51,7 @@ import { OrganizationPermissionGuard } from "./organizations/organization-permis
     BearerAuthGuard,
     PrismaService,
     AnalyticsIngestionService,
+    AnalyticsAggregationService,
     ProjectService,
     EnvironmentService,
     EvaluationService,

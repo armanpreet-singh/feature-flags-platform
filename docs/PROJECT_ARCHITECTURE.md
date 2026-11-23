@@ -600,3 +600,12 @@ ANALYTICS-003 is a conditional infrastructure gate, not an automatic requirement
 DEC-064 therefore defers Redis/BullMQ. The next active work is ANALYTICS-004: begin with bounded database-native aggregation against the canonical event table, keeping PostgreSQL authoritative and avoiding a second stateful service until measurement justifies it. Revisit a queue if recurring aggregation/backfill cannot fit a measured processing window, event volume creates unacceptable ingestion latency, or a downstream consumer needs independent retries/backpressure.
 
 If a queue becomes necessary, use a PostgreSQL transactional outbox to bridge durable committed events to BullMQ. Do not perform an unprotected database-write-then-Redis-enqueue dual write. Jobs must have deterministic identities and idempotent consumers, bounded retry/backoff, failed-job/dead-letter handling, and queue health/lag observability. Redis should enter Compose and CI only alongside the first real producer/consumer.
+
+
+## 45. Bounded database-native analytics aggregation (ANALYTICS-004)
+
+The canonical `public.analytics_event` table remains the source of truth. `public.analytics_daily_rollup` stores one UTC-day bucket per environment and flag key, with 64-bit evaluation, enabled-evaluation, disabled-evaluation and exposure counts. The rollup has no subject ID or event payload.
+
+The API package provides an operator-invoked aggregation command for a 1–31 day UTC range with an inclusive start and exclusive end. It atomically deletes and reconstructs the requested buckets from `occurred_at` grouped by environment, flag and UTC date. A transaction-scoped PostgreSQL advisory lock serializes rebuilds. Re-running a range is safe and incorporates late-arriving events; later commits are included by the next run. The database transaction preserves the previous buckets if rebuild fails.
+
+This is deliberately not a queue, scheduled worker or public reporting API. ANALYTICS-005 will read the rollup; Redis/BullMQ remains deferred under DEC-064 until measured work warrants it.

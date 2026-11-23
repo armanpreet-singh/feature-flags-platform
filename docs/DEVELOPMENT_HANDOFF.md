@@ -593,3 +593,13 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - When a queue is justified, bridge committed DB state with a transactional outbox, deterministic jobs, idempotent consumers, bounded retry/dead-letter behavior and queue lag/health metrics.
 - DEC-064 records the gate. Next active implementation: ANALYTICS-004, database-native aggregation.
 - Base `main` commit: `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af`; post-merge CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773) passed 33/33.
+
+
+## ANALYTICS-004 — bounded UTC daily rollups (review pending)
+
+- Canonical event storage remains authoritative in `public.analytics_event`.
+- Added `public.analytics_daily_rollup` with environment/flag/UTC-date identity and 64-bit evaluation, enabled, disabled and exposure counts; no event payload or subject pseudonym is copied.
+- `AnalyticsAggregationService.rebuildDailyRollups(startInclusive, endExclusive)` accepts only complete UTC-day boundaries and a 1–31 day window. It serializes rebuilds with a transaction advisory lock and atomically replaces buckets from a grouped SQL query over canonical `occurred_at` values.
+- The `analytics:aggregate` operator command accepts `YYYY-MM-DD YYYY-MM-DD` (end exclusive) after the API package has been built. Run it only with the intended API environment/database configuration.
+- Integration coverage exercises the existing authenticated ingest fixtures, exact daily counts, UTC/end-exclusive boundaries, late arrival, repeated/concurrent rebuilds and range validation against disposable PostgreSQL.
+- ANALYTICS-003 remains deferred by DEC-064. No queue, scheduler, public stats endpoint, Neon/production migration/write or deployment was added. ANALYTICS-005 is next.

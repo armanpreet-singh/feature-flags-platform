@@ -650,3 +650,14 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Required design when revisited:** Use a PostgreSQL transactional outbox to bridge committed events to the queue; use deterministic job identities, idempotent consumers, bounded retries/backoff, dead-letter/failed-job handling, and explicit queue health/lag metrics. Add disposable Redis to CI only with the first real producer/consumer.
 - **Consequences:** No runtime dependency, Redis service, deployment change or infrastructure secret is introduced. ANALYTICS-003 remains deferred; ANALYTICS-004 is the next active implementation chunk.
 - **References:** DEC-063; [analytics ingestion API](ANALYTICS_API.md); [ingestion service](../apps/api/src/analytics/analytics-ingestion.service.ts); [roadmap](DEVELOPMENT_ROADMAP.md).
+
+
+## DEC-065 — Rebuild bounded UTC daily analytics rollups from canonical events
+
+- **Status:** Accepted for ANALYTICS-004.
+- **Context:** ANALYTICS-005 needs stable summary data, but incrementing rollups in the ingestion transaction would couple ingestion to aggregation and make replay/late-arrival handling more difficult. A queue is not justified by a current asynchronous workload (DEC-064).
+- **Decision:** Keep `public.analytics_event` canonical and introduce `public.analytics_daily_rollup`, keyed by environment, flag key and UTC calendar date. Store 64-bit counts for total evaluations, enabled evaluations, disabled evaluations and exposures. Do not copy event payloads or subject identifiers into rollups.
+- **Processing contract:** An operator-invoked command rebuilds a start-inclusive/end-exclusive range of 1–31 whole UTC days. In one PostgreSQL transaction, it takes a transaction-scoped advisory lock, removes existing buckets in the range, and inserts grouped counts from canonical events using `occurred_at`. The end boundary is exclusive.
+- **Correctness:** Rebuilds are deterministic and idempotent, handle late-arriving events when their event-time day is rebuilt, and serialize concurrent rebuild commands. Events committed after the aggregation statement are picked up by a subsequent run. A failed transaction leaves the previous rollups intact.
+- **Consequences:** No enqueue-on-ingest dual write, Redis/BullMQ, worker, scheduler, public statistics API or subject-level rollup is added. CI verifies migrations and processing only against disposable PostgreSQL. ANALYTICS-005 will expose read-only statistics.
+- **References:** DEC-063/064; [analytics aggregation service](../apps/api/src/analytics/analytics-aggregation.service.ts); [operator command](../apps/api/tooling/analytics-aggregate.mjs); [analytics API and aggregation contract](ANALYTICS_API.md).

@@ -8,6 +8,7 @@ import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter } from "@nestjs/platform-fastify";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { AppModule } from "../dist/app.module.js";
+import { AnalyticsAggregationService } from "../dist/analytics/analytics-aggregation.service.js";
 import { PrismaService } from "../dist/prisma/prisma.service.js";
 import { EVALUATION_RATE_LIMIT_MAX_REQUESTS } from "../dist/evaluation/evaluation-rate-limiter.js";
 import { EvaluationEventStreamService } from "../dist/evaluation/evaluation-event-stream.service.js";
@@ -688,6 +689,120 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       assert.equal(oversized.status, 400);
     });
 
+
+    await t.test("ANALYTICS-004 rebuilds bounded UTC daily rollups deterministically", async () => {
+      const aggregation = app.get(AnalyticsAggregationService);
+      const start = new Date("2026-11-23T00:00:00.000Z");
+      const end = new Date("2026-11-24T00:00:00.000Z");
+
+      const first = await aggregation.rebuildDailyRollups(start, end);
+      assert.deepEqual(first, {
+        startInclusive: "2026-11-23",
+        endExclusive: "2026-11-24",
+        days: 1,
+        rowsRebuilt: 2,
+      });
+
+      const readRollups = () => prisma.analyticsDailyRollup.findMany({
+        where: {
+          environmentId: { in: environments },
+          bucketDate: start,
+        },
+      });
+      const findForEnvironment = (rows, environmentId) =>
+        rows.find(row => row.environmentId === environmentId && row.flagKey === "checkout-v2");
+
+      const initialRows = await readRollups();
+      const initialDevelopment = findForEnvironment(initialRows, environments[0]);
+      const initialProduction = findForEnvironment(initialRows, environments[1]);
+      assert.ok(initialDevelopment);
+      assert.ok(initialProduction);
+      assert.equal(initialDevelopment.evaluationCount, 2n);
+      assert.equal(initialDevelopment.enabledEvaluationCount, 1n);
+      assert.equal(initialDevelopment.disabledEvaluationCount, 1n);
+      assert.equal(initialDevelopment.exposureCount, 1n);
+      assert.equal(initialProduction.evaluationCount, 1n);
+      assert.equal(initialProduction.enabledEvaluationCount, 1n);
+      assert.equal(initialProduction.disabledEvaluationCount, 0n);
+      assert.equal(initialProduction.exposureCount, 1n);
+      assert.equal(initialDevelopment.bucketDate.toISOString(), start.toISOString());
+
+      const makeEvaluation = (occurredAt, value) => {
+        const eventId = randomUUID();
+        return {
+          environmentId: environments[0],
+          eventId,
+          schemaVersion: 1,
+          eventType: "feature_flag.evaluated",
+          flagKey: "checkout-v2",
+          occurredAt: new Date(occurredAt),
+          subjectId: null,
+          sourceEvaluationEventId: null,
+          payload: {
+            schemaVersion: 1,
+            eventId,
+            occurredAt,
+            flagKey: "checkout-v2",
+            type: "feature_flag.evaluated",
+            value,
+            reason: value ? "CONFIGURED" : "ROLLOUT",
+          },
+        };
+      };
+
+      // A late-arriving event belongs to the prior UTC day; the end boundary is exclusive.
+      await prisma.analyticsEvent.createMany({
+        data: [
+          makeEvaluation("2026-11-23T23:59:59.999Z", false),
+          makeEvaluation("2026-11-24T00:00:00.000Z", true),
+        ],
+      });
+
+      const [second, concurrentRetry] = await Promise.all([
+        aggregation.rebuildDailyRollups(start, end),
+        aggregation.rebuildDailyRollups(start, end),
+      ]);
+      assert.equal(second.rowsRebuilt, 2);
+      assert.equal(concurrentRetry.rowsRebuilt, 2);
+
+      const rebuiltRows = await readRollups();
+      assert.equal(rebuiltRows.length, 2);
+      const development = findForEnvironment(rebuiltRows, environments[0]);
+      const production = findForEnvironment(rebuiltRows, environments[1]);
+      assert.ok(development);
+      assert.ok(production);
+      assert.equal(development.evaluationCount, 3n);
+      assert.equal(development.enabledEvaluationCount, 1n);
+      assert.equal(development.disabledEvaluationCount, 2n);
+      assert.equal(development.exposureCount, 1n);
+      assert.equal(production.evaluationCount, 1n);
+      assert.equal(production.enabledEvaluationCount, 1n);
+      assert.equal(production.exposureCount, 1n);
+
+      const nextDayRows = await prisma.analyticsDailyRollup.findMany({
+        where: {
+          environmentId: { in: environments },
+          bucketDate: new Date("2026-11-24T00:00:00.000Z"),
+        },
+      });
+      assert.equal(nextDayRows.length, 0);
+
+      await assert.rejects(
+        () => aggregation.rebuildDailyRollups(
+          new Date("2026-11-23T12:00:00.000Z"),
+          end,
+        ),
+        /UTC midnight/,
+      );
+      await assert.rejects(
+        () => aggregation.rebuildDailyRollups(
+          start,
+          new Date("2026-12-25T00:00:00.000Z"),
+        ),
+        /31 days/,
+      );
+    });
+
     await t.test("rate limits each valid evaluation credential and returns Retry-After", async () => {
       const issued = await request("POST", credentialPath(environments[0]), ownerToken, {
         name: "Rate Limit Integration",
@@ -766,6 +881,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     });
   } finally {
     if (app && prisma) {
+      await prisma.analyticsDailyRollup.deleteMany({ where: { environmentId: { in: environments } } });
       await prisma.analyticsEvent.deleteMany({ where: { environmentId: { in: environments } } });
       await prisma.evaluationCredential.deleteMany({ where: { environmentId: { in: environments } } });
       await prisma.flagEnvironmentConfig.deleteMany({ where: { projectId } });
