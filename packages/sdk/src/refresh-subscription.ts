@@ -516,9 +516,6 @@ export function createRefreshSubscription(
       }
 
       if (state.closed) return;
-      if (nextDelay === reconnectDelay) {
-        nextDelay = reconnectDelay;
-      }
       await waitBeforeReconnect(state, nextDelay);
       reconnectDelay = Math.min(MAX_RECONNECT_DELAY_MS, Math.max(nextDelay, reconnectDelay) * 2);
     }

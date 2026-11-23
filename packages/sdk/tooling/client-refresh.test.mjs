@@ -240,6 +240,53 @@ test("retries transient connection failures before the first successful stream",
   assert.equal(subscription.closed, true);
 });
 
+test("honours bounded Retry-After before retrying a transient SSE response", async (t) => {
+  const scheduled = [];
+  globalThis.setTimeout = (callback, delay) => {
+    const timer = { delay, cleared: false, fire: undefined };
+    timer.fire = () => {
+      if (timer.cleared) return;
+      timer.cleared = true;
+      callback();
+    };
+    scheduled.push(timer);
+    return timer;
+  };
+  globalThis.clearTimeout = (timer) => {
+    if (timer && typeof timer === "object") timer.cleared = true;
+  };
+  t.after(() => {
+    globalThis.setTimeout = originalSetTimeout;
+    globalThis.clearTimeout = originalClearTimeout;
+  });
+
+  const reader = makeReader();
+  let calls = 0;
+  setFetch(t, async () => {
+    calls += 1;
+    if (calls === 1) {
+      return {
+        ok: false,
+        status: 429,
+        headers: { get: (name) => name.toLowerCase() === "retry-after" ? "3" : null },
+      };
+    }
+    return streamResponse(reader);
+  });
+
+  const notifications = [];
+  const subscription = makeClient().subscribeToRefresh(() => notifications.push("refresh"));
+  await eventually(() => calls === 1);
+  await eventually(() => scheduled.length === 1);
+  assert.equal(scheduled[0].delay, 3_000, "the server Retry-After delay must be honoured");
+  scheduled[0].fire();
+  await eventually(() => calls === 2);
+  await eventually(() => notifications.length === 1);
+  subscription.close();
+  assert.equal(subscription.closed, true);
+  await eventually(() => reader.cancelled);
+});
+
 test("stops permanently on revoked credentials and reports sanitized authentication failure", async (t) => {
   let calls = 0;
   let reported;
