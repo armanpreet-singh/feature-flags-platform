@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-23  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 through LIVE-005 and ANALYTICS-001/002 are merged. ANALYTICS-002 PR #58 squash commit `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af` passed final PR-head CI [#45182762437](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45182762437) and post-merge main CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773), both at 33/33. ANALYTICS-003 is deferred by DEC-064; ANALYTICS-004 bounded UTC daily rollups are implemented in the current review slice.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 through LIVE-005 and ANALYTICS-001/002 are merged. ANALYTICS-002 PR #58 squash commit `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af` passed final PR-head CI [#45182762437](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45182762437) and post-merge main CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773), both at 33/33. ANALYTICS-003 is deferred by DEC-064; ANALYTICS-004 daily rollups and ANALYTICS-005 read-only statistics are implemented in stacked review PRs.
 
 ## Delivery rules
 
@@ -125,7 +125,7 @@ Exit evidence: authenticated clients receive refresh hints and recover correctly
 - ANALYTICS-002: **Complete and merged** — authenticated environment-scoped `POST /analytics/events`, strict bounded batches, optional server-side environment HMAC pseudonymization, PostgreSQL persistence, exposure linkage and idempotent replay/conflict handling. PR #58 squash-merged as `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af`; final PR-head CI [#45182762437](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45182762437) and post-merge main CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773) passed all 33 steps.
 - ANALYTICS-003: **Deferred by DEC-064** — current ingestion is bounded and transactionally synchronous; no analytics consumer, scheduler, external side effect or measured workload requires a queue. Reassess only when an evidenced asynchronous/retry/backpressure requirement exists. Do not add Redis/BullMQ speculatively.
 - ANALYTICS-004: **Implemented; review pending** — add a 1–31 UTC-day PostgreSQL rebuild over canonical events, environment/flag/day rollup rows, 64-bit decision/exposure counts, transaction-scoped serialization, and an operator CLI. Reruns are deterministic and include late-arriving events. CI integration coverage uses disposable PostgreSQL.
-- ANALYTICS-005: expose basic statistics and test processing behavior.
+- ANALYTICS-005: **Implemented; review pending** — add a management-JWT-only, organization-permission-protected environment statistics read, with required inclusive UTC date range, optional flag filter, exact BIGINT string counts, strict scope checks and no subject/event payload disclosure. This PR is stacked on ANALYTICS-004 PR #61 and targets that branch until the rollup schema is merged.
 
 Exit evidence: event ingestion, background processing and aggregation are measurable and tested.
 
@@ -393,3 +393,13 @@ Only after the core platform is stable:
 - Rebuilds replace the requested buckets from canonical event-time rows inside one PostgreSQL transaction and serialize rebuild commands with a transaction-scoped advisory lock. Reprocessing a range is idempotent and includes late-arriving events.
 - Disposable-PostgreSQL integration coverage verifies UTC day boundaries, end exclusivity, environment separation, deterministic reruns, concurrent rebuilds, late arrival and range validation.
 - No queue, scheduler, public reporting endpoint, Neon/production migration, production write or deployment is introduced.
+
+
+## ANALYTICS-005 implementation — review pending (stacked on PR #61)
+
+- Add `GET /organizations/:organizationId/projects/:projectId/environments/:environmentId/analytics/stats` for daily environment/flag counts from `analytics_daily_rollup`.
+- Use the existing verified management JWT and canonical Better Auth membership checks; add explicit `analytics:read` permission to owner/admin/member. Evaluation SDK credentials cannot access reporting.
+- Require inclusive UTC `from`/`to` dates, cap requests at 31 calendar days, allow an optional strict `flagKey` filter, and reject unknown query properties.
+- Serialize 64-bit database counts as decimal strings; omit missing day/flag buckets and never return raw event payloads or subject pseudonyms.
+- Extend disposable-PostgreSQL HTTP coverage for auth, RBAC, tenant/environment scope, filters, no-data responses, date validation and privacy boundaries.
+- PR #62 is intentionally based on the ANALYTICS-004 branch and will be retargeted to `main` after PR #61 is merged. No merge is performed by this task.

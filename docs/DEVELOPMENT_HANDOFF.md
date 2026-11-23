@@ -603,3 +603,13 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - The `analytics:aggregate` operator command accepts `YYYY-MM-DD YYYY-MM-DD` (end exclusive) after the API package has been built. Run it only with the intended API environment/database configuration.
 - Integration coverage exercises the existing authenticated ingest fixtures, exact daily counts, UTC/end-exclusive boundaries, late arrival, repeated/concurrent rebuilds and range validation against disposable PostgreSQL.
 - ANALYTICS-003 remains deferred by DEC-064. No queue, scheduler, public stats endpoint, Neon/production migration/write or deployment was added. ANALYTICS-005 is next.
+
+
+## ANALYTICS-005 — read-only environment statistics (review pending, stacked)
+
+- Add management route `GET /organizations/:organizationId/projects/:projectId/environments/:environmentId/analytics/stats`; authentication uses the verified management JWT, not an `ff_eval_` SDK credential.
+- Add explicit `analytics:read` organization permission for owner/admin/member roles; the service independently verifies membership and active environment/project ownership against the canonical organization ID.
+- Require inclusive UTC `from` and `to`, enforce 31 calendar days, optionally filter a valid `flagKey`, and reject unknown query parameters.
+- Read only `analytics_daily_rollup`, return decimal-string BIGINT totals and daily rows, and omit raw event data/subject pseudonyms.
+- Disposable-PostgreSQL integration covers management auth, member access, SDK credential rejection, tenant/environment scope, filters, invalid dates, range bounds and empty results.
+- PR #62 is intentionally stacked on `feat/analytics-004-daily-rollups` and targets that branch while PR #61 remains open and unmerged. Retarget to `main` after PR #61 is merged; do not merge either PR without explicit approval.

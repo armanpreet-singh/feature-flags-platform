@@ -803,6 +803,102 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       );
     });
 
+
+    await t.test("ANALYTICS-005 exposes read-only environment statistics to authorized organization members", async () => {
+      const statsPath = (environmentId, query = "from=2026-11-23&to=2026-11-23") =>
+        `/organizations/${organizationId}/projects/${projectId}/environments/${environmentId}/analytics/stats?${query}`;
+
+      assert.equal((await request("GET", statsPath(environments[0]), undefined)).status, 401);
+      assert.equal((await request("GET", statsPath(environments[0]), developmentCredential.token)).status, 401);
+
+      const development = await request("GET", statsPath(environments[0]), ownerToken);
+      assert.equal(development.status, 200);
+      const developmentBody = await development.json();
+      assert.deepEqual(developmentBody, {
+        environmentId: environments[0],
+        from: "2026-11-23",
+        to: "2026-11-23",
+        totals: {
+          evaluationCount: "3",
+          enabledEvaluationCount: "1",
+          disabledEvaluationCount: "2",
+          exposureCount: "1",
+        },
+        daily: [{
+          date: "2026-11-23",
+          flagKey: "checkout-v2",
+          evaluationCount: "3",
+          enabledEvaluationCount: "1",
+          disabledEvaluationCount: "2",
+          exposureCount: "1",
+        }],
+      });
+      assert.equal(JSON.stringify(developmentBody).includes("subjectId"), false);
+      assert.equal(JSON.stringify(developmentBody).includes("payload"), false);
+
+      const member = await request("GET", statsPath(environments[0]), memberToken);
+      assert.equal(member.status, 200, "read-only organization members may view aggregate analytics");
+      assert.deepEqual(await member.json(), developmentBody);
+
+      const production = await request("GET", statsPath(environments[1]), ownerToken);
+      assert.equal(production.status, 200);
+      assert.deepEqual((await production.json()).totals, {
+        evaluationCount: "1",
+        enabledEvaluationCount: "1",
+        disabledEvaluationCount: "0",
+        exposureCount: "1",
+      });
+
+      const filtered = await request(
+        "GET",
+        statsPath(environments[0], "from=2026-11-23&to=2026-11-23&flagKey=checkout-v2"),
+        ownerToken,
+      );
+      assert.equal(filtered.status, 200);
+      assert.deepEqual((await filtered.json()).daily, developmentBody.daily);
+
+      const empty = await request(
+        "GET",
+        statsPath(environments[0], "from=2026-11-23&to=2026-11-23&flagKey=not-yet-created"),
+        ownerToken,
+      );
+      assert.equal(empty.status, 200);
+      const emptyBody = await empty.json();
+      assert.deepEqual(emptyBody.totals, {
+        evaluationCount: "0",
+        enabledEvaluationCount: "0",
+        disabledEvaluationCount: "0",
+        exposureCount: "0",
+      });
+      assert.deepEqual(emptyBody.daily, []);
+
+      for (const invalidQuery of [
+        "from=2026-02-30&to=2026-03-01",
+        "from=2026-11-23",
+        "from=2026-11-24&to=2026-11-23",
+        "from=2026-11-01&to=2026-12-02",
+        "from=2026-11-23&to=2026-11-23&flagKey=Checkout",
+        "from=2026-11-23&to=2026-11-23&environmentId=" + environments[1],
+      ]) {
+        assert.equal((await request("GET", statsPath(environments[0], invalidQuery), ownerToken)).status, 400);
+      }
+
+      assert.equal(
+        (await request(
+          "GET",
+          statsPath(environments[0]).replace("/organizations/" + organizationId, "/organizations/" + randomUUID()),
+          ownerToken,
+        )).status,
+        403,
+        "a member cannot read analytics through a foreign organization route",
+      );
+      assert.equal(
+        (await request("GET", statsPath(randomUUID()), ownerToken)).status,
+        404,
+        "an environment outside the selected project must not be disclosed",
+      );
+    });
+
     await t.test("rate limits each valid evaluation credential and returns Retry-After", async () => {
       const issued = await request("POST", credentialPath(environments[0]), ownerToken, {
         name: "Rate Limit Integration",

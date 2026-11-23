@@ -22,6 +22,7 @@ export const ORGANIZATION_PERMISSIONS = [
   "environment:update",
   "environment:archive",
   "flag:read",
+  "analytics:read",
   "flag:create",
   "flag:update",
   "flag:archive",
@@ -40,7 +41,13 @@ const rolePermissions: Readonly<
   admin: ORGANIZATION_PERMISSIONS.filter(
     (permission) => permission !== "organization:delete",
   ),
-  member: ["organization:read", "project:read", "environment:read", "flag:read"],
+  member: [
+    "organization:read",
+    "project:read",
+    "environment:read",
+    "flag:read",
+    "analytics:read",
+  ],
 };
 
 const identifierSchema = z.string().trim().min(1).max(255);

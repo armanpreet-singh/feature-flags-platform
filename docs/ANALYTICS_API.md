@@ -89,3 +89,44 @@ pnpm --filter @feature-flags/api analytics:aggregate -- 2026-11-01 2026-11-08
 The command recomputes every environment/flag/day bucket in the requested range from canonical `analytics_event` rows in one PostgreSQL transaction. Existing buckets in the range are deleted and rebuilt under a transaction-scoped advisory lock, so retries and concurrent rebuild commands do not increment counts twice. Event time (`occurred_at`), not ingestion time, determines the UTC day. Re-running a range incorporates late-arriving events and safely replaces buckets even if source rows have been removed. Events committed after a rebuild's aggregation statement are included on the next run.
 
 This is an operator-invoked maintenance command, not a scheduler or queue worker. There is no public statistics endpoint in this chunk; ANALYTICS-005 owns reporting reads. ANALYTICS-003 remains deferred under DEC-064 until measured processing or backfill requirements justify asynchronous infrastructure. CI applies the rollup migration and exercises aggregation only against disposable PostgreSQL; no Neon/production migration or write is performed.
+
+
+## Daily statistics (ANALYTICS-005)
+
+Read environment-level daily statistics with a management JWT:
+
+`GET /organizations/:organizationId/projects/:projectId/environments/:environmentId/analytics/stats?from=YYYY-MM-DD&to=YYYY-MM-DD`
+
+Optional filter: `flagKey`.
+
+The route requires the verified management Bearer token and the organization-level `analytics:read` permission. Owner, admin and member roles may read aggregates. An SDK `ff_eval_` credential is not accepted. Organization, project and environment scope come only from the route and are verified against canonical membership and active project/environment ownership.
+
+Both `from` and `to` are required UTC calendar dates and are inclusive. A request may cover at most 31 calendar days. Unknown query properties, malformed dates, reversed ranges and invalid flag keys return `400 Bad Request`. A valid but inaccessible environment/project is returned as `404 Not Found`; a caller without organization membership receives `403 Forbidden`.
+
+Response:
+
+```json
+{
+  "environmentId": "5f5f3fd9-54b7-4bba-a340-f9b912a9f0a0",
+  "from": "2026-11-23",
+  "to": "2026-11-23",
+  "totals": {
+    "evaluationCount": "125",
+    "enabledEvaluationCount": "74",
+    "disabledEvaluationCount": "51",
+    "exposureCount": "62"
+  },
+  "daily": [
+    {
+      "date": "2026-11-23",
+      "flagKey": "checkout-v2",
+      "evaluationCount": "125",
+      "enabledEvaluationCount": "74",
+      "disabledEvaluationCount": "51",
+      "exposureCount": "62"
+    }
+  ]
+}
+```
+
+Counts are decimal strings to preserve PostgreSQL `BIGINT` precision in JSON. `daily` contains one row per day/flag bucket that exists; dates/flags without a stored bucket are omitted. An empty result has zero-valued totals and an empty `daily` array. The endpoint reads rollups only; run the ANALYTICS-004 bounded aggregation command to refresh them. The response never includes raw events, event payloads, subject pseudonyms or subject keys.
