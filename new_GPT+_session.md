@@ -351,30 +351,6 @@ PR #58 squash-merged to `main` as `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af`.
 - Migration is tested in disposable CI PostgreSQL only. No Neon/production migration/write, Render deployment, Redis/BullMQ, worker, aggregation/reporting or retention job.
 - No Neon/production migration/write or Render deployment occurred.
 
-Repository: `armanpreet-singh/feature-flags-platform`.
-Base: ANALYTICS-001 PR #57 squash merge `3b8613cced70c859f7e33e3d6e2d3d669e31cc77`.
-Branch: `feat/analytics-002-authenticated-ingestion`.
-
-### Objective
-
-Implement authenticated, environment-scoped ingestion of validated evaluation/exposure events with server-side optional subject pseudonymization and idempotent PostgreSQL writes.
-
-### Scope
-
-- Add `POST /analytics/events` behind the existing evaluation credential guard; derive environment scope only from the credential.
-- Accept 1–100 strict v1 evaluation/exposure events and reject tenant/environment selectors, raw user context/IDs, caller-provided subject IDs, credentials and network metadata.
-- Accept an optional non-PII `subjectKey`; convert it to an environment-scoped HMAC-SHA-256 digest using dedicated optional `ANALYTICS_SUBJECT_HMAC_SECRET` (minimum 32 chars). Without the secret, allow aggregate-only events but reject subject-attributed events.
-- Require each exposure to reference an evaluation in the same environment, flag and subject.
-- Persist to `public.analytics_event` with unique `(environment_id,event_id)`. Identical retries are duplicates; conflicting payload reuse returns 409 atomically.
-- Add Prisma schema/migration, integration tests, config validation, CI step naming, DEC-063, `docs/ANALYTICS_API.md`, architecture/roadmap/handoff updates.
-
-### Boundaries and acceptance
-
-- The migration is exercised only against disposable PostgreSQL in GitHub Actions. No Neon/production migration/write, Render deployment, Redis/BullMQ, background processing, aggregation, reporting or retention job.
-- Require strict TypeScript, analytics HTTP/DB integration, all existing tests, SDK/web/API builds, app smoke and Compose validation on the exact final PR head.
-- Open one review PR and stop. Do not merge or start ANALYTICS-003 without explicit approval.
-
-
 ## Current decision — ANALYTICS-003 Redis/BullMQ assessment
 
 Base: `main` at `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af`; post-merge CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773) passed 33/33.
