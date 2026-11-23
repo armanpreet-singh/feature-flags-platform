@@ -167,14 +167,12 @@ export class AnalyticsIngestionService {
 
     return this.prisma.$transaction(async (transaction) => {
       if (exposureReferences.length > 0) {
-        const candidateEvaluations = new Map(
-          uniqueEvents
-            .filter(
-              (item) =>
-                item.event.type === FEATURE_FLAG_ANALYTICS_EVENT_TYPE.EVALUATED,
-            )
-            .map((item) => [item.event.eventId, item.event]),
-        );
+        const candidateEvaluations = new Map<string, FeatureFlagAnalyticsEvent>();
+        for (const item of uniqueEvents) {
+          if (item.event.type === FEATURE_FLAG_ANALYTICS_EVENT_TYPE.EVALUATED) {
+            candidateEvaluations.set(item.event.eventId, item.event);
+          }
+        }
         const externalIds = [
           ...new Set(
             exposureReferences.filter((id) => !candidateEvaluations.has(id)),
