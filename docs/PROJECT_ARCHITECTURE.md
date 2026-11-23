@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-23  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged on `main`. LIVE-001 PR #51 squash-merged as `2082acd15868c3c7a214da65a3562d134d17776f`; LIVE-002 PR #52 squash-merged as `d7239cf5fa25a9c5f9f61e4c087a41aec8b4c0ba`; final PR-head CI [#45162902103](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45162902103) and post-merge main CI [#45163512906](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45163512906) passed all 32 workflow steps. LIVE-003 is in progress on `feat/live-003-config-refresh-publisher`.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged on `main`. LIVE-001 PR #51, LIVE-002 PR #52 and LIVE-003 PR #53 are merged; LIVE-003 squash commit `4a51cac0b802ba024cc11dfba91e27647c3e5b35` has final PR-head CI [#45165295658](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45165295658) and post-merge main CI [#45166085999](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45166085999) passing all 32 workflow steps. LIVE-004 is in progress on `feat/live-004-sdk-refresh-reconnection`.
 
 ## 1. Architectural goals
 
@@ -550,3 +550,12 @@ The existing `FeatureFlagService` now uses the process-local `EvaluationEventStr
 Metadata-only flag name/description edits intentionally do not emit refresh events, because they do not alter Boolean evaluation. A failed transaction, invalid request or missing record emits nothing. Publication is best-effort: a subscriber write failure closes and removes only that connection and delivery continues to other subscribers. Notification errors are isolated from the committed management mutation response.
 
 The event payload remains the DEC-057 minimal `evaluation.refresh` v1 contract; no flag values, keys, user context, tenant IDs or configuration snapshots are included. Delivery remains process-local and non-durable, with no replay or Redis. Integration tests exercise two live environment streams, after-commit flag creation, per-environment updates, metadata-only no-op behavior, archive broadcasts and disposable credential cleanup.
+
+
+## 40. SDK refresh subscriptions and reconnect recovery (LIVE-004)
+
+The TypeScript SDK now exposes `subscribeToRefresh(onRefresh, options?)` and returns an explicit `close()` handle with a read-only `closed` state. The subscription uses Fetch streaming at `GET /evaluation/events`, sending the environment-scoped evaluation credential only in the Authorization Bearer header. It does not use browser `EventSource`, which cannot supply this header.
+
+The client accepts only strict DEC-057 `evaluation.refresh` v1 frames. On initial connection, after any reconnection and for each valid refresh event, it invalidates the client-local evaluation cache and in-flight coalescing map, then invokes the application callback. An evaluation request started before invalidation may still settle for its original caller but cannot repopulate the cache or be shared with new calls.
+
+EOF, network errors, 408, 429 and 5xx responses reconnect with bounded exponential backoff from 250 ms up to 30 seconds and respect a valid bounded `Retry-After`. 401/403 and other non-transient 4xx statuses are terminal so revoked credentials do not cause an endless retry loop. An AbortSignal or explicit close cancels the Fetch/read stream and clears reconnect timers. Applications re-evaluate their tracked flags inside `onRefresh`; the SDK does not maintain a separate flag registry. The implementation adds no runtime dependency, database schema change, event persistence, Redis or replay guarantee.

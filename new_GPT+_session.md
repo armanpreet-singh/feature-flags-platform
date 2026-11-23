@@ -288,30 +288,41 @@ Final PR-head CI [#45162902103](https://github.com/armanpreet-singh/feature-flag
 - Exposed the environment-scoped `publishRefresh` seam, unit tests and disposable-PostgreSQL HTTP integration.
 - No schema change, Redis, Neon/production write or deployment.
 
-## Current work — LIVE-003 process-local configuration refresh publisher
+## Completed work — LIVE-003 process-local configuration refresh publisher (2026-11-23)
 
 Repository: `armanpreet-singh/feature-flags-platform`.
-Base: LIVE-002 PR #52 squash merge `d7239cf5fa25a9c5f9f61e4c087a41aec8b4c0ba`.
-Branch: `feat/live-003-config-refresh-publisher`.
+PR #53 squash-merged as `4a51cac0b802ba024cc11dfba91e27647c3e5b35`.
+Final PR-head CI [#45165295658](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45165295658) and post-merge main CI [#45166085999](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45166085999) passed all 32 workflow steps.
+
+- Wired flag creation, per-environment configuration upserts and first-time flag archival to publish only after transaction commit and only to the affected active environment streams.
+- Kept name/description-only metadata edits quiet and isolated subscriber write exceptions from persisted mutation responses.
+- Added two-environment disposable-PostgreSQL/Fastify SSE integration and stream subscriber failure unit coverage.
+- Recorded DEC-059 and updated architecture/roadmap/handoff. No migration, Redis, Neon/production write or deployment.
+
+## Current work — LIVE-004 SDK refresh subscriptions and reconnect recovery
+
+Repository: `armanpreet-singh/feature-flags-platform`.
+Base: LIVE-003 PR #53 squash merge `4a51cac0b802ba024cc11dfba91e27647c3e5b35`.
+Branch: `feat/live-004-sdk-refresh-reconnection`.
 
 ### Objective
 
-Connect committed evaluation-affecting flag/configuration mutations to the existing environment-scoped SSE publisher.
+Extend the TypeScript SDK with an authenticated Fetch-based refresh subscription, strict event parsing, cache invalidation and bounded reconnect recovery.
 
 ### Implementation scope
 
-- After a flag-creation transaction commits, publish to every active project environment initialized with the new disabled configuration.
-- After a per-environment config upsert commits, publish only to that validated environment.
-- After flag archival commits, publish to all active environments in that project. Idempotent repeated archive operations do not publish.
-- Do not publish after metadata-only name/description edits, invalid requests, missing records or rolled-back transactions.
-- Keep delivery best-effort: a throwing/backpressured subscriber is closed and removed; healthy subscribers still receive the event, and management mutations remain successful after commit.
-- Add stream unit coverage and disposable-PostgreSQL/Fastify integration across two active environments for create broadcasts, per-environment config updates, metadata no-op behavior, archive broadcasts and temporary credential cleanup.
-- Record DEC-059 and update the architecture, roadmap, handoff and continuation prompt.
+- Add `FeatureFlagsClient.subscribeToRefresh(onRefresh, options?)`, with a `close()`/ `closed` handle, optional AbortSignal and sanitized terminal `onError`.
+- Use Fetch streaming for `GET /evaluation/events` and pass the environment-scoped `ff_eval_` token in the Authorization header only; native EventSource is not suitable because it cannot set that header.
+- Accept only the strict DEC-057 `evaluation.refresh` v1 event and ignore comments, unknown events and malformed/extra-field payloads.
+- Invalidate SDK cache and in-flight coalescing entries on initial stream connection, each valid refresh and every successful reconnection. A request started before invalidation may finish for its original caller but cannot repopulate cache or be reused for subsequent evaluations.
+- Invoke `onRefresh` on initial connect, each event and each reconnect. Applications re-evaluate their own tracked flags using `evaluateBoolean`.
+- Reconnect on EOF/network/408/429/5xx with 250 ms exponential backoff capped at 30 seconds and bounded Retry-After handling. Make 401/403 and other non-transient 4xx terminal so revoked credentials do not retry forever.
+- Ensure AbortSignal/close aborts Fetch, cancels reader, clears timers and listeners. Add deterministic SDK tests for parsing, cache invalidation, stale in-flight requests, reconnect, auth terminal behavior and cleanup.
+- Record DEC-060, update SDK API, architecture, roadmap, handoff and continuation prompt.
 
 ### Boundaries and acceptance
 
-- Emit only the DEC-057 `evaluation.refresh` v1 payload after persisted changes. No flag keys/values, user context, tenant IDs or configuration snapshots are included.
-- No event log/replay, Redis, cross-instance fan-out, schema migration, runtime dependency, Neon/production write or deployment.
-- Run the full frozen-install/typecheck/integration/build/smoke/Compose CI on the exact final PR head.
-- Stop after LIVE-003 for review; do not begin LIVE-004 without explicit approval.
+- No durable replay, event IDs, Redis, event persistence, new runtime dependency, API/database schema change, migration, Neon/production write or deployment.
+- Run full frozen-install, strict typecheck, all SDK/API integration tests, builds, smoke tests and Compose validation on the exact final PR head.
+- Stop after LIVE-004 for review; do not begin LIVE-005 without explicit approval.
 
