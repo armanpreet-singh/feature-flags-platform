@@ -37,7 +37,8 @@ function createSink() {
 
 test("bounds streams per credential while isolating credential budgets", (t) => {
   const service = new EvaluationEventStreamService({
-    isActiveCredentialHash: async () => true,
+    findActiveCredentialScopes: async (scopes) =>
+      new Set(scopes.map((scope) => `${scope.tokenHash}:${scope.environmentId}`)),
   });
   t.after(() => service.onModuleDestroy());
 
@@ -62,7 +63,8 @@ test("bounds streams per credential while isolating credential budgets", (t) => 
 
 test("enforces the process-wide cap across distinct credential digests", (t) => {
   const service = new EvaluationEventStreamService({
-    isActiveCredentialHash: async () => true,
+    findActiveCredentialScopes: async (scopes) =>
+      new Set(scopes.map((scope) => `${scope.tokenHash}:${scope.environmentId}`)),
   });
   t.after(() => service.onModuleDestroy());
 
@@ -82,7 +84,8 @@ test("enforces the process-wide cap across distinct credential digests", (t) => 
 
 test("publishes the refresh-only event to connections in the matching environment", (t) => {
   const service = new EvaluationEventStreamService({
-    isActiveCredentialHash: async () => true,
+    findActiveCredentialScopes: async (scopes) =>
+      new Set(scopes.map((scope) => `${scope.tokenHash}:${scope.environmentId}`)),
   });
   t.after(() => service.onModuleDestroy());
 
@@ -107,7 +110,8 @@ test("publishes the refresh-only event to connections in the matching environmen
 
 test("sends heartbeat comments rather than domain events", (t) => {
   const service = new EvaluationEventStreamService({
-    isActiveCredentialHash: async () => true,
+    findActiveCredentialScopes: async (scopes) =>
+      new Set(scopes.map((scope) => `${scope.tokenHash}:${scope.environmentId}`)),
   });
   t.after(() => service.onModuleDestroy());
 
@@ -123,10 +127,16 @@ test("sends heartbeat comments rather than domain events", (t) => {
 test("revalidation closes revoked and unverifiable streams", async (t) => {
   let active = true;
   let failStore = false;
+  let batchCalls = 0;
   const service = new EvaluationEventStreamService({
-    isActiveCredentialHash: async () => {
+    findActiveCredentialScopes: async (scopes) => {
+      batchCalls += 1;
       if (failStore) throw new Error("database details must not leak");
-      return active;
+      return new Set(
+        active
+          ? scopes.map((scope) => `${scope.tokenHash}:${scope.environmentId}`)
+          : [],
+      );
     },
   });
   t.after(() => service.onModuleDestroy());
@@ -138,6 +148,7 @@ test("revalidation closes revoked and unverifiable streams", async (t) => {
 
   await service.revalidateConnections();
   assert.equal(service.activeConnectionCount, 1);
+  assert.equal(batchCalls, 1);
 
   active = false;
   await service.revalidateConnections();
@@ -157,7 +168,8 @@ test("revalidation closes revoked and unverifiable streams", async (t) => {
 
 test("client disconnect releases its connection slot", (t) => {
   const service = new EvaluationEventStreamService({
-    isActiveCredentialHash: async () => true,
+    findActiveCredentialScopes: async (scopes) =>
+      new Set(scopes.map((scope) => `${scope.tokenHash}:${scope.environmentId}`)),
   });
   t.after(() => service.onModuleDestroy());
 

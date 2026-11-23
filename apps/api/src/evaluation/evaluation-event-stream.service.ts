@@ -25,7 +25,6 @@ interface ActiveConnection {
   readonly sink: EvaluationEventStreamSink;
   closed: boolean;
   started: boolean;
-  revalidating: boolean;
 }
 
 /** Bounded process-local SSE sessions. Raw bearer credentials are never retained. */
@@ -35,6 +34,7 @@ export class EvaluationEventStreamService implements OnModuleDestroy {
   private readonly connectionsByCredential = new Map<string, Set<ActiveConnection>>();
   private heartbeatTimer: ReturnType<typeof setInterval> | undefined;
   private revalidationTimer: ReturnType<typeof setInterval> | undefined;
+  private revalidationInFlight = false;
 
   constructor(private readonly credentials: EvaluationCredentialService) {}
 
@@ -69,7 +69,6 @@ export class EvaluationEventStreamService implements OnModuleDestroy {
       sink,
       closed: false,
       started: false,
-      revalidating: false,
     };
     this.connections.add(connection);
     const bucket = perCredential ?? new Set<ActiveConnection>();
@@ -121,28 +120,36 @@ export class EvaluationEventStreamService implements OnModuleDestroy {
     }
   }
 
-  /** Close revoked, archived or unverifiable streams. */
+  /** Batch-check all active stream scopes with one credential-store query. */
   async revalidateConnections(): Promise<void> {
-    await Promise.all(
-      [...this.connections].map(async (connection) => {
-        if (connection.closed || !connection.started || connection.revalidating) {
-          return;
-        }
-        connection.revalidating = true;
-        try {
-          const active = await this.credentials.isActiveCredentialHash(
-            connection.credentialHash,
-            connection.environmentId,
-          );
-          if (!active) this.closeConnection(connection, true);
-        } catch {
-          // Fail closed on credential-store errors.
-          this.closeConnection(connection, true);
-        } finally {
-          connection.revalidating = false;
-        }
-      }),
+    if (this.revalidationInFlight) return;
+    const activeConnections = [...this.connections].filter(
+      (connection) => !connection.closed && connection.started,
     );
+    if (activeConnections.length === 0) return;
+
+    this.revalidationInFlight = true;
+    try {
+      const activeScopes = await this.credentials.findActiveCredentialScopes(
+        activeConnections.map((connection) => ({
+          tokenHash: connection.credentialHash,
+          environmentId: connection.environmentId,
+        })),
+      );
+      for (const connection of activeConnections) {
+        const scope = `${connection.credentialHash}:${connection.environmentId}`;
+        if (!connection.closed && !activeScopes.has(scope)) {
+          this.closeConnection(connection, true);
+        }
+      }
+    } catch {
+      // Fail closed on credential-store errors; an unverifiable stream must not remain open.
+      for (const connection of activeConnections) {
+        this.closeConnection(connection, true);
+      }
+    } finally {
+      this.revalidationInFlight = false;
+    }
   }
 
   onModuleDestroy(): void {

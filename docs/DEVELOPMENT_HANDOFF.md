@@ -517,7 +517,7 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Use Fastify response hijacking and the raw Node response for SSE framing and required no-cache/no-buffering headers.
 - Limit active connections to five per credential digest and 1,000 total per process.
 - Send a comment-only connection preamble and 15-second heartbeat comments; expose the environment-scoped refresh publisher seam for LIVE-003.
-- Revalidate by credential digest every 30 seconds without storing the raw token. Close on revocation, archived environment/project, credential-store failure, socket disconnect/error, backpressure or app shutdown.
+- Batch-revalidate credential digests and environments in one database query every 30 seconds without storing the raw token. Close on revocation, archived environment/project, credential-store failure, socket disconnect/error, backpressure or app shutdown.
 - Add unit lifecycle tests and disposable-PostgreSQL HTTP integration for authorization, unsupported selectors, response headers, connection caps and active-stream revocation.
 
 **Acceptance:** the SSE endpoint streams under the exact environment credential, returns generic authorization errors for invalid credentials, enforces independent connection caps, and closes sessions promptly after revocation/revalidation or disconnect; full exact-head CI passes.
