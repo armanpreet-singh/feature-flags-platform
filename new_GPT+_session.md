@@ -329,8 +329,7 @@ Verify the built public SDK against the real evaluation API and disposable Postg
 ### Completed verification
 
 - Review PR: [#56](https://github.com/armanpreet-singh/feature-flags-platform/pull/56), open against `main` and not merged.
-- Final head: `8c02705360552b84f50247e34bb8a721650a2410`.
-- Final-head CI [#45175738748](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45175738748) passed all 32 workflow steps, including the real SDK/API refresh catch-up and revocation integration, strict typecheck, SDK tests, builds, smoke checks and Compose validation.
+- Verify CI on the latest exact PR head in the PR's Checks tab. Required coverage includes the real SDK/API refresh catch-up and revocation integration, strict typecheck, SDK tests, builds, smoke checks and Compose validation.
 - All integration persistence is confined to disposable GitHub Actions PostgreSQL. No Neon/production migration, write or deployment was performed.
 
 ### Next action
