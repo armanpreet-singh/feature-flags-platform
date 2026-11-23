@@ -14,6 +14,7 @@ import {
   type OrganizationPermission,
 } from "../organizations/membership-authorization.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { EvaluationEventStreamService } from "../evaluation/evaluation-event-stream.service.js";
 
 const projectIdSchema = z.string().uuid();
 const flagIdSchema = z.string().uuid();
@@ -85,7 +86,17 @@ export class FeatureFlagService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly membershipAuthorization: MembershipAuthorizationService,
+    private readonly eventStreams: EvaluationEventStreamService,
   ) {}
+
+  /** Best-effort post-commit invalidation; subscriber failures never fail mutations. */
+  private publishRefreshSafely(environmentId: string): void {
+    try {
+      this.eventStreams.publishRefresh(environmentId);
+    } catch {
+      // Real-time delivery is best-effort; the persisted configuration remains authoritative.
+    }
+  }
 
   private async authorizedOrganizationId(
     principal: ApplicationPrincipal,
@@ -122,7 +133,7 @@ export class FeatureFlagService {
     const parsed = parseInput(createFlagSchema, input);
 
     try {
-      return await this.prisma.$transaction(async (transaction) => {
+      const result = await this.prisma.$transaction(async (transaction) => {
         const project = await transaction.project.findFirst({
           where: {
             id: parentProjectId,
@@ -165,7 +176,7 @@ export class FeatureFlagService {
           });
         }
 
-        return transaction.featureFlag.findUniqueOrThrow({
+        const createdFlag = await transaction.featureFlag.findUniqueOrThrow({
           where: { id: flag.id },
           include: {
             environmentConfigs: {
@@ -179,7 +190,17 @@ export class FeatureFlagService {
             },
           },
         });
+        return {
+          flag: createdFlag,
+          environmentIds: activeEnvironments.map((environment) => environment.id),
+        };
       });
+
+      // Publish only after the transaction has committed successfully.
+      for (const environmentId of result.environmentIds) {
+        this.publishRefreshSafely(environmentId);
+      }
+      return result.flag;
     } catch (error) {
       this.translateDatabaseError(error);
     }
@@ -353,7 +374,7 @@ export class FeatureFlagService {
         ? undefined
         : (JSON.parse(JSON.stringify(parsedTargeting)) as Prisma.InputJsonValue);
 
-    return this.prisma.$transaction(async (transaction) => {
+    const configuration = await this.prisma.$transaction(async (transaction) => {
       const flag = await transaction.featureFlag.findFirst({
         where: {
           id,
@@ -409,6 +430,11 @@ export class FeatureFlagService {
         },
       });
     });
+
+    if (configuration) {
+      this.publishRefreshSafely(targetEnvironmentId);
+    }
+    return configuration;
   }
 
   /**
@@ -431,38 +457,62 @@ export class FeatureFlagService {
     const parentProjectId = parseInput(projectIdSchema, projectId);
     const id = parseInput(flagIdSchema, flagId);
 
-    await this.prisma.featureFlag.updateMany({
-      where: {
-        id,
-        projectId: parentProjectId,
-        archivedAt: null,
-        project: {
-          is: { organizationId: trustedOrganizationId },
+    const result = await this.prisma.$transaction(async (transaction) => {
+      const archived = await transaction.featureFlag.updateMany({
+        where: {
+          id,
+          projectId: parentProjectId,
+          archivedAt: null,
+          project: {
+            is: { organizationId: trustedOrganizationId },
+          },
         },
-      },
-      data: { archivedAt: new Date() },
-    });
+        data: { archivedAt: new Date() },
+      });
 
-    return this.prisma.featureFlag.findFirst({
-      where: {
-        id,
-        projectId: parentProjectId,
-        project: {
-          is: { organizationId: trustedOrganizationId },
+      const flag = await transaction.featureFlag.findFirst({
+        where: {
+          id,
+          projectId: parentProjectId,
+          project: {
+            is: { organizationId: trustedOrganizationId },
+          },
         },
-      },
-      include: {
-        environmentConfigs: {
-          where: { environment: { is: { archivedAt: null } } },
-          orderBy: [{ environmentId: "asc" }],
-          include: {
-            environment: {
-              select: { id: true, key: true, name: true },
+        include: {
+          environmentConfigs: {
+            where: { environment: { is: { archivedAt: null } } },
+            orderBy: [{ environmentId: "asc" }],
+            include: {
+              environment: {
+                select: { id: true, key: true, name: true },
+              },
             },
           },
         },
-      },
+      });
+
+      if (archived.count === 0 || !flag) {
+        return { flag, environmentIds: [] as string[] };
+      }
+
+      const activeEnvironments = await transaction.environment.findMany({
+        where: {
+          projectId: parentProjectId,
+          archivedAt: null,
+        },
+        select: { id: true },
+      });
+      return {
+        flag,
+        environmentIds: activeEnvironments.map((environment) => environment.id),
+      };
     });
+
+    // Archival is an evaluation-affecting change for every active project environment.
+    for (const environmentId of result.environmentIds) {
+      this.publishRefreshSafely(environmentId);
+    }
+    return result.flag;
   }
 
   private translateDatabaseError(error: unknown): never {

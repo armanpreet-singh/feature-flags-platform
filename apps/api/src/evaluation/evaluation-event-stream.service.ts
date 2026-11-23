@@ -101,7 +101,13 @@ export class EvaluationEventStreamService implements OnModuleDestroy {
       ) {
         continue;
       }
-      if (!connection.sink.write(chunk)) {
+      let writable = false;
+      try {
+        writable = connection.sink.write(chunk);
+      } catch {
+        writable = false;
+      }
+      if (!writable) {
         this.closeConnection(connection, true);
         continue;
       }
