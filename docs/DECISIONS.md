@@ -1,6 +1,6 @@
 # Architecture and Engineering Decisions
 
-Last updated: 2026-11-22
+Last updated: 2026-11-23
 
 This log distinguishes repository facts, requirements from the project specification, provisional architecture proposals and decisions still needing approval. A target technology listed here is not evidence that it has been installed.
 
@@ -562,3 +562,16 @@ This log distinguishes repository facts, requirements from the project specifica
 - **HTTP behavior:** Successful streams use `Content-Type: text/event-stream`, `Cache-Control: no-cache, no-transform`, and disable intermediary buffering. Authentication occurs before response streaming starts.
 - **Consequences:** LIVE-001 adds only the shared event contract, strict parser, tests and documentation. LIVE-002 implements the stream; LIVE-003 publishes changes; LIVE-004 defines client reconnection/refresh; LIVE-005 verifies authorization and stale-state recovery. No schema migration, runtime dependency, Redis, Neon/production write or deployment is part of this decision.
 - **References:** [evaluation credential guard](../apps/api/src/evaluation/evaluation-credential.guard.ts); [credential service](../apps/api/src/evaluation/evaluation-credential.service.ts); [realtime contract](../packages/contracts/src/realtime/index.ts); DEC-054 through DEC-056.
+
+
+## DEC-058 — Implement bounded, revalidated evaluation SSE streams
+
+- **Status:** Accepted for LIVE-002.
+- **Context:** DEC-057 fixes an environment-authorized, refresh-only SSE protocol. A long-lived connection must not inherit the evaluation POST rate limit, bypass credential revocation, or create unbounded process resources.
+- **Endpoint:** Expose `GET /evaluation/events` behind the existing `EvaluationCredentialGuard`. Use the same environment-scoped `ff_eval_` Bearer credential as `POST /evaluation`; the endpoint accepts no query parameters or request body and requires `Accept: text/event-stream` (or the generic `*/*` Fetch accept value). Management JWTs remain invalid.
+- **Connection admission:** Enforce at most 5 active streams per credential digest and 1,000 total active streams per API process. A rejected connection returns 429. These slots are independent of the 60-requests-per-minute evaluation limiter.
+- **Stream framing and headers:** Take over the Fastify response with `reply.hijack()` and the Node response stream. Send `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-cache, no-transform`, and `X-Accel-Buffering: no`. Start with a comment-only connection preamble. Send comment-only keep-alives every 15 seconds; they are not domain events. If a write reports backpressure, close the stream instead of retaining an unbounded queued response.
+- **Authorization revalidation:** Store only the SHA-256 credential digest and credential-derived environment ID for each connection; do not retain the raw bearer token after the request guard. Every 30 seconds, recheck that the digest still belongs to a non-revoked credential in the same active environment and non-archived project. Close the stream on revocation, archival, or revalidation/storage errors. Also close on peer socket close/error and application shutdown.
+- **Event delivery seam:** The process-local stream service exposes environment-scoped `publishRefresh(environmentId)`, which sends only the DEC-057 refresh event and no event ID. LIVE-003 will connect configuration mutations to this seam. No durable queue/replay is added.
+- **Consequences:** The implementation is process-local and best-effort. Multi-instance fan-out, configuration-change publishers and client reconnection remain later LIVE chunks. No Redis, runtime dependency, database schema change, migration, Neon/production write or deployment is included.
+- **References:** DEC-057; [evaluation credential guard](../apps/api/src/evaluation/evaluation-credential.guard.ts); [credential service](../apps/api/src/evaluation/evaluation-credential.service.ts); [stream service](../apps/api/src/evaluation/evaluation-event-stream.service.ts); [stream controller](../apps/api/src/evaluation/evaluation-events.controller.ts).

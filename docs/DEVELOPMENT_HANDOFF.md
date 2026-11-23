@@ -2,7 +2,7 @@
 
 > **Source of truth:** this document plus the actual repository state on GitHub. Read this file first when resuming work.
 
-Last updated: 2026-11-22  
+Last updated: 2026-11-23  
 Project: Feature Flags & Experimentation Platform  
 Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpreet-singh/feature-flags-platform)
 
@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at SDK-006 PR #50 squash merge `b260e5186ab9e9ec1f8bb5ce7f8a890700528337`; LIVE-001 branch `feat/live-001-sse-contract`. |
+| Branch inspected | `main` at LIVE-001 PR #51 squash merge `2082acd15868c3c7a214da65a3562d134d17776f`; LIVE-002 branch `feat/live-002-sse-stream`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | Disabled on the inspected `main` branch |
-| Current phase | Module 9 — Real-time updates; SDK-001 through SDK-006 merged on `main`; LIVE-001 in progress. |
+| Current phase | Module 9 — Real-time updates; LIVE-001 merged on `main`; LIVE-002 in progress. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | SDK-006 — server-side quickstart and Node.js integration example. PR #50 squash-merged as `b260e5186ab9e9ec1f8bb5ce7f8a890700528337`; final PR-head CI [#45027705688](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45027705688) and post-merge main CI [#45028167525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45028167525) passed all 31 steps. |
-| Current chunk | LIVE-001 — define the environment-authorized, refresh-only SSE contract on `feat/live-001-sse-contract`. |
-| Main head | `b260e5186ab9e9ec1f8bb5ce7f8a890700528337` (PR #50 SDK-006 squash merge). Post-merge main CI [#45028167525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45028167525) passed all 31 steps. |
+| Last completed chunk | LIVE-001 — authorized, refresh-only SSE contract. PR #51 squash-merged as `2082acd15868c3c7a214da65a3562d134d17776f`; final PR-head CI [#45029206602](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45029206602) and post-merge main CI [#45160229032](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45160229032) passed all 32 steps. |
+| Current chunk | LIVE-002 — authenticated SSE server stream and bounded connection lifecycle on `feat/live-002-sse-stream`. |
+| Main head | `2082acd15868c3c7a214da65a3562d134d17776f` (PR #51 LIVE-001 squash merge). Post-merge main CI [#45160229032](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45160229032) passed all 32 steps. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged. SDK-006 PR #50 merged at `b260e5186ab9e9ec1f8bb5ce7f8a890700528337`; PR-head CI #45027705688 and post-merge main CI #45028167525 passed all 31 steps. LIVE-001 is current on `feat/live-001-sse-contract`. No Neon/production migration or deployment is part of this work. |
+| Overall status | FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged; LIVE-001 PR #51 merged at `2082acd15868c3c7a214da65a3562d134d17776f`, with PR-head CI #45029206602 and post-merge main CI #45160229032 passing 32 steps. LIVE-002 is current on `feat/live-002-sse-stream`. No Neon/production migration or deployment is included. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -497,21 +497,31 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Added the server-side SDK quickstart, credential issue/revoke and secret-storage guidance, executable Node.js example, package runner and deterministic Fetch-stub tests.
 - The SDK package remains private pending a public contracts/declaration strategy. No new runtime dependency, schema change, migration, Neon/production write or deployment.
 
-## W. Current chunk — LIVE-001 authorized SSE contract
+## W. Completed chunk — LIVE-001 authorized, refresh-only SSE contract
 
-**Branch:** `feat/live-001-sse-contract`, based on SDK-006 squash merge `b260e5186ab9e9ec1f8bb5ce7f8a890700528337`.
+- PR #51: https://github.com/armanpreet-singh/feature-flags-platform/pull/51
+- Squash merge: `2082acd15868c3c7a214da65a3562d134d17776f`.
+- Final PR-head CI [#45029206602](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45029206602) and post-merge main CI [#45160229032](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45160229032) passed all 32 workflow steps.
+- Defined `@feature-flags/contracts/realtime`, strict versioned refresh-only event payload, environment-scoped credential authorization, no replay semantics, and bounded-lifecycle protocol. Added contract tests and DEC-057.
+- No stream controller, publisher, schema migration, Redis, Neon/production write or deployment.
 
-**Objective:** Freeze the authorization, privacy and recovery semantics for real-time configuration invalidation before implementing the streaming endpoint.
+## X. Current chunk — LIVE-002 authenticated SSE server stream
+
+**Branch:** `feat/live-002-sse-stream`, based on LIVE-001 squash merge `2082acd15868c3c7a214da65a3562d134d17776f`.
+
+**Objective:** Implement the server-side stream and resource lifecycle specified by DEC-057 without exposing evaluation results or allowing connections to outlive their authorization.
 
 **Implementation scope:**
-- Add a versioned shared `EvaluationRefreshEvent` contract and strict parser under `@feature-flags/contracts/realtime`.
-- Define `GET /evaluation/events` as an environment-scoped subscription using only the existing `ff_eval_` Authorization Bearer credential; prohibit URL/query credentials, management JWTs and caller-selected tenant/environment/flag/user scope.
-- Emit only `evaluation.refresh` v1 with the exact minimal payload; clients re-evaluate through `POST /evaluation`.
-- Document Fetch streaming, best-effort delivery without durable replay, separate bounded connection admission, and termination when credentials are revoked or the environment/project becomes inactive.
-- Add strict parser tests and a dedicated CI step.
+- Expose `GET /evaluation/events` behind `EvaluationCredentialGuard`; require the same environment-scoped `ff_eval_` Bearer credential as the evaluation endpoint.
+- Reject query selectors and request bodies; require an SSE-compatible Accept header; keep the stream outside the evaluation POST request limiter.
+- Use Fastify response hijacking and the raw Node response for SSE framing and required no-cache/no-buffering headers.
+- Limit active connections to five per credential digest and 1,000 total per process.
+- Send a comment-only connection preamble and 15-second heartbeat comments; expose the environment-scoped refresh publisher seam for LIVE-003.
+- Revalidate by credential digest every 30 seconds without storing the raw token. Close on revocation, archived environment/project, credential-store failure, socket disconnect/error, backpressure or app shutdown.
+- Add unit lifecycle tests and disposable-PostgreSQL HTTP integration for authorization, unsupported selectors, response headers, connection caps and active-stream revocation.
 
-**Acceptance:** exact payload/version is accepted; malformed, additional, tenant-specific, decision-bearing, credential-bearing, inherited/accessor/symbol data is rejected; full CI passes on the exact final PR head.
+**Acceptance:** the SSE endpoint streams under the exact environment credential, returns generic authorization errors for invalid credentials, enforces independent connection caps, and closes sessions promptly after revocation/revalidation or disconnect; full exact-head CI passes.
 
-**Boundaries:** No SSE server/controller, notification publisher, persistent event log, Redis, API/database schema change, migration, Neon/production write or deployment. Those are later LIVE chunks.
+**Boundaries:** no event log/replay, Redis, cross-instance pub/sub, client reconnect behavior, database schema change, migration, Neon/production write or deployment. LIVE-003 wires mutations to the publisher seam.
 
-Stop after LIVE-001 for review. Do not begin LIVE-002 without explicit approval.
+Stop after LIVE-002 for review. Do not begin LIVE-003 without explicit approval.

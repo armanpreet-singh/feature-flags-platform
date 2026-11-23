@@ -7,8 +7,8 @@
 - **Migration state:** On 2026-11-21, the Render API deployment successfully applied Better Auth auth-schema/constraints first, then all three Prisma product migrations to the Neon development branch `main`. Prisma Client generation and the live schema check succeeded. CI remains isolated on disposable PostgreSQL; no production database was migrated.
 
 
-Last updated: 2026-11-22  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. SDK-006 PR #50 squash-merged as `b260e5186ab9e9ec1f8bb5ce7f8a890700528337`; final PR-head CI [#45027705688](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45027705688) and post-merge main CI [#45028167525](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45028167525) passed all 31 workflow steps. LIVE-001 is current on `feat/live-001-sse-contract`.
+Last updated: 2026-11-23  
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 PR #51 squash-merged as `2082acd15868c3c7a214da65a3562d134d17776f`; final PR-head CI [#45029206602](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45029206602) and post-merge main CI [#45160229032](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45160229032) passed all 32 workflow steps. LIVE-002 is current on `feat/live-002-sse-stream`.
 
 ## Delivery rules
 
@@ -111,9 +111,9 @@ Exit evidence: the server-side Node.js example builds and exercises the public S
 
 ## Phase 9 — Real-time updates (LIVE)
 
-- LIVE-001: **Current on `feat/live-001-sse-contract`** — define the environment-authorized, refresh-only SSE contract; use the existing evaluation credential in the Authorization header; prohibit caller-selected scope and sensitive event payloads; specify best-effort/no-replay recovery and bounded stream lifecycle.
-- LIVE-002: implement the authenticated server event stream and bounded connection lifecycle.
-- LIVE-003: publish process-local configuration-change refresh notifications.
+- LIVE-001: **Complete and merged** — versioned, refresh-only event contract and strict parser; environment-derived scope, no caller selectors, no credential in URL/payload, and best-effort/no-replay reconnection semantics. PR #51 squash-merged as `2082acd15868c3c7a214da65a3562d134d17776f`; final PR-head CI [#45029206602](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45029206602) and post-merge main CI [#45160229032](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45160229032) passed all 32 workflow steps.
+- LIVE-002: **Current on `feat/live-002-sse-stream`** — implement authenticated `GET /evaluation/events`, bounded process-local connection admission, comment heartbeats, digest-only authorization revalidation, and disconnect/revocation cleanup.
+- LIVE-003: publish process-local configuration-change refresh notifications through the stream service.
 - LIVE-004: add client refresh/reconnection behavior.
 - LIVE-005: test authentication, reconnects, credential revocation and stale configuration behavior.
 
@@ -337,3 +337,15 @@ Only after the core platform is stable:
 - Define Fetch streaming for Authorization headers, best-effort delivery without durable replay, separate bounded connection admission, and active-stream termination on credential revocation or inactive environment/project.
 - Acceptance: strict contract parser tests cover exact payload/version, extra or sensitive fields, prototype/accessor/symbol inputs; full PR-head CI passes.
 - Boundaries: no event-stream controller, publisher, database schema/migration, Redis, runtime dependency, Neon/production write or deployment. LIVE-002/003/004/005 own transport, publishing, client recovery and integration verification.
+
+
+## LIVE-002 current scope — authenticated SSE server stream
+
+- Branch: `feat/live-002-sse-stream`, based on LIVE-001 squash merge `2082acd15868c3c7a214da65a3562d134d17776f`.
+- Implement `GET /evaluation/events` behind the existing evaluation credential guard. Require the environment-scoped `ff_eval_` Authorization Bearer token; reject management JWTs, query selectors and request bodies.
+- Stream the DEC-057 refresh-only protocol using Fastify response hijacking, `text/event-stream`, no-cache/no-transform and no-buffering headers.
+- Cap connections at five per credential and 1,000 total per process; keep connection admission independent from the evaluation POST rate limiter.
+- Send comment keep-alives every 15 seconds and revalidate credential digest/environment scope every 30 seconds without retaining the raw token. Close on revocation, environment/project archival, revalidation failure, peer disconnect, backpressure or application shutdown.
+- Expose the environment-scoped `publishRefresh` seam; LIVE-003 wires configuration changes to it.
+- Acceptance: unit tests cover both caps, environment isolation, event framing, heartbeat comments, revalidation/fail-closed cleanup and disconnect; disposable-PostgreSQL HTTP integration covers auth, selectors, headers, limits and active-stream revocation; full PR-head CI passes.
+- Boundaries: no event persistence/replay, Redis, cross-instance fan-out, client reconnect UI/SDK integration, schema change, migration, Neon/production write or deployment.
