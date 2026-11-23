@@ -42,6 +42,7 @@ model Environment {
   project     Project   @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   flagConfigs FlagEnvironmentConfig[]
   evaluationCredentials EvaluationCredential[]
+  analyticsEvents AnalyticsEvent[]
 
   // Supports a composite (id, project_id) reference from flag configuration rows.
   @@unique([id, projectId], map: "environment_id_project_id_key")
@@ -105,5 +106,28 @@ model EvaluationCredential {
 
   @@index([environmentId, revokedAt], map: "evaluation_credential_environment_revoked_idx")
   @@map("evaluation_credential")
+  @@schema("public")
+}
+
+model AnalyticsEvent {
+  id                       String      @id @default(uuid()) @db.Uuid
+  environmentId            String      @map("environment_id") @db.Uuid
+  eventId                  String      @map("event_id") @db.Uuid
+  schemaVersion            Int         @map("schema_version") @db.SmallInt
+  eventType                String      @map("event_type") @db.VarChar(64)
+  flagKey                  String      @map("flag_key") @db.VarChar(63)
+  occurredAt               DateTime    @map("occurred_at") @db.Timestamptz(3)
+  subjectId                String?     @map("subject_id") @db.VarChar(64)
+  sourceEvaluationEventId  String?     @map("source_evaluation_event_id") @db.Uuid
+  payload                  Json        @db.JsonB
+  ingestedAt               DateTime    @default(now()) @map("ingested_at") @db.Timestamptz(6)
+  environment              Environment @relation(fields: [environmentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([environmentId, eventId], map: "analytics_event_environment_event_key")
+  @@index([environmentId, occurredAt], map: "analytics_event_environment_occurred_idx")
+  @@index([environmentId, flagKey, occurredAt], map: "analytics_event_environment_flag_occurred_idx")
+  @@index([environmentId, eventType, occurredAt], map: "analytics_event_environment_type_occurred_idx")
+  @@index([environmentId, sourceEvaluationEventId], map: "analytics_event_source_evaluation_idx")
+  @@map("analytics_event")
   @@schema("public")
 }
