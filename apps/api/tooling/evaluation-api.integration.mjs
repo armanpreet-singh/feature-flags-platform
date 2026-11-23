@@ -448,6 +448,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
           ownerToken,
           {
             enabled: false,
+            rolloutPercentage: 100,
             targeting: { rules: [], segments: [] },
           },
         );
