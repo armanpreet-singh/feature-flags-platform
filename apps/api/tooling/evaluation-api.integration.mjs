@@ -810,8 +810,8 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
 
 
     await t.test("EXP-004 reports privacy-safe experiment conversion outcomes by variant", async () => {
-      const reportPath = (selectedExperimentId = experimentId, query = "from=2026-11-23&to=2026-11-23&conversionKey=purchase-complete") =>
-        `/organizations/${organizationId}/projects/${projectId}/environments/${environments[0]}/experiments/${selectedExperimentId}/report?${query}`;
+      const reportPath = (selectedExperimentId = experimentId, query = "from=2026-11-23&to=2026-11-23&conversionKey=purchase-complete", selectedEnvironmentId = environments[0]) =>
+        `/organizations/${organizationId}/projects/${projectId}/environments/${selectedEnvironmentId}/experiments/${selectedExperimentId}/report?${query}`;
 
       assert.equal((await request("GET", reportPath(), undefined)).status, 401);
       assert.equal((await request("GET", reportPath(), developmentCredential.token)).status, 401);
@@ -881,6 +881,57 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       assert.equal(JSON.stringify(report).includes("subjectId"), false);
       assert.equal(JSON.stringify(report).includes("subjectKey"), false);
 
+      // The experiment belongs to the project, while event attribution is environment-scoped.
+      const productionEnvironmentReport = await request(
+        "GET",
+        reportPath(experimentId, undefined, environments[1]),
+        ownerToken,
+      );
+      assert.equal(productionEnvironmentReport.status, 200);
+      const productionReport = await productionEnvironmentReport.json();
+      assert.equal(productionReport.experiment.id, experimentId);
+      assert.equal(productionReport.environmentId, environments[1]);
+      assert.deepEqual(productionReport.totals, {
+        exposureCount: "0",
+        exposedSubjectCount: "0",
+        conversionCount: "0",
+        convertedSubjectCount: "0",
+        conversionRatePercent: null,
+      });
+      assert.deepEqual(productionReport.variants.map(variant => ({
+        variantKey: variant.variantKey,
+        exposureCount: variant.exposureCount,
+        exposedSubjectCount: variant.exposedSubjectCount,
+        conversionCount: variant.conversionCount,
+        convertedSubjectCount: variant.convertedSubjectCount,
+        conversionRatePercent: variant.conversionRatePercent,
+      })), [
+        {
+          variantKey: "control",
+          exposureCount: "0",
+          exposedSubjectCount: "0",
+          conversionCount: "0",
+          convertedSubjectCount: "0",
+          conversionRatePercent: null,
+        },
+        {
+          variantKey: "treatment",
+          exposureCount: "0",
+          exposedSubjectCount: "0",
+          conversionCount: "0",
+          convertedSubjectCount: "0",
+          conversionRatePercent: null,
+        },
+      ]);
+
+      // Environment has no separate status; soft-archived environments are not reportable.
+      await pool.query("UPDATE public.environment SET archived_at = NOW() WHERE id = $1", [environments[0]]);
+      try {
+        assert.equal((await request("GET", reportPath(), ownerToken)).status, 404);
+      } finally {
+        await pool.query("UPDATE public.environment SET archived_at = NULL WHERE id = $1", [environments[0]]);
+      }
+
       const member = await request("GET", reportPath(), memberToken);
       assert.equal(member.status, 200, "members with analytics:read may view experiment reports");
       assert.deepEqual(await member.json(), report);
@@ -908,6 +959,15 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
         )).status,
         403,
         "a member cannot read experiment reports through a foreign organization route",
+      );
+      assert.equal(
+        (await request(
+          "GET",
+          reportPath().replace("/organizations/" + organizationId, "/organizations/" + "x".repeat(256)),
+          ownerToken,
+        )).status,
+        400,
+        "overlong opaque organization identifiers are rejected before the membership query",
       );
     });
 
