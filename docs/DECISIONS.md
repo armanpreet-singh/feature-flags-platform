@@ -772,3 +772,16 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Atomicity:** An audit insert failure must abort and roll back the domain mutation. Real-time configuration refresh notifications remain post-commit best-effort side effects.
 - **Boundaries:** No retrieval API, approval model, outbox, queue, production/Neon migration or deployment is added. AUDIT-003 owns tenant-scoped retrieval.
 - **References:** [audit writer](../apps/api/src/audit/audit.service.ts); [roadmap](DEVELOPMENT_ROADMAP.md).
+
+
+## DEC-075 — Expose audit history through a least-privilege tenant-scoped read API
+
+- **Status:** Accepted for AUDIT-003.
+- **Context:** AUDIT-001 defines restrictive organization/project/environment ownership; AUDIT-002 writes before/after snapshots atomically. Audit history is sensitive administrative evidence and must be readable without exposing another tenant's events or granting ordinary members access by default.
+- **Route:** Add read-only `GET /organizations/:organizationId/audit-events`. Require a verified management JWT and the distinct `audit:read` organization permission. Only owner/admin roles receive this permission; members retain analytics read access but cannot read audit history.
+- **Authorization:** Use the existing BearerAuthGuard then OrganizationPermissionGuard. The service independently calls canonical `auth.member` membership authorization for `audit:read` and applies the returned organization ID to every Prisma query. Never trust body/query organization selectors.
+- **Filters:** Support optional project/environment UUID, actor type/ID, normalized action, resource type/ID, request ID, inclusive UTC `from` and exclusive UTC `to`. Reject unknown or malformed query properties and inverted time ranges.
+- **Pagination:** Sort by `occurred_at DESC, id DESC`; return bounded keyset pages with default 50 and maximum 100. A cursor is valid only if its event belongs to the authorized organization and matches all current filters, preventing cross-tenant cursor probing and filter-switch pagination.
+- **Response:** Return event identity/scope, actor discriminator and opaque actor ID, action/resource identity, optional request ID, timestamp, before/after snapshots and metadata. Do not join user profiles, return emails/display names, return credentials, or widen scope based on a supplied project/environment selector.
+- **Boundaries:** Read-only endpoint only; no schema migration, export, bulk download, approval flow, retention/deletion policy, Neon/production write or deployment. AUDIT-004 remains future work.
+- **References:** [audit API controller](../apps/api/src/audit/audit-events.controller.ts); [audit API service](../apps/api/src/audit/audit-events.service.ts); [roadmap](DEVELOPMENT_ROADMAP.md).
