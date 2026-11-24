@@ -49,6 +49,7 @@ test("experiment and variant schema enforces project ownership and stable model 
       "experiment_variant_key_format_check",
       "experiment_variant_name_non_empty_check",
       "experiment_variant_payload_object_check",
+      "experiment_variant_allocation_weight_check",
       "experiment_variant_experiment_id_fkey",
     ]) {
       assert.ok(byName.has(name), `Expected database constraint ${name}`);
@@ -183,11 +184,33 @@ test("experiment and variant schema enforces project ownership and stable model 
     );
 
     const variantDefaults = await pool.query(
-      "SELECT payload, is_control FROM public.experiment_variant WHERE id = $1",
+      "SELECT payload, is_control, allocation_weight FROM public.experiment_variant WHERE id = $1",
       [variantIds[0]],
     );
     assert.deepEqual(variantDefaults.rows[0].payload, {});
     assert.equal(variantDefaults.rows[0].is_control, true);
+    assert.equal(variantDefaults.rows[0].allocation_weight, 0);
+
+    await pool.query(
+      "UPDATE public.experiment_variant SET allocation_weight = 5000 WHERE id = ANY($1::uuid[])",
+      [[variantIds[0], variantIds[1]]],
+    );
+    const allocationTotal = await pool.query(
+      "SELECT sum(allocation_weight)::int AS total FROM public.experiment_variant WHERE experiment_id = $1",
+      [experimentIds[0]],
+    );
+    assert.equal(allocationTotal.rows[0].total, 10_000, "weights use 10,000 basis points for 100%");
+
+    await assert.rejects(
+      () => pool.query("UPDATE public.experiment_variant SET allocation_weight = 10001 WHERE id = $1", [variantIds[0]]),
+      { code: "23514" },
+      "allocation weight cannot exceed 10,000 basis points",
+    );
+    await assert.rejects(
+      () => pool.query("UPDATE public.experiment_variant SET allocation_weight = -1 WHERE id = $1", [variantIds[0]]),
+      { code: "23514" },
+      "allocation weight cannot be negative",
+    );
 
     await pool.query(
       `INSERT INTO public.experiment_variant
