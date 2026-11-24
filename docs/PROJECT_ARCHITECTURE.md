@@ -702,3 +702,14 @@ Project, environment, feature-flag, environment configuration and evaluation cre
 - Results sort by descending `occurred_at` and event UUID; pagination uses an opaque event-ID cursor with a default page size of 50 and hard maximum of 100. Cursor validation requires the cursor event to belong to the same tenant and satisfy the same filters.
 - The response exposes only persisted audit event fields, including the AUDIT-002 allowlisted before/after states and metadata. It performs no user-profile joins and includes no credential or raw targeting content.
 - No schema/migration, audit write changes, approvals, export, Neon/production write or deployment is introduced. See DEC-075.
+
+
+## 56. Two-person approvals for flag configuration changes (AUDIT-004)
+
+- The owner/admin environment-configuration PATCH is a proposal submission and returns HTTP 202 with a pending approval request. It does not change the evaluator's persisted configuration.
+- Approval requests are bound to one organization, project, feature flag and environment. PostgreSQL composite foreign keys enforce those ownership relationships; a partial unique index permits only one pending request per flag/environment target.
+- The proposal stores the complete validated target configuration and a SHA-256 fingerprint of its baseline. Approval fails with 409 if the current configuration no longer matches that baseline; callers must submit a fresh proposal rather than approving stale intent.
+- Only organization owners/admins can list or decide requests. The requester cannot approve or reject their own proposal. A database CHECK constraint also prevents a decision actor from matching the requester.
+- Approval updates request state, applies the configuration, and records both the configuration mutation and approval decision in one Prisma transaction. Audit failure rolls back the decision and configuration together. Environment refresh is published only after commit and remains best-effort.
+- Rejection changes only the request state and writes the decision event. Audit snapshots record enabled/rollout and whether targeting is configured; they never include raw targeting values. See DEC-076.
+- This slice governs the management HTTP PATCH route; the internal `FeatureFlagService.setEnvironmentConfiguration` remains available to trusted application code. No production database write or deployment is part of this chunk.
