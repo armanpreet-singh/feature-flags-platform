@@ -35,15 +35,10 @@ export interface ExperimentAnalysisReadiness {
 export function assessExperimentAnalysisReadiness(
   crossVariantSubjectCount: string,
 ): ExperimentAnalysisReadiness {
-  let crossVariantSubjects: bigint;
-  try {
-    crossVariantSubjects = BigInt(crossVariantSubjectCount);
-  } catch {
+  if (!/^(0|[1-9][0-9]*)$/u.test(crossVariantSubjectCount)) {
     throw new TypeError("Cross-variant subject count must be a decimal integer string.");
   }
-  if (crossVariantSubjects < 0n) {
-    throw new RangeError("Cross-variant subject count cannot be negative.");
-  }
+  const crossVariantSubjects = BigInt(crossVariantSubjectCount);
 
   const hasCrossVariantSubjects = crossVariantSubjects > 0n;
   const blockingReasons = ["HISTORICAL_ASSIGNMENT_AND_ALLOCATION_NOT_RETAINED"];
