@@ -382,6 +382,7 @@ export class ApprovalService {
           rolloutPercentage: requestedState.rolloutPercentage,
           targeting: requestedState.targeting,
         },
+        include: { environment: { select: { id: true, key: true, name: true } } },
       });
 
       if (changed.length > 0) {
