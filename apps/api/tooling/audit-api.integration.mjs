@@ -176,7 +176,13 @@ test("audit event API enforces admin permission, tenant scope, strict filters an
       },
     ];
     for (const event of eventRows) {
-      await prisma.auditEvent.create({ data: event });
+      const { beforeState, ...eventData } = event;
+      await prisma.auditEvent.create({
+        data: {
+          ...eventData,
+          ...(beforeState === null ? {} : { beforeState }),
+        },
+      });
     }
 
     async function issueToken(subject) {
