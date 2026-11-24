@@ -12,6 +12,7 @@ import { AnalyticsAggregationService } from "../dist/analytics/analytics-aggrega
 import { PrismaService } from "../dist/prisma/prisma.service.js";
 import { EVALUATION_RATE_LIMIT_MAX_REQUESTS } from "../dist/evaluation/evaluation-rate-limiter.js";
 import { EvaluationEventStreamService } from "../dist/evaluation/evaluation-event-stream.service.js";
+import { ExperimentReportingService } from "../dist/analytics/experiment-reporting.service.js";
 import { assignExperimentVariant } from "../dist/experiments/experiment-assignment.js";
 import { createFeatureFlagsClient, FeatureFlagsError } from "../../../packages/sdk/dist/index.js";
 
@@ -960,14 +961,22 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
         403,
         "a member cannot read experiment reports through a foreign organization route",
       );
-      assert.equal(
-        (await request(
-          "GET",
-          reportPath().replace("/organizations/" + organizationId, "/organizations/" + "x".repeat(256)),
-          ownerToken,
-        )).status,
-        400,
-        "overlong opaque organization identifiers are rejected before the membership query",
+      const reportingService = app.get(ExperimentReportingService);
+      await assert.rejects(
+        () => reportingService.getReport(
+          { subject: ownerId },
+          "x".repeat(256),
+          projectId,
+          environments[0],
+          experimentId,
+          {
+            from: "2026-11-23",
+            to: "2026-11-23",
+            conversionKey: "purchase-complete",
+          },
+        ),
+        error => error?.message === "Experiment report scope is invalid.",
+        "the service rejects overlong opaque organization IDs before its membership query",
       );
     });
 
