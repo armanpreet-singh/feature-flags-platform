@@ -277,3 +277,54 @@ test("strict parsing rejects arrays, class instances, inherited values, accessor
     assert.equal(parseFeatureFlagAnalyticsEvent(input), null);
   }
 });
+
+test("experiment exposure events require a deterministic variant, evaluation reference and subject", () => {
+  const input = {
+    schemaVersion: 1,
+    eventId,
+    occurredAt,
+    flagKey: "checkout-v2",
+    type: "experiment.exposed",
+    experimentId: "c9e3d0f4-6b54-4fbc-ad33-9e1f3a7c4b52",
+    variantKey: "treatment",
+    evaluationEventId,
+    subjectId,
+  };
+
+  assert.deepEqual(parseFeatureFlagAnalyticsEvent(input), input);
+  for (const invalid of [
+    { ...input, experimentId: "not-a-uuid" },
+    { ...input, variantKey: "Treatment" },
+    { ...input, variantKey: "bad_key" },
+    { ...input, evaluationEventId: eventId },
+    { ...input, subjectId: undefined },
+  ]) {
+    assert.equal(parseFeatureFlagAnalyticsEvent(invalid), null);
+  }
+});
+
+test("experiment conversion events require a prior exposure and stable conversion key", () => {
+  const input = {
+    schemaVersion: 1,
+    eventId,
+    occurredAt,
+    flagKey: "checkout-v2",
+    type: "experiment.converted",
+    experimentId: "c9e3d0f4-6b54-4fbc-ad33-9e1f3a7c4b52",
+    variantKey: "treatment",
+    conversionKey: "purchase-complete",
+    exposureEventId: evaluationEventId,
+    subjectId,
+  };
+
+  assert.deepEqual(parseFeatureFlagAnalyticsEvent(input), input);
+  for (const invalid of [
+    { ...input, variantKey: "Treatment" },
+    { ...input, conversionKey: "Purchase_Complete" },
+    { ...input, conversionKey: "" },
+    { ...input, exposureEventId: eventId },
+    { ...input, subjectId: undefined },
+  ]) {
+    assert.equal(parseFeatureFlagAnalyticsEvent(invalid), null);
+  }
+});

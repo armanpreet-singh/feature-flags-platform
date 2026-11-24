@@ -646,3 +646,14 @@ Totals and daily flag buckets expose decimal-string BIGINT counts for evaluation
 - Half-open bucket intervals are built after sorting variant keys in ascending code-point order. This makes assignments independent of Prisma/database row order and gives deterministic boundary behavior.
 - Assignments are computed, not persisted. Changing weights may move a user between variants; subject-level persistence, runtime evaluation/SDK integration, management routes, exposure/conversion events and reporting remain out of scope.
 - See DEC-069 and [experiment assignment tests](../apps/api/tooling/experiment-assignment.test.mjs).
+
+
+## 50. Experiment exposure and conversion event tracking (EXP-003)
+
+- The existing `POST /analytics/events` endpoint accepts two new version-1 event types: `experiment.exposed` and `experiment.converted`. It remains protected by the environment-scoped `ff_eval_` credential.
+- An experiment exposure records the project-scoped experiment, stable variant key, source evaluation event and subject. Ingestion requires a running experiment, positive allocation for the selected arm, a successful same-flag/same-subject evaluation in the authenticated environment, and a variant matching the EXP-002 deterministic assignment.
+- A conversion event records a stable `conversionKey` and a prior exposure ID. The referenced event must match environment, experiment, variant, flag and subject, and must not occur after the conversion. Late conversions remain valid while the experiment is paused or completed.
+- Typed `experiment_id` and `experiment_variant_id` references preserve attribution in canonical `analytics_event`; a source-exposure reference links conversion outcomes to recorded exposures. Experiment and variant foreign keys restrict deletion while events remain.
+- Both experiment event types require `subjectKey` equal to the identity used for the EXP-002 assignment. The ingestion service only stores the environment-scoped HMAC digest, never the raw key.
+- The existing feature-flag rollup query intentionally counts only `feature_flag.evaluated` and `feature_flag.exposed`; experiment conversions are not included in the current analytics dashboard. EXP-004 owns experiment reporting.
+- See DEC-070 and [ANALYTICS_API.md](ANALYTICS_API.md).

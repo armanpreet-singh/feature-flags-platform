@@ -19,8 +19,14 @@ export const FEATURE_FLAG_ANALYTICS_EVENT_TYPE = {
   EXPOSED: "feature_flag.exposed",
 } as const;
 
+export const EXPERIMENT_ANALYTICS_EVENT_TYPE = {
+  EXPOSED: "experiment.exposed",
+  CONVERTED: "experiment.converted",
+} as const;
+
 export type FeatureFlagAnalyticsEventType =
-  (typeof FEATURE_FLAG_ANALYTICS_EVENT_TYPE)[keyof typeof FEATURE_FLAG_ANALYTICS_EVENT_TYPE];
+  | (typeof FEATURE_FLAG_ANALYTICS_EVENT_TYPE)[keyof typeof FEATURE_FLAG_ANALYTICS_EVENT_TYPE]
+  | (typeof EXPERIMENT_ANALYTICS_EVENT_TYPE)[keyof typeof EXPERIMENT_ANALYTICS_EVENT_TYPE];
 
 /**
  * Opaque, environment-scoped HMAC-SHA-256 digest. Never place a raw user ID
@@ -55,10 +61,29 @@ export interface FeatureFlagExposureEvent
   readonly evaluationEventId: string;
 }
 
+export interface ExperimentExposureEvent extends FeatureFlagAnalyticsEventBase {
+  readonly type: typeof EXPERIMENT_ANALYTICS_EVENT_TYPE.EXPOSED;
+  readonly experimentId: string;
+  readonly variantKey: string;
+  readonly evaluationEventId: string;
+  readonly subjectId: AnalyticsSubjectId;
+}
+
+export interface ExperimentConversionEvent extends FeatureFlagAnalyticsEventBase {
+  readonly type: typeof EXPERIMENT_ANALYTICS_EVENT_TYPE.CONVERTED;
+  readonly experimentId: string;
+  readonly variantKey: string;
+  readonly conversionKey: string;
+  readonly exposureEventId: string;
+  readonly subjectId: AnalyticsSubjectId;
+}
+
 /** The version-1 analytics event union. */
 export type FeatureFlagAnalyticsEvent =
   | FeatureFlagEvaluationEvent
-  | FeatureFlagExposureEvent;
+  | FeatureFlagExposureEvent
+  | ExperimentExposureEvent
+  | ExperimentConversionEvent;
 
 const EVENT_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -76,6 +101,10 @@ const EVENT_KEYS = [
   "value",
   "reason",
   "evaluationEventId",
+  "experimentId",
+  "variantKey",
+  "conversionKey",
+  "exposureEventId",
 ] as const;
 
 function isPlainRecord(value: unknown): value is Record<PropertyKey, unknown> {
@@ -232,21 +261,12 @@ export function parseFeatureFlagAnalyticsEvent(
     if (
       !hasExactKeys(
         record,
-        [
-          "schemaVersion",
-          "eventId",
-          "occurredAt",
-          "flagKey",
-          "type",
-          "evaluationEventId",
-        ],
+        ["schemaVersion", "eventId", "occurredAt", "flagKey", "type", "evaluationEventId"],
         ["subjectId"],
       ) ||
       !isEventId(record.evaluationEventId) ||
       record.evaluationEventId === record.eventId
-    ) {
-      return null;
-    }
+    ) return null;
 
     return {
       schemaVersion: FEATURE_FLAG_ANALYTICS_SCHEMA_VERSION,
@@ -256,6 +276,57 @@ export function parseFeatureFlagAnalyticsEvent(
       type: FEATURE_FLAG_ANALYTICS_EVENT_TYPE.EXPOSED,
       evaluationEventId: record.evaluationEventId,
       ...(subjectId === undefined ? {} : { subjectId }),
+    };
+  }
+
+  if (record.type === EXPERIMENT_ANALYTICS_EVENT_TYPE.EXPOSED) {
+    if (
+      !hasExactKeys(record, ["schemaVersion", "eventId", "occurredAt", "flagKey", "type", "experimentId", "variantKey", "evaluationEventId", "subjectId"]) ||
+      !isEventId(record.experimentId) ||
+      typeof record.variantKey !== "string" ||
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(record.variantKey) ||
+      !isEventId(record.evaluationEventId) ||
+      record.evaluationEventId === record.eventId ||
+      typeof subjectId !== "string"
+    ) return null;
+
+    return {
+      schemaVersion: FEATURE_FLAG_ANALYTICS_SCHEMA_VERSION,
+      eventId: record.eventId,
+      occurredAt: record.occurredAt,
+      flagKey: record.flagKey,
+      type: EXPERIMENT_ANALYTICS_EVENT_TYPE.EXPOSED,
+      experimentId: record.experimentId,
+      variantKey: record.variantKey,
+      evaluationEventId: record.evaluationEventId,
+      subjectId,
+    };
+  }
+
+  if (record.type === EXPERIMENT_ANALYTICS_EVENT_TYPE.CONVERTED) {
+    if (
+      !hasExactKeys(record, ["schemaVersion", "eventId", "occurredAt", "flagKey", "type", "experimentId", "variantKey", "conversionKey", "exposureEventId", "subjectId"]) ||
+      !isEventId(record.experimentId) ||
+      typeof record.variantKey !== "string" ||
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(record.variantKey) ||
+      typeof record.conversionKey !== "string" ||
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(record.conversionKey) ||
+      !isEventId(record.exposureEventId) ||
+      record.exposureEventId === record.eventId ||
+      typeof subjectId !== "string"
+    ) return null;
+
+    return {
+      schemaVersion: FEATURE_FLAG_ANALYTICS_SCHEMA_VERSION,
+      eventId: record.eventId,
+      occurredAt: record.occurredAt,
+      flagKey: record.flagKey,
+      type: EXPERIMENT_ANALYTICS_EVENT_TYPE.CONVERTED,
+      experimentId: record.experimentId,
+      variantKey: record.variantKey,
+      conversionKey: record.conversionKey,
+      exposureEventId: record.exposureEventId,
+      subjectId,
     };
   }
 

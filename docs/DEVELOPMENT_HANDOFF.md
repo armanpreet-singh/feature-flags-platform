@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Module 11 — A/B experimentation. ANALYTICS-001 through ANALYTICS-006 and EXP-001 are merged; ANALYTICS-003 queue infrastructure remains deferred under DEC-064. EXP-002 traffic allocation and deterministic assignment is active. |
+| Current phase | Module 11 — A/B experimentation. ANALYTICS-001 through ANALYTICS-006 and EXP-001/002 are merged; ANALYTICS-003 queue infrastructure remains deferred under DEC-064. EXP-003 exposure and conversion events is active. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | EXP-001 — project-scoped experiment/variant persistence. PR #64 regular-merged as `7e81da5c769e928394ef4d48326f9e3c068eaeb5`; post-merge main CI #45207574029 succeeded. |
-| Current chunk | EXP-002 — traffic allocation and deterministic assignment on `feat/exp-002-traffic-allocation-assignment`. Adds 0–10,000 basis-point variant weights, versioned experiment/user SHA-256 bucketing and deterministic weighted variant selection. |
-| Main head | `7e81da5c769e928394ef4d48326f9e3c068eaeb5` (PR #64 regular merge); post-merge main CI [#45207574029](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45207574029) succeeded. |
+| Last completed chunk | EXP-002 — traffic allocation and deterministic assignment. PR #65 regular-merged as `243efa28f5b7f5f85a90a3af665fdca4d818f9dd`; post-merge main CI [#45344101020](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45344101020) succeeded. |
+| Current chunk | EXP-003 — experiment exposure and conversion events on `feat/exp-003-exposure-conversion-events`. Extends environment-authenticated analytics ingestion with deterministic exposure validation, prior-exposure conversion attribution and subject HMAC privacy. |
+| Main head | `243efa28f5b7f5f85a90a3af665fdca4d818f9dd` (PR #65 regular merge); post-merge main CI [#45344101020](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45344101020) succeeded. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | All chunks through EXP-001 are merged. EXP-002 is implemented on `feat/exp-002-traffic-allocation-assignment`; PR review is pending. No Neon/production write or deployment is in scope. |
+| Overall status | All chunks through EXP-002 are merged. EXP-003 is implemented on `feat/exp-003-exposure-conversion-events`; review is pending. No Neon/production write or deployment is in scope. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -262,11 +262,10 @@ FLAG-003 — project-scoped flag create/list/detail API. PR #25 merged as `f5de3
 EVAL-004 — credential-protected evaluation HTTP API, merged in PR #35. It introduces random per-environment `ff_eval_` bearer credentials, stores only SHA-256 hashes, and supports explicit revocation. Owners/admins with `environment:update` issue credentials for one active environment; the dedicated evaluation guard resolves that environment server-side and never accepts caller-provided tenant/environment selectors. The public route is `POST /evaluation`.
 
 ### Current module and next chunks
-- Module 11 — A/B experimentation. EXP-001 is complete and merged; EXP-002 is implemented in a review PR.
-- Last completed: EXP-001 — PR #64 regular-merged to `main` as `7e81da5c769e928394ef4d48326f9e3c068eaeb5`; post-merge main CI [#45207574029](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45207574029) succeeded.
-- Current chunk: EXP-002 — `feat/exp-002-traffic-allocation-assignment`, based on the PR #64 merge commit. It adds bounded basis-point variant weights and a versioned deterministic SHA-256 assignment primitive with stable variant-key ordering and strict complete-allocation validation.
-- EXP-002 does not persist subject assignments and does not add management APIs, lifecycle transitions, evaluation/SDK integration, mutual exclusion or event tracking. Allocation edits can therefore change variant selection; the bucket itself remains stable.
-- Next chunks: EXP-003 exposure/conversion events, EXP-004 reporting and EXP-005 statistical assumptions. No Neon/production migration/write or deployment is in scope.
+- Module 11 — A/B experimentation. EXP-001 and EXP-002 are complete and merged; EXP-003 is implemented in a review PR.
+- Last completed: EXP-002 — PR #65 regular-merged to `main` as `243efa28f5b7f5f85a90a3af665fdca4d818f9dd`; final PR-head CI [#45342346314](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45342346314) and post-merge main CI [#45344101020](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45344101020) succeeded.
+- Current chunk: EXP-003 — `feat/exp-003-exposure-conversion-events`, based on the PR #65 merged tree. It extends environment-authenticated analytics ingestion with experiment exposures and conversions, requiring deterministic variant match, successful evaluation provenance, prior exposure provenance and same-subject attribution.
+- EXP-003 does not add evaluation response fields, auto-emission by SDK, conversion rollups, reports or deployment. EXP-004 owns reporting; EXP-005 owns statistical interpretation. No Neon/production migration/write is in scope.
 ### Implemented
 - Original specification, strict workspace, PostgreSQL Compose service and persistent CI.
 - Next.js/Better Auth authentication pages, server-side cookie session, protected profile/sign-out and trusted organization provisioning/list/switch.
@@ -623,12 +622,22 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Adds project-scoped Prisma `Experiment` and `ExperimentVariant` models, same-project flag FK, checked lifecycle, JSON-object payload, experiment-scoped variant keys, restrictive FKs and a partial unique index for at most one control.
 - PR #64 was regular-merged to `main` as `7e81da5c769e928394ef4d48326f9e3c068eaeb5`. Post-merge CI [#45207574029](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45207574029) succeeded. Migration verification runs only against disposable PostgreSQL.
 
-## EXP-002 current implementation — traffic allocation and deterministic assignment
+## EXP-002 completion — PR #65 merged
 
+- PR #65: https://github.com/armanpreet-singh/feature-flags-platform/pull/65
 - Branch: `feat/exp-002-traffic-allocation-assignment`, based on PR #64 merge commit `7e81da5c769e928394ef4d48326f9e3c068eaeb5`.
-- Adds `ExperimentVariant.allocationWeight`, persisted as PostgreSQL SMALLINT basis points (0–10,000), default zero for safe/incomplete draft configuration, with a database range check.
+- Adds `ExperimentVariant.allocationWeight`, persisted as PostgreSQL SMALLINT basis points (0–10,000), with a zero default and database range check.
 - Adds a pure deterministic assignment primitive. A versioned SHA-256 hash over experiment UUID and validated user ID produces an unbiased 0–9,999 bucket. Variant-key-sorted half-open intervals allocate that bucket according to weights.
-- The helper rejects incomplete allocation, fewer than two traffic-receiving variants, missing/multiple active control arms, duplicate identifiers/keys and invalid user/experiment inputs.
-- No subject-level assignment is stored; changing weights can move subjects between variants. No management CRUD, lifecycle transition, runtime evaluation/SDK integration, mutual exclusion, events, reporting, Neon/production migration/write or deployment is included.
-- Adds conformance and allocation-boundary tests, disposable-PostgreSQL migration checks and a permanent CI step. See DEC-069.
+- The helper rejects incomplete allocation, fewer than two traffic-receiving variants, missing/multiple positively allocated control arms, duplicate identifiers/keys and invalid experiment/user inputs. Subject assignments are computed, not persisted.
+- PR #65 regular-merged as `243efa28f5b7f5f85a90a3af665fdca4d818f9dd`; final PR-head CI [#45342346314](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45342346314) and post-merge main CI [#45344101020](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45344101020) succeeded.
 
+
+
+## EXP-003 current implementation — experiment exposure and conversion events
+
+- Branch: `feat/exp-003-exposure-conversion-events`, stacked on PR #65 head `528f3e9a1d4b1f68918c1732b9109ca649e21655`. PR #65 remains open and unmerged.
+- Extends the version-1 analytics event contract with `experiment.exposed` and `experiment.converted` events.
+- Exposure ingestion requires an active running experiment in the authenticated environment's project, an enabled allocation arm, the linked flag key, a successful prior evaluation for the same pseudonymous subject and the EXP-002 deterministic assigned variant.
+- Conversion ingestion requires an earlier same-environment exposure with matching experiment, variant, flag and subject. Conversions may arrive after an experiment is paused or completed.
+- Adds experiment/variant event references and source exposure references to canonical `analytics_event`, with FK/check constraints and typed query indexes. Raw `subjectKey` is HMACed and never stored.
+- Existing feature-flag aggregation and analytics dashboard counts are intentionally unchanged. EXP-004 owns experiment reporting and conversion aggregation.
