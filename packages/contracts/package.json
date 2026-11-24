@@ -7,6 +7,9 @@
     "./auth": {
       "types": "./src/auth/index.ts"
     },
+    "./audit": {
+      "types": "./src/audit/index.ts"
+    },
     "./evaluation": {
       "types": "./src/evaluation/index.ts",
       "import": "./src/evaluation/index.ts"
