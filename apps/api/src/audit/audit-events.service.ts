@@ -32,8 +32,23 @@ const auditEventsQuerySchema = z.object({
 const AUDIT_EVENTS_PAGE_MAX = 100;
 
 function parseUtcTimestamp(value: string): Date {
+  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?Z$/u.exec(value);
+  if (!match) {
+    throw new BadRequestException("Audit event time filter is invalid.");
+  }
+  const [, year, month, day, hour, minute, second, fraction] = match;
   const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) {
+  const expectedMilliseconds = Number((fraction ?? "").padEnd(3, "0") || "0");
+  if (
+    !Number.isFinite(date.getTime()) ||
+    date.getUTCFullYear() !== Number(year) ||
+    date.getUTCMonth() + 1 !== Number(month) ||
+    date.getUTCDate() !== Number(day) ||
+    date.getUTCHours() !== Number(hour) ||
+    date.getUTCMinutes() !== Number(minute) ||
+    date.getUTCSeconds() !== Number(second) ||
+    date.getUTCMilliseconds() !== expectedMilliseconds
+  ) {
     throw new BadRequestException("Audit event time filter is invalid.");
   }
   return date;
