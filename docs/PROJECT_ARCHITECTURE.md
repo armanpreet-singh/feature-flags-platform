@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-23  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are merged on `main`. LIVE-001 through LIVE-005 and ANALYTICS-001/002 are merged. ANALYTICS-002 PR #58 squash commit `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af` passed final PR-head CI [#45182762437](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45182762437) and post-merge main CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773), both at 33/33. ANALYTICS-003 Redis/BullMQ is deferred by DEC-064 because no concrete asynchronous workload exists; ANALYTICS-004 database-native aggregation is next active.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005, SDK-001 through SDK-006, LIVE-001 through LIVE-005, ANALYTICS-001 through ANALYTICS-006 and EXP-001 through EXP-003 are merged on `main`. ANALYTICS-003 Redis/BullMQ remains deferred by DEC-064 because no concrete asynchronous workload exists. EXP-004 basic experiment reporting is in progress on `feat/exp-004-experiment-reporting`, based on main commit `8d891c4039f8ac85aa275c5bbbf2d41cccca9285`.
 
 ## 1. Architectural goals
 
@@ -657,3 +657,15 @@ Totals and daily flag buckets expose decimal-string BIGINT counts for evaluation
 - Both experiment event types require `subjectKey` equal to the identity used for the EXP-002 assignment. The ingestion service only stores the environment-scoped HMAC digest, never the raw key.
 - The existing feature-flag rollup query intentionally counts only `feature_flag.evaluated` and `feature_flag.exposed`; experiment conversions are not included in the current analytics dashboard. EXP-004 owns experiment reporting.
 - See DEC-070 and [ANALYTICS_API.md](ANALYTICS_API.md).
+
+
+## 51. Experiment conversion reporting (EXP-004)
+
+- Read-only management endpoint: `GET /organizations/:organizationId/projects/:projectId/environments/:environmentId/experiments/:experimentId/report`.
+- Requires the verified management JWT and `analytics:read`. The service repeats canonical organization membership checks and verifies the non-archived environment/project relationship and project-owned experiment. `Environment` has no separate status field; `archivedAt IS NULL` defines reportable environments. Experiments are project-scoped, while event metrics are filtered by the selected environment.
+- Requires an inclusive UTC date window of at most 31 calendar days and a strict lowercase kebab-case `conversionKey`. Every configured variant is returned even when no exposure events exist for that arm.
+- Aggregates canonical exposure events directly from `analytics_event`. A matching conversion counts only when its event time is in the same report window and its source exposure is in that window; this keeps converted subjects a subset of the reported exposed cohort.
+- Returns event counts, distinct HMAC-subject counts and a percentage conversion rate rounded to two decimal places. PostgreSQL BIGINT counts remain decimal strings; a rate is `null` for an arm with no exposed subjects.
+- Overall unique-subject totals are deduplicated across variants. No event payload, raw subject key, HMAC subject ID or event-level export is returned.
+- Existing feature-flag daily rollups remain unchanged. This descriptive report does not perform statistical significance testing; EXP-005 owns statistical interpretation.
+- No new table, migration, queue, scheduler, SDK change, dashboard UI, Neon/production write or deployment is included. See DEC-071 and [ANALYTICS_API.md](ANALYTICS_API.md).

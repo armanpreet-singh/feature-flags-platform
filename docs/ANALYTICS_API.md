@@ -153,3 +153,71 @@ An `experiment.exposed` event describes an actually rendered variant. The refere
 An `experiment.converted` event must reference an earlier `experiment.exposed` event in the same authenticated environment, with the same experiment, variant and subject. `conversionKey` is a stable lowercase kebab-case identifier such as `purchase-complete`. A conversion can be recorded while an experiment is running, paused or completed; it cannot invent an exposure or change the exposure's variant attribution.
 
 The API persists typed experiment/variant references, links conversions to their exposure event, and includes the events in the canonical `analytics_event` table. Subject keys are not persisted. Replayed identical events remain idempotent; reusing an event ID with different canonical content returns `409 Conflict`. Conversion events are not included in the existing feature-flag daily rollups or ANALYTICS-005 dashboard totals; experiment reporting is reserved for EXP-004.
+
+
+## Experiment reporting (EXP-004)
+
+Read a project experiment's environment-specific exposure and conversion report with a management JWT:
+
+`GET /organizations/:organizationId/projects/:projectId/environments/:environmentId/experiments/:experimentId/report?from=YYYY-MM-DD&to=YYYY-MM-DD&conversionKey=purchase-complete`
+
+The route requires the verified management Bearer token and the organization-level `analytics:read` permission. Owner, admin and member roles may read reports. An SDK `ff_eval_` credential is not accepted. The selected environment must belong to the authorized, non-archived project and must not be soft-archived (`archivedAt IS NULL`); the `Environment` model has no separate active/inactive status field. Experiments are project-scoped rather than environment-owned, so the experiment must belong to the selected project while the report query independently limits events to the selected environment. Experiments in any stored lifecycle state remain reportable so paused/completed experiments can be reviewed.
+
+Both `from` and `to` are required inclusive UTC calendar dates. A request may cover at most 31 calendar days. `conversionKey` is required and must use the strict lowercase kebab-case event key format. Unknown query properties, malformed/reversed dates, invalid conversion keys and oversized ranges return `400 Bad Request`; an inaccessible environment or experiment returns `404 Not Found`.
+
+The report reads canonical `analytics_event` rows directly; it does not depend on the feature-flag daily rollups or trigger aggregation. The exposure cohort consists of `experiment.exposed` events whose event time is inside the requested range. A conversion is counted only when it has the requested `conversionKey`, occurs inside the same range, and references an exposure in that cohort with matching environment, experiment, variant and subject. Conversions after the selected end date are not included in that report window.
+
+The response includes every configured variant, including variants with no exposures. Event counts and distinct-subject counts are decimal strings to preserve PostgreSQL `BIGINT` precision. `conversionRatePercent` is the percentage of distinct exposed subjects who recorded at least one matching conversion, rounded to two decimal places and represented as a decimal string; it is `null` when the variant has no exposed subjects. Totals use distinct subjects across the experiment, rather than summing per-variant subject counts.
+
+Example:
+
+```json
+{
+  "environmentId": "5f5f3fd9-54b7-4bba-a340-f9b912a9f0a0",
+  "experiment": {
+    "id": "8b7e3b4e-b4c0-4f89-a8d3-b39d4a0c0b11",
+    "key": "checkout-ab",
+    "name": "Checkout experiment",
+    "status": "completed",
+    "flagKey": "checkout-v2"
+  },
+  "from": "2026-11-23",
+  "to": "2026-11-23",
+  "conversionKey": "purchase-complete",
+  "totals": {
+    "exposureCount": "1000",
+    "exposedSubjectCount": "980",
+    "conversionCount": "120",
+    "convertedSubjectCount": "118",
+    "conversionRatePercent": "12.04"
+  },
+  "variants": [
+    {
+      "variantId": "c5c26f12-64a6-4a85-b47a-2fae3b4e4a1e",
+      "variantKey": "control",
+      "variantName": "Control",
+      "isControl": true,
+      "allocationWeightBasisPoints": 5000,
+      "exposureCount": "500",
+      "exposedSubjectCount": "490",
+      "conversionCount": "50",
+      "convertedSubjectCount": "49",
+      "conversionRatePercent": "10.00"
+    },
+    {
+      "variantId": "d63a81c7-60a0-4cb0-8e88-3d03f8a6ab33",
+      "variantKey": "treatment",
+      "variantName": "Treatment",
+      "isControl": false,
+      "allocationWeightBasisPoints": 5000,
+      "exposureCount": "500",
+      "exposedSubjectCount": "490",
+      "conversionCount": "70",
+      "convertedSubjectCount": "69",
+      "conversionRatePercent": "14.08"
+    }
+  ]
+}
+```
+
+The API returns aggregate variant metrics only. It never returns raw events, payloads, HMAC subject identifiers or raw subject keys. The report is descriptive, not a significance test or causal claim; EXP-005 owns statistical assumptions and interpretation.
