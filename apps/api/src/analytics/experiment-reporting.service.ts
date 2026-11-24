@@ -222,10 +222,10 @@ export class ExperimentReportingService {
       GROUP BY GROUPING SETS ((experiment_variant_id), ())
     `);
 
-    const byVariant = new Map(
+    const byVariant = new Map<string, ExperimentMetricRow>(
       metricRows
         .filter((row) => row.isTotal === 0 && row.variantId !== null)
-        .map((row) => [row.variantId as string, row]),
+        .map((row) => [row.variantId as string, row] as const),
     );
     const totalsRow = metricRows.find((row) => row.isTotal === 1) ?? ZERO_METRICS;
 
