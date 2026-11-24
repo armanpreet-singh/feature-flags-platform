@@ -100,6 +100,11 @@ jobs:
           DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
         run: pnpm --filter @feature-flags/api test:audit-schema
 
+      - name: Verify transactional management audit writes and rollback behavior against disposable PostgreSQL
+        env:
+          DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
+        run: pnpm --filter @feature-flags/api test:audit-mutations
+
       - name: Test experiment traffic allocation and deterministic assignment
         run: pnpm --filter @feature-flags/api test:experiment-assignment
 
