@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at PR #64 EXP-001 regular merge `7e81da5c769e928394ef4d48326f9e3c068eaeb5`; active branch `feat/exp-002-traffic-allocation-assignment`. |
+| Branch inspected | `main` at PR #66 EXP-003 merge `8d891c4039f8ac85aa275c5bbbf2d41cccca9285`; active branch `feat/exp-004-experiment-reporting`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Module 11 — A/B experimentation. ANALYTICS-001 through ANALYTICS-006 and EXP-001/002 are merged; ANALYTICS-003 queue infrastructure remains deferred under DEC-064. EXP-003 exposure and conversion events is active. |
+| Current phase | Module 11 — A/B experimentation. ANALYTICS-001 through ANALYTICS-006 and EXP-001 through EXP-003 are merged; ANALYTICS-003 queue infrastructure remains deferred under DEC-064. EXP-004 basic experiment reporting is active. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -262,10 +262,11 @@ FLAG-003 — project-scoped flag create/list/detail API. PR #25 merged as `f5de3
 EVAL-004 — credential-protected evaluation HTTP API, merged in PR #35. It introduces random per-environment `ff_eval_` bearer credentials, stores only SHA-256 hashes, and supports explicit revocation. Owners/admins with `environment:update` issue credentials for one active environment; the dedicated evaluation guard resolves that environment server-side and never accepts caller-provided tenant/environment selectors. The public route is `POST /evaluation`.
 
 ### Current module and next chunks
-- Module 11 — A/B experimentation. EXP-001 and EXP-002 are complete and merged; EXP-003 is implemented in a review PR.
-- Last completed: EXP-002 — PR #65 regular-merged to `main` as `243efa28f5b7f5f85a90a3af665fdca4d818f9dd`; final PR-head CI [#45342346314](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45342346314) and post-merge main CI [#45344101020](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45344101020) succeeded.
-- Current chunk: EXP-003 — `feat/exp-003-exposure-conversion-events`, based on the PR #65 merged tree. It extends environment-authenticated analytics ingestion with experiment exposures and conversions, requiring deterministic variant match, successful evaluation provenance, prior exposure provenance and same-subject attribution.
-- EXP-003 does not add evaluation response fields, auto-emission by SDK, conversion rollups, reports or deployment. EXP-004 owns reporting; EXP-005 owns statistical interpretation. No Neon/production migration/write is in scope.
+- Module 11 — A/B experimentation. EXP-001, EXP-002 and EXP-003 are complete and merged; EXP-004 basic experiment reporting is active.
+- Last completed: EXP-003 — PR #66 merged to `main` as `8d891c4039f8ac85aa275c5bbbf2d41cccca9285`; final PR-head CI [#45344853963](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45344853963) passed all 32 workflow steps.
+- Current chunk: EXP-004 — `feat/exp-004-experiment-reporting`, based on main at PR #66 merge. It adds an authorized environment-scoped report for a project-owned experiment, keyed by an inclusive UTC date range and one conversion key.
+- Report metrics are computed from canonical experiment events, attributed only to exposures inside the requested range. All configured variants are returned, including empty arms; counts remain decimal strings and rates use distinct pseudonymous subjects.
+- No daily feature-flag rollup change, schema migration, queue, scheduler, SDK auto-emission, dashboard UI, Neon/production write or deployment is in scope. EXP-005 owns statistical interpretation.
 ### Implemented
 - Original specification, strict workspace, PostgreSQL Compose service and persistent CI.
 - Next.js/Better Auth authentication pages, server-side cookie session, protected profile/sign-out and trusted organization provisioning/list/switch.
@@ -633,11 +634,21 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 
 
 
-## EXP-003 current implementation — experiment exposure and conversion events
+## EXP-003 completion — PR #66 merged
 
-- Branch: `feat/exp-003-exposure-conversion-events`, stacked on PR #65 head `528f3e9a1d4b1f68918c1732b9109ca649e21655`. PR #65 remains open and unmerged.
-- Extends the version-1 analytics event contract with `experiment.exposed` and `experiment.converted` events.
-- Exposure ingestion requires an active running experiment in the authenticated environment's project, an enabled allocation arm, the linked flag key, a successful prior evaluation for the same pseudonymous subject and the EXP-002 deterministic assigned variant.
-- Conversion ingestion requires an earlier same-environment exposure with matching experiment, variant, flag and subject. Conversions may arrive after an experiment is paused or completed.
-- Adds experiment/variant event references and source exposure references to canonical `analytics_event`, with FK/check constraints and typed query indexes. Raw `subjectKey` is HMACed and never stored.
-- Existing feature-flag aggregation and analytics dashboard counts are intentionally unchanged. EXP-004 owns experiment reporting and conversion aggregation.
+- PR #66: https://github.com/armanpreet-singh/feature-flags-platform/pull/66
+- Branch: `feat/exp-003-exposure-conversion-events`, based on the EXP-002 merged tree.
+- Extends the version-1 analytics event contract with `experiment.exposed` and `experiment.converted` events. Exposure ingestion verifies the running project experiment, positively weighted variant, successful same-flag/same-subject evaluation and EXP-002 deterministic assignment.
+- Conversion ingestion requires an earlier same-environment exposure with matching experiment, variant, flag and pseudonymous subject. Late conversions remain valid while an experiment is paused or completed.
+- Adds typed experiment/variant event references and source exposure references to canonical `analytics_event`; raw `subjectKey` is HMACed and never stored.
+- PR #66 merged to `main` as `8d891c4039f8ac85aa275c5bbbf2d41cccca9285`. Final PR-head CI [#45344853963](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45344853963) passed all 32 workflow steps.
+- No conversion rollup, report, SDK auto-emission, assignment persistence, lifecycle API, Neon/production migration/write or deployment was added. EXP-004 owns reporting.
+ 
+## EXP-004 current implementation — basic experiment reporting
+
+- Branch: `feat/exp-004-experiment-reporting`, based on `main` at PR #66 merge commit `8d891c4039f8ac85aa275c5bbbf2d41cccca9285`.
+- Adds `GET /organizations/:organizationId/projects/:projectId/environments/:environmentId/experiments/:experimentId/report`, protected by the management JWT and `analytics:read`; the service independently validates membership, active project/environment scope and experiment ownership.
+- Requires inclusive UTC `from`/`to` dates, a maximum 31-calendar-day range and one strict lowercase kebab-case `conversionKey`.
+- Aggregates event counts and distinct HMAC-subject counts from canonical `analytics_event`. A conversion is attributed only to a source exposure inside the selected cohort and same time window. Reports include every configured variant and calculate a two-decimal percentage from distinct converted/exposed subjects; empty arms return `null` rates.
+- Returns aggregate metrics only; no event rows, payloads or subject identifiers. No schema migration, daily-rollup changes, queue, scheduler, dashboard UI, SDK change, Neon/production write or deployment.
+- Disposable-PostgreSQL integration tests cover management/SDK authorization, member reads, tenant and project isolation, strict query bounds, attribution, empty variants and privacy. Full final-head CI is pending.
