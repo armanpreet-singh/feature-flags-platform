@@ -840,6 +840,54 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       assert.equal(report.analysis.checks.sampleRatioMismatch.status, "not_evaluated");
       assert.ok(report.analysis.blockingReasons.includes("HISTORICAL_ASSIGNMENT_AND_ALLOCATION_NOT_RETAINED"));
       assert.ok(report.analysis.limitations.some(item => item.includes("No p-values")));
+
+      // A subject appearing in more than one arm is an observable cohort-integrity failure.
+      const alternateVariant = report.variants.find(variant => variant.variantId !== exposedVariant.variantId);
+      assert.ok(alternateVariant);
+      const crossVariantExposureId = randomUUID();
+      const originalExposure = await pool.query(
+        "SELECT subject_id, source_evaluation_event_id FROM public.analytics_event WHERE environment_id = $1 AND event_id = $2",
+        [environments[0], experimentExposureEventId],
+      );
+      assert.equal(originalExposure.rows.length, 1);
+      const crossVariantPayload = {
+        schemaVersion: 1,
+        eventId: crossVariantExposureId,
+        occurredAt: "2026-11-23T12:00:04.500Z",
+        flagKey: "checkout-v2",
+        type: "experiment.exposed",
+        experimentId,
+        variantKey: alternateVariant.variantKey,
+        evaluationEventId,
+      };
+      await pool.query(
+        "INSERT INTO public.analytics_event (environment_id, event_id, schema_version, event_type, flag_key, occurred_at, subject_id, source_evaluation_event_id, experiment_id, experiment_variant_id, payload) VALUES ($1, $2, 1, 'experiment.exposed', 'checkout-v2', $3, $4, $5, $6, $7, $8::jsonb)",
+        [
+          environments[0],
+          crossVariantExposureId,
+          crossVariantPayload.occurredAt,
+          originalExposure.rows[0].subject_id,
+          originalExposure.rows[0].source_evaluation_event_id,
+          experimentId,
+          alternateVariant.variantId,
+          JSON.stringify(crossVariantPayload),
+        ],
+      );
+      try {
+        const contaminatedResponse = await request("GET", reportPath(), ownerToken);
+        assert.equal(contaminatedResponse.status, 200);
+        const contaminated = await contaminatedResponse.json();
+        assert.equal(contaminated.analysis.status, "descriptive_only");
+        assert.equal(contaminated.analysis.checks.singleVariantPerSubject.status, "failed");
+        assert.equal(contaminated.analysis.checks.singleVariantPerSubject.crossVariantSubjectCount, "1");
+        assert.ok(contaminated.analysis.blockingReasons.includes("SUBJECT_APPEARS_IN_MULTIPLE_VARIANTS"));
+      } finally {
+        await pool.query(
+          "DELETE FROM public.analytics_event WHERE environment_id = $1 AND event_id = $2",
+          [environments[0], crossVariantExposureId],
+        );
+      }
+
       assert.deepEqual(report.totals, {
         exposureCount: "1",
         exposedSubjectCount: "1",
