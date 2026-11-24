@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-24  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005, SDK-001 through SDK-006, LIVE-001 through LIVE-005, ANALYTICS-001 through ANALYTICS-006 and EXP-001 through EXP-004 are complete and merged on `main`. ANALYTICS-003 remains deferred under DEC-064. Main includes EXP-004 PR #67 merge commit `5dd7984f44c166d51b7badc0a6bfc4b8649a7527`; final PR-head CI [#45348429823](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45348429823) passed all 32 substantive steps. EXP-005 statistical readiness diagnostics are in progress on `feat/exp-005-statistical-readiness`, based on that merge.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005, SDK-001 through SDK-006, LIVE-001 through LIVE-005, ANALYTICS-001 through ANALYTICS-006 and EXP-001 through EXP-005 are complete and merged on `main`. ANALYTICS-003 remains deferred under DEC-064. Main includes EXP-005 PR #68 merge commit `3cfd362ca2a7f9ba23e27f2080b6a7774304103b`; final PR-head CI [#45350943431](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45350943431) passed all 32 substantive steps. AUDIT-001 audit event schema and actor model are in progress on `feat/audit-001-event-schema`, based on that merge.
 
 ## Delivery rules
 
@@ -135,20 +135,19 @@ Exit evidence: event ingestion, background processing and aggregation are measur
 - EXP-002: **Complete and merged** — PR #65 adds per-variant allocation weights and deterministic SHA-256 bucket/weighted variant selection. Regular merge commit `243efa28f5b7f5f85a90a3af665fdca4d818f9dd`; final PR CI [#45342346314](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45342346314) and post-merge main CI [#45344101020](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45344101020) succeeded.
 - EXP-003: **Complete and merged** — PR #66 extends authenticated analytics ingestion with validated experiment exposure/conversion events, deterministic assignment checks and source-exposure attribution. Merge commit `8d891c4039f8ac85aa275c5bbbf2d41cccca9285`; final PR-head CI [#45344853963](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45344853963) passed all 32 workflow steps.
 - EXP-004: **Complete and merged** — PR #67 adds the read-only, management-authorized experiment report, filtered to the selected environment and exposure cohort. It returns per-variant and overall event/unique-subject metrics while preserving privacy. Merge commit `5dd7984f44c166d51b7badc0a6bfc4b8649a7527`; final PR-head CI [#45348429823](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45348429823) passed all 32 substantive steps.
-- EXP-005: **In progress** — expose validated statistical-readiness diagnostics with the experiment report. Check the binary subject outcome and detect subjects exposed in multiple variants. Explicitly identify assignment stability and subject independence as unverifiable, and do not run sample-ratio-mismatch or multiple-comparison tests when the necessary historical evidence/hypothesis tests are absent. Reports remain descriptive-only with no p-values, confidence intervals, significance labels or causal claims. DEC-072 defines the guardrails.
+- EXP-005: **Complete and merged** — PR #68 adds statistical-readiness diagnostics to the experiment report. It detects cross-variant subject exposure, marks assignment stability and subject independence unverifiable, and withholds inferential claims where historical allocation evidence is missing. Merge commit `3cfd362ca2a7f9ba23e27f2080b6a7774304103b`; final PR-head CI [#45350943431](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45350943431) passed all 32 substantive steps.
 
-**EXP-005 acceptance criteria:** readiness diagnostics included in the authorized EXP-004 response; cross-variant subjects counted from canonical events for the selected environment and time window; explicit validated/failed/unverifiable/not-evaluated statuses; no inferential claims while assignment/allocation history is unavailable; pure helper unit tests plus disposable-PostgreSQL integration coverage; full final-PR-head CI; DEC-072 and API/roadmap/handoff/architecture documentation.
-
-Exit evidence: report consumers can see which assumptions were checked, failed, unverifiable or not evaluated, with inferential analysis withheld where current data cannot support it.
-
+Exit evidence: readiness diagnostics show which assumptions are supported, failed, unverifiable or not evaluated; reports remain descriptive-only when assignment/allocation history is unavailable.
 ## Phase 12 — Audit logs and approvals (AUDIT)
 
-- AUDIT-001: define audit event schema and actor model.
-- AUDIT-002: record before/after changes for sensitive mutations.
+- AUDIT-001: **In progress** — define the persistent audit event envelope and actor model. Require a canonical organization, optional tenant-checked project/environment scope, verified user or trusted service actor, normalized action/resource identity, request correlation, event time, optional before/after JSON-object snapshots and safe metadata. DEC-073 records the contract.
+- AUDIT-002: record before/after changes for sensitive mutations in the same transaction as the mutation.
 - AUDIT-003: expose a tenant-scoped audit API.
 - AUDIT-004: add approval workflow only after core audit integrity is established.
 
-Exit evidence: sensitive changes can be traced to an actor and time with reliable before/after context.
+**AUDIT-001 acceptance criteria:** Prisma `AuditEvent` model and SQL migration; `user`/`service` shared actor type; organization/project/environment composite integrity constraints; action/resource/snapshot/metadata checks; chronology/resource/actor indexes; disposable-PostgreSQL schema tests in full CI; DEC-073 and API/architecture/handoff/roadmap documentation.
+
+Exit evidence: the database and shared contracts can represent a tenant-owned event with a stable actor and reliable scope; mutation recording and retrieval remain in later AUDIT chunks.
 
 ## Phase 13 — Security and reliability hardening (SEC)
 
