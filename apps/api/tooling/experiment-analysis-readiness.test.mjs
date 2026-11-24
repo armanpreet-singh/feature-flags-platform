@@ -40,8 +40,10 @@ test("rejects malformed or negative diagnostic counts", () => {
     () => assessExperimentAnalysisReadiness("not-a-count"),
     /decimal integer string/u,
   );
-  assert.throws(
-    () => assessExperimentAnalysisReadiness("-1"),
-    /cannot be negative/u,
-  );
+  for (const invalid of ["-1", "+1", "0x1", " 1 ", "01"]) {
+    assert.throws(
+      () => assessExperimentAnalysisReadiness(invalid),
+      /decimal integer string/u,
+    );
+  }
 });
