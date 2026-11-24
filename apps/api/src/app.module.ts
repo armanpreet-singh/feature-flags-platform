@@ -16,6 +16,8 @@ import { BearerAuthGuard } from "./auth/bearer-auth.guard.js";
 import { loadEnvironment } from "./config/environment.js";
 import { EnvironmentService } from "./environments/environment.service.js";
 import { AuditService } from "./audit/audit.service.js";
+import { AuditEventsController } from "./audit/audit-events.controller.js";
+import { AuditEventsService } from "./audit/audit-events.service.js";
 import { FeatureFlagService } from "./flags/feature-flag.service.js";
 import { EnvironmentsController } from "./environments/environments.controller.js";
 import { EvaluationService } from "./evaluation/evaluation.service.js";
@@ -37,6 +39,7 @@ import { OrganizationPermissionGuard } from "./organizations/organization-permis
 @Module({
   controllers: [
     AppController,
+    AuditEventsController,
     AnalyticsEventsController,
     AnalyticsStatsController,
     ExperimentReportingController,
@@ -58,6 +61,7 @@ import { OrganizationPermissionGuard } from "./organizations/organization-permis
     BearerAuthGuard,
     PrismaService,
     AuditService,
+    AuditEventsService,
     AnalyticsIngestionService,
     AnalyticsAggregationService,
     AnalyticsStatsService,
