@@ -32,7 +32,7 @@ const auditEventsQuerySchema = z.object({
 const AUDIT_EVENTS_PAGE_MAX = 100;
 
 function parseUtcTimestamp(value: string): Date {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?Z$/u.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?Z$/u.exec(value);
   if (!match) {
     throw new BadRequestException("Audit event time filter is invalid.");
   }
