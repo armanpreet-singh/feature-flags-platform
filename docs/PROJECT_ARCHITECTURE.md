@@ -1,6 +1,6 @@
 # Project Architecture
 
-Last updated: 2026-11-23  
+Last updated: 2026-11-24  
 Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005, SDK-001 through SDK-006, LIVE-001 through LIVE-005, ANALYTICS-001 through ANALYTICS-006 and EXP-001 through EXP-004 are merged on `main`. ANALYTICS-003 Redis/BullMQ remains deferred by DEC-064 because no concrete asynchronous workload exists. EXP-005 statistical-readiness diagnostics are in progress on `feat/exp-005-statistical-readiness`, based on PR #67 merge `5dd7984f44c166d51b7badc0a6bfc4b8649a7527`.
 
 ## 1. Architectural goals
