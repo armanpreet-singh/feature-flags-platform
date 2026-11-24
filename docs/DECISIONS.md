@@ -785,3 +785,16 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Response:** Return event identity/scope, actor discriminator and opaque actor ID, action/resource identity, optional request ID, timestamp, before/after snapshots and metadata. Do not join user profiles, return emails/display names, return credentials, or widen scope based on a supplied project/environment selector.
 - **Boundaries:** Read-only endpoint only; no schema migration, export, bulk download, approval flow, retention/deletion policy, Neon/production write or deployment. AUDIT-004 remains future work.
 - **References:** [audit API controller](../apps/api/src/audit/audit-events.controller.ts); [audit API service](../apps/api/src/audit/audit-events.service.ts); [roadmap](DEVELOPMENT_ROADMAP.md).
+
+
+## DEC-076 — Require independent approval for flag environment configuration changes
+
+- **Status:** Accepted for AUDIT-004.
+- **Context:** AUDIT-001 through AUDIT-003 establish tenant-scoped event integrity and retrieval. Environment-specific flag configuration can directly alter evaluation behavior. The initial approval slice therefore requires a second organization administrator before management API changes are applied.
+- **Scope:** The existing owner/admin `PATCH /organizations/:organizationId/projects/:projectId/flags/:flagId/environments/:environmentId` becomes a proposal operation. It returns HTTP 202 with a pending approval request and does not mutate `flag_environment_config`. The request captures a fully validated desired state for `enabled`, `rolloutPercentage` and targeting.
+- **Two-person rule:** Only a different organization owner/admin may approve or reject the request. Owners/admins can list requests. Organization members remain unable to submit, list or decide approvals under the current product permissions.
+- **Stale-state protection:** Store a SHA-256 fingerprint of the current effective configuration (including targeting). Approval recomputes the fingerprint and returns 409 if the target changed after submission. Only one pending request is allowed for each organization/flag/environment target.
+- **Atomicity:** The approval status transition, configuration upsert, configuration audit event and approval decision audit event share one Prisma transaction. Failure to write either audit event rolls back both the approval decision and configuration mutation. Rejection updates only request status and its audit event. Environment refresh notifications are post-commit best-effort effects.
+- **Data protection:** Approval request payloads are visible only to owners/admins. Audit snapshots record `enabled`, `rolloutPercentage` and a Boolean `targetingConfigured`; raw targeting values and user profile claims are not copied into audit events.
+- **Boundaries:** This first approval scope covers feature-flag environment configuration only. It does not introduce approvals for project, environment, credential, organization or flag metadata lifecycle operations; no automated expiry, cancellation, quorum or production/Neon writes/deployment is included.
+- **References:** [approval service](../apps/api/src/approvals/approval.service.ts); [approval controller](../apps/api/src/approvals/approvals.controller.ts); [migration](../apps/api/prisma/migrations/20261124180000_create_approval_request/migration.sql).
