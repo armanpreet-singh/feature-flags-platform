@@ -809,6 +809,109 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     });
 
 
+    await t.test("EXP-004 reports privacy-safe experiment conversion outcomes by variant", async () => {
+      const reportPath = (selectedExperimentId = experimentId, query = "from=2026-11-23&to=2026-11-23&conversionKey=purchase-complete") =>
+        `/organizations/${organizationId}/projects/${projectId}/environments/${environments[0]}/experiments/${selectedExperimentId}/report?${query}`;
+
+      assert.equal((await request("GET", reportPath(), undefined)).status, 401);
+      assert.equal((await request("GET", reportPath(), developmentCredential.token)).status, 401);
+
+      const response = await request("GET", reportPath(), ownerToken);
+      assert.equal(response.status, 200);
+      const report = await response.json();
+      assert.deepEqual(report.experiment, {
+        id: experimentId,
+        key: "checkout-ab",
+        name: "Checkout experiment",
+        status: "paused",
+        flagKey: "checkout-v2",
+      });
+      assert.equal(report.environmentId, environments[0]);
+      assert.equal(report.from, "2026-11-23");
+      assert.equal(report.to, "2026-11-23");
+      assert.equal(report.conversionKey, "purchase-complete");
+      assert.deepEqual(report.totals, {
+        exposureCount: "1",
+        exposedSubjectCount: "1",
+        conversionCount: "2",
+        convertedSubjectCount: "1",
+        conversionRatePercent: "100.00",
+      });
+
+      const sourceExposure = await pool.query(
+        "SELECT experiment_variant_id::text AS variant_id FROM public.analytics_event WHERE environment_id = $1 AND experiment_id = $2 AND event_type = 'experiment.exposed' ORDER BY occurred_at ASC LIMIT 1",
+        [environments[0], experimentId],
+      );
+      assert.equal(sourceExposure.rows.length, 1);
+      assert.deepEqual(report.variants.map(variant => variant.variantKey), ["control", "treatment"]);
+      const exposedVariant = report.variants.find(variant => variant.variantId === sourceExposure.rows[0].variant_id);
+      const unexposedVariant = report.variants.find(variant => variant.variantId !== sourceExposure.rows[0].variant_id);
+      assert.ok(exposedVariant);
+      assert.ok(unexposedVariant);
+      assert.deepEqual({
+        exposureCount: exposedVariant.exposureCount,
+        exposedSubjectCount: exposedVariant.exposedSubjectCount,
+        conversionCount: exposedVariant.conversionCount,
+        convertedSubjectCount: exposedVariant.convertedSubjectCount,
+        conversionRatePercent: exposedVariant.conversionRatePercent,
+        allocationWeightBasisPoints: exposedVariant.allocationWeightBasisPoints,
+      }, {
+        exposureCount: "1",
+        exposedSubjectCount: "1",
+        conversionCount: "2",
+        convertedSubjectCount: "1",
+        conversionRatePercent: "100.00",
+        allocationWeightBasisPoints: 5_000,
+      });
+      assert.deepEqual({
+        exposureCount: unexposedVariant.exposureCount,
+        exposedSubjectCount: unexposedVariant.exposedSubjectCount,
+        conversionCount: unexposedVariant.conversionCount,
+        convertedSubjectCount: unexposedVariant.convertedSubjectCount,
+        conversionRatePercent: unexposedVariant.conversionRatePercent,
+        allocationWeightBasisPoints: unexposedVariant.allocationWeightBasisPoints,
+      }, {
+        exposureCount: "0",
+        exposedSubjectCount: "0",
+        conversionCount: "0",
+        convertedSubjectCount: "0",
+        conversionRatePercent: null,
+        allocationWeightBasisPoints: 5_000,
+      });
+      assert.equal(JSON.stringify(report).includes("subjectId"), false);
+      assert.equal(JSON.stringify(report).includes("subjectKey"), false);
+
+      const member = await request("GET", reportPath(), memberToken);
+      assert.equal(member.status, 200, "members with analytics:read may view experiment reports");
+      assert.deepEqual(await member.json(), report);
+
+      for (const invalidQuery of [
+        "from=2026-02-30&to=2026-03-01&conversionKey=purchase-complete",
+        "from=2026-11-23&to=2026-11-23",
+        "from=2026-11-23&to=2026-11-23&conversionKey=Purchase_Complete",
+        "from=2026-11-01&to=2026-12-02&conversionKey=purchase-complete",
+        "from=2026-11-23&to=2026-11-23&conversionKey=purchase-complete&environmentId=" + environments[1],
+      ]) {
+        assert.equal((await request("GET", reportPath(experimentId, invalidQuery), ownerToken)).status, 400);
+      }
+
+      assert.equal(
+        (await request("GET", reportPath(randomUUID()), ownerToken)).status,
+        404,
+        "an experiment outside the selected project must not be disclosed",
+      );
+      assert.equal(
+        (await request(
+          "GET",
+          reportPath().replace("/organizations/" + organizationId, "/organizations/" + randomUUID()),
+          ownerToken,
+        )).status,
+        403,
+        "a member cannot read experiment reports through a foreign organization route",
+      );
+    });
+
+
     await t.test("ANALYTICS-004 rebuilds bounded UTC daily rollups deterministically", async () => {
       const aggregation = app.get(AnalyticsAggregationService);
       const start = new Date("2026-11-23T00:00:00.000Z");
