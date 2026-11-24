@@ -8,6 +8,7 @@ import { NestFactory } from "@nestjs/core";
 import { AppModule } from "../dist/app.module.js";
 import { AuditService } from "../dist/audit/audit.service.js";
 import { EnvironmentService } from "../dist/environments/environment.service.js";
+import { EvaluationCredentialService } from "../dist/evaluation/evaluation-credential.service.js";
 import { FeatureFlagService } from "../dist/flags/feature-flag.service.js";
 import { PrismaService } from "../dist/prisma/prisma.service.js";
 import { ProjectService } from "../dist/projects/project.service.js";
@@ -45,6 +46,7 @@ test("management mutations record safe audit events atomically", async (t) => {
     audit = app.get(AuditService);
     const projects = app.get(ProjectService);
     const environments = app.get(EnvironmentService);
+    const credentials = app.get(EvaluationCredentialService);
     const flags = app.get(FeatureFlagService);
 
     const project = await projects.createProject(principal, organizationId, {
@@ -93,6 +95,37 @@ test("management mutations record safe audit events atomically", async (t) => {
     assert.equal(environmentEvent?.projectId, project.id);
     assert.equal(environmentEvent?.environmentId, environment.id);
     assert.deepEqual(environmentEvent?.afterState, { name: "Production", key: "production", archivedAt: null });
+
+    const failingRecord = audit.record.bind(audit);
+    audit.record = async () => { throw new Error("simulated credential audit insert failure"); };
+    await assert.rejects(
+      () => credentials.issue(principal, organizationId, project.id, environment.id, { name: "must-roll-back" }),
+      /simulated credential audit insert failure/,
+    );
+    audit.record = failingRecord;
+    assert.equal(await prisma.evaluationCredential.count({ where: { environmentId: environment.id } }), 0, "credential issuance rolls back when audit insertion fails");
+
+    const issuedCredential = await credentials.issue(principal, organizationId, project.id, environment.id, {
+      name: "Production SDK",
+    });
+    assert.match(issuedCredential.token, /^ff_eval_[A-Za-z0-9_-]{43}$/);
+    const credentialEvent = await prisma.auditEvent.findFirst({
+      where: { organizationId, resourceId: issuedCredential.id, action: "evaluation_credential.issued" },
+    });
+    assert.equal(credentialEvent?.actorId, userId);
+    assert.equal(credentialEvent?.projectId, project.id);
+    assert.equal(credentialEvent?.environmentId, environment.id);
+    assert.deepEqual(credentialEvent?.afterState, { name: "Production SDK", revokedAt: null });
+    assert.equal(JSON.stringify(credentialEvent).includes(issuedCredential.token), false, "one-time credential token is never audited");
+
+    assert.equal(await credentials.revoke(principal, organizationId, project.id, environment.id, issuedCredential.id), true);
+    assert.equal(await credentials.revoke(principal, organizationId, project.id, environment.id, issuedCredential.id), false, "credential revocation is idempotent");
+    const revokedEvent = await prisma.auditEvent.findFirst({
+      where: { organizationId, resourceId: issuedCredential.id, action: "evaluation_credential.revoked" },
+    });
+    assert.deepEqual(revokedEvent?.beforeState, { name: "Production SDK", revokedAt: null });
+    assert.equal(typeof revokedEvent?.afterState?.revokedAt, "string");
+    assert.equal(JSON.stringify(revokedEvent).includes(issuedCredential.token), false);
 
     const flag = await flags.createFlag(principal, organizationId, project.id, {
       key: "new-checkout",
@@ -157,6 +190,7 @@ test("management mutations record safe audit events atomically", async (t) => {
       await prisma.auditEvent.deleteMany({ where: { organizationId } });
       if (projectId) {
         await prisma.flagEnvironmentConfig.deleteMany({ where: { projectId } });
+        if (environmentId) await prisma.evaluationCredential.deleteMany({ where: { environmentId } });
         await prisma.featureFlag.deleteMany({ where: { projectId } });
         await prisma.environment.deleteMany({ where: { projectId } });
         await prisma.project.deleteMany({ where: { id: projectId } });
