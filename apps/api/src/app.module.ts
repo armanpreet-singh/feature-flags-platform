@@ -4,6 +4,8 @@ import { AnalyticsEventsController } from "./analytics/analytics-events.controll
 import { AnalyticsIngestionService } from "./analytics/analytics-ingestion.service.js";
 import { AnalyticsStatsController } from "./analytics/analytics-stats.controller.js";
 import { AnalyticsStatsService } from "./analytics/analytics-stats.service.js";
+import { ExperimentReportingController } from "./analytics/experiment-reporting.controller.js";
+import { ExperimentReportingService } from "./analytics/experiment-reporting.service.js";
 import { AppController } from "./app.controller.js";
 import {
   AUTH_TOKEN_VERIFIER,
@@ -36,6 +38,7 @@ import { OrganizationPermissionGuard } from "./organizations/organization-permis
     AppController,
     AnalyticsEventsController,
     AnalyticsStatsController,
+    ExperimentReportingController,
     ProjectsController,
     EnvironmentsController,
     FeatureFlagsController,
@@ -56,6 +59,7 @@ import { OrganizationPermissionGuard } from "./organizations/organization-permis
     AnalyticsIngestionService,
     AnalyticsAggregationService,
     AnalyticsStatsService,
+    ExperimentReportingService,
     ProjectService,
     EnvironmentService,
     EvaluationService,
