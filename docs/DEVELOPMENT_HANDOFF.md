@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at PR #66 EXP-003 merge `8d891c4039f8ac85aa275c5bbbf2d41cccca9285`; active branch `feat/exp-004-experiment-reporting`. |
+| Branch inspected | `main` at PR #67 EXP-004 merge `5dd7984f44c166d51b7badc0a6bfc4b8649a7527`; active branch `feat/exp-005-statistical-readiness`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Module 11 — A/B experimentation. ANALYTICS-001 through ANALYTICS-006 and EXP-001 through EXP-003 are merged; ANALYTICS-003 queue infrastructure remains deferred under DEC-064. EXP-004 basic experiment reporting is active. |
+| Current phase | Module 11 — A/B experimentation. ANALYTICS-001 through ANALYTICS-006 and EXP-001 through EXP-004 are merged; ANALYTICS-003 queue infrastructure remains deferred under DEC-064. EXP-005 statistical-readiness diagnostics are active. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | EXP-002 — traffic allocation and deterministic assignment. PR #65 regular-merged as `243efa28f5b7f5f85a90a3af665fdca4d818f9dd`; post-merge main CI [#45344101020](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45344101020) succeeded. |
-| Current chunk | EXP-003 — experiment exposure and conversion events on `feat/exp-003-exposure-conversion-events`. Extends environment-authenticated analytics ingestion with deterministic exposure validation, prior-exposure conversion attribution and subject HMAC privacy. |
-| Main head | `243efa28f5b7f5f85a90a3af665fdca4d818f9dd` (PR #65 regular merge); post-merge main CI [#45344101020](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45344101020) succeeded. |
+| Last completed chunk | EXP-004 — basic experiment reporting. PR #67 merged as `5dd7984f44c166d51b7badc0a6bfc4b8649a7527`; final PR-head CI [#45348429823](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45348429823) passed all 32 substantive steps. |
+| Current chunk | EXP-005 — statistical readiness diagnostics on `feat/exp-005-statistical-readiness`, based on PR #67 merge `5dd7984f44c166d51b7badc0a6bfc4b8649a7527`. The experiment report now exposes assumption statuses and cross-variant subject diagnostics while withholding inferential claims until historical assignment/allocation can be verified. |
+| Main head | `5dd7984f44c166d51b7badc0a6bfc4b8649a7527` (PR #67 merge). Final PR-head CI [#45348429823](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45348429823) passed 32/32 substantive steps. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | All chunks through EXP-002 are merged. EXP-003 is implemented on `feat/exp-003-exposure-conversion-events`; review is pending. No Neon/production write or deployment is in scope. |
+| Overall status | EXP-001 through EXP-004 are merged. EXP-005 is in progress on `feat/exp-005-statistical-readiness`. No Neon/production write or deployment is in scope. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -262,11 +262,11 @@ FLAG-003 — project-scoped flag create/list/detail API. PR #25 merged as `f5de3
 EVAL-004 — credential-protected evaluation HTTP API, merged in PR #35. It introduces random per-environment `ff_eval_` bearer credentials, stores only SHA-256 hashes, and supports explicit revocation. Owners/admins with `environment:update` issue credentials for one active environment; the dedicated evaluation guard resolves that environment server-side and never accepts caller-provided tenant/environment selectors. The public route is `POST /evaluation`.
 
 ### Current module and next chunks
-- Module 11 — A/B experimentation. EXP-001, EXP-002 and EXP-003 are complete and merged; EXP-004 basic experiment reporting is active.
-- Last completed: EXP-003 — PR #66 merged to `main` as `8d891c4039f8ac85aa275c5bbbf2d41cccca9285`; final PR-head CI [#45344853963](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45344853963) passed all 32 workflow steps.
-- Current chunk: EXP-004 — `feat/exp-004-experiment-reporting`, based on main at PR #66 merge. It adds an authorized environment-scoped report for a project-owned experiment, keyed by an inclusive UTC date range and one conversion key.
-- Report metrics are computed from canonical experiment events, attributed only to exposures inside the requested range. All configured variants are returned, including empty arms; counts remain decimal strings and rates use distinct pseudonymous subjects.
-- No daily feature-flag rollup change, schema migration, queue, scheduler, SDK auto-emission, dashboard UI, Neon/production write or deployment is in scope. EXP-005 owns statistical interpretation.
+- Module 11 — A/B experimentation. EXP-001 through EXP-004 are complete and merged; EXP-005 statistical-readiness diagnostics are active.
+- Last completed: EXP-004 — PR #67 merged to `main` as `5dd7984f44c166d51b7badc0a6bfc4b8649a7527`; final PR-head CI [#45348429823](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45348429823) passed all 32 substantive steps.
+- Current chunk: EXP-005 — `feat/exp-005-statistical-readiness`, based on the PR #67 merge. It adds assumption diagnostics to the EXP-004 report and explicitly withholds inferential analysis while historical assignment/allocation cannot be verified.
+- The report checks binary per-subject conversion outcome and cross-variant exposures; it marks assignment stability and subject independence unverifiable, sample-ratio mismatch and multiple comparisons not evaluated, and remains descriptive-only with no p-values/confidence intervals/significance or causal claims.
+- No assignment persistence, historical allocation snapshot, schema migration, queue, scheduler, SDK auto-emission, dashboard UI, Neon/production write or deployment is in scope.
 ### Implemented
 - Original specification, strict workspace, PostgreSQL Compose service and persistent CI.
 - Next.js/Better Auth authentication pages, server-side cookie session, protected profile/sign-out and trusted organization provisioning/list/switch.
@@ -644,13 +644,21 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - PR #66 merged to `main` as `8d891c4039f8ac85aa275c5bbbf2d41cccca9285`. Final PR-head CI [#45344853963](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45344853963) passed all 32 workflow steps.
 - No conversion rollup, report, SDK auto-emission, assignment persistence, lifecycle API, Neon/production migration/write or deployment was added. EXP-004 owns reporting.
  
-## EXP-004 current implementation — basic experiment reporting
+## EXP-004 completion — PR #67 merged
 
 - PR #67: https://github.com/armanpreet-singh/feature-flags-platform/pull/67
-- Branch: `feat/exp-004-experiment-reporting`, based on `main` at PR #66 merge commit `8d891c4039f8ac85aa275c5bbbf2d41cccca9285`.
-- Adds `GET /organizations/:organizationId/projects/:projectId/environments/:environmentId/experiments/:experimentId/report`, protected by the management JWT and `analytics:read`; the service independently validates membership, active project/environment scope and experiment ownership.
-- Requires inclusive UTC `from`/`to` dates, a maximum 31-calendar-day range and one strict lowercase kebab-case `conversionKey`.
-- Aggregates event counts and distinct HMAC-subject counts from canonical `analytics_event`. A conversion is attributed only to a source exposure inside the selected cohort and same time window. Reports include every configured variant and calculate a two-decimal percentage from distinct converted/exposed subjects; empty arms return `null` rates.
-- Returns aggregate metrics only; no event rows, payloads or subject identifiers. No schema migration, daily-rollup changes, queue, scheduler, dashboard UI, SDK change, Neon/production write or deployment.
-- Integration tests cover management/SDK authorization, member reads, tenant and project isolation, strict query bounds, attribution, empty variants and privacy against disposable PostgreSQL.
-- Initial full CI [#45346433967](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45346433967) passed all 32 substantive steps on implementation head `eae1264bf76ff3b16e36b3ee3d4ab963c2b7de6d`, including strict TypeScript, all integration suites, SDK/web/API builds, smoke tests and Compose validation. The handoff/roadmap update in this commit is followed by full CI on the updated final head.
+- Adds the read-only management endpoint `GET /organizations/:organizationId/projects/:projectId/environments/:environmentId/experiments/:experimentId/report`, requiring a verified management JWT and `analytics:read`.
+- Service-level checks validate opaque Better Auth organization IDs, canonical membership, non-archived environment/project scope and experiment ownership by the selected project. Experiments are project-scoped; metrics are filtered by selected environment.
+- Requires inclusive UTC `from`/`to` dates (maximum 31 calendar days) and one strict lowercase kebab-case `conversionKey`. Conversions count only when they reference exposures inside the same report cohort/time window.
+- Returns every configured variant and privacy-safe decimal-string event/unique-subject counts with a two-decimal descriptive conversion rate. No raw event, payload or subject identifier is returned.
+- PR #67 merged to `main` as `5dd7984f44c166d51b7badc0a6bfc4b8649a7527`; final PR-head CI [#45348429823](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45348429823) passed all 32 substantive steps.
+
+## EXP-005 current implementation — statistical readiness and limitations
+
+- Branch: `feat/exp-005-statistical-readiness`, based on PR #67 merge commit `5dd7984f44c166d51b7badc0a6bfc4b8649a7527`.
+- Adds `analysis` diagnostics to the EXP-004 report. Status remains `descriptive_only` and `inferentialTest` is `null`; no p-values, confidence intervals, significance labels or causal-effect claims are emitted.
+- Defines a binary subject outcome (at least one matching conversion versus none), counts subjects exposed in multiple variants in the selected environment/time cohort, and marks that single-variant assumption failed when cross-variant subjects are present.
+- Marks stable assignment and subject independence unverifiable. Sample-ratio mismatch and multiple-comparison checks are not evaluated.
+- Historical assignment and allocation-weight/configuration versions are not retained by EXP-002/003. Current allocation weights must not be treated as historical evidence for the report window; a zero cross-variant count does not prove stable randomization.
+- Adds helper unit tests and PostgreSQL-backed HTTP integration assertions for readiness status and cross-variant diagnostics.
+- No assignment persistence, allocation-history snapshots, schema migration, queue, scheduler, dashboard UI, SDK auto-emission, Neon/production write or deployment is in scope. See DEC-072.

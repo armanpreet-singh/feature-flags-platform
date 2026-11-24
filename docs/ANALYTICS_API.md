@@ -221,3 +221,66 @@ Example:
 ```
 
 The API returns aggregate variant metrics only. It never returns raw events, payloads, HMAC subject identifiers or raw subject keys. The report is descriptive, not a significance test or causal claim; EXP-005 owns statistical assumptions and interpretation.
+
+
+## Statistical readiness and interpretation limits (EXP-005)
+
+The EXP-004 report includes an `analysis` object that evaluates which statistical assumptions can be checked from the currently retained event stream. It does **not** run an inferential test:
+
+- `status` is always `descriptive_only` while historical subject assignment and allocation-weight snapshots are not retained.
+- `inferentialTest` is `null`. The API does not return p-values, confidence intervals, significance labels or causal-effect claims.
+- `binarySubjectOutcome` is marked `validated` because the reported subject outcome is defined as at least one matching conversion versus none.
+- `singleVariantPerSubject` checks whether a pseudonymous subject has exposure events in more than one variant in the selected environment and event-time window. It returns `validated` when the count is zero and `failed` otherwise, together with `crossVariantSubjectCount`.
+- `stableAssignment` is `unverifiable`: EXP-002 computes deterministic assignments but does not persist them, and EXP-003 events do not snapshot the allocation weights/configuration version used at exposure time.
+- `sampleRatioMismatch` is `not_evaluated`: the current `allocationWeightBasisPoints` is the present experiment configuration, not historical allocation evidence for the report window.
+- `subjectIndependence` is `unverifiable`: HMAC subject IDs identify the analysis unit, but the event data cannot prove independence between different subjects or exclude interference.
+- `multipleComparisons` is `not_evaluated` because no hypothesis tests are run.
+
+Example diagnostic:
+
+```json
+{
+  "analysis": {
+    "status": "descriptive_only",
+    "inferentialTest": null,
+    "checks": {
+      "binarySubjectOutcome": {
+        "status": "validated",
+        "detail": "The reported conversion outcome is binary per distinct exposed subject: at least one matching conversion event versus none."
+      },
+      "singleVariantPerSubject": {
+        "status": "validated",
+        "crossVariantSubjectCount": "0",
+        "detail": "No pseudonymous subject was observed in more than one variant within this report window."
+      },
+      "stableAssignment": {
+        "status": "unverifiable",
+        "detail": "Experiment assignments are computed, not persisted, and the event does not retain the allocation-weight configuration/version used at exposure time."
+      },
+      "sampleRatioMismatch": {
+        "status": "not_evaluated",
+        "detail": "A sample-ratio-mismatch test requires the allocation weights that were in force during the full report window. Current variant weights are not a historical record."
+      },
+      "subjectIndependence": {
+        "status": "unverifiable",
+        "detail": "Distinct HMAC subject IDs define the analysis unit, but the event stream cannot establish independence between different subjects or rule out interference."
+      },
+      "multipleComparisons": {
+        "status": "not_evaluated",
+        "detail": "No treatment-versus-control hypothesis tests are run, so no multiple-comparison adjustment is applicable."
+      }
+    },
+    "blockingReasons": [
+      "HISTORICAL_ASSIGNMENT_AND_ALLOCATION_NOT_RETAINED"
+    ],
+    "limitations": [
+      "No p-values, confidence intervals, statistical-significance labels or causal-effect claims are produced.",
+      "Current allocation weights must not be interpreted as the historical allocation used by exposures in the selected date range."
+    ]
+  }
+}
+```
+
+A `failed` cross-variant check adds `SUBJECT_APPEARS_IN_MULTIPLE_VARIANTS` to `blockingReasons`. A zero cross-variant count does not prove that randomization was stable or subjects were independent. Repeated events are summarized at distinct-subject level for conversion rates; raw event counts remain operational diagnostics, not independent observations.
+
+Inferential analysis remains withheld until a later design retains auditable assignment/allocation history and can validate the relevant analysis assumptions for the full cohort window. See [DEC-072](DECISIONS.md#dec-072-withhold-inferential-claims-until-experiment-assignment-history-is-available).

@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { MembershipAuthorizationService } from "../organizations/membership-authorization.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { assessExperimentAnalysisReadiness } from "./experiment-analysis-readiness.js";
 
 import { ANALYTICS_MAX_ROLLUP_DAYS } from "./analytics-aggregation.service.js";
 
@@ -233,6 +234,27 @@ export class ExperimentReportingService {
       GROUP BY GROUPING SETS ((experiment_variant_id), ())
     `);
 
+    const crossVariantRows = await this.prisma.$queryRaw<
+      Array<{ crossVariantSubjectCount: string }>
+    >(Prisma.sql`
+      SELECT COUNT(*)::text AS "crossVariantSubjectCount"
+      FROM (
+        SELECT subject_id
+        FROM "public"."analytics_event"
+        WHERE environment_id = ${environment.id}::uuid
+          AND experiment_id = ${experiment.id}::uuid
+          AND event_type = 'experiment.exposed'
+          AND occurred_at >= ${from}
+          AND occurred_at < ${endExclusive}
+          AND subject_id IS NOT NULL
+        GROUP BY subject_id
+        HAVING COUNT(DISTINCT experiment_variant_id) > 1
+      ) AS multi_variant_subjects
+    `);
+    const analysis = assessExperimentAnalysisReadiness(
+      crossVariantRows[0]?.crossVariantSubjectCount ?? "0",
+    );
+
     const byVariant = new Map<string, ExperimentMetricRow>(
       metricRows
         .filter((row) => row.isTotal === 0 && row.variantId !== null)
@@ -252,6 +274,7 @@ export class ExperimentReportingService {
       from: parsed.data.from,
       to: parsed.data.to,
       conversionKey: parsed.data.conversionKey,
+      analysis,
       totals: serializeMetrics(totalsRow),
       variants: experiment.variants.map((variant) => ({
         variantId: variant.id,
