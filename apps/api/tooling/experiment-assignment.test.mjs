@@ -131,6 +131,13 @@ test("rejects incomplete or invalid allocations instead of defaulting", () => {
   );
   assert.throws(
     () => selectExperimentVariantForBucket(
+      [{ ...BALANCED_VARIANTS[0], id: 7 }, BALANCED_VARIANTS[1]],
+      3_238,
+    ),
+    /allocation configuration is invalid/,
+  );
+  assert.throws(
+    () => selectExperimentVariantForBucket(
       [{ ...BALANCED_VARIANTS[0], id: CONTROL_ID }, BALANCED_VARIANTS[1]],
       3_238,
     ),

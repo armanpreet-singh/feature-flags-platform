@@ -145,6 +145,7 @@ export function selectExperimentVariantForBucket(
     if (
       typeof variant !== "object" ||
       variant === null ||
+      typeof variant.id !== "string" ||
       !CANONICAL_UUID_PATTERN.test(variant.id) ||
       typeof variant.key !== "string" ||
       !VARIANT_KEY_PATTERN.test(variant.key) ||
