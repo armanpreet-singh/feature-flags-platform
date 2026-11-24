@@ -9,6 +9,8 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { ANALYTICS_MAX_ROLLUP_DAYS } from "./analytics-aggregation.service.js";
 
 const UTC_DAY_MS = 24 * 60 * 60 * 1000;
+// Better Auth organization IDs are opaque text identifiers, not product UUIDs.
+const organizationIdSchema = z.string().trim().min(1).max(255);
 const projectIdSchema = z.string().uuid();
 const environmentIdSchema = z.string().uuid();
 const experimentIdSchema = z.string().uuid();
@@ -97,19 +99,25 @@ export class ExperimentReportingService {
     experimentId: string,
     input: unknown,
   ) {
-    // Repeat authorization at the service boundary so direct callers cannot bypass route guards.
-    const membership = await this.membershipAuthorization.requirePermission(
-      principal,
-      organizationId,
-      "analytics:read",
-    );
+    const scopedOrganizationId = organizationIdSchema.safeParse(organizationId);
     const parentProjectId = projectIdSchema.safeParse(projectId);
     const scopedEnvironmentId = environmentIdSchema.safeParse(environmentId);
     const scopedExperimentId = experimentIdSchema.safeParse(experimentId);
-    if (!parentProjectId.success || !scopedEnvironmentId.success || !scopedExperimentId.success) {
+    if (
+      !scopedOrganizationId.success ||
+      !parentProjectId.success ||
+      !scopedEnvironmentId.success ||
+      !scopedExperimentId.success
+    ) {
       throw new BadRequestException("Experiment report scope is invalid.");
     }
 
+    // Repeat authorization at the service boundary so direct callers cannot bypass route guards.
+    const membership = await this.membershipAuthorization.requirePermission(
+      principal,
+      scopedOrganizationId.data,
+      "analytics:read",
+    );
     const parsed = reportQuerySchema.safeParse(input);
     if (!parsed.success) {
       throw new BadRequestException("Experiment report query is invalid.");
@@ -129,6 +137,7 @@ export class ExperimentReportingService {
     }
     const endExclusive = new Date(to.getTime() + UTC_DAY_MS);
 
+    // Environment has no status column: archivedAt IS NULL is its active-state contract.
     const environment = await this.prisma.environment.findFirst({
       where: {
         id: scopedEnvironmentId.data,
@@ -148,6 +157,8 @@ export class ExperimentReportingService {
       throw new NotFoundException("Environment not found.");
     }
 
+    // Experiments belong to projects, not individual environments. The report
+    // environment is enforced against every canonical event in the cohort query.
     const experiment = await this.prisma.experiment.findFirst({
       where: {
         id: scopedExperimentId.data,
