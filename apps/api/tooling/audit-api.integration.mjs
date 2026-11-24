@@ -49,13 +49,9 @@ test("audit event API enforces admin permission, tenant scope, strict filters an
     outsider: randomUUID(),
   };
   const userIds = Object.values(users);
-  const eventIds = [
-    "00000000-0000-4000-8000-000000000001",
-    "00000000-0000-4000-8000-000000000002",
-    "00000000-0000-4000-8000-000000000003",
-    "00000000-0000-4000-8000-000000000004",
-    "00000000-0000-4000-8000-000000000101",
-  ];
+  // Random IDs keep independently crashed CI runs from colliding; sorting them
+  // preserves a deterministic tie-break expectation for the equal-time events.
+  const eventIds = Array.from({ length: 5 }, () => randomUUID()).sort();
 
   try {
     await new Promise((resolve, reject) => {
