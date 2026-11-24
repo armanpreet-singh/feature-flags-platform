@@ -1327,6 +1327,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     });
   } finally {
     if (app && prisma) {
+      await prisma.approvalRequest.deleteMany({ where: { organizationId } });
       await prisma.auditEvent.deleteMany({ where: { organizationId } });
       await prisma.analyticsDailyRollup.deleteMany({ where: { environmentId: { in: environments } } });
       await prisma.analyticsEvent.deleteMany({ where: { environmentId: { in: environments } } });
@@ -1336,8 +1337,6 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       await prisma.flagEnvironmentConfig.deleteMany({ where: { projectId } });
       await prisma.featureFlag.deleteMany({ where: { projectId } });
       await prisma.environment.deleteMany({ where: { projectId } });
-      await prisma.approvalRequest.deleteMany({ where: { organizationId } });
-      await prisma.auditEvent.deleteMany({ where: { organizationId } });
       await prisma.project.deleteMany({ where: { id: projectId } });
       await app.close();
     } else if (app) {
@@ -1345,7 +1344,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     }
     await pool.query('DELETE FROM auth.member WHERE "userId" = ANY($1::text[])', [[ownerId, adminId, memberId]]);
     await pool.query('DELETE FROM auth.organization WHERE "id" = $1', [organizationId]);
-    await pool.query('DELETE FROM auth."user" WHERE "id" = ANY($1::text[])', [[ownerId, memberId]]);
+    await pool.query('DELETE FROM auth."user" WHERE "id" = ANY($1::text[])', [[ownerId, adminId, memberId]]);
     await pool.end();
     if (previousAnalyticsSecret === undefined) {
       delete process.env.ANALYTICS_SUBJECT_HMAC_SECRET;
