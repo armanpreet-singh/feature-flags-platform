@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-23  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005, SDK-001 through SDK-006, LIVE-001 through LIVE-005, ANALYTICS-001 through ANALYTICS-006 and EXP-001 through EXP-003 are merged on `main`. ANALYTICS-003 Redis/BullMQ remains deferred by DEC-064 because no concrete asynchronous workload exists. EXP-004 basic experiment reporting is in progress on `feat/exp-004-experiment-reporting`, based on main commit `8d891c4039f8ac85aa275c5bbbf2d41cccca9285`.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005, SDK-001 through SDK-006, LIVE-001 through LIVE-005, ANALYTICS-001 through ANALYTICS-006 and EXP-001 through EXP-004 are merged on `main`. ANALYTICS-003 Redis/BullMQ remains deferred by DEC-064 because no concrete asynchronous workload exists. EXP-005 statistical-readiness diagnostics are in progress on `feat/exp-005-statistical-readiness`, based on PR #67 merge `5dd7984f44c166d51b7badc0a6bfc4b8649a7527`.
 
 ## 1. Architectural goals
 
@@ -669,3 +669,13 @@ Totals and daily flag buckets expose decimal-string BIGINT counts for evaluation
 - Overall unique-subject totals are deduplicated across variants. No event payload, raw subject key, HMAC subject ID or event-level export is returned.
 - Existing feature-flag daily rollups remain unchanged. This descriptive report does not perform statistical significance testing; EXP-005 owns statistical interpretation.
 - No new table, migration, queue, scheduler, SDK change, dashboard UI, Neon/production write or deployment is included. See DEC-071 and [ANALYTICS_API.md](ANALYTICS_API.md).
+
+ 
+## 52. Experiment statistical-readiness safeguards (EXP-005)
+
+- The EXP-004 report now includes an `analysis` object, but it remains `descriptive_only` and sets `inferentialTest` to `null`. No p-values, confidence intervals, significance labels or causal-effect claims are emitted.
+- The readiness helper reports explicit `validated`, `failed`, `unverifiable` and `not_evaluated` statuses. Binary per-subject conversion outcome is defined and validated; subjects with exposure events in multiple variants are counted from canonical `analytics_event` rows for the selected environment and event-time cohort.
+- Stable assignment is unverifiable because EXP-002 assignments are computed, not persisted, and EXP-003 does not retain a historical allocation-weight/configuration snapshot. The current `allocationWeightBasisPoints` field is current configuration, not historical evidence.
+- Sample-ratio-mismatch and multiple-comparison checks are not evaluated; subject independence is unverifiable. A zero cross-variant count does not prove stable assignment or subject independence.
+- `HISTORICAL_ASSIGNMENT_AND_ALLOCATION_NOT_RETAINED` is always a blocking reason; `SUBJECT_APPEARS_IN_MULTIPLE_VARIANTS` is also added when the observed cross-variant count is nonzero.
+- No assignment persistence, allocation-history storage, migration, queue, scheduler, dashboard UI or production/Neon write is included. See DEC-072 and [ANALYTICS_API.md](ANALYTICS_API.md).
