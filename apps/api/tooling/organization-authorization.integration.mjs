@@ -116,6 +116,12 @@ test("maps Better Auth default membership roles to product permissions", async (
     permissionsForOrganizationRoles("admin").includes("audit:read"),
     true,
   );
+  assert.equal(permissionsForOrganizationRoles("owner").includes("approval:read"), true);
+  assert.equal(permissionsForOrganizationRoles("owner").includes("approval:decide"), true);
+  assert.equal(permissionsForOrganizationRoles("admin").includes("approval:read"), true);
+  assert.equal(permissionsForOrganizationRoles("admin").includes("approval:decide"), true);
+  assert.equal(permissionsForOrganizationRoles("member").includes("approval:read"), false);
+  assert.equal(permissionsForOrganizationRoles("member").includes("approval:decide"), false);
   assert.equal(
     permissionsForOrganizationRoles("member").includes("audit:read"),
     false,
