@@ -637,3 +637,12 @@ Totals and daily flag buckets expose decimal-string BIGINT counts for evaluation
 - A PostgreSQL partial unique index enforces at most one control variant per experiment. Draft experiments are allowed to remain incomplete while variants are authored.
 - Foreign keys use restrictive deletes to preserve experiment definitions and their variants. No assignment, traffic weighting, evaluation behavior, event tracking, reports or statistical calculations are included.
 - See DEC-068; later EXP-002/003/004/005 own assignment, event tracking, reporting and statistical interpretation.
+
+## 49. Experiment allocation and deterministic variant assignment (EXP-002)
+
+- `public.experiment_variant.allocation_weight` stores integer basis points from 0 to 10,000. Zero is the safe draft default; the database checks individual bounds but does not attempt a cross-row sum constraint.
+- A configuration is assignable only when there are at least two positive-weight variants, exactly one positive-weight control variant, and all variant weights sum to 10,000. The assignment helper rejects incomplete or malformed configurations rather than silently defaulting.
+- The experiment bucket is a versioned SHA-256 0–9,999 value derived from the immutable experiment UUID and validated user ID with domain separation and unbiased rejection sampling. It is independent of environment, variant ordering, weights and process state.
+- Half-open bucket intervals are built after sorting variant keys in ascending code-point order. This makes assignments independent of Prisma/database row order and gives deterministic boundary behavior.
+- Assignments are computed, not persisted. Changing weights may move a user between variants; subject-level persistence, runtime evaluation/SDK integration, management routes, exposure/conversion events and reporting remain out of scope.
+- See DEC-069 and [experiment assignment tests](../apps/api/tooling/experiment-assignment.test.mjs).

@@ -186,7 +186,8 @@ model ExperimentVariant {
   name         String     @db.VarChar(120)
   description  String?    @db.Text
   payload      Json       @default("{}") @db.JsonB
-  isControl    Boolean    @default(false) @map("is_control")
+  isControl        Boolean    @default(false) @map("is_control")
+  allocationWeight Int        @default(0) @map("allocation_weight") @db.SmallInt
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
   experiment   Experiment @relation(fields: [experimentId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "experiment_variant_experiment_id_fkey")

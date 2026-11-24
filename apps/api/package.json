@@ -25,7 +25,8 @@
     "test:realtime-contract": "node --test ./tooling/realtime-contract.test.mjs",
     "test:analytics-contract": "node --test ./tooling/analytics-contract.test.mjs",
     "analytics:aggregate": "node ./tooling/analytics-aggregate.mjs",
-    "test:experiments-schema": "node --test ./tooling/experiment-schema.integration.mjs"
+    "test:experiments-schema": "node --test ./tooling/experiment-schema.integration.mjs",
+    "test:experiment-assignment": "pnpm db:generate && nest build && node --test ./tooling/experiment-assignment.test.mjs"
   },
   "dependencies": {
     "@feature-flags/contracts": "workspace:*",

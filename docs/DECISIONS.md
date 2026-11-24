@@ -696,3 +696,15 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Deferred:** Traffic weights/allocation, deterministic assignment, mutual exclusion, runtime evaluation integration, assignment persistence, exposure/conversion events, reporting and statistical analysis are outside EXP-001 and are reserved for EXP-002 through EXP-005.
 - **Consequences:** No API route, organization permission, queue, scheduler, event schema, production/Neon migration/write or deployment is added. The migration is applied and tested only against disposable PostgreSQL in CI.
 - **References:** EXP-001 in [roadmap](DEVELOPMENT_ROADMAP.md); [Prisma schema](../apps/api/prisma/schema.prisma); [experiment schema test](../apps/api/tooling/experiment-schema.integration.mjs).
+
+
+## DEC-069 — Allocate experiment variants with deterministic basis-point buckets
+
+- **Status:** Accepted for EXP-002.
+- **Context:** EXP-001 establishes project-scoped experiments and stable variant keys but does not define a reproducible way to divide eligible subjects between variants. The platform already uses a versioned, unbiased 10,000-bucket SHA-256 contract for flag rollouts.
+- **Decision:** Store each variant allocation weight as an integer number of basis points from 0 through 10,000. A complete assignable experiment must have at least two variants receiving traffic, exactly one control variant receiving traffic, and weights totaling exactly 10,000 basis points. Drafts may retain the database default of zero while configuration is incomplete; allocation completeness is validated when the assignment helper is invoked, not by a cross-row database constraint.
+- **Ordering:** Assign bucket intervals in stable ascending variant-key order, independent of database return order. Intervals are half-open: a variant with cumulative weight range `[start, end)` receives buckets satisfying `start <= bucket < end`.
+- **Hash contract:** Derive a 0–9,999 bucket from SHA-256 over the versioned, domain-separated preimage `feature-flags/experiment-assignment/v1`, NUL, canonical lowercase experiment UUID, NUL, validated `context.userId` UTF-8 bytes, NUL, and a four-byte unsigned big-endian retry counter. Reuse the existing unbiased 64-bit rejection-sampling conversion. Do not include environment, project, variant IDs/keys, weights, attributes, time, random values or network metadata.
+- **Stability:** The same experiment UUID and user ID map to the same bucket across environments and process restarts. The same allocation configuration maps the subject to the same variant. Changing weights can move a subject to a different variant because EXP-002 does not persist subject-level assignments.
+- **Boundaries:** This chunk adds the allocation column and deterministic assignment primitive only. It does not add experiment management endpoints, lifecycle transitions, assignment persistence, mutual exclusion, evaluation/SDK integration, events, analytics or production/Neon writes.
+- **References:** DEC-068; [experiment schema](../apps/api/prisma/schema.prisma); [assignment primitive](../apps/api/src/experiments/experiment-assignment.ts).
