@@ -71,7 +71,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       'INSERT INTO auth.organization ("id", "name", "slug", "createdAt") VALUES ($1, $2, $3, NOW())',
       [organizationId, "Evaluation API", "evaluation-api-" + organizationId],
     );
-    for (const [id, name] of [[ownerId, "Owner"], [memberId, "Member"]]) {
+    for (const [id, name] of [[ownerId, "Owner"], [adminId, "Admin"], [memberId, "Member"]]) {
       await pool.query(
         'INSERT INTO auth."user" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt") VALUES ($1, $2, $3, false, NOW(), NOW())',
         [id, name, id + "@example.test"],
