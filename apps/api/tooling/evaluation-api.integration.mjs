@@ -865,8 +865,9 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
         evaluationEventId: sourceExposure.rows[0].source_evaluation_event_id,
       };
       await pool.query(
-        "INSERT INTO public.analytics_event (environment_id, event_id, schema_version, event_type, flag_key, occurred_at, subject_id, source_evaluation_event_id, experiment_id, experiment_variant_id, payload) VALUES ($1, $2, 1, 'experiment.exposed', 'checkout-v2', $3, $4, $5, $6, $7, $8::jsonb)",
+        "INSERT INTO public.analytics_event (id, environment_id, event_id, schema_version, event_type, flag_key, occurred_at, subject_id, source_evaluation_event_id, experiment_id, experiment_variant_id, payload) VALUES ($1, $2, $3, 1, 'experiment.exposed', 'checkout-v2', $4, $5, $6, $7, $8, $9::jsonb)",
         [
+          randomUUID(),
           environments[0],
           crossVariantExposureId,
           crossVariantPayload.occurredAt,
