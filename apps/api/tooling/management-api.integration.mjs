@@ -495,6 +495,9 @@ test("project and environment management HTTP routes enforce bearer, membership,
     });
   } finally {
     if (app && prisma) {
+      await prisma.auditEvent.deleteMany({
+        where: { organizationId: { in: organizationIds } },
+      });
       await prisma.environment.deleteMany({
         where: { project: { is: { organizationId: { in: organizationIds } } } },
       });
