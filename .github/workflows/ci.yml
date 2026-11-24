@@ -95,6 +95,10 @@ jobs:
         env:
           DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
         run: pnpm --filter @feature-flags/api test:experiments-schema
+      - name: Verify audit event and actor model constraints against disposable PostgreSQL
+        env:
+          DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
+        run: pnpm --filter @feature-flags/api test:audit-schema
 
       - name: Test experiment traffic allocation and deterministic assignment
         run: pnpm --filter @feature-flags/api test:experiment-assignment
