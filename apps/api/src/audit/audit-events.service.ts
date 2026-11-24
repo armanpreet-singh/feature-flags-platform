@@ -8,7 +8,8 @@ import { PrismaService } from "../prisma/prisma.service.js";
 const auditEventIdSchema = z.string().uuid();
 const projectIdSchema = z.string().uuid();
 const environmentIdSchema = z.string().uuid();
-const utcTimestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/u;
+const AUDIT_EVENTS_PAGE_MAX = 100;
+const utcTimestampPattern = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?Z$/u;
 const utcTimestampSchema = z.string().regex(utcTimestampPattern, "Use a UTC ISO-8601 timestamp ending in Z.");
 const actorTypeSchema = z.enum(["user", "service"]);
 const actionSchema = z.string().min(1).max(96).regex(/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u);
@@ -26,13 +27,11 @@ const auditEventsQuerySchema = z.object({
   from: utcTimestampSchema.optional(),
   to: utcTimestampSchema.optional(),
   cursor: auditEventIdSchema.optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
+  limit: z.coerce.number().int().min(1).max(AUDIT_EVENTS_PAGE_MAX).default(50),
 }).strict();
 
-const AUDIT_EVENTS_PAGE_MAX = 100;
-
 function parseUtcTimestamp(value: string): Date {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?Z$/u.exec(value);
+  const match = utcTimestampPattern.exec(value);
   if (!match) {
     throw new BadRequestException("Audit event time filter is invalid.");
   }
@@ -117,7 +116,7 @@ export class AuditEventsService {
     const rows = await this.prisma.auditEvent.findMany({
       where,
       orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
-      take: Math.min(parsed.data.limit, AUDIT_EVENTS_PAGE_MAX) + 1,
+      take: parsed.data.limit + 1,
       ...(parsed.data.cursor === undefined
         ? {}
         : { cursor: { id: parsed.data.cursor }, skip: 1 }),
