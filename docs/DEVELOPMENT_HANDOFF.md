@@ -646,9 +646,11 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
  
 ## EXP-004 current implementation — basic experiment reporting
 
+- PR #67: https://github.com/armanpreet-singh/feature-flags-platform/pull/67
 - Branch: `feat/exp-004-experiment-reporting`, based on `main` at PR #66 merge commit `8d891c4039f8ac85aa275c5bbbf2d41cccca9285`.
 - Adds `GET /organizations/:organizationId/projects/:projectId/environments/:environmentId/experiments/:experimentId/report`, protected by the management JWT and `analytics:read`; the service independently validates membership, active project/environment scope and experiment ownership.
 - Requires inclusive UTC `from`/`to` dates, a maximum 31-calendar-day range and one strict lowercase kebab-case `conversionKey`.
 - Aggregates event counts and distinct HMAC-subject counts from canonical `analytics_event`. A conversion is attributed only to a source exposure inside the selected cohort and same time window. Reports include every configured variant and calculate a two-decimal percentage from distinct converted/exposed subjects; empty arms return `null` rates.
 - Returns aggregate metrics only; no event rows, payloads or subject identifiers. No schema migration, daily-rollup changes, queue, scheduler, dashboard UI, SDK change, Neon/production write or deployment.
-- Disposable-PostgreSQL integration tests cover management/SDK authorization, member reads, tenant and project isolation, strict query bounds, attribution, empty variants and privacy. Full final-head CI is pending.
+- Integration tests cover management/SDK authorization, member reads, tenant and project isolation, strict query bounds, attribution, empty variants and privacy against disposable PostgreSQL.
+- Initial full CI [#45346433967](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45346433967) passed all 32 substantive steps on implementation head `eae1264bf76ff3b16e36b3ee3d4ab963c2b7de6d`, including strict TypeScript, all integration suites, SDK/web/API builds, smoke tests and Compose validation. The handoff/roadmap update in this commit is followed by full CI on the updated final head.
