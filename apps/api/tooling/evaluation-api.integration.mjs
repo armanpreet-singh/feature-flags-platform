@@ -847,7 +847,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       const crossVariantExposureId = randomUUID();
       const originalExposure = await pool.query(
         "SELECT subject_id, source_evaluation_event_id FROM public.analytics_event WHERE environment_id = $1 AND event_id = $2",
-        [environments[0], experimentExposureEventId],
+        [environments[0], sourceExposure.rows[0].event_id],
       );
       assert.equal(originalExposure.rows.length, 1);
       const crossVariantPayload = {
@@ -858,7 +858,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
         type: "experiment.exposed",
         experimentId,
         variantKey: alternateVariant.variantKey,
-        evaluationEventId,
+        originalExposure.rows[0].source_evaluation_event_id,
       };
       await pool.query(
         "INSERT INTO public.analytics_event (environment_id, event_id, schema_version, event_type, flag_key, occurred_at, subject_id, source_evaluation_event_id, experiment_id, experiment_variant_id, payload) VALUES ($1, $2, 1, 'experiment.exposed', 'checkout-v2', $3, $4, $5, $6, $7, $8::jsonb)",
@@ -897,7 +897,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       });
 
       const sourceExposure = await pool.query(
-        "SELECT experiment_variant_id::text AS variant_id FROM public.analytics_event WHERE environment_id = $1 AND experiment_id = $2 AND event_type = 'experiment.exposed' ORDER BY occurred_at ASC LIMIT 1",
+        "SELECT event_id::text AS event_id, experiment_variant_id::text AS variant_id, subject_id, source_evaluation_event_id::text AS source_evaluation_event_id FROM public.analytics_event WHERE environment_id = $1 AND experiment_id = $2 AND event_type = 'experiment.exposed' ORDER BY occurred_at ASC LIMIT 1",
         [environments[0], experimentId],
       );
       assert.equal(sourceExposure.rows.length, 1);
