@@ -841,15 +841,19 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       assert.ok(report.analysis.blockingReasons.includes("HISTORICAL_ASSIGNMENT_AND_ALLOCATION_NOT_RETAINED"));
       assert.ok(report.analysis.limitations.some(item => item.includes("No p-values")));
 
-      // A subject appearing in more than one arm is an observable cohort-integrity failure.
-      const alternateVariant = report.variants.find(variant => variant.variantId !== exposedVariant.variantId);
-      assert.ok(alternateVariant);
-      const crossVariantExposureId = randomUUID();
-      const originalExposure = await pool.query(
-        "SELECT subject_id, source_evaluation_event_id FROM public.analytics_event WHERE environment_id = $1 AND event_id = $2",
-        [environments[0], sourceExposure.rows[0].event_id],
+      const sourceExposure = await pool.query(
+        "SELECT event_id::text AS event_id, experiment_variant_id::text AS variant_id, subject_id, source_evaluation_event_id::text AS source_evaluation_event_id FROM public.analytics_event WHERE environment_id = $1 AND experiment_id = $2 AND event_type = 'experiment.exposed' ORDER BY occurred_at ASC LIMIT 1",
+        [environments[0], experimentId],
       );
-      assert.equal(originalExposure.rows.length, 1);
+      assert.equal(sourceExposure.rows.length, 1);
+      const exposedVariant = report.variants.find(variant => variant.variantId === sourceExposure.rows[0].variant_id);
+      const unexposedVariant = report.variants.find(variant => variant.variantId !== sourceExposure.rows[0].variant_id);
+      assert.ok(exposedVariant);
+      assert.ok(unexposedVariant);
+
+      // A subject appearing in more than one arm is an observable cohort-integrity failure.
+      const crossVariantExposureId = randomUUID();
+      const alternateVariant = unexposedVariant;
       const crossVariantPayload = {
         schemaVersion: 1,
         eventId: crossVariantExposureId,
@@ -858,7 +862,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
         type: "experiment.exposed",
         experimentId,
         variantKey: alternateVariant.variantKey,
-        originalExposure.rows[0].source_evaluation_event_id,
+        evaluationEventId: sourceExposure.rows[0].source_evaluation_event_id,
       };
       await pool.query(
         "INSERT INTO public.analytics_event (environment_id, event_id, schema_version, event_type, flag_key, occurred_at, subject_id, source_evaluation_event_id, experiment_id, experiment_variant_id, payload) VALUES ($1, $2, 1, 'experiment.exposed', 'checkout-v2', $3, $4, $5, $6, $7, $8::jsonb)",
@@ -866,8 +870,8 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
           environments[0],
           crossVariantExposureId,
           crossVariantPayload.occurredAt,
-          originalExposure.rows[0].subject_id,
-          originalExposure.rows[0].source_evaluation_event_id,
+          sourceExposure.rows[0].subject_id,
+          sourceExposure.rows[0].source_evaluation_event_id,
           experimentId,
           alternateVariant.variantId,
           JSON.stringify(crossVariantPayload),
@@ -887,7 +891,6 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
           [environments[0], crossVariantExposureId],
         );
       }
-
       assert.deepEqual(report.totals, {
         exposureCount: "1",
         exposedSubjectCount: "1",
@@ -896,16 +899,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
         conversionRatePercent: "100.00",
       });
 
-      const sourceExposure = await pool.query(
-        "SELECT event_id::text AS event_id, experiment_variant_id::text AS variant_id, subject_id, source_evaluation_event_id::text AS source_evaluation_event_id FROM public.analytics_event WHERE environment_id = $1 AND experiment_id = $2 AND event_type = 'experiment.exposed' ORDER BY occurred_at ASC LIMIT 1",
-        [environments[0], experimentId],
-      );
-      assert.equal(sourceExposure.rows.length, 1);
       assert.deepEqual(report.variants.map(variant => variant.variantKey), ["control", "treatment"]);
-      const exposedVariant = report.variants.find(variant => variant.variantId === sourceExposure.rows[0].variant_id);
-      const unexposedVariant = report.variants.find(variant => variant.variantId !== sourceExposure.rows[0].variant_id);
-      assert.ok(exposedVariant);
-      assert.ok(unexposedVariant);
       assert.deepEqual({
         exposureCount: exposedVariant.exposureCount,
         exposedSubjectCount: exposedVariant.exposedSubjectCount,
