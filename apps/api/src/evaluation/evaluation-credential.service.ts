@@ -111,8 +111,15 @@ export class EvaluationCredentialService {
       return created;
     }, { isolationLevel: "Serializable" });
 
-    // The bearer token is returned once to the caller and is never persisted in audit.
-    return { ...credential, token };
+    // Preserve the existing response contract. The bearer token is returned once;
+    // neither it nor its hash appears in the audit record.
+    return {
+      id: credential.id,
+      environmentId: credential.environmentId,
+      name: credential.name,
+      createdAt: credential.createdAt,
+      token,
+    };
   }
 
   /** Idempotent revocation constrained by organization, project and environment. */
