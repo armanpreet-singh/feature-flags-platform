@@ -404,6 +404,9 @@ test("environment ownership, per-project keys, scoped access and soft-archive li
     assert.ok(storedEnvironment.archivedAt instanceof Date);
   } finally {
     if (prisma) {
+      await prisma.auditEvent.deleteMany({
+        where: { organizationId: { in: organizationIds } },
+      });
       await prisma.environment.deleteMany({
         where: { projectId: { in: projectIds } },
       });
