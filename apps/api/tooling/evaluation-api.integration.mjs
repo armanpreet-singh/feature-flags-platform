@@ -831,6 +831,15 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       assert.equal(report.from, "2026-11-23");
       assert.equal(report.to, "2026-11-23");
       assert.equal(report.conversionKey, "purchase-complete");
+      assert.equal(report.analysis.status, "descriptive_only");
+      assert.equal(report.analysis.inferentialTest, null);
+      assert.equal(report.analysis.checks.binarySubjectOutcome.status, "validated");
+      assert.equal(report.analysis.checks.singleVariantPerSubject.status, "validated");
+      assert.equal(report.analysis.checks.singleVariantPerSubject.crossVariantSubjectCount, "0");
+      assert.equal(report.analysis.checks.stableAssignment.status, "unverifiable");
+      assert.equal(report.analysis.checks.sampleRatioMismatch.status, "not_evaluated");
+      assert.ok(report.analysis.blockingReasons.includes("HISTORICAL_ASSIGNMENT_AND_ALLOCATION_NOT_RETAINED"));
+      assert.ok(report.analysis.limitations.some(item => item.includes("No p-values")));
       assert.deepEqual(report.totals, {
         exposureCount: "1",
         exposedSubjectCount: "1",
