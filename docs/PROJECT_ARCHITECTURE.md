@@ -662,7 +662,7 @@ Totals and daily flag buckets expose decimal-string BIGINT counts for evaluation
 ## 51. Experiment conversion reporting (EXP-004)
 
 - Read-only management endpoint: `GET /organizations/:organizationId/projects/:projectId/environments/:environmentId/experiments/:experimentId/report`.
-- Requires the verified management JWT and `analytics:read`. The service repeats canonical organization membership checks and verifies the active environment/project relationship and experiment ownership.
+- Requires the verified management JWT and `analytics:read`. The service repeats canonical organization membership checks and verifies the non-archived environment/project relationship and project-owned experiment. `Environment` has no separate status field; `archivedAt IS NULL` defines reportable environments. Experiments are project-scoped, while event metrics are filtered by the selected environment.
 - Requires an inclusive UTC date window of at most 31 calendar days and a strict lowercase kebab-case `conversionKey`. Every configured variant is returned even when no exposure events exist for that arm.
 - Aggregates canonical exposure events directly from `analytics_event`. A matching conversion counts only when its event time is in the same report window and its source exposure is in that window; this keeps converted subjects a subset of the reported exposed cohort.
 - Returns event counts, distinct HMAC-subject counts and a percentage conversion rate rounded to two decimal places. PostgreSQL BIGINT counts remain decimal strings; a rate is `null` for an arm with no exposed subjects.
