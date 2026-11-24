@@ -10,6 +10,7 @@ import { z } from "zod";
 
 import { MembershipAuthorizationService } from "../organizations/membership-authorization.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { AuditService, userAuditActor, type AuditSnapshot } from "../audit/audit.service.js";
 
 const projectIdSchema = z.string().uuid();
 const environmentIdSchema = z.string().uuid();
@@ -18,6 +19,10 @@ const createCredentialSchema = z.object({
   name: z.string().trim().min(1).max(120),
 }).strict();
 const EVALUATION_TOKEN_PATTERN = /^ff_eval_[A-Za-z0-9_-]{43}$/;
+
+function credentialAuditState(credential: { name: string; revokedAt: Date | null }): AuditSnapshot {
+  return { name: credential.name, revokedAt: credential.revokedAt?.toISOString() ?? null };
+}
 
 function parseInput<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
@@ -36,6 +41,7 @@ export class EvaluationCredentialService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly membershipAuthorization: MembershipAuthorizationService,
+    private readonly audit: AuditService,
   ) {}
 
   /** Return the random token once; only its SHA-256 hash is stored. */
@@ -67,26 +73,45 @@ export class EvaluationCredentialService {
           },
         },
       },
-      select: { id: true },
+      select: {
+        id: true,
+        project: { select: { organizationId: true } },
+      },
     });
     if (!environment) {
       throw new NotFoundException("Active project environment not found.");
     }
 
     const token = `ff_eval_${randomBytes(32).toString("base64url")}`;
-    const credential = await this.prisma.evaluationCredential.create({
-      data: {
+    const credential = await this.prisma.$transaction(async (transaction) => {
+      const created = await transaction.evaluationCredential.create({
+        data: {
+          environmentId: environment.id,
+          name: parsed.name,
+          tokenHash: hashEvaluationCredential(token),
+        },
+        select: {
+          id: true,
+          environmentId: true,
+          name: true,
+          createdAt: true,
+          revokedAt: true,
+        },
+      });
+      await this.audit.record(transaction, {
+        organizationId: membership.organizationId,
+        projectId: parentProjectId,
         environmentId: environment.id,
-        name: parsed.name,
-        tokenHash: hashEvaluationCredential(token),
-      },
-      select: {
-        id: true,
-        environmentId: true,
-        name: true,
-        createdAt: true,
-      },
-    });
+        actor: userAuditActor(principal),
+        action: "evaluation_credential.issued",
+        resourceType: "evaluation_credential",
+        resourceId: created.id,
+        afterState: credentialAuditState(created),
+      });
+      return created;
+    }, { isolationLevel: "Serializable" });
+
+    // The bearer token is returned once to the caller and is never persisted in audit.
     return { ...credential, token };
   }
 
@@ -106,8 +131,9 @@ export class EvaluationCredentialService {
     const parentProjectId = parseInput(projectIdSchema, projectId);
     const targetEnvironmentId = parseInput(environmentIdSchema, environmentId);
     const id = parseInput(credentialIdSchema, credentialId);
-    const result = await this.prisma.evaluationCredential.updateMany({
-      where: {
+
+    return this.prisma.$transaction(async (transaction) => {
+      const where = {
         id,
         environmentId: targetEnvironmentId,
         revokedAt: null,
@@ -115,15 +141,35 @@ export class EvaluationCredentialService {
           is: {
             id: targetEnvironmentId,
             projectId: parentProjectId,
-            project: {
-              is: { organizationId: membership.organizationId },
-            },
+            project: { is: { organizationId: membership.organizationId } },
           },
         },
-      },
-      data: { revokedAt: new Date() },
-    });
-    return result.count > 0;
+      };
+      const before = await transaction.evaluationCredential.findFirst({
+        where,
+        select: { id: true, name: true, revokedAt: true },
+      });
+      if (!before) return false;
+
+      const after = await transaction.evaluationCredential.update({
+        where: { id },
+        data: { revokedAt: new Date() },
+        select: { id: true, name: true, revokedAt: true },
+      });
+      await this.audit.record(transaction, {
+        organizationId: membership.organizationId,
+        projectId: parentProjectId,
+        environmentId: targetEnvironmentId,
+        actor: userAuditActor(principal),
+        action: "evaluation_credential.revoked",
+        resourceType: "evaluation_credential",
+        resourceId: id,
+        beforeState: credentialAuditState(before),
+        afterState: credentialAuditState(after),
+        metadata: { changedFields: ["revokedAt"] },
+      });
+      return true;
+    }, { isolationLevel: "Serializable" });
   }
 
   /** Database outages propagate as 5xx; they are never disguised as bad credentials. */
