@@ -90,11 +90,23 @@ test("management mutations record safe audit events atomically", async (t) => {
       description: "environment description excluded",
     });
     environmentId = environment.id;
-    const environmentEvent = await prisma.auditEvent.findFirst({ where: { organizationId, resourceId: environment.id } });
+    const environmentEvent = await prisma.auditEvent.findFirst({ where: { organizationId, resourceId: environment.id, action: "environment.created" } });
     assert.equal(environmentEvent?.action, "environment.created");
     assert.equal(environmentEvent?.projectId, project.id);
     assert.equal(environmentEvent?.environmentId, environment.id);
     assert.deepEqual(environmentEvent?.afterState, { name: "Production", key: "production", archivedAt: null });
+
+    await environments.updateEnvironment(principal, organizationId, project.id, environment.id, {
+      name: "Primary Production",
+      description: "updated environment text excluded from audit",
+    });
+    const environmentUpdateEvent = await prisma.auditEvent.findFirst({
+      where: { organizationId, resourceId: environment.id, action: "environment.updated" },
+    });
+    assert.deepEqual(environmentUpdateEvent?.beforeState, { name: "Production", key: "production", archivedAt: null });
+    assert.deepEqual(environmentUpdateEvent?.afterState, { name: "Primary Production", key: "production", archivedAt: null });
+    assert.deepEqual(environmentUpdateEvent?.metadata, { changedFields: ["name", "description"] });
+    assert.equal(JSON.stringify(environmentUpdateEvent).includes("updated environment text"), false);
 
     const failingRecord = audit.record.bind(audit);
     audit.record = async () => { throw new Error("simulated credential audit insert failure"); };
@@ -133,9 +145,21 @@ test("management mutations record safe audit events atomically", async (t) => {
       description: "flag description excluded",
     });
     flagId = flag.id;
-    const flagEvent = await prisma.auditEvent.findFirst({ where: { organizationId, resourceId: flag.id } });
+    const flagEvent = await prisma.auditEvent.findFirst({ where: { organizationId, resourceId: flag.id, action: "feature_flag.created" } });
     assert.equal(flagEvent?.action, "feature_flag.created");
     assert.deepEqual(flagEvent?.afterState, { key: "new-checkout", name: "New Checkout", archivedAt: null });
+
+    await flags.updateFlag(principal, organizationId, project.id, flag.id, {
+      name: "New Checkout Updated",
+      description: "updated flag text excluded from audit",
+    });
+    const flagUpdateEvent = await prisma.auditEvent.findFirst({
+      where: { organizationId, resourceId: flag.id, action: "feature_flag.updated" },
+    });
+    assert.deepEqual(flagUpdateEvent?.beforeState, { key: "new-checkout", name: "New Checkout", archivedAt: null });
+    assert.deepEqual(flagUpdateEvent?.afterState, { key: "new-checkout", name: "New Checkout Updated", archivedAt: null });
+    assert.deepEqual(flagUpdateEvent?.metadata, { changedFields: ["name", "description"] });
+    assert.equal(JSON.stringify(flagUpdateEvent).includes("updated flag text"), false);
 
     const config = await flags.setEnvironmentConfiguration(principal, organizationId, project.id, flag.id, environment.id, {
       enabled: true,
@@ -147,11 +171,26 @@ test("management mutations record safe audit events atomically", async (t) => {
     });
     assert.equal(config?.enabled, true);
     const configEvent = await prisma.auditEvent.findFirst({ where: { organizationId, resourceId: config.id } });
-    assert.equal(configEvent?.action, "flag_environment_config.created");
+    assert.equal(configEvent?.action, "flag_environment_config.updated");
     assert.equal(configEvent?.projectId, project.id);
     assert.equal(configEvent?.environmentId, environment.id);
+    assert.deepEqual(configEvent?.beforeState, { enabled: false, rolloutPercentage: 100, targetingConfigured: false });
     assert.deepEqual(configEvent?.afterState, { enabled: true, rolloutPercentage: 42, targetingConfigured: true });
     assert.equal(JSON.stringify(configEvent).includes("SECRET_TARGET_VALUE"), false);
+
+    const staging = await environments.createEnvironment(principal, organizationId, project.id, {
+      name: "Staging",
+      key: "staging",
+    });
+    const newConfig = await flags.setEnvironmentConfiguration(principal, organizationId, project.id, flag.id, staging.id, {
+      enabled: false,
+      rolloutPercentage: 17,
+    });
+    const newConfigEvent = await prisma.auditEvent.findFirst({
+      where: { organizationId, resourceId: newConfig.id },
+    });
+    assert.equal(newConfigEvent?.action, "flag_environment_config.created");
+    assert.deepEqual(newConfigEvent?.afterState, { enabled: false, rolloutPercentage: 17, targetingConfigured: false });
 
     await flags.setEnvironmentConfiguration(principal, organizationId, project.id, flag.id, environment.id, { enabled: true });
     assert.equal(await prisma.auditEvent.count({ where: { organizationId, resourceId: config.id } }), 1, "unchanged configuration does not add an audit event");
