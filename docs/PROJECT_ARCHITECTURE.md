@@ -688,3 +688,8 @@ Totals and daily flag buckets expose decimal-string BIGINT counts for evaluation
 - Each event records an action key, resource type and opaque resource ID, optional request correlation ID and database-generated `occurred_at`. Nullable `before_state`/`after_state` JSON-object columns are reserved for AUDIT-002; `metadata` is a non-null JSON object defaulting to `{}`.
 - Database checks validate actor type, non-empty actor/resource/request identifiers, action/resource naming, and object-shaped snapshots/metadata. Indexes support organization chronology, project chronology, resource history and actor history.
 - This chunk defines persistence and shared types only. No mutation hooks, audit write service, read API or approval workflow is included. AUDIT-002 owns transactionally recording sensitive changes; AUDIT-003 owns tenant-scoped reads. See DEC-073.
+
+
+## 54. AUDIT-002 — transactional management audit writes
+
+Project, environment, feature-flag, environment configuration and evaluation credential issue/revoke mutations record an audit event in the same Prisma transaction as the state change. The writer requires the interactive transaction client, so audit failure rolls the mutation back. User actors use the verified JWT subject only. Snapshots are allowlisted and omit descriptions, targeting rules/values, profiles, credentials and raw request bodies. Changed-field metadata contains field names only. No-op updates and repeated archives do not emit duplicate events. Retrieval remains deferred to AUDIT-003.

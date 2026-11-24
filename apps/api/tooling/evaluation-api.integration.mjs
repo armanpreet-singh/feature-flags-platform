@@ -1328,6 +1328,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     });
   } finally {
     if (app && prisma) {
+      await prisma.auditEvent.deleteMany({ where: { organizationId } });
       await prisma.analyticsDailyRollup.deleteMany({ where: { environmentId: { in: environments } } });
       await prisma.analyticsEvent.deleteMany({ where: { environmentId: { in: environments } } });
       await prisma.evaluationCredential.deleteMany({ where: { environmentId: { in: environments } } });

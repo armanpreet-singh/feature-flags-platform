@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-24  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005, SDK-001 through SDK-006, LIVE-001 through LIVE-005, ANALYTICS-001 through ANALYTICS-006 and EXP-001 through EXP-005 are complete and merged on `main`. ANALYTICS-003 remains deferred under DEC-064. Main includes EXP-005 PR #68 merge commit `3cfd362ca2a7f9ba23e27f2080b6a7774304103b`; final PR-head CI [#45350943431](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45350943431) passed all 32 substantive steps. AUDIT-001 audit event schema and actor model are in progress on `feat/audit-001-event-schema`, based on that merge.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005, SDK-001 through SDK-006, LIVE-001 through LIVE-005, ANALYTICS-001 through ANALYTICS-006 and EXP-001 through EXP-005 are complete and merged on `main`. ANALYTICS-003 remains deferred under DEC-064. Main includes AUDIT-001 PR #69 merge commit `b32deebc43ee65c0ece653ba5526a6eb8bdc5c27`; final PR-head CI [#45353811179](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45353811179) passed all 37 workflow steps. AUDIT-001 is complete; AUDIT-002 transactional mutation logging is in progress on `feat/audit-002-transactional-mutation-logging`.
 
 ## Delivery rules
 
@@ -140,8 +140,8 @@ Exit evidence: event ingestion, background processing and aggregation are measur
 Exit evidence: readiness diagnostics show which assumptions are supported, failed, unverifiable or not evaluated; reports remain descriptive-only when assignment/allocation history is unavailable.
 ## Phase 12 — Audit logs and approvals (AUDIT)
 
-- AUDIT-001: **In progress** — define the persistent audit event envelope and actor model. Require a canonical organization, optional tenant-checked project/environment scope, verified user or trusted service actor, normalized action/resource identity, request correlation, event time, optional before/after JSON-object snapshots and safe metadata. DEC-073 records the contract.
-- AUDIT-002: record before/after changes for sensitive mutations in the same transaction as the mutation.
+- AUDIT-001: **Complete — PR #69 merged** as `b32deebc43ee65c0ece653ba5526a6eb8bdc5c27`; schema, actor model, tenant-integrity constraints and disposable-PostgreSQL verification are in place. DEC-073 records the contract.
+- AUDIT-002: **Implementation review pending — PR #70**. Record safe before/after changes for project, environment, feature-flag, environment-configuration and evaluation-credential issue/revoke mutations in the same transaction as the mutation. Use the verified JWT subject as user actor, allowlisted snapshots, changed-field metadata, no-op suppression, rollback-on-audit-failure tests and token-exclusion checks. DEC-074 records the implementation.
 - AUDIT-003: expose a tenant-scoped audit API.
 - AUDIT-004: add approval workflow only after core audit integrity is established.
 

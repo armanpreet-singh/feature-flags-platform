@@ -226,6 +226,9 @@ test("project ownership, uniqueness, update and soft-archive lifecycle use the c
     );
   } finally {
     if (prisma) {
+      await prisma.auditEvent.deleteMany({
+        where: { organizationId: { in: organizationIds } },
+      });
       await prisma.project.deleteMany({
         where: { organizationId: { in: organizationIds } },
       });
