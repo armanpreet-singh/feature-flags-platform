@@ -665,3 +665,12 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Actor IDs intentionally remain opaque text without an `auth.user` FK, avoiding coupling audit history to profile lifecycle. No email, display name or credential material is captured as actor identity.
 - Adds shared `AuditActor` contract, indexes for organization/project chronology and resource/actor lookups, and disposable-PostgreSQL schema tests in CI.
 - This chunk does not write records from management mutations or expose a read API. AUDIT-002 owns mutation recording; AUDIT-003 owns tenant-scoped retrieval. No Neon/production write or deployment is in scope.
+
+
+## AUDIT-002 implementation — review pending
+
+- Branch: `feat/audit-002-transactional-mutation-logging`, based on AUDIT-001 merge commit `b32deebc43ee65c0ece653ba5526a6eb8bdc5c27`.
+- Adds a transaction-client-only `AuditService` and wires it into project, environment, feature-flag and environment-configuration writes. Each event is committed atomically with its mutation.
+- Safe snapshots omit free-form descriptions and targeting content; metadata lists changed field names only. Verified JWT subject is the sole user actor identifier.
+- Adds disposable-PostgreSQL integration coverage for successful events, no-op and archive idempotency, denied writes and audit-failure rollback. Full CI pending.
+- AUDIT-003 retrieval is not included. No Neon/production writes, migrations or deployments.
