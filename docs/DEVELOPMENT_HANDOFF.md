@@ -262,11 +262,11 @@ FLAG-003 — project-scoped flag create/list/detail API. PR #25 merged as `f5de3
 EVAL-004 — credential-protected evaluation HTTP API, merged in PR #35. It introduces random per-environment `ff_eval_` bearer credentials, stores only SHA-256 hashes, and supports explicit revocation. Owners/admins with `environment:update` issue credentials for one active environment; the dedicated evaluation guard resolves that environment server-side and never accepts caller-provided tenant/environment selectors. The public route is `POST /evaluation`.
 
 ### Current module and next chunks
-- Module 11 — A/B experimentation. EXP-001 is complete and merged; EXP-002 is implemented in a review PR.
+- Module 11 — A/B experimentation. EXP-001 is merged; EXP-002 remains open for review in PR #65; EXP-003 is a stacked follow-on.
 - Last completed: EXP-001 — PR #64 regular-merged to `main` as `7e81da5c769e928394ef4d48326f9e3c068eaeb5`; post-merge main CI [#45207574029](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45207574029) succeeded.
-- Current chunk: EXP-002 — `feat/exp-002-traffic-allocation-assignment`, based on the PR #64 merge commit. It adds bounded basis-point variant weights and a versioned deterministic SHA-256 assignment primitive with stable variant-key ordering and strict complete-allocation validation.
-- EXP-002 does not persist subject assignments and does not add management APIs, lifecycle transitions, evaluation/SDK integration, mutual exclusion or event tracking. Allocation edits can therefore change variant selection; the bucket itself remains stable.
-- Next chunks: EXP-003 exposure/conversion events, EXP-004 reporting and EXP-005 statistical assumptions. No Neon/production migration/write or deployment is in scope.
+- EXP-002: PR #65 on `feat/exp-002-traffic-allocation-assignment`, final head `528f3e9a1d4b1f68918c1732b9109ca649e21655`, passed full CI [#45342346314](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45342346314). It remains open and unmerged.
+- Current chunk: EXP-003 — `feat/exp-003-exposure-conversion-events`, based on the PR #65 head. It extends environment-authenticated analytics ingestion with experiment exposures and conversions, requiring deterministic variant match, successful evaluation provenance, prior exposure provenance and same-subject attribution.
+- EXP-003 does not add evaluation response fields, auto-emission by SDK, conversion rollups, reports, or deployment. EXP-004 owns reporting; EXP-005 owns statistical interpretation. No Neon/production migration/write is in scope.
 ### Implemented
 - Original specification, strict workspace, PostgreSQL Compose service and persistent CI.
 - Next.js/Better Auth authentication pages, server-side cookie session, protected profile/sign-out and trusted organization provisioning/list/switch.
@@ -632,3 +632,13 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - No subject-level assignment is stored; changing weights can move subjects between variants. No management CRUD, lifecycle transition, runtime evaluation/SDK integration, mutual exclusion, events, reporting, Neon/production migration/write or deployment is included.
 - Adds conformance and allocation-boundary tests, disposable-PostgreSQL migration checks and a permanent CI step. See DEC-069.
 
+
+
+## EXP-003 current implementation — experiment exposure and conversion events
+
+- Branch: `feat/exp-003-exposure-conversion-events`, stacked on PR #65 head `528f3e9a1d4b1f68918c1732b9109ca649e21655`. PR #65 remains open and unmerged.
+- Extends the version-1 analytics event contract with `experiment.exposed` and `experiment.converted` events.
+- Exposure ingestion requires an active running experiment in the authenticated environment's project, an enabled allocation arm, the linked flag key, a successful prior evaluation for the same pseudonymous subject and the EXP-002 deterministic assigned variant.
+- Conversion ingestion requires an earlier same-environment exposure with matching experiment, variant, flag and subject. Conversions may arrive after an experiment is paused or completed.
+- Adds experiment/variant event references and source exposure references to canonical `analytics_event`, with FK/check constraints and typed query indexes. Raw `subjectKey` is HMACed and never stored.
+- Existing feature-flag aggregation and analytics dashboard counts are intentionally unchanged. EXP-004 owns experiment reporting and conversion aggregation.

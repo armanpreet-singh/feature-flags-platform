@@ -27,6 +27,8 @@ Event fields follow the version-1 contract in `@feature-flags/contracts/analytic
 
 - `feature_flag.evaluated`: `schemaVersion`, `eventId`, `occurredAt`, `flagKey`, `type`, Boolean `value`, `reason`, and optional `subjectKey`.
 - `feature_flag.exposed`: `schemaVersion`, `eventId`, `occurredAt`, `flagKey`, `type`, `evaluationEventId`, and optional `subjectKey`.
+- `experiment.exposed`: `schemaVersion`, `eventId`, `occurredAt`, `flagKey`, `type`, `experimentId`, `variantKey`, `evaluationEventId`, and required `subjectKey`.
+- `experiment.converted`: `schemaVersion`, `eventId`, `occurredAt`, `flagKey`, `type`, `experimentId`, `variantKey`, `conversionKey`, `exposureEventId`, and required `subjectKey`.
 
 Example:
 
@@ -140,3 +142,14 @@ The browser does not receive a management JWT. The server-rendered page calls th
 Counts remain decimal strings end-to-end so PostgreSQL `BIGINT` precision is preserved. The page shows totals and daily rows only; it never exposes raw event payloads or subject identifiers. Empty rollups are reported as missing/precomputed data rather than evidence that no canonical events exist. The page does not run aggregation: refresh rollups separately with the documented ANALYTICS-004 operator command.
 
 See [DEC-067](DECISIONS.md#dec-067--render-environment-analytics-in-the-authenticated-web-dashboard).
+
+
+## Experiment exposure and conversion events (EXP-003)
+
+The same `POST /analytics/events` endpoint accepts `experiment.exposed` and `experiment.converted`. Both require `subjectKey`; it must be the same stable opaque identity supplied as `context.userId` when the EXP-002 assignment bucket was calculated. The API uses it transiently to verify deterministic variant selection, then stores only its environment-scoped HMAC digest.
+
+An `experiment.exposed` event describes an actually rendered variant. The referenced experiment must belong to the authenticated environment's project, point to the supplied active `flagKey`, be `running`, and contain the supplied positively weighted variant. Its `evaluationEventId` must reference a successful (`value: true`) evaluation for the same flag and pseudonymous subject in that environment. The API recalculates the EXP-002 assignment from `experimentId` and `subjectKey`; the supplied `variantKey` must match.
+
+An `experiment.converted` event must reference an earlier `experiment.exposed` event in the same authenticated environment, with the same experiment, variant and subject. `conversionKey` is a stable lowercase kebab-case identifier such as `purchase-complete`. A conversion can be recorded while an experiment is running, paused or completed; it cannot invent an exposure or change the exposure's variant attribution.
+
+The API persists typed experiment/variant references, links conversions to their exposure event, and includes the events in the canonical `analytics_event` table. Subject keys are not persisted. Replayed identical events remain idempotent; reusing an event ID with different canonical content returns `409 Conflict`. Conversion events are not included in the existing feature-flag daily rollups or ANALYTICS-005 dashboard totals; experiment reporting is reserved for EXP-004.

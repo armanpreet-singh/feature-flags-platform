@@ -12,6 +12,7 @@ import { AnalyticsAggregationService } from "../dist/analytics/analytics-aggrega
 import { PrismaService } from "../dist/prisma/prisma.service.js";
 import { EVALUATION_RATE_LIMIT_MAX_REQUESTS } from "../dist/evaluation/evaluation-rate-limiter.js";
 import { EvaluationEventStreamService } from "../dist/evaluation/evaluation-event-stream.service.js";
+import { assignExperimentVariant } from "../dist/experiments/experiment-assignment.js";
 import { createFeatureFlagsClient, FeatureFlagsError } from "../../../packages/sdk/dist/index.js";
 
 test("evaluation HTTP API enforces scoped credentials, request validation and revocation", async (t) => {
@@ -45,6 +46,8 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
   const projectId = randomUUID();
   const environments = [randomUUID(), randomUUID()];
   const flagId = randomUUID();
+  const experimentId = randomUUID();
+  const experimentVariantIds = [randomUUID(), randomUUID()];
   let app;
   let prisma;
 
@@ -91,6 +94,14 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     await pool.query(
       "INSERT INTO public.flag_environment_config (id, project_id, flag_id, environment_id, enabled, created_at, updated_at) VALUES ($1, $2, $3, $4, true, NOW(), NOW()), ($5, $2, $3, $6, false, NOW(), NOW())",
       [randomUUID(), projectId, flagId, environments[0], randomUUID(), environments[1]],
+    );
+    await pool.query(
+      "INSERT INTO public.experiment (id, project_id, flag_id, key, name, status, created_at, updated_at) VALUES ($1, $2, $3, 'checkout-ab', 'Checkout experiment', 'running', NOW(), NOW())",
+      [experimentId, projectId, flagId],
+    );
+    await pool.query(
+      "INSERT INTO public.experiment_variant (id, experiment_id, key, name, is_control, allocation_weight, created_at, updated_at) VALUES ($1, $3, 'control', 'Control', true, 5000, NOW(), NOW()), ($2, $3, 'treatment', 'Treatment', false, 5000, NOW(), NOW())",
+      [experimentVariantIds[0], experimentVariantIds[1], experimentId],
     );
 
     app = await NestFactory.create(AppModule, new FastifyAdapter({ logger: false }), { logger: false });
@@ -687,6 +698,114 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
         })),
       });
       assert.equal(oversized.status, 400);
+
+      const assignment = assignExperimentVariant(experimentId, subjectKey, [
+        { id: experimentVariantIds[0], key: "control", allocationWeight: 5_000, isControl: true },
+        { id: experimentVariantIds[1], key: "treatment", allocationWeight: 5_000, isControl: false },
+      ]);
+      const experimentExposureEventId = randomUUID();
+      const experimentExposureEvent = {
+        schemaVersion: 1,
+        eventId: experimentExposureEventId,
+        occurredAt: "2026-11-23T12:00:03.123Z",
+        flagKey: "checkout-v2",
+        type: "experiment.exposed",
+        experimentId,
+        variantKey: assignment.variantKey,
+        evaluationEventId,
+        subjectKey,
+      };
+      const exposureResponse = await request("POST", "/analytics/events", developmentCredential.token, {
+        events: [experimentExposureEvent],
+      });
+      assert.equal(exposureResponse.status, 202);
+      assert.deepEqual(await exposureResponse.json(), { accepted: 1, duplicates: 0 });
+
+      const storedExposure = await pool.query(
+        "SELECT event_type, subject_id, source_evaluation_event_id, experiment_id, experiment_variant_id, source_exposure_event_id, conversion_key, payload FROM public.analytics_event WHERE environment_id = $1 AND event_id = $2",
+        [environments[0], experimentExposureEventId],
+      );
+      assert.equal(storedExposure.rows.length, 1);
+      assert.equal(storedExposure.rows[0].event_type, "experiment.exposed");
+      assert.equal(storedExposure.rows[0].subject_id, digestFor(environments[0]));
+      assert.equal(storedExposure.rows[0].source_evaluation_event_id, evaluationEventId);
+      assert.equal(storedExposure.rows[0].experiment_id, experimentId);
+      assert.equal(storedExposure.rows[0].experiment_variant_id, assignment.variantId);
+      assert.equal(storedExposure.rows[0].source_exposure_event_id, null);
+      assert.equal(storedExposure.rows[0].conversion_key, null);
+      assert.equal(Object.hasOwn(storedExposure.rows[0].payload, "subjectKey"), false);
+
+      const conversionEventId = randomUUID();
+      const conversionEvent = {
+        schemaVersion: 1,
+        eventId: conversionEventId,
+        occurredAt: "2026-11-23T12:05:00.123Z",
+        flagKey: "checkout-v2",
+        type: "experiment.converted",
+        experimentId,
+        variantKey: assignment.variantKey,
+        conversionKey: "purchase-complete",
+        exposureEventId: experimentExposureEventId,
+        subjectKey,
+      };
+      const conversionResponse = await request("POST", "/analytics/events", developmentCredential.token, {
+        events: [conversionEvent],
+      });
+      assert.equal(conversionResponse.status, 202);
+      assert.deepEqual(await conversionResponse.json(), { accepted: 1, duplicates: 0 });
+
+      const storedConversion = await pool.query(
+        "SELECT event_type, subject_id, source_evaluation_event_id, experiment_id, experiment_variant_id, source_exposure_event_id, conversion_key, payload FROM public.analytics_event WHERE environment_id = $1 AND event_id = $2",
+        [environments[0], conversionEventId],
+      );
+      assert.equal(storedConversion.rows.length, 1);
+      assert.equal(storedConversion.rows[0].event_type, "experiment.converted");
+      assert.equal(storedConversion.rows[0].subject_id, digestFor(environments[0]));
+      assert.equal(storedConversion.rows[0].source_evaluation_event_id, null);
+      assert.equal(storedConversion.rows[0].experiment_id, experimentId);
+      assert.equal(storedConversion.rows[0].experiment_variant_id, assignment.variantId);
+      assert.equal(storedConversion.rows[0].source_exposure_event_id, experimentExposureEventId);
+      assert.equal(storedConversion.rows[0].conversion_key, "purchase-complete");
+      assert.equal(Object.hasOwn(storedConversion.rows[0].payload, "subjectKey"), false);
+
+      const duplicateConversion = await request("POST", "/analytics/events", developmentCredential.token, {
+        events: [conversionEvent],
+      });
+      assert.equal(duplicateConversion.status, 202);
+      assert.deepEqual(await duplicateConversion.json(), { accepted: 0, duplicates: 1 });
+
+      const conflictConversion = await request("POST", "/analytics/events", developmentCredential.token, {
+        events: [{ ...conversionEvent, conversionKey: "account-created" }],
+      });
+      assert.equal(conflictConversion.status, 409);
+
+      for (const invalid of [
+        { ...experimentExposureEvent, eventId: randomUUID(), subjectKey: undefined },
+        { ...experimentExposureEvent, eventId: randomUUID(), experimentId: randomUUID() },
+        { ...experimentExposureEvent, eventId: randomUUID(), variantKey: assignment.variantKey === "control" ? "treatment" : "control" },
+        { ...experimentExposureEvent, eventId: randomUUID(), evaluationEventId: randomUUID() },
+        { ...conversionEvent, eventId: randomUUID(), exposureEventId: randomUUID() },
+        { ...conversionEvent, eventId: randomUUID(), subjectKey: "different-subject" },
+        { ...conversionEvent, eventId: randomUUID(), variantKey: assignment.variantKey === "control" ? "treatment" : "control" },
+        { ...conversionEvent, eventId: randomUUID(), conversionKey: "Purchase_Complete" },
+      ]) {
+        assert.equal(
+          (await request("POST", "/analytics/events", developmentCredential.token, { events: [invalid] })).status,
+          400,
+        );
+      }
+
+      await pool.query("UPDATE public.experiment SET status = 'paused' WHERE id = $1", [experimentId]);
+      const pausedExposure = await request("POST", "/analytics/events", developmentCredential.token, {
+        events: [{ ...experimentExposureEvent, eventId: randomUUID(), occurredAt: "2026-11-23T12:00:04.123Z" }],
+      });
+      assert.equal(pausedExposure.status, 400);
+
+      const lateConversion = { ...conversionEvent, eventId: randomUUID(), occurredAt: "2026-11-23T12:10:00.123Z" };
+      const lateConversionResponse = await request("POST", "/analytics/events", developmentCredential.token, {
+        events: [lateConversion],
+      });
+      assert.equal(lateConversionResponse.status, 202);
     });
 
 
@@ -988,6 +1107,8 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       await prisma.analyticsDailyRollup.deleteMany({ where: { environmentId: { in: environments } } });
       await prisma.analyticsEvent.deleteMany({ where: { environmentId: { in: environments } } });
       await prisma.evaluationCredential.deleteMany({ where: { environmentId: { in: environments } } });
+      await prisma.experimentVariant.deleteMany({ where: { experimentId } });
+      await prisma.experiment.deleteMany({ where: { id: experimentId } });
       await prisma.flagEnvironmentConfig.deleteMany({ where: { projectId } });
       await prisma.featureFlag.deleteMany({ where: { projectId } });
       await prisma.environment.deleteMany({ where: { projectId } });

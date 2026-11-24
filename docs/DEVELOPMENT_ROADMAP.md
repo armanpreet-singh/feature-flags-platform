@@ -132,8 +132,8 @@ Exit evidence: event ingestion, background processing and aggregation are measur
 ## Phase 11 — A/B experimentation (EXP)
 
 - EXP-001: **Complete and merged** — PR #64 adds project-scoped experiments and variants with same-project flag integrity, checked lifecycle values, JSON-object payloads and at most one control arm. Regular merge commit `7e81da5c769e928394ef4d48326f9e3c068eaeb5`; post-merge main CI [#45207574029](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45207574029) succeeded.
-- EXP-002: **Implemented; review pending** — adds per-variant allocation weights in 10,000 basis points and a versioned SHA-256 deterministic bucket/weighted variant selector. Allocation configuration must total exactly 10,000 with at least two traffic-receiving variants and one receiving control. No subject-level assignment persistence or runtime/API/SDK integration is added.
-- EXP-003: track exposure and conversion events.
+- EXP-002: **Implemented; review pending** — PR #65 adds per-variant allocation weights and deterministic SHA-256 bucket/weighted variant selection. It remains open on `feat/exp-002-traffic-allocation-assignment`.
+- EXP-003: **Implemented; review pending** — extends authenticated analytics ingestion with experiment exposure and conversion events. Exposure must match a successful flag evaluation and the EXP-002 deterministic assignment; conversions must link to a prior same-subject exposure. Raw subject keys are never stored. No conversion reporting/rollups are added.
 - EXP-004: implement basic experiment reporting.
 - EXP-005: validate statistical assumptions and limitations before presenting results.
 
