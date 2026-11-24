@@ -152,6 +152,7 @@ test("flag configuration approval requires a second organization administrator a
     const approvalsPath = "/organizations/" + organizationIds[0] + "/approval-requests";
     const otherTenantApprovalsPath = "/organizations/" + organizationIds[1] + "/approval-requests";
 
+    let initialApprovalId;
     await t.test("submission is pending and does not mutate evaluation configuration", async () => {
       assert.equal((await request("PATCH", configurationPath, tokens.member, { enabled: true })).status, 403);
       assert.equal((await request("GET", approvalsPath, tokens.member)).status, 403);
@@ -233,10 +234,13 @@ test("flag configuration approval requires a second organization administrator a
         404,
         "an approval request is not addressable from another organization",
       );
-      return approval.id;
-    }).then(async (approvalId) => {
-      if (!approvalId) return;
-      await t.test("approval, configuration write and audit events roll back together", async () => {
+      initialApprovalId = approval.id;
+    });
+
+    await t.test("approval, configuration write and audit events roll back together", async () => {
+        const approvalId = initialApprovalId;
+        assert.ok(approvalId);
+
         await pool.query(`
           CREATE OR REPLACE FUNCTION public.fail_approval_audit_for_test()
           RETURNS trigger LANGUAGE plpgsql AS $$
@@ -311,7 +315,6 @@ test("flag configuration approval requires a second organization administrator a
           await prisma.auditEvent.count({ where: { organizationId: organizationIds[0], action: "approval.approved", resourceId: approvalId } }),
           1,
         );
-      });
     });
 
     await t.test("rejected proposals do not mutate configuration and decisions are one-shot", async () => {
