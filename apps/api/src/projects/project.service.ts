@@ -12,6 +12,7 @@ import {
   type OrganizationPermission,
 } from "../organizations/membership-authorization.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { AuditService, userAuditActor, type AuditSnapshot } from "../audit/audit.service.js";
 
 const projectIdSchema = z.string().uuid();
 const projectNameSchema = z.string().trim().min(1).max(120);
@@ -51,6 +52,10 @@ function parseInput<T>(schema: z.ZodType<T>, input: unknown): T {
   return result.data;
 }
 
+function projectAuditState(project: { name: string; slug: string; archivedAt: Date | null }): AuditSnapshot {
+  return { name: project.name, slug: project.slug, archivedAt: project.archivedAt?.toISOString() ?? null };
+}
+
 function getPrismaErrorCode(error: unknown): string | undefined {
   if (
     typeof error === "object" &&
@@ -68,6 +73,7 @@ export class ProjectService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly membershipAuthorization: MembershipAuthorizationService,
+    private readonly audit: AuditService,
   ) {}
 
   /**
@@ -88,30 +94,25 @@ export class ProjectService {
     return membership.organizationId;
   }
 
-  async createProject(
-    principal: ApplicationPrincipal,
-    organizationId: string,
-    input: unknown,
-  ) {
-    const trustedOrganizationId = await this.authorizedOrganizationId(
-      principal,
-      organizationId,
-      "project:create",
-    );
-    const parsed = parseInput(createProjectSchema, input);
 
+  async createProject(principal: ApplicationPrincipal, organizationId: string, input: unknown) {
+    const trustedOrganizationId = await this.authorizedOrganizationId(principal, organizationId, "project:create");
+    const parsed = parseInput(createProjectSchema, input);
     try {
-      return await this.prisma.project.create({
-        data: {
-          organizationId: trustedOrganizationId,
-          name: parsed.name,
-          slug: parsed.slug,
+      return await this.prisma.$transaction(async (transaction) => {
+        const project = await transaction.project.create({ data: {
+          organizationId: trustedOrganizationId, name: parsed.name, slug: parsed.slug,
           description: parsed.description ?? null,
-        },
-      });
-    } catch (error) {
-      this.translateDatabaseError(error);
-    }
+        }});
+        await this.audit.record(transaction, {
+          organizationId: trustedOrganizationId, projectId: project.id,
+          actor: userAuditActor(principal), action: "project.created",
+          resourceType: "project", resourceId: project.id,
+          afterState: projectAuditState(project),
+        });
+        return project;
+      }, { isolationLevel: "Serializable" });
+    } catch (error) { this.translateDatabaseError(error); }
   }
 
   async listProjects(
@@ -154,77 +155,57 @@ export class ProjectService {
     });
   }
 
-  async updateProject(
-    principal: ApplicationPrincipal,
-    organizationId: string,
-    projectId: string,
-    input: unknown,
-  ) {
-    const trustedOrganizationId = await this.authorizedOrganizationId(
-      principal,
-      organizationId,
-      "project:update",
-    );
+
+  async updateProject(principal: ApplicationPrincipal, organizationId: string, projectId: string, input: unknown) {
+    const trustedOrganizationId = await this.authorizedOrganizationId(principal, organizationId, "project:update");
     const id = parseInput(projectIdSchema, projectId);
     const changes: UpdateProjectInput = parseInput(updateProjectSchema, input);
     const data = {
       ...(changes.name !== undefined ? { name: changes.name } : {}),
-      ...(changes.description !== undefined
-        ? { description: changes.description }
-        : {}),
+      ...(changes.description !== undefined ? { description: changes.description } : {}),
     };
-
-    const result = await this.prisma.project.updateMany({
-      where: {
-        id,
-        organizationId: trustedOrganizationId,
-        archivedAt: null,
-      },
-      data,
-    });
-
-    if (result.count === 0) return null;
-
-    return this.prisma.project.findFirst({
-      where: {
-        id,
-        organizationId: trustedOrganizationId,
-        archivedAt: null,
-      },
-    });
+    const where = { id, organizationId: trustedOrganizationId, archivedAt: null };
+    return this.prisma.$transaction(async (transaction) => {
+      const before = await transaction.project.findFirst({ where });
+      if (!before) return null;
+      const changedFields: string[] = [];
+      if (changes.name !== undefined && before.name !== changes.name) changedFields.push("name");
+      if (changes.description !== undefined && before.description !== changes.description) changedFields.push("description");
+      if (changedFields.length === 0) return before;
+      const after = await transaction.project.update({ where: { id }, data });
+      await this.audit.record(transaction, {
+        organizationId: trustedOrganizationId, projectId: id,
+        actor: userAuditActor(principal), action: "project.updated",
+        resourceType: "project", resourceId: id,
+        beforeState: projectAuditState(before), afterState: projectAuditState(after),
+        metadata: { changedFields },
+      });
+      return after;
+    }, { isolationLevel: "Serializable" });
   }
 
   /**
    * Archiving is idempotent. Archived rows and their slugs remain reserved;
    * this lifecycle service never physically deletes projects.
    */
-  async archiveProject(
-    principal: ApplicationPrincipal,
-    organizationId: string,
-    projectId: string,
-  ) {
-    const trustedOrganizationId = await this.authorizedOrganizationId(
-      principal,
-      organizationId,
-      "project:archive",
-    );
+
+  async archiveProject(principal: ApplicationPrincipal, organizationId: string, projectId: string) {
+    const trustedOrganizationId = await this.authorizedOrganizationId(principal, organizationId, "project:archive");
     const id = parseInput(projectIdSchema, projectId);
-
-    await this.prisma.project.updateMany({
-      where: {
-        id,
-        organizationId: trustedOrganizationId,
-        archivedAt: null,
-      },
-      data: { archivedAt: new Date() },
-    });
-
-    return this.prisma.project.findFirst({
-      where: {
-        id,
-        organizationId: trustedOrganizationId,
-      },
-    });
+    return this.prisma.$transaction(async (transaction) => {
+      const where = { id, organizationId: trustedOrganizationId };
+      const before = await transaction.project.findFirst({ where });
+      if (!before || before.archivedAt !== null) return before;
+      const after = await transaction.project.update({ where: { id }, data: { archivedAt: new Date() } });
+      await this.audit.record(transaction, {
+        organizationId: trustedOrganizationId, projectId: id,
+        actor: userAuditActor(principal), action: "project.archived",
+        resourceType: "project", resourceId: id,
+        beforeState: projectAuditState(before), afterState: projectAuditState(after),
+        metadata: { changedFields: ["archivedAt"] },
+      });
+      return after;
+    }, { isolationLevel: "Serializable" });
   }
 
   private translateDatabaseError(error: unknown): never {
