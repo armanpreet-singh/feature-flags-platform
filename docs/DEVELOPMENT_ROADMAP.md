@@ -141,7 +141,7 @@ Exit evidence: readiness diagnostics show which assumptions are supported, faile
 ## Phase 12 — Audit logs and approvals (AUDIT)
 
 - AUDIT-001: **Complete — PR #69 merged** as `b32deebc43ee65c0ece653ba5526a6eb8bdc5c27`; schema, actor model, tenant-integrity constraints and disposable-PostgreSQL verification are in place. DEC-073 records the contract.
-- AUDIT-002: **Implementation review pending — PR #70**. Record safe before/after changes for project, environment, feature-flag, environment-configuration and evaluation-credential issue/revoke mutations in the same transaction as the mutation. Use the verified JWT subject as user actor, allowlisted snapshots, changed-field metadata, no-op suppression rollback-on-audit-failure tests and token-exclusion checks. DEC-074 records the implementation.
+- AUDIT-002: **Implementation review pending — PR #70**. Record safe before/after changes for project, environment, feature-flag, environment-configuration and evaluation-credential issue/revoke mutations in the same transaction as the mutation. Use the verified JWT subject as user actor, allowlisted snapshots, changed-field metadata, no-op suppression, rollback-on-audit-failure tests and token-exclusion checks. DEC-074 records the implementation.
 - AUDIT-003: expose a tenant-scoped audit API.
 - AUDIT-004: add approval workflow only after core audit integrity is established.
 
