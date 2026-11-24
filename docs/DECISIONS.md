@@ -759,3 +759,16 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Query access paths:** Add indexes for organization chronology, project chronology, resource history and actor history. The table is not yet exposed through an API.
 - **Consequences and boundaries:** This chunk adds the Prisma model, SQL constraints, shared actor type and disposable-PostgreSQL schema tests only. It does not write audit events from management mutations, expose a read API, or introduce approvals. No Neon/production migration or deployment is performed. AUDIT-002 owns transactional before/after mutation logging; AUDIT-003 owns tenant-scoped retrieval.
 - **References:** [audit actor contract](../packages/contracts/src/audit/audit-actor.ts); [audit schema migration](../apps/api/prisma/migrations/20261124170000_create_audit_event/migration.sql); [roadmap](DEVELOPMENT_ROADMAP.md).
+
+
+## DEC-074 — Record management mutations atomically with bounded audit snapshots
+
+- **Status:** Accepted for AUDIT-002.
+- **Context:** AUDIT-001 defines the tenant-scoped audit event envelope. Management mutations must not succeed without their corresponding audit record, and audit payloads must not become a second store for unstructured or sensitive request content.
+- **Decision:** Project, environment, feature-flag and per-environment flag-configuration create/update/archive operations write an audit event through the same Prisma interactive transaction client as the domain mutation. The audit writer accepts only a `Prisma.TransactionClient`; it does not expose a root-client write path.
+- **Actor:** Persist the verified `ApplicationPrincipal.subject` as a `user` actor. Ignore optional profile claims. Service actors remain available for future explicitly identified non-user workflows.
+- **Snapshots:** Use explicit allowlists: project name/slug/archive timestamp; environment name/key/archive timestamp; feature-flag key/name/archive timestamp; and configuration enabled/rollout percentage plus a Boolean indicating whether targeting rules/segments are configured. Never persist descriptions, targeting documents/values, profile claims, authorization material, secrets or raw request bodies in snapshots or audit metadata.
+- **Metadata:** Record changed field names only. Omit audit writes for updates whose submitted values equal the persisted values. Archive is idempotent; only the first transition emits an event. Failed authorization, validation, target lookup or mutation creates no event.
+- **Atomicity:** An audit insert failure must abort and roll back the domain mutation. Real-time configuration refresh notifications remain post-commit best-effort side effects.
+- **Boundaries:** No retrieval API, approval model, outbox, queue, production/Neon migration or deployment is added. AUDIT-003 owns tenant-scoped retrieval.
+- **References:** [audit writer](../apps/api/src/audit/audit.service.ts); [roadmap](DEVELOPMENT_ROADMAP.md).
