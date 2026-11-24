@@ -670,7 +670,7 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 ## AUDIT-002 implementation — review pending
 
 - Branch: `feat/audit-002-transactional-mutation-logging`, based on AUDIT-001 merge commit `b32deebc43ee65c0ece653ba5526a6eb8bdc5c27`.
-- Adds a transaction-client-only `AuditService` and wires it into project, environment, feature-flag and environment-configuration writes. Each event is committed atomically with its mutation.
+- Adds a transaction-client-only `AuditService` and wires it into project, environment, feature-flag, environment-configuration and evaluation-credential lifecycle writes. Each event is committed atomically with its mutation.
 - Safe snapshots omit free-form descriptions and targeting content; metadata lists changed field names only. Verified JWT subject is the sole user actor identifier.
 - Adds disposable-PostgreSQL integration coverage for successful events, no-op and archive idempotency, denied writes and audit-failure rollback. Full CI pending.
 - AUDIT-003 retrieval is not included. No Neon/production writes, migrations or deployments.
