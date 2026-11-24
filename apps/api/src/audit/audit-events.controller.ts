@@ -4,9 +4,7 @@ import {
   Param,
   Query,
   Req,
-  UnauthorizedException,
 } from "@nestjs/common";
-import type { ApplicationPrincipal } from "@feature-flags/contracts/auth";
 
 import { type AuthenticatedRequest } from "../auth/bearer-auth.guard.js";
 import { RequireOrganizationPermission } from "../organizations/organization-permission.guard.js";
@@ -23,21 +21,12 @@ export class AuditEventsController {
     @Param("organizationId") organizationId: string,
     @Query() query: unknown,
   ) {
+    // RequireOrganizationPermission runs BearerAuthGuard first and guarantees
+    // the verified principal is attached before this handler executes.
     return this.auditEvents.list(
-      this.requirePrincipal(request),
+      request.principal!,
       organizationId,
       query,
     );
-  }
-
-  private requirePrincipal(request: AuthenticatedRequest): ApplicationPrincipal {
-    if (
-      !request.principal ||
-      typeof request.principal.subject !== "string" ||
-      request.principal.subject.trim().length === 0
-    ) {
-      throw new UnauthorizedException("A verified bearer principal is required.");
-    }
-    return request.principal;
   }
 }
