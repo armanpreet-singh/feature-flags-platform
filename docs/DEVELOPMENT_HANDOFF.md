@@ -675,12 +675,22 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Disposable-PostgreSQL integration verifies successful events, no-op/archive/revocation idempotency, denied writes and rollback on audit-failure. No Neon/production writes, migrations or deployments.
 
 
-## AUDIT-003 implementation — review pending
+## AUDIT-003 completion — PR #71 merged
 
-- Branch: `feat/audit-003-tenant-scoped-audit-api`, based on AUDIT-002 merge commit `3141602942622a7856c371ab446dcf273b943dc9`.
-- Adds read-only `GET /organizations/:organizationId/audit-events`; requires the verified management JWT and new `audit:read` permission, granted to owners/admins only. Members remain denied.
-- The controller applies the existing bearer and organization-permission guards; the service independently checks canonical Better Auth membership/permission and binds every Prisma query to the trusted organization ID.
-- Supports strict project/environment/actor/action/resource/request filters, UTC ISO-8601 `from` inclusive and `to` exclusive bounds, and descending keyset pagination (default 50, maximum 100).
-- A supplied cursor must belong to the authorized organization and match the complete active filter set. The API returns only event fields, safe snapshots and metadata; it performs no profile join and returns no organization-wide or cross-tenant data.
-- Adds signed-JWT/Fastify integration coverage using disposable PostgreSQL for role denial, tenant isolation, filter behavior, timestamp bounds, pagination and invalid/cross-scope cursors. Full CI pending.
-- No schema/migration, write-path changes, approvals, Neon/production writes or deployments.
+- Merge commit: `12b0ccfcf93e625b24a21d615a9e338e97af6866`; final PR-head CI [#45364577482](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45364577482) passed all 39 workflow steps.
+- Adds read-only `GET /organizations/:organizationId/audit-events`, service-layer canonical membership verification, owner/admin-only `audit:read`, strict tenant-bound filters, UTC time bounds and validated keyset pagination.
+- The API exposes only allowlisted event fields, snapshots and metadata without profile joins or cross-tenant access. DEC-075 records the contract.
+
+
+
+## Current chunk — AUDIT-004 two-person configuration approvals
+
+Branch: `feat/audit-004-two-person-config-approvals`  
+Base: AUDIT-003 PR #71 merge commit `12b0ccfcf93e625b24a21d615a9e338e97af6866`.
+
+- The feature-flag environment configuration PATCH now submits a pending approval request and returns 202; it does not mutate evaluator configuration.
+- Added organization/project/flag/environment-scoped persistence with composite ownership FKs, one-pending-request uniqueness, baseline configuration fingerprinting, status/decision constraints and a distinct requester/approver database invariant.
+- Owners/admins can list, approve and reject requests. Members cannot read or decide approvals. The requester cannot approve or reject their own request.
+- Approval revalidates the target and baseline fingerprint, applies the complete validated proposal, writes configuration and approval audit events in one transaction, then publishes a best-effort environment refresh. Stale proposals conflict; rejection leaves configuration untouched.
+- Added signed-JWT/Fastify/disposable-PostgreSQL coverage for tenant/role enforcement, pending request behavior, duplicate requests, self-approval, rollback on audit failure, approve/reject behavior and stale configuration.
+- Full CI and final PR-head evidence are pending. No Neon/production writes or deployments are part of this work.
