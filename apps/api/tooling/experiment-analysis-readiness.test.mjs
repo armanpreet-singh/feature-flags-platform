@@ -1,3 +1,4 @@
+// Run via `pnpm --filter @feature-flags/api test:evaluation-api`; that script generates Prisma Client and builds Nest before this dist import.
 import assert from "node:assert/strict";
 import test from "node:test";
 
