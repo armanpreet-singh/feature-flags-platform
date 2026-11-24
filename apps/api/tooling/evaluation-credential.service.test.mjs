@@ -13,15 +13,17 @@ const CREDENTIAL = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const PRINCIPAL = { subject: "verified-user-123" };
 
 function harness(options = {}) {
-  const calls = { membership: [], environment: [], create: [], revoke: [], resolve: [] };
-  const prisma = {
-    environment: {
-      async findFirst(args) {
-        calls.environment.push(args);
-        if (options.databaseError) throw options.databaseError;
-        return options.environment === undefined ? { id: ENV } : options.environment;
-      },
-    },
+  const calls = {
+    membership: [],
+    environment: [],
+    create: [],
+    revokeFind: [],
+    revokeUpdate: [],
+    resolve: [],
+    audit: [],
+    transactions: 0,
+  };
+  const transaction = {
     evaluationCredential: {
       async create(args) {
         calls.create.push(args);
@@ -31,17 +33,51 @@ function harness(options = {}) {
           environmentId: ENV,
           name: "Production SDK",
           createdAt: new Date("2026-11-21T00:00:00.000Z"),
+          revokedAt: null,
         };
       },
-      async updateMany(args) {
-        calls.revoke.push(args);
+      async findFirst(args) {
+        calls.revokeFind.push(args);
         if (options.databaseError) throw options.databaseError;
-        return { count: options.revokedCount ?? 1 };
+        if (options.revokedCount === 0) return null;
+        return options.credential ?? {
+          id: CREDENTIAL,
+          name: "Production SDK",
+          revokedAt: null,
+        };
       },
+      async update(args) {
+        calls.revokeUpdate.push(args);
+        if (options.databaseError) throw options.databaseError;
+        return {
+          id: CREDENTIAL,
+          name: "Production SDK",
+          revokedAt: args.data.revokedAt,
+        };
+      },
+    },
+  };
+  const prisma = {
+    async $transaction(callback) {
+      calls.transactions += 1;
+      return callback(transaction);
+    },
+    environment: {
+      async findFirst(args) {
+        calls.environment.push(args);
+        if (options.databaseError) throw options.databaseError;
+        return options.environment === undefined
+          ? { id: ENV }
+          : options.environment;
+      },
+    },
+    evaluationCredential: {
       async findFirst(args) {
         calls.resolve.push(args);
         if (options.databaseError) throw options.databaseError;
-        return options.resolved === undefined ? { environmentId: ENV } : options.resolved;
+        return options.resolved === undefined
+          ? { environmentId: ENV }
+          : options.resolved;
       },
     },
   };
@@ -52,9 +88,17 @@ function harness(options = {}) {
       return { organizationId: ORG };
     },
   };
-  return { calls, service: new EvaluationCredentialService(prisma, membershipAuthorization) };
+  const audit = {
+    async record(_transaction, event) {
+      calls.audit.push(event);
+      if (options.auditError) throw options.auditError;
+    },
+  };
+  return {
+    calls,
+    service: new EvaluationCredentialService(prisma, membershipAuthorization, audit),
+  };
 }
-
 test("issues high-entropy environment credentials and persists only the SHA-256 hash", async () => {
   const { calls, service } = harness();
   const result = await service.issue(PRINCIPAL, ORG, PROJECT, ENV, { name: "Production SDK" });
@@ -71,6 +115,15 @@ test("issues high-entropy environment credentials and persists only the SHA-256 
   assert.equal(calls.create[0].data.environmentId, ENV);
   assert.equal(calls.create[0].data.tokenHash, hashEvaluationCredential(result.token));
   assert.equal(Object.hasOwn(calls.create[0].data, "token"), false);
+  assert.equal(calls.transactions, 1);
+  assert.equal(calls.audit[0].organizationId, ORG);
+  assert.equal(calls.audit[0].projectId, PROJECT);
+  assert.equal(calls.audit[0].environmentId, ENV);
+  assert.equal(calls.audit[0].actor.id, PRINCIPAL.subject);
+  assert.equal(calls.audit[0].action, "evaluation_credential.issued");
+  assert.deepEqual(calls.audit[0].afterState, { name: "Production SDK", revokedAt: null });
+  assert.equal(JSON.stringify(calls.audit[0]).includes(result.token), false);
+  assert.equal(JSON.stringify(calls.audit[0]).includes(hashEvaluationCredential(result.token)), false);
 });
 
 test("requires environment:update and refuses missing environments", async () => {
@@ -105,14 +158,23 @@ test("strictly validates issuance input and route identifiers", async () => {
   }
 });
 
-test("revocation is tenant/environment scoped and idempotent", async () => {
+test("revocation is tenant/environment scoped, audited and idempotent", async () => {
   const h = harness();
   assert.equal(await h.service.revoke(PRINCIPAL, ORG, PROJECT, ENV, CREDENTIAL), true);
-  assert.equal(h.calls.revoke[0].where.environment.is.project.is.organizationId, ORG);
-  assert.ok(h.calls.revoke[0].data.revokedAt instanceof Date);
+  const where = h.calls.revokeFind[0].where;
+  assert.equal(where.environment.is.project.is.organizationId, ORG);
+  assert.equal(where.projectId, PROJECT);
+  assert.equal(where.environmentId, ENV);
+  assert.equal(where.revokedAt, null);
+  assert.ok(h.calls.revokeUpdate[0].data.revokedAt instanceof Date);
+  assert.equal(h.calls.audit[0].action, "evaluation_credential.revoked");
+  assert.deepEqual(h.calls.audit[0].beforeState, { name: "Production SDK", revokedAt: null });
+  assert.equal(typeof h.calls.audit[0].afterState.revokedAt, "string");
+  assert.deepEqual(h.calls.audit[0].metadata, { changedFields: ["revokedAt"] });
 
   const repeated = harness({ revokedCount: 0 });
   assert.equal(await repeated.service.revoke(PRINCIPAL, ORG, PROJECT, ENV, CREDENTIAL), false);
+  assert.equal(repeated.calls.audit.length, 0, "repeated revocation does not create a second event");
 });
 
 test("resolves only well-formed active credentials and their single environment", async () => {
