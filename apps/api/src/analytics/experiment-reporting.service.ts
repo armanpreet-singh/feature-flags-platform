@@ -18,8 +18,8 @@ const conversionKeySchema = z
   .max(63)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
 const reportQuerySchema = z.object({
-  from: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/u),
-  to: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/u),
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
   conversionKey: conversionKeySchema,
 }).strict();
 
