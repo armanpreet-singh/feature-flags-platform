@@ -8,7 +8,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 const auditEventIdSchema = z.string().uuid();
 const projectIdSchema = z.string().uuid();
 const environmentIdSchema = z.string().uuid();
-const utcTimestampPattern = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/u;
+const utcTimestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/u;
 const utcTimestampSchema = z.string().regex(utcTimestampPattern, "Use a UTC ISO-8601 timestamp ending in Z.");
 const actorTypeSchema = z.enum(["user", "service"]);
 const actionSchema = z.string().min(1).max(96).regex(/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u);
