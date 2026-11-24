@@ -163,7 +163,7 @@ test("revocation is tenant/environment scoped, audited and idempotent", async ()
   assert.equal(await h.service.revoke(PRINCIPAL, ORG, PROJECT, ENV, CREDENTIAL), true);
   const where = h.calls.revokeFind[0].where;
   assert.equal(where.environment.is.project.is.organizationId, ORG);
-  assert.equal(where.projectId, PROJECT);
+  assert.equal(where.environment.is.projectId, PROJECT);
   assert.equal(where.environmentId, ENV);
   assert.equal(where.revokedAt, null);
   assert.ok(h.calls.revokeUpdate[0].data.revokedAt instanceof Date);
