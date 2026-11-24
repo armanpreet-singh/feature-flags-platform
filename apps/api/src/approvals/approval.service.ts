@@ -1,0 +1,484 @@
+import { createHash } from "node:crypto";
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import type { ApplicationPrincipal } from "@feature-flags/contracts/auth";
+import { parseEvaluationTargetingConfiguration } from "@feature-flags/contracts/evaluation";
+import { z } from "zod";
+
+import type { Prisma } from "../generated/prisma/client.js";
+import { AuditService, userAuditActor, type AuditSnapshot } from "../audit/audit.service.js";
+import { EvaluationEventStreamService } from "../evaluation/evaluation-event-stream.service.js";
+import { MembershipAuthorizationService } from "../organizations/membership-authorization.service.js";
+import { PrismaService } from "../prisma/prisma.service.js";
+
+const uuidSchema = z.string().uuid();
+const pageMax = 100;
+const requestConfigurationSchema = z.object({
+  enabled: z.boolean().optional(),
+  rolloutPercentage: z.number().int().min(0).max(100).optional(),
+  targeting: z.unknown().optional(),
+}).strict().refine((value) =>
+  value.enabled !== undefined ||
+  value.rolloutPercentage !== undefined ||
+  value.targeting !== undefined,
+);
+const storedConfigurationSchema = z.object({
+  enabled: z.boolean(),
+  rolloutPercentage: z.number().int().min(0).max(100),
+  targeting: z.unknown(),
+}).strict();
+const listQuerySchema = z.object({
+  status: z.enum(["pending", "approved", "rejected"]).optional(),
+  projectId: uuidSchema.optional(),
+  cursor: uuidSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(pageMax).default(50),
+}).strict();
+
+type ConfigurationState = {
+  enabled: boolean;
+  rolloutPercentage: number;
+  targeting: Prisma.InputJsonValue;
+};
+
+function parseInput<T>(schema: z.ZodType<T>, input: unknown, message: string): T {
+  const result = schema.safeParse(input);
+  if (!result.success) throw new BadRequestException(message);
+  return result.data;
+}
+
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) {
+    return "[" + value.map((entry) => canonicalJson(entry)).join(",") + "]";
+  }
+  if (value !== null && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return "{" + Object.keys(record).sort().map((key) =>
+      JSON.stringify(key) + ":" + canonicalJson(record[key]),
+    ).join(",") + "}";
+  }
+  const serialized = JSON.stringify(value);
+  if (serialized === undefined) throw new Error("Configuration is not JSON serializable.");
+  return serialized;
+}
+
+function configurationFingerprint(configuration: {
+  enabled: boolean;
+  rolloutPercentage: number;
+  targeting: unknown;
+} | null): string {
+  return createHash("sha256")
+    .update(canonicalJson(configuration))
+    .digest("hex");
+}
+
+function targetingConfigured(targeting: unknown): boolean {
+  if (targeting === null || typeof targeting !== "object" || Array.isArray(targeting)) return false;
+  const value = targeting as { rules?: unknown; segments?: unknown };
+  return (Array.isArray(value.rules) && value.rules.length > 0) ||
+    (Array.isArray(value.segments) && value.segments.length > 0);
+}
+
+function configurationAuditState(configuration: ConfigurationState | {
+  enabled: boolean;
+  rolloutPercentage: number;
+  targeting: unknown;
+}): AuditSnapshot {
+  return {
+    enabled: configuration.enabled,
+    rolloutPercentage: configuration.rolloutPercentage,
+    targetingConfigured: targetingConfigured(configuration.targeting),
+  };
+}
+
+function changedFields(
+  before: { enabled: boolean; rolloutPercentage: number; targeting: unknown },
+  after: { enabled: boolean; rolloutPercentage: number; targeting: unknown },
+): string[] {
+  const changed: string[] = [];
+  if (before.enabled !== after.enabled) changed.push("enabled");
+  if (before.rolloutPercentage !== after.rolloutPercentage) changed.push("rolloutPercentage");
+  if (canonicalJson(before.targeting) !== canonicalJson(after.targeting)) changed.push("targeting");
+  return changed;
+}
+
+function validateStoredConfiguration(value: Prisma.JsonValue): ConfigurationState {
+  const parsed = storedConfigurationSchema.safeParse(value);
+  if (!parsed.success) throw new Error("Stored approval configuration is invalid.");
+  const targeting = parseEvaluationTargetingConfiguration(parsed.data.targeting);
+  if (targeting === null) throw new Error("Stored approval targeting is invalid.");
+  return {
+    enabled: parsed.data.enabled,
+    rolloutPercentage: parsed.data.rolloutPercentage,
+    targeting: JSON.parse(JSON.stringify(targeting)) as Prisma.InputJsonValue,
+  };
+}
+
+function publicApproval(request: {
+  id: string;
+  organizationId: string;
+  projectId: string;
+  flagId: string;
+  environmentId: string;
+  requestedBy: string;
+  decidedBy: string | null;
+  status: string;
+  requestedState: Prisma.JsonValue;
+  createdAt: Date;
+  decidedAt: Date | null;
+}) {
+  return {
+    id: request.id,
+    organizationId: request.organizationId,
+    projectId: request.projectId,
+    flagId: request.flagId,
+    environmentId: request.environmentId,
+    operation: "flag_environment_config.update" as const,
+    requestedBy: request.requestedBy,
+    decidedBy: request.decidedBy,
+    status: request.status,
+    requestedState: request.requestedState,
+    createdAt: request.createdAt.toISOString(),
+    decidedAt: request.decidedAt?.toISOString() ?? null,
+  };
+}
+
+@Injectable()
+export class ApprovalService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly membershipAuthorization: MembershipAuthorizationService,
+    private readonly audit: AuditService,
+    private readonly eventStreams: EvaluationEventStreamService,
+  ) {}
+
+  async requestConfigurationChange(
+    principal: ApplicationPrincipal,
+    organizationId: string,
+    projectId: string,
+    flagId: string,
+    environmentId: string,
+    input: unknown,
+  ) {
+    const membership = await this.membershipAuthorization.requirePermission(
+      principal, organizationId, "flag:update",
+    );
+    const trustedProjectId = parseInput(uuidSchema, projectId, "Project ID is invalid.");
+    const trustedFlagId = parseInput(uuidSchema, flagId, "Feature flag ID is invalid.");
+    const trustedEnvironmentId = parseInput(uuidSchema, environmentId, "Environment ID is invalid.");
+    const changes = parseInput(
+      requestConfigurationSchema,
+      input,
+      "Feature flag configuration input is invalid.",
+    );
+
+    return this.prisma.$transaction(async (transaction) => {
+      const flag = await transaction.featureFlag.findFirst({
+        where: {
+          id: trustedFlagId,
+          projectId: trustedProjectId,
+          archivedAt: null,
+          project: { is: { organizationId: membership.organizationId, archivedAt: null } },
+        },
+        select: { id: true, projectId: true },
+      });
+      if (!flag) throw new NotFoundException("Feature flag not found.");
+
+      const environment = await transaction.environment.findFirst({
+        where: { id: trustedEnvironmentId, projectId: flag.projectId, archivedAt: null },
+        select: { id: true },
+      });
+      if (!environment) throw new NotFoundException("Active project environment not found.");
+
+      const existing = await transaction.flagEnvironmentConfig.findUnique({
+        where: { flagId_environmentId: { flagId: flag.id, environmentId: environment.id } },
+        select: { id: true, enabled: true, rolloutPercentage: true, targeting: true },
+      });
+      const currentState = {
+        enabled: existing?.enabled ?? false,
+        rolloutPercentage: existing?.rolloutPercentage ?? 100,
+        targeting: existing?.targeting ?? { rules: [], segments: [] },
+      };
+
+      let targeting = currentState.targeting as Prisma.InputJsonValue;
+      if (changes.targeting !== undefined) {
+        const parsedTargeting = parseEvaluationTargetingConfiguration(changes.targeting);
+        if (parsedTargeting === null) throw new BadRequestException("Targeting configuration is invalid.");
+        targeting = JSON.parse(JSON.stringify(parsedTargeting)) as Prisma.InputJsonValue;
+      }
+
+      const requestedState: ConfigurationState = {
+        enabled: changes.enabled ?? currentState.enabled,
+        rolloutPercentage: changes.rolloutPercentage ?? currentState.rolloutPercentage,
+        targeting,
+      };
+      const pending = await transaction.approvalRequest.findFirst({
+        where: {
+          organizationId: membership.organizationId,
+          flagId: flag.id,
+          environmentId: environment.id,
+          status: "pending",
+        },
+        select: { id: true },
+      });
+      if (pending) {
+        throw new ConflictException("A configuration approval request is already pending for this flag and environment.");
+      }
+
+      const approval = await transaction.approvalRequest.create({
+        data: {
+          organizationId: membership.organizationId,
+          projectId: flag.projectId,
+          flagId: flag.id,
+          environmentId: environment.id,
+          requestedBy: membership.subject,
+          baseConfigFingerprint: configurationFingerprint(existing
+            ? { enabled: existing.enabled, rolloutPercentage: existing.rolloutPercentage, targeting: existing.targeting }
+            : null),
+          requestedState: requestedState as unknown as Prisma.InputJsonValue,
+        },
+      });
+      const fields = changedFields(currentState, requestedState);
+      await this.audit.record(transaction, {
+        organizationId: membership.organizationId,
+        projectId: flag.projectId,
+        environmentId: environment.id,
+        actor: userAuditActor(principal),
+        action: "approval.requested",
+        resourceType: "approval_request",
+        resourceId: approval.id,
+        afterState: {
+          operation: "flag_environment_config.update",
+          status: "pending",
+          requestedBy: membership.subject,
+        },
+        metadata: { changedFields: fields },
+      });
+      return publicApproval(approval);
+    }, { isolationLevel: "Serializable" }).catch((error: unknown) => {
+      if (
+        typeof error === "object" && error !== null &&
+        "code" in error && error.code === "P2002"
+      ) {
+        throw new ConflictException("A configuration approval request is already pending for this flag and environment.");
+      }
+      throw error;
+    });
+  }
+
+  async list(
+    principal: ApplicationPrincipal,
+    organizationId: string,
+    input: unknown,
+  ) {
+    const membership = await this.membershipAuthorization.requirePermission(
+      principal, organizationId, "approval:read",
+    );
+    const parsed = parseInput(listQuerySchema, input, "Approval request query is invalid.");
+    const where = {
+      organizationId: membership.organizationId,
+      ...(parsed.status === undefined ? {} : { status: parsed.status }),
+      ...(parsed.projectId === undefined ? {} : { projectId: parsed.projectId }),
+    };
+    if (parsed.cursor !== undefined) {
+      const cursor = await this.prisma.approvalRequest.findFirst({
+        where: { ...where, id: parsed.cursor },
+        select: { id: true },
+      });
+      if (!cursor) throw new BadRequestException("Approval request cursor is invalid for this query.");
+    }
+    const rows = await this.prisma.approvalRequest.findMany({
+      where,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: parsed.limit + 1,
+      ...(parsed.cursor === undefined ? {} : { cursor: { id: parsed.cursor }, skip: 1 }),
+    });
+    const hasMore = rows.length > parsed.limit;
+    const pageRows = hasMore ? rows.slice(0, parsed.limit) : rows;
+    return {
+      requests: pageRows.map(publicApproval),
+      page: {
+        limit: parsed.limit,
+        hasMore,
+        nextCursor: hasMore ? pageRows[pageRows.length - 1]?.id ?? null : null,
+      },
+    };
+  }
+
+  async approve(
+    principal: ApplicationPrincipal,
+    organizationId: string,
+    approvalRequestId: string,
+  ) {
+    const membership = await this.membershipAuthorization.requirePermission(
+      principal, organizationId, "approval:decide",
+    );
+    const id = parseInput(uuidSchema, approvalRequestId, "Approval request ID is invalid.");
+    const result = await this.prisma.$transaction(async (transaction) => {
+      const request = await transaction.approvalRequest.findFirst({
+        where: { id, organizationId: membership.organizationId },
+      });
+      if (!request) throw new NotFoundException("Approval request not found.");
+      if (request.requestedBy === membership.subject) {
+        throw new ConflictException("The requester cannot approve their own change.");
+      }
+      if (request.status !== "pending") throw new ConflictException("Approval request has already been decided.");
+
+      const flag = await transaction.featureFlag.findFirst({
+        where: {
+          id: request.flagId,
+          projectId: request.projectId,
+          archivedAt: null,
+          project: { is: { organizationId: membership.organizationId, archivedAt: null } },
+        },
+        select: { id: true, projectId: true },
+      });
+      const environment = await transaction.environment.findFirst({
+        where: { id: request.environmentId, projectId: request.projectId, archivedAt: null },
+        select: { id: true },
+      });
+      if (!flag || !environment) throw new ConflictException("The requested flag or environment is no longer active.");
+
+      const uniqueWhere = {
+        flagId_environmentId: { flagId: request.flagId, environmentId: request.environmentId },
+      };
+      const existing = await transaction.flagEnvironmentConfig.findUnique({
+        where: uniqueWhere,
+        select: { id: true, enabled: true, rolloutPercentage: true, targeting: true },
+      });
+      const currentState = existing
+        ? { enabled: existing.enabled, rolloutPercentage: existing.rolloutPercentage, targeting: existing.targeting }
+        : null;
+      if (configurationFingerprint(currentState) !== request.baseConfigFingerprint) {
+        throw new ConflictException("The flag configuration changed after this request; submit a new approval request.");
+      }
+
+      const requestedState = validateStoredConfiguration(request.requestedState);
+      const changed = changedFields(
+        currentState ?? { enabled: false, rolloutPercentage: 100, targeting: { rules: [], segments: [] } },
+        requestedState,
+      );
+      const claimed = await transaction.approvalRequest.updateMany({
+        where: { id: request.id, organizationId: membership.organizationId, status: "pending" },
+        data: { status: "approved", decidedBy: membership.subject, decidedAt: new Date() },
+      });
+      if (claimed.count !== 1) throw new ConflictException("Approval request has already been decided.");
+
+      const configuration = await transaction.flagEnvironmentConfig.upsert({
+        where: uniqueWhere,
+        create: {
+          projectId: request.projectId,
+          flagId: request.flagId,
+          environmentId: request.environmentId,
+          enabled: requestedState.enabled,
+          rolloutPercentage: requestedState.rolloutPercentage,
+          targeting: requestedState.targeting,
+        },
+        update: {
+          enabled: requestedState.enabled,
+          rolloutPercentage: requestedState.rolloutPercentage,
+          targeting: requestedState.targeting,
+        },
+      });
+
+      if (changed.length > 0) {
+        await this.audit.record(transaction, {
+          organizationId: membership.organizationId,
+          projectId: request.projectId,
+          environmentId: request.environmentId,
+          actor: userAuditActor(principal),
+          action: existing ? "flag_environment_config.updated" : "flag_environment_config.created",
+          resourceType: "flag_environment_config",
+          resourceId: configuration.id,
+          ...(existing ? { beforeState: configurationAuditState(existing) } : {}),
+          afterState: configurationAuditState(configuration),
+          metadata: { changedFields: changed, approvalRequestId: request.id },
+        });
+      }
+      await this.audit.record(transaction, {
+        organizationId: membership.organizationId,
+        projectId: request.projectId,
+        environmentId: request.environmentId,
+        actor: userAuditActor(principal),
+        action: "approval.approved",
+        resourceType: "approval_request",
+        resourceId: request.id,
+        afterState: {
+          operation: "flag_environment_config.update",
+          status: "approved",
+          requestedBy: request.requestedBy,
+          decidedBy: membership.subject,
+        },
+      });
+      const updated = await transaction.approvalRequest.findFirstOrThrow({
+        where: { id: request.id, organizationId: membership.organizationId },
+      });
+      return {
+        approvalRequest: publicApproval(updated),
+        configuration,
+        changed: changed.length > 0,
+        environmentId: request.environmentId,
+      };
+    }, { isolationLevel: "Serializable" });
+
+    if (result.changed) {
+      try {
+        this.eventStreams.publishRefresh(result.environmentId);
+      } catch {
+        // Configuration is committed; refresh delivery remains best-effort.
+      }
+    }
+    return {
+      approvalRequest: result.approvalRequest,
+      configuration: result.configuration,
+    };
+  }
+
+  async reject(
+    principal: ApplicationPrincipal,
+    organizationId: string,
+    approvalRequestId: string,
+  ) {
+    const membership = await this.membershipAuthorization.requirePermission(
+      principal, organizationId, "approval:decide",
+    );
+    const id = parseInput(uuidSchema, approvalRequestId, "Approval request ID is invalid.");
+    return this.prisma.$transaction(async (transaction) => {
+      const request = await transaction.approvalRequest.findFirst({
+        where: { id, organizationId: membership.organizationId },
+      });
+      if (!request) throw new NotFoundException("Approval request not found.");
+      if (request.requestedBy === membership.subject) {
+        throw new ConflictException("The requester cannot reject their own change.");
+      }
+      if (request.status !== "pending") throw new ConflictException("Approval request has already been decided.");
+      const updatedCount = await transaction.approvalRequest.updateMany({
+        where: { id: request.id, organizationId: membership.organizationId, status: "pending" },
+        data: { status: "rejected", decidedBy: membership.subject, decidedAt: new Date() },
+      });
+      if (updatedCount.count !== 1) throw new ConflictException("Approval request has already been decided.");
+      await this.audit.record(transaction, {
+        organizationId: membership.organizationId,
+        projectId: request.projectId,
+        environmentId: request.environmentId,
+        actor: userAuditActor(principal),
+        action: "approval.rejected",
+        resourceType: "approval_request",
+        resourceId: request.id,
+        afterState: {
+          operation: "flag_environment_config.update",
+          status: "rejected",
+          requestedBy: request.requestedBy,
+          decidedBy: membership.subject,
+        },
+      });
+      const updated = await transaction.approvalRequest.findFirstOrThrow({
+        where: { id: request.id, organizationId: membership.organizationId },
+      });
+      return publicApproval(updated);
+    }, { isolationLevel: "Serializable" });
+  }
+}
