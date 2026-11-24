@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-24  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005 and SDK-001 through SDK-006 are complete on `main`. LIVE-001 through LIVE-005 and ANALYTICS-001/002 are merged. ANALYTICS-002 PR #58 squash commit `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af` passed final PR-head CI [#45182762437](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45182762437) and post-merge main CI [#45183360773](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45183360773), both at 33/33. ANALYTICS-003 is deferred by DEC-064; ANALYTICS-004 is merged to `main` as `4ee39e888562c1a44281ae12a32e4934c914066e`, with final PR CI #45190289744 and post-merge main CI #45192360160 both passing 33/33. ANALYTICS-005 is merged as PR #62 and ANALYTICS-006 is merged as PR #63. EXP-001 is implemented on `feat/exp-001-experiment-variant-model`; PR #64 is open for review with final-head CI #45205075994 passing 35/35.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005, SDK-001 through SDK-006, LIVE-001 through LIVE-005, ANALYTICS-001 through ANALYTICS-006 and EXP-001 through EXP-003 are complete and merged on `main`. ANALYTICS-003 remains deferred under DEC-064. Main includes EXP-003 PR #66 merge commit `8d891c4039f8ac85aa275c5bbbf2d41cccca9285`. EXP-004 basic experiment reporting is in progress on `feat/exp-004-experiment-reporting`.
 
 ## Delivery rules
 
@@ -133,11 +133,14 @@ Exit evidence: event ingestion, background processing and aggregation are measur
 
 - EXP-001: **Complete and merged** — PR #64 adds project-scoped experiments and variants with same-project flag integrity, checked lifecycle values, JSON-object payloads and at most one control arm. Regular merge commit `7e81da5c769e928394ef4d48326f9e3c068eaeb5`; post-merge main CI [#45207574029](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45207574029) succeeded.
 - EXP-002: **Complete and merged** — PR #65 adds per-variant allocation weights and deterministic SHA-256 bucket/weighted variant selection. Regular merge commit `243efa28f5b7f5f85a90a3af665fdca4d818f9dd`; final PR CI [#45342346314](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45342346314) and post-merge main CI [#45344101020](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45344101020) succeeded.
-- EXP-003: **Implemented; review pending** — extends authenticated analytics ingestion with experiment exposure and conversion events. Exposure must match a successful flag evaluation and the EXP-002 deterministic assignment; conversions must link to a prior same-subject exposure. Raw subject keys are never stored. No conversion reporting/rollups are added.
-- EXP-004: implement basic experiment reporting.
+- EXP-003: **Complete and merged** — PR #66 extends authenticated analytics ingestion with validated experiment exposure/conversion events, deterministic assignment checks and source-exposure attribution. Merge commit `8d891c4039f8ac85aa275c5bbbf2d41cccca9285`; final PR-head CI [#45344853963](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45344853963) passed all 32 workflow steps.
+- EXP-004: **In progress** — add a read-only, management-authorized experiment report scoped to an active environment and project-owned experiment. Require an inclusive UTC range of 1–31 calendar days and one conversion key; aggregate canonical exposure/conversion events by configured variant. Return event and distinct-subject counts plus conversion percentages, including zero-activity variants, without exposing event rows or subject identifiers. Conversion attribution is limited to the selected exposure cohort and the same event-time range. Do not change feature-flag rollups or add a schema, queue, scheduler, SDK emitter or dashboard UI.
 - EXP-005: validate statistical assumptions and limitations before presenting results.
 
-Exit evidence: experiment assignment and reporting semantics are reproducible and documented.
+**EXP-004 acceptance criteria:** management JWT plus `analytics:read`; service-level tenant/project/environment checks; strict query validation and 31-day maximum; correct conversion-key/source-exposure attribution; all variants represented; exact decimal-string counters and privacy-safe distinct-subject rates; disposable-PostgreSQL integration coverage; full final-PR-head CI; DEC-071 and API/roadmap/handoff documentation.
+
+Exit evidence: experiment assignment and reporting semantics are reproducible, privacy-safe and documented. Statistical significance and causal interpretation remain in EXP-005.
+
 
 ## Phase 12 — Audit logs and approvals (AUDIT)
 
