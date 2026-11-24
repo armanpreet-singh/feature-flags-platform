@@ -963,6 +963,9 @@ test("feature flag management HTTP routes enforce membership, role and project s
     });
   } finally {
     if (app && prisma) {
+      await prisma.approvalRequest.deleteMany({
+        where: { organizationId: { in: organizationIds } },
+      });
       await prisma.auditEvent.deleteMany({
         where: { organizationId: { in: organizationIds } },
       });
