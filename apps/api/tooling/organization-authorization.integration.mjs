@@ -108,6 +108,19 @@ test("maps Better Auth default membership roles to product permissions", async (
     permissionsForOrganizationRoles("member").includes("analytics:read"),
     true,
   );
+  assert.equal(
+    permissionsForOrganizationRoles("owner").includes("audit:read"),
+    true,
+  );
+  assert.equal(
+    permissionsForOrganizationRoles("admin").includes("audit:read"),
+    true,
+  );
+  assert.equal(
+    permissionsForOrganizationRoles("member").includes("audit:read"),
+    false,
+    "audit history is restricted to owners and admins",
+  );
   assert.deepEqual(permissionsForOrganizationRoles("member"), [
     "organization:read",
     "project:read",
