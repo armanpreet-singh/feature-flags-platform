@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at PR #67 EXP-004 merge `5dd7984f44c166d51b7badc0a6bfc4b8649a7527`; active branch `feat/exp-005-statistical-readiness`. |
+| Branch inspected | `main` at PR #68 EXP-005 merge `3cfd362ca2a7f9ba23e27f2080b6a7774304103b`; active branch `feat/audit-001-event-schema`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Module 11 — A/B experimentation. ANALYTICS-001 through ANALYTICS-006 and EXP-001 through EXP-004 are merged; ANALYTICS-003 queue infrastructure remains deferred under DEC-064. EXP-005 statistical-readiness diagnostics are active. |
+| Current phase | Module 12 — Audit logs and approvals. EXP-001 through EXP-005 are merged; AUDIT-001 audit event schema and actor model are active. ANALYTICS-003 queue infrastructure remains deferred under DEC-064. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | EXP-004 — basic experiment reporting. PR #67 merged as `5dd7984f44c166d51b7badc0a6bfc4b8649a7527`; final PR-head CI [#45348429823](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45348429823) passed all 32 substantive steps. |
-| Current chunk | EXP-005 — statistical readiness diagnostics on `feat/exp-005-statistical-readiness`, based on PR #67 merge `5dd7984f44c166d51b7badc0a6bfc4b8649a7527`. The experiment report now exposes assumption statuses and cross-variant subject diagnostics while withholding inferential claims until historical assignment/allocation can be verified. |
-| Main head | `5dd7984f44c166d51b7badc0a6bfc4b8649a7527` (PR #67 merge). Final PR-head CI [#45348429823](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45348429823) passed 32/32 substantive steps. |
+| Last completed chunk | EXP-005 — statistical readiness safeguards. PR #68 merged as `3cfd362ca2a7f9ba23e27f2080b6a7774304103b`; final PR-head CI [#45350943431](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45350943431) passed all 32 substantive steps. |
+| Current chunk | AUDIT-001 — audit event schema and actor model on `feat/audit-001-event-schema`, based on PR #68 merge `3cfd362ca2a7f9ba23e27f2080b6a7774304103b`. Defines tenant-scoped event persistence, verified user/service actor identity, resource/action identifiers, request correlation, optional snapshots and integrity/query constraints. |
+| Main head | `3cfd362ca2a7f9ba23e27f2080b6a7774304103b` (PR #68 merge). Final PR-head CI [#45350943431](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45350943431) passed 32/32 substantive steps. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | EXP-001 through EXP-004 are merged. EXP-005 is in progress on `feat/exp-005-statistical-readiness`. No Neon/production write or deployment is in scope. |
+| Overall status | EXP-001 through EXP-005 are merged. AUDIT-001 is in progress on `feat/audit-001-event-schema`. No Neon/production write or deployment is in scope. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -262,11 +262,10 @@ FLAG-003 — project-scoped flag create/list/detail API. PR #25 merged as `f5de3
 EVAL-004 — credential-protected evaluation HTTP API, merged in PR #35. It introduces random per-environment `ff_eval_` bearer credentials, stores only SHA-256 hashes, and supports explicit revocation. Owners/admins with `environment:update` issue credentials for one active environment; the dedicated evaluation guard resolves that environment server-side and never accepts caller-provided tenant/environment selectors. The public route is `POST /evaluation`.
 
 ### Current module and next chunks
-- Module 11 — A/B experimentation. EXP-001 through EXP-004 are complete and merged; EXP-005 statistical-readiness diagnostics are active.
-- Last completed: EXP-004 — PR #67 merged to `main` as `5dd7984f44c166d51b7badc0a6bfc4b8649a7527`; final PR-head CI [#45348429823](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45348429823) passed all 32 substantive steps.
-- Current chunk: EXP-005 — `feat/exp-005-statistical-readiness`, based on the PR #67 merge. It adds assumption diagnostics to the EXP-004 report and explicitly withholds inferential analysis while historical assignment/allocation cannot be verified.
-- The report checks binary per-subject conversion outcome and cross-variant exposures; it marks assignment stability and subject independence unverifiable, sample-ratio mismatch and multiple comparisons not evaluated, and remains descriptive-only with no p-values/confidence intervals/significance or causal claims.
-- No assignment persistence, historical allocation snapshot, schema migration, queue, scheduler, SDK auto-emission, dashboard UI, Neon/production write or deployment is in scope.
+- Module 12 — Audit logs and approvals. AUDIT-001 audit event schema and actor model are active; AUDIT-002 will add transactional before/after mutation recording, AUDIT-003 a tenant-scoped read API, and AUDIT-004 approvals only after audit integrity is established.
+- Last completed: EXP-005 — PR #68 merged to `main` as `3cfd362ca2a7f9ba23e27f2080b6a7774304103b`; final PR-head CI [#45350943431](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45350943431) passed all 32 substantive steps.
+- Current chunk: AUDIT-001 — `feat/audit-001-event-schema`, based on the PR #68 merge. It establishes `public.audit_event`, tenant-scope constraints, `user`/`service` actor contract, action/resource identifiers, optional request correlation and before/after snapshots, and CI schema coverage.
+- This chunk is schema/contracts only. It does not write audit events from management mutations, expose an audit API, or add approvals. No Neon/production write or deployment is in scope.
 ### Implemented
 - Original specification, strict workspace, PostgreSQL Compose service and persistent CI.
 - Next.js/Better Auth authentication pages, server-side cookie session, protected profile/sign-out and trusted organization provisioning/list/switch.
@@ -653,12 +652,16 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Returns every configured variant and privacy-safe decimal-string event/unique-subject counts with a two-decimal descriptive conversion rate. No raw event, payload or subject identifier is returned.
 - PR #67 merged to `main` as `5dd7984f44c166d51b7badc0a6bfc4b8649a7527`; final PR-head CI [#45348429823](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45348429823) passed all 32 substantive steps.
 
-## EXP-005 current implementation — statistical readiness and limitations
+## EXP-005 completion — PR #68 merged
 
-- Branch: `feat/exp-005-statistical-readiness`, based on PR #67 merge commit `5dd7984f44c166d51b7badc0a6bfc4b8649a7527`.
-- Adds `analysis` diagnostics to the EXP-004 report. Status remains `descriptive_only` and `inferentialTest` is `null`; no p-values, confidence intervals, significance labels or causal-effect claims are emitted.
-- Defines a binary subject outcome (at least one matching conversion versus none), counts subjects exposed in multiple variants in the selected environment/time cohort, and marks that single-variant assumption failed when cross-variant subjects are present.
-- Marks stable assignment and subject independence unverifiable. Sample-ratio mismatch and multiple-comparison checks are not evaluated.
-- Historical assignment and allocation-weight/configuration versions are not retained by EXP-002/003. Current allocation weights must not be treated as historical evidence for the report window; a zero cross-variant count does not prove stable randomization.
-- Adds helper unit tests and PostgreSQL-backed HTTP integration assertions for readiness status and cross-variant diagnostics.
-- No assignment persistence, allocation-history snapshots, schema migration, queue, scheduler, dashboard UI, SDK auto-emission, Neon/production write or deployment is in scope. See DEC-072.
+- PR #68 merged to `main` as `3cfd362ca2a7f9ba23e27f2080b6a7774304103b`; final PR-head CI [#45350943431](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45350943431) passed all 32 substantive steps.
+- Adds statistical-readiness diagnostics to the EXP-004 report, detects cross-variant subjects and explicitly withholds inferential claims while historical assignment/allocation cannot be verified. See DEC-072.
+
+## AUDIT-001 current implementation — audit event schema and actor model
+
+- Branch: `feat/audit-001-event-schema`, based on PR #68 merge commit `3cfd362ca2a7f9ba23e27f2080b6a7774304103b`.
+- Adds Prisma `AuditEvent` and `public.audit_event` with canonical organization ownership, optional project/environment context, actor type/ID, action, resource type/ID, optional request ID, database event time, optional before/after JSON-object snapshots and safe metadata.
+- Adds composite database FKs so project context must belong to the event organization and environment context must belong to that project. Actor type is `user` or `service`; user actor ID is the verified Better Auth JWT subject, while service IDs are stable application-owned identifiers.
+- Actor IDs intentionally remain opaque text without an `auth.user` FK, avoiding coupling audit history to profile lifecycle. No email, display name or credential material is captured as actor identity.
+- Adds shared `AuditActor` contract, indexes for organization/project chronology and resource/actor lookups, and disposable-PostgreSQL schema tests in CI.
+- This chunk does not write records from management mutations or expose a read API. AUDIT-002 owns mutation recording; AUDIT-003 owns tenant-scoped retrieval. No Neon/production write or deployment is in scope.

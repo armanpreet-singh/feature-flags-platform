@@ -25,6 +25,7 @@ model Project {
   featureFlags    FeatureFlag[]
   experiments     Experiment[]
 
+  @@unique([id, organizationId], map: "project_id_organization_id_key")
   @@unique([organizationId, slug], map: "project_organization_slug_key")
   @@index([organizationId, archivedAt], map: "project_organization_archived_idx")
   @@map("project")
@@ -207,5 +208,32 @@ model ExperimentVariant {
   @@unique([experimentId, key], map: "experiment_variant_experiment_key_key")
   @@index([experimentId, isControl], map: "experiment_variant_experiment_control_idx")
   @@map("experiment_variant")
+  @@schema("public")
+}
+
+
+/// Append-oriented management audit envelope. Sensitive mutations populate
+/// beforeState/afterState in AUDIT-002; no API or write hooks are defined here.
+model AuditEvent {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Text
+  projectId      String?  @map("project_id") @db.Uuid
+  environmentId  String?  @map("environment_id") @db.Uuid
+  actorType      String   @map("actor_type") @db.VarChar(16)
+  actorId        String   @map("actor_id") @db.VarChar(255)
+  action         String   @db.VarChar(96)
+  resourceType   String   @map("resource_type") @db.VarChar(64)
+  resourceId     String   @map("resource_id") @db.VarChar(255)
+  requestId      String?  @map("request_id") @db.VarChar(128)
+  occurredAt     DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  beforeState    Json?    @map("before_state") @db.JsonB
+  afterState     Json?    @map("after_state") @db.JsonB
+  metadata       Json     @default("{}") @db.JsonB
+
+  @@index([organizationId, occurredAt(sort: Desc), id(sort: Desc)], map: "audit_event_organization_occurred_idx")
+  @@index([organizationId, projectId, occurredAt(sort: Desc), id(sort: Desc)], map: "audit_event_project_occurred_idx")
+  @@index([resourceType, resourceId, occurredAt(sort: Desc)], map: "audit_event_resource_occurred_idx")
+  @@index([actorType, actorId, occurredAt(sort: Desc)], map: "audit_event_actor_occurred_idx")
+  @@map("audit_event")
   @@schema("public")
 }

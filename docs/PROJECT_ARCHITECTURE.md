@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-24  
-Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005, SDK-001 through SDK-006, LIVE-001 through LIVE-005, ANALYTICS-001 through ANALYTICS-006 and EXP-001 through EXP-004 are merged on `main`. ANALYTICS-003 Redis/BullMQ remains deferred by DEC-064 because no concrete asynchronous workload exists. EXP-005 statistical-readiness diagnostics are in progress on `feat/exp-005-statistical-readiness`, based on PR #67 merge `5dd7984f44c166d51b7badc0a6bfc4b8649a7527`.
+Status: FOUND-001 through FOUND-007, AUTH-001 through AUTH-008, ORG-001 through ORG-008, FLAG-001 through FLAG-006, EVAL-001 through EVAL-005, ROLL-001 through ROLL-003, ROLL-004 verification, RULE-001 through RULE-005, SDK-001 through SDK-006, LIVE-001 through LIVE-005, ANALYTICS-001 through ANALYTICS-006 and EXP-001 through EXP-005 are merged on `main`. ANALYTICS-003 Redis/BullMQ remains deferred by DEC-064 because no concrete asynchronous workload exists. AUDIT-001 audit event schema and actor model are in progress on `feat/audit-001-event-schema`, based on PR #68 merge `3cfd362ca2a7f9ba23e27f2080b6a7774304103b`.
 
 ## 1. Architectural goals
 
@@ -679,3 +679,12 @@ Totals and daily flag buckets expose decimal-string BIGINT counts for evaluation
 - Sample-ratio-mismatch and multiple-comparison checks are not evaluated; subject independence is unverifiable. A zero cross-variant count does not prove stable assignment or subject independence.
 - `HISTORICAL_ASSIGNMENT_AND_ALLOCATION_NOT_RETAINED` is always a blocking reason; `SUBJECT_APPEARS_IN_MULTIPLE_VARIANTS` is also added when the observed cross-variant count is nonzero.
 - No assignment persistence, allocation-history storage, migration, queue, scheduler, dashboard UI or production/Neon write is included. See DEC-072 and [ANALYTICS_API.md](ANALYTICS_API.md).
+
+ 
+## 53. Audit event schema and actor model (AUDIT-001)
+
+- Adds `public.audit_event` as a tenant-owned audit envelope. `organization_id` references canonical `auth.organization.id`; optional `project_id` is constrained to that organization; optional `environment_id` is constrained to the selected project.
+- The actor is discriminated as `user` or `service`. A user actor ID is the verified Better Auth JWT subject (`ApplicationPrincipal.subject`); a service actor ID is a stable application-owned identifier. Actor IDs are opaque text and intentionally have no FK to `auth.user`, so future audit evidence is not coupled to user profile lifecycle.
+- Each event records an action key, resource type and opaque resource ID, optional request correlation ID and database-generated `occurred_at`. Nullable `before_state`/`after_state` JSON-object columns are reserved for AUDIT-002; `metadata` is a non-null JSON object defaulting to `{}`.
+- Database checks validate actor type, non-empty actor/resource/request identifiers, action/resource naming, and object-shaped snapshots/metadata. Indexes support organization chronology, project chronology, resource history and actor history.
+- This chunk defines persistence and shared types only. No mutation hooks, audit write service, read API or approval workflow is included. AUDIT-002 owns transactionally recording sensitive changes; AUDIT-003 owns tenant-scoped reads. See DEC-073.
