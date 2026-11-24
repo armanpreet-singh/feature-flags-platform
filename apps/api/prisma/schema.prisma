@@ -122,15 +122,24 @@ model AnalyticsEvent {
   occurredAt               DateTime    @map("occurred_at") @db.Timestamptz(3)
   subjectId                String?     @map("subject_id") @db.VarChar(64)
   sourceEvaluationEventId  String?     @map("source_evaluation_event_id") @db.Uuid
+  experimentId             String?     @map("experiment_id") @db.Uuid
+  experimentVariantId      String?     @map("experiment_variant_id") @db.Uuid
+  sourceExposureEventId    String?     @map("source_exposure_event_id") @db.Uuid
+  conversionKey            String?     @map("conversion_key") @db.VarChar(63)
   payload                  Json        @db.JsonB
   ingestedAt               DateTime    @default(now()) @map("ingested_at") @db.Timestamptz(6)
   environment              Environment @relation(fields: [environmentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  experiment               Experiment? @relation(fields: [experimentId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "analytics_event_experiment_id_fkey")
+  experimentVariant        ExperimentVariant? @relation(fields: [experimentVariantId, experimentId], references: [id, experimentId], onDelete: Restrict, onUpdate: Cascade, map: "analytics_event_experiment_variant_fkey")
 
   @@unique([environmentId, eventId], map: "analytics_event_environment_event_key")
   @@index([environmentId, occurredAt], map: "analytics_event_environment_occurred_idx")
   @@index([environmentId, flagKey, occurredAt], map: "analytics_event_environment_flag_occurred_idx")
   @@index([environmentId, eventType, occurredAt], map: "analytics_event_environment_type_occurred_idx")
   @@index([environmentId, sourceEvaluationEventId], map: "analytics_event_source_evaluation_idx")
+  @@index([environmentId, experimentId, occurredAt], map: "analytics_event_environment_experiment_occurred_idx")
+  @@index([environmentId, experimentId, experimentVariantId, eventType, occurredAt], map: "analytics_event_experiment_variant_type_occurred_idx")
+  @@index([environmentId, sourceExposureEventId], map: "analytics_event_source_exposure_idx")
   @@map("analytics_event")
   @@schema("public")
 }
@@ -168,7 +177,8 @@ model Experiment {
   updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
   project     Project            @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "experiment_project_id_fkey")
   flag        FeatureFlag        @relation(fields: [flagId, projectId], references: [id, projectId], onDelete: Restrict, onUpdate: Cascade, map: "experiment_flag_project_fkey")
-  variants    ExperimentVariant[]
+  variants        ExperimentVariant[]
+  analyticsEvents AnalyticsEvent[]
 
   @@unique([projectId, key], map: "experiment_project_key_key")
   @@index([projectId, status], map: "experiment_project_status_idx")
@@ -190,8 +200,10 @@ model ExperimentVariant {
   allocationWeight Int        @default(0) @map("allocation_weight") @db.SmallInt
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
-  experiment   Experiment @relation(fields: [experimentId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "experiment_variant_experiment_id_fkey")
+  experiment      Experiment       @relation(fields: [experimentId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "experiment_variant_experiment_id_fkey")
+  analyticsEvents AnalyticsEvent[]
 
+  @@unique([id, experimentId], map: "experiment_variant_id_experiment_id_key")
   @@unique([experimentId, key], map: "experiment_variant_experiment_key_key")
   @@index([experimentId, isControl], map: "experiment_variant_experiment_control_idx")
   @@map("experiment_variant")
