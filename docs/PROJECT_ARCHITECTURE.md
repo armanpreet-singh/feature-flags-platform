@@ -693,3 +693,12 @@ Totals and daily flag buckets expose decimal-string BIGINT counts for evaluation
 ## 54. AUDIT-002 — transactional management audit writes
 
 Project, environment, feature-flag, environment configuration and evaluation credential issue/revoke mutations record an audit event in the same Prisma transaction as the state change. The writer requires the interactive transaction client, so audit failure rolls the mutation back. User actors use the verified JWT subject only. Snapshots are allowlisted and omit descriptions, targeting rules/values, profiles, credentials and raw request bodies. Changed-field metadata contains field names only. No-op updates and repeated archives do not emit duplicate events. Retrieval remains deferred to AUDIT-003.
+
+
+## 55. Tenant-scoped audit event retrieval (AUDIT-003)
+
+- Adds read-only `GET /organizations/:organizationId/audit-events` with verified management JWT authentication and distinct `audit:read` permission. Owner/admin roles are granted the permission; ordinary members are not.
+- The service repeats membership authorization against canonical `auth.member` and pins every read to the returned organization ID. Optional project, environment, actor, action, resource, request and UTC time filters remain conjunctive with tenant scope.
+- Results sort by descending `occurred_at` and event UUID; pagination uses an opaque event-ID cursor with a default page size of 50 and hard maximum of 100. Cursor validation requires the cursor event to belong to the same tenant and satisfy the same filters.
+- The response exposes only persisted audit event fields, including the AUDIT-002 allowlisted before/after states and metadata. It performs no user-profile joins and includes no credential or raw targeting content.
+- No schema/migration, audit write changes, approvals, export, Neon/production write or deployment is introduced. See DEC-075.

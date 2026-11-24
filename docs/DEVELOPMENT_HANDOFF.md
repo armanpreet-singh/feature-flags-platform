@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at PR #68 EXP-005 merge `3cfd362ca2a7f9ba23e27f2080b6a7774304103b`; active branch `feat/audit-001-event-schema`. |
+| Branch inspected | `main` after PR #70 AUDIT-002 merge `3141602942622a7856c371ab446dcf273b943dc9`; active branch `feat/audit-003-tenant-scoped-audit-api`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Module 12 — Audit logs and approvals. EXP-001 through EXP-005 are merged; AUDIT-001 audit event schema and actor model are active. ANALYTICS-003 queue infrastructure remains deferred under DEC-064. |
+| Current phase | Module 12 — Audit logs and approvals. AUDIT-001 schema and AUDIT-002 transactional mutation logging are merged; AUDIT-003 tenant-scoped audit retrieval is active. AUDIT-004 approvals follow only after retrieval integrity is established. ANALYTICS-003 queue infrastructure remains deferred under DEC-064. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -262,7 +262,7 @@ FLAG-003 — project-scoped flag create/list/detail API. PR #25 merged as `f5de3
 EVAL-004 — credential-protected evaluation HTTP API, merged in PR #35. It introduces random per-environment `ff_eval_` bearer credentials, stores only SHA-256 hashes, and supports explicit revocation. Owners/admins with `environment:update` issue credentials for one active environment; the dedicated evaluation guard resolves that environment server-side and never accepts caller-provided tenant/environment selectors. The public route is `POST /evaluation`.
 
 ### Current module and next chunks
-- Module 12 — Audit logs and approvals. AUDIT-001 audit event schema and actor model are active; AUDIT-002 will add transactional before/after mutation recording, AUDIT-003 a tenant-scoped read API, and AUDIT-004 approvals only after audit integrity is established.
+- Module 12 — Audit logs and approvals. AUDIT-001 schema and AUDIT-002 transactional mutation recording are merged; AUDIT-003 tenant-scoped read API is active; AUDIT-004 approvals remain deferred until audit read integrity is established.
 - Last completed: EXP-005 — PR #68 merged to `main` as `3cfd362ca2a7f9ba23e27f2080b6a7774304103b`; final PR-head CI [#45350943431](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45350943431) passed all 32 substantive steps.
 - Current chunk: AUDIT-001 — `feat/audit-001-event-schema`, based on the PR #68 merge. It establishes `public.audit_event`, tenant-scope constraints, `user`/`service` actor contract, action/resource identifiers, optional request correlation and before/after snapshots, and CI schema coverage.
 - This chunk is schema/contracts only. It does not write audit events from management mutations, expose an audit API, or add approvals. No Neon/production write or deployment is in scope.
@@ -667,10 +667,20 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - This chunk does not write records from management mutations or expose a read API. AUDIT-002 owns mutation recording; AUDIT-003 owns tenant-scoped retrieval. No Neon/production write or deployment is in scope.
 
 
-## AUDIT-002 implementation — review pending
+## AUDIT-002 completion — PR #70 merged
 
-- Branch: `feat/audit-002-transactional-mutation-logging`, based on AUDIT-001 merge commit `b32deebc43ee65c0ece653ba5526a6eb8bdc5c27`.
-- Adds a transaction-client-only `AuditService` and wires it into project, environment, feature-flag, environment-configuration and evaluation-credential lifecycle writes. Each event is committed atomically with its mutation.
-- Safe snapshots omit free-form descriptions and targeting content; metadata lists changed field names only. Verified JWT subject is the sole user actor identifier.
-- Adds disposable-PostgreSQL integration coverage for successful events, no-op and archive idempotency, denied writes and audit-failure rollback. Full CI pending.
-- AUDIT-003 retrieval is not included. No Neon/production writes, migrations or deployments.
+- Merge commit: `3141602942622a7856c371ab446dcf273b943dc9`; final PR-head CI [#45359245759](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45359245759) passed all 38 workflow steps.
+- Adds a transaction-client-only `AuditService` for project, environment, feature-flag, environment-configuration and evaluation-credential lifecycle writes. Each event is committed atomically with its mutation.
+- Safe snapshots omit free-form descriptions, targeting content, evaluation tokens and token hashes; metadata lists changed field names only. Verified JWT subject is the sole user actor identifier.
+- Disposable-PostgreSQL integration verifies successful events, no-op/archive/revocation idempotency, denied writes and rollback on audit-failure. No Neon/production writes, migrations or deployments.
+
+
+## AUDIT-003 implementation — review pending
+
+- Branch: `feat/audit-003-tenant-scoped-audit-api`, based on AUDIT-002 merge commit `3141602942622a7856c371ab446dcf273b943dc9`.
+- Adds read-only `GET /organizations/:organizationId/audit-events`; requires the verified management JWT and new `audit:read` permission, granted to owners/admins only. Members remain denied.
+- The controller applies the existing bearer and organization-permission guards; the service independently checks canonical Better Auth membership/permission and binds every Prisma query to the trusted organization ID.
+- Supports strict project/environment/actor/action/resource/request filters, UTC ISO-8601 `from` inclusive and `to` exclusive bounds, and descending keyset pagination (default 50, maximum 100).
+- A supplied cursor must belong to the authorized organization and match the complete active filter set. The API returns only event fields, safe snapshots and metadata; it performs no profile join and returns no organization-wide or cross-tenant data.
+- Adds signed-JWT/Fastify integration coverage using disposable PostgreSQL for role denial, tenant isolation, filter behavior, timestamp bounds, pagination and invalid/cross-scope cursors. Full CI pending.
+- No schema/migration, write-path changes, approvals, Neon/production writes or deployments.

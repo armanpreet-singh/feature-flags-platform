@@ -23,6 +23,7 @@ export const ORGANIZATION_PERMISSIONS = [
   "environment:archive",
   "flag:read",
   "analytics:read",
+  "audit:read",
   "flag:create",
   "flag:update",
   "flag:archive",
