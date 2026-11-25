@@ -288,15 +288,15 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     });
 
     await t.test("credential issuance is throttled per verified management principal", async () => {
-      // The preceding fixture exercised this principal three times on the issue route.
-      for (let index = 3; index < EVALUATION_CREDENTIAL_ISSUE_RATE_LIMIT.maxRequests; index += 1) {
-        const issued = await request("POST", foreignCredentialPath, foreignOwnerToken, {
-          name: "Rate-limited foreign SDK " + index,
+      // adminToken has not issued credentials elsewhere in this test suite.
+      for (let index = 0; index < EVALUATION_CREDENTIAL_ISSUE_RATE_LIMIT.maxRequests; index += 1) {
+        const issued = await request("POST", credentialPath(environments[0]), adminToken, {
+          name: "Rate-limited admin SDK " + index,
         });
         assert.equal(issued.status, 201);
       }
-      const limited = await request("POST", foreignCredentialPath, foreignOwnerToken, {
-        name: "Excess foreign SDK",
+      const limited = await request("POST", credentialPath(environments[0]), adminToken, {
+        name: "Excess admin SDK",
       });
       assert.equal(limited.status, 429);
       const retryAfter = Number(limited.headers.get("retry-after"));

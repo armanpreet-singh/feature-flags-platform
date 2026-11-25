@@ -27,6 +27,7 @@ import {
 } from "../dist/rate-limit/policies.js";
 import { AnalyticsEventsController } from "../dist/analytics/analytics-events.controller.js";
 import { EvaluationEventsController } from "../dist/evaluation/evaluation-events.controller.js";
+import { EvaluationCredentialGuard } from "../dist/evaluation/evaluation-credential.guard.js";
 import { ORGANIZATION_PERMISSIONS, permissionsForOrganizationRoles } from "../dist/organizations/membership-authorization.service.js";
 import { ProjectsController } from "../dist/projects/projects.controller.js";
 import { EnvironmentsController } from "../dist/environments/environments.controller.js";
@@ -164,6 +165,7 @@ test("evaluation ingestion and SSE routes apply credential-scoped endpoint budge
   for (const [controller, methodName, policy] of cases) {
     const handler = controller.prototype[methodName];
     assert.deepEqual(Reflect.getMetadata(ENDPOINT_RATE_LIMIT_METADATA, handler), policy);
+    assert.deepEqual(Reflect.getMetadata(GUARDS_METADATA, controller), [EvaluationCredentialGuard]);
     assert.deepEqual(Reflect.getMetadata(GUARDS_METADATA, handler), [EndpointRateLimitGuard]);
   }
 });
