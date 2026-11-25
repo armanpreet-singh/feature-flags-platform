@@ -30,7 +30,8 @@
     "test:experiment-assignment": "pnpm db:generate && nest build && node --test ./tooling/experiment-assignment.test.mjs",
     "test:audit-mutations": "pnpm db:generate && nest build && node --test ./tooling/audit-mutations.integration.mjs",
     "test:audit-api": "pnpm db:generate && nest build && node --test ./tooling/audit-api.integration.mjs",
-    "test:approvals": "pnpm db:generate && nest build && node --test ./tooling/approval-workflow.integration.mjs"
+    "test:approvals": "pnpm db:generate && nest build && node --test ./tooling/approval-workflow.integration.mjs",
+    "test:security-tenant": "pnpm db:generate && nest build && node --test ./tooling/security-tenant-authorization.test.mjs"
   },
   "dependencies": {
     "@feature-flags/contracts": "workspace:*",
