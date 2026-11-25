@@ -11,34 +11,23 @@ const rootPackage = JSON.parse(readFileSync(resolve(repoRoot, "package.json"), "
 const sdkPackage = JSON.parse(readFileSync(resolve(repoRoot, "packages/sdk/package.json"), "utf8"));
 const workflow = readFileSync(resolve(repoRoot, ".github/workflows/ci.yml"), "utf8");
 
-// These suites contain the behavior-level regressions for the reviewed security
-// boundaries. This test pins both their package scripts and their CI invocation,
-// so a future workflow/package cleanup cannot silently stop executing them.
+function assertWorkflowRuns(command, message) {
+  const activeRunLine = workflow.split(/\r?\n/).some((line) => {
+    return line.trim() === "run: " + command;
+  });
+  assert.ok(activeRunLine, message);
+}
+
+// Pin the security behavior suites to package scripts and active CI run
+// steps. The tests in these modules verify behavior; this file detects drift
+// that could silently stop those suites from running on every PR/main build.
 const requiredApiSuites = [
-  {
-    script: "test:auth",
-    files: ["auth-token-verifier.test.mjs", "auth-guard-http.test.mjs"],
-  },
-  {
-    script: "test:organizations",
-    files: ["organization-authorization.integration.mjs"],
-  },
-  {
-    script: "test:management",
-    files: ["management-api.integration.mjs"],
-  },
-  {
-    script: "test:flags-api",
-    files: ["feature-flags-api.integration.mjs"],
-  },
-  {
-    script: "test:security-tenant",
-    files: ["security-tenant-authorization.test.mjs"],
-  },
-  {
-    script: "test:transaction-resilience",
-    files: ["serializable-transaction.test.mjs"],
-  },
+  { script: "test:auth", files: ["auth-token-verifier.test.mjs", "auth-guard-http.test.mjs"] },
+  { script: "test:organizations", files: ["organization-authorization.integration.mjs"] },
+  { script: "test:management", files: ["management-api.integration.mjs"] },
+  { script: "test:flags-api", files: ["feature-flags-api.integration.mjs"] },
+  { script: "test:security-tenant", files: ["security-tenant-authorization.test.mjs"] },
+  { script: "test:transaction-resilience", files: ["serializable-transaction.test.mjs"] },
   {
     script: "test:evaluation-api",
     files: [
@@ -49,69 +38,70 @@ const requiredApiSuites = [
       "evaluation-api.integration.mjs",
     ],
   },
-  {
-    script: "test:audit-schema",
-    files: ["audit-schema.integration.mjs"],
-  },
-  {
-    script: "test:audit-mutations",
-    files: ["audit-mutations.integration.mjs"],
-  },
-  {
-    script: "test:audit-api",
-    files: ["audit-api.integration.mjs"],
-  },
-  {
-    script: "test:approvals",
-    files: ["approval-workflow.integration.mjs"],
-  },
+  { script: "test:audit-schema", files: ["audit-schema.integration.mjs"] },
+  { script: "test:audit-mutations", files: ["audit-mutations.integration.mjs"] },
+  { script: "test:audit-api", files: ["audit-api.integration.mjs"] },
+  { script: "test:approvals", files: ["approval-workflow.integration.mjs"] },
 ];
 
 for (const suite of requiredApiSuites) {
-  test(`${suite.script} keeps its security regression modules in the package and CI`, () => {
-    const command = apiPackage.scripts[suite.script];
-    assert.equal(typeof command, "string", `missing API package script: ${suite.script}`);
-    assert.match(command, /node --test/, `${suite.script} must execute Node's test runner`);
+  test(suite.script + " keeps its security regression modules in the package and CI", () => {
+    const command = apiPackage.scripts?.[suite.script];
+    assert.equal(typeof command, "string", "missing API package script: " + suite.script);
+    assert.match(command, /node --test/, suite.script + " must execute Node's test runner");
 
     for (const file of suite.files) {
-      assert.ok(command.includes(file), `${suite.script} no longer runs ${file}`);
+      const modulePath = resolve(apiRoot, "tooling", file);
       assert.ok(
-        existsSync(resolve(apiRoot, "tooling", file)),
-        `security test module is missing: apps/api/tooling/${file}`,
+        existsSync(modulePath),
+        "security test module is missing: apps/api/tooling/" + file,
       );
+      assert.match(
+        readFileSync(modulePath, "utf8"),
+        /\btest\s*\(/,
+        "security test module has no test cases: apps/api/tooling/" + file,
+      );
+      assert.ok(command.includes(file), suite.script + " no longer runs " + file);
     }
 
-    assert.ok(
-      workflow.includes(`pnpm --filter @feature-flags/api ${suite.script}`),
-      `CI no longer invokes ${suite.script}`,
+    assertWorkflowRuns(
+      "pnpm --filter @feature-flags/api " + suite.script,
+      "CI no longer invokes " + suite.script + " as an active run step",
     );
   });
 }
 
 test("the aggregate SDK suite remains part of the PR/main CI security boundary", () => {
-  assert.match(
-    rootPackage.scripts["test:sdk"],
-    /pnpm --filter @feature-flags\/sdk test/,
-  );
-  assert.match(sdkPackage.scripts.test, /node --test .*tooling\/\*\.test\.mjs/);
-  assert.ok(workflow.includes("pnpm test:sdk"), "CI no longer invokes the SDK test suite");
+  const rootSdkTest = rootPackage.scripts?.["test:sdk"];
+  const packageSdkTest = sdkPackage.scripts?.test;
+  assert.equal(typeof rootSdkTest, "string", "missing root test:sdk script");
+  assert.equal(typeof packageSdkTest, "string", "missing SDK package test script");
+  assert.match(rootSdkTest, /pnpm --filter @feature-flags\/sdk test/);
+  assert.match(packageSdkTest, /node --test .*tooling\/\*\.test\.mjs/);
+  assertWorkflowRuns("pnpm test:sdk", "CI no longer invokes the SDK suite as an active run step");
 
   for (const file of [
     "client-initialization.test.mjs",
     "client-refresh.test.mjs",
     "client-resilience.test.mjs",
   ]) {
+    const modulePath = resolve(repoRoot, "packages/sdk/tooling", file);
     assert.ok(
-      existsSync(resolve(repoRoot, "packages/sdk/tooling", file)),
-      `SDK security regression module is missing: packages/sdk/tooling/${file}`,
+      existsSync(modulePath),
+      "SDK security regression module is missing: packages/sdk/tooling/" + file,
+    );
+    assert.match(
+      readFileSync(modulePath, "utf8"),
+      /\btest\s*\(/,
+      "SDK security regression module has no test cases: packages/sdk/tooling/" + file,
     );
   }
 });
 
 test("the security coverage contract itself is executed by CI", () => {
-  assert.ok(
-    workflow.includes("pnpm --filter @feature-flags/api test:security-regression"),
-    "CI must execute this coverage contract on pushes and pull requests",
+  assertWorkflowRuns(
+    "pnpm --filter @feature-flags/api test:security-regression",
+    "CI must execute this coverage contract as an active run step",
   );
 });
 
@@ -120,7 +110,10 @@ test("the Fastify JSON body limit stays explicit and wired at application startu
   const main = readFileSync(resolve(apiRoot, "src/main.ts"), "utf8");
 
   assert.match(options, /API_HTTP_BODY_LIMIT_BYTES\s*=\s*256\s*\*\s*1024/);
-  assert.match(main, /import\s*\{\s*API_HTTP_BODY_LIMIT_BYTES\s*\}\s*from\s*["']\.\/http\/api-http-options\.js["']/);
+  assert.match(
+    main,
+    /import\s*\{\s*API_HTTP_BODY_LIMIT_BYTES\s*\}\s*from\s*["']\.\/http\/api-http-options\.js["']/,
+  );
   assert.match(
     main,
     /new FastifyAdapter\(\{\s*bodyLimit:\s*API_HTTP_BODY_LIMIT_BYTES\s*\}\)/,
