@@ -953,13 +953,12 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       const repeatedBatch = {
         events: [{
           schemaVersion: 1,
-          eventId: evaluationEventId,
-          occurredAt,
+          eventId: randomUUID(),
+          occurredAt: "2026-11-23T12:00:00.123Z",
           flagKey: "checkout-v2",
           type: "feature_flag.evaluated",
           value: true,
           reason: "CONFIGURED",
-          subjectKey,
         }],
       };
       // The preceding analytics test made one request with the production credential.
