@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at PR #77 SEC-005 merge `9fc4e96d4dca8de5b3ac435843d1244bcb7fe2bf`; current OBS-001 branch `feat/obs-001-structured-logs-correlation` is based on that head. |
+| Branch inspected | `main` at PR #78 OBS-001 merge `7f5b5cb4d0c289fc5a530d2fd250ba75493bc272`; current OBS-002 branch `feat/obs-002-health-readiness` is based on that head. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Phase 14 — Observability and performance. SEC-001 through SEC-005 and AUDIT-001 through AUDIT-004 are merged; OBS-001 structured API logs and request correlation are in progress. ANALYTICS-003 remains deferred under DEC-064. |
+| Current phase | Phase 14 — Observability and performance. SEC-001 through SEC-005, AUDIT-001 through AUDIT-004 and OBS-001 structured API logs/request correlation are merged; OBS-002 liveness/readiness is in progress. ANALYTICS-003 remains deferred under DEC-064. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -733,13 +733,20 @@ Base: SEC-003 PR #75 merge commit 6b299fde773bbc937b7049580c33e554ea610180.
 - The security regression coverage contract is wired into CI, SDK security/resilience suites and the Fastify 256 KiB body ceiling are pinned, and `docs/SECURITY_POSTURE.md` records verified controls and residual risks. See DEC-081.
 - No schema migration, dependency, Redis, Neon/production DB write or deployment was part of SEC-005.
 
-## Current chunk — OBS-001 structured API logs and request correlation
+## OBS-001 completion — PR #78 merged
 
-Branch: `feat/obs-001-structured-logs-correlation`  
-Base: PR #77 merge commit `9fc4e96d4dca8de5b3ac435843d1244bcb7fe2bf`.
+- Merge commit: `7f5b5cb4d0c289fc5a530d2fd250ba75493bc272`; final PR-head CI [#45680401273](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45680401273) passed all 44 workflow steps.
+- Fastify/Pino emits structured JSON request logs at the validated `API_LOG_LEVEL`; bounded `x-request-id` values are accepted or generated and echoed in responses.
+- Request/response/error serializers prevent query, header, body, cookie, bearer and raw exception details from entering API request logs. See DEC-082.
+- No metrics, OpenTelemetry, collector, schema change, production database write or deployment was part of OBS-001.
 
-- Use Fastify/Pino structured JSON request logs to stdout with validated `API_LOG_LEVEL` (default `info`); disable Nest's console logger so it does not mix unstructured lines into API stdout.
-- Preserve a single bounded safe `x-request-id`; generate a UUID for missing, repeated or malformed values. Echo the effective ID in the response and include it as the Fastify request-log correlation key. IDs are diagnostic metadata only.
-- Allowlist request log method and path without query; allowlist response status and serialized error type. Do not log request headers, bodies, cookies, bearer credentials, query strings, raw error messages or stacks.
-- Add a real-process HTTP regression test and API log-level configuration tests; run both through full PR/main CI.
-- No metrics, OpenTelemetry, readiness expansion, database instrumentation, load testing, external collector, migration, Neon/production DB write or deployment is in scope.
+## Current chunk — OBS-002 API liveness and database readiness
+
+Branch: `feat/obs-002-health-readiness`  
+Base: PR #78 merge commit `7f5b5cb4d0c289fc5a530d2fd250ba75493bc272`.
+
+- Preserve public `GET /health` as dependency-independent process liveness. It returns `{ status: "ok" }` without querying the database.
+- Add public `GET /health/ready` using the existing `PrismaService` to execute `SELECT 1`. Bound responses to one second, coalesce concurrent probes, cache healthy results for one second and failed results for 250 ms. Success returns `{ status: "ok" }`; database failures/timeouts return HTTP 503 with generic `{ status: "error" }` only.
+- Readiness must not expose database hostnames, connection strings, credentials or raw Prisma errors. Emit one generic structured warning on transition to unavailable; both endpoints retain shared request-ID response behavior.
+- Add controller tests for healthy/unhealthy database states, caching/single-flight behavior, timeout, sanitized warning/response and liveness independence, plus a real-process HTTP test against disposable PostgreSQL in CI. Bound each HTTP poll and startup budget and use race-safe child cleanup.
+- No auth/tenant surface, migration, new dependency, Neon/production database write, deployment, metrics, OpenTelemetry, query-plan or load-test scope.

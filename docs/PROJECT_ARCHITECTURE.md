@@ -1,7 +1,7 @@
 # Project Architecture
 
 Last updated: 2026-11-26
-Status: OBS-001 — structured API request logging and correlation IDs — is in progress on `feat/obs-001-structured-logs-correlation`, based on PR #77 merge `9fc4e96d4dca8de5b3ac435843d1244bcb7fe2bf`. SEC-001 through SEC-005 and AUDIT-001 through AUDIT-004 are complete and merged; ANALYTICS-003 remains deferred under DEC-064.
+Status: OBS-002 — API liveness and database readiness — is in progress on `feat/obs-002-health-readiness`, based on PR #78 merge `7f5b5cb4d0c289fc5a530d2fd250ba75493bc272`. OBS-001 structured request logging/correlation is complete; SEC-001 through SEC-005 and AUDIT-001 through AUDIT-004 are complete and merged. ANALYTICS-003 remains deferred under DEC-064.
 
 ## 1. Architectural goals
 
@@ -759,3 +759,13 @@ Project, environment, feature-flag, environment configuration and evaluation cre
 - The coverage-contract test is a guard against accidental CI/test-script drift. It does not replace the behavioral suites it references, prove absence of vulnerabilities or act as an external security assessment.
 - `docs/SECURITY_POSTURE.md` is the canonical residual-risk register. Open boundaries include process-local and post-authentication rate limits; manual evaluation credential expiry/rotation; bounded management JWT, stream and cache revocation windows; trusted internal service contracts; audit retention/governance; external security testing; and infrastructure/operations assurance.
 - SEC-001 through SEC-005 completion does not confer production-ready status. Public production exposure still requires the infrastructure, operational and independent security gates recorded in the risk register. See DEC-081.
+
+
+## 62. API liveness and database readiness (OBS-002)
+
+- `GET /health` is a public, dependency-independent liveness probe. It reports that the API process can serve an HTTP request and deliberately performs no PostgreSQL or external-service query.
+- `GET /health/ready` is the public readiness probe. It calls the existing `PrismaService` with a minimal `SELECT 1`, bounds each response to one second and coalesces concurrent database queries. Healthy results are cached for one second; failures/timeouts are cached for 250 ms to dampen repeated unauthenticated probes while allowing rapid recovery.
+- A failed or timed-out query maps to HTTP 503 and a generic `{ status: "error" }` response. Never include the Prisma exception, database host, connection URI, username, password or any other dependency detail in the response. A generic structured warning is emitted once when readiness transitions to unavailable; raw dependency errors are not logged.
+- Both routes use the normal Fastify request pipeline and retain `x-request-id` response correlation. Neither route uses bearer authentication or tenant authorization. The short cache plus single-flight probe bounds database work from concurrent public readiness requests.
+- Operational distinction: orchestration liveness should target `/health`; readiness should target `/health/ready`. A database outage should remove the instance from ready traffic without turning the healthy API process into a liveness failure.
+- Unit tests cover successful readiness, cache/single-flight behavior, bounded timeout, sanitized 503 and warning behavior, and liveness independence. A real-process HTTP integration test checks both endpoints against disposable PostgreSQL; its HTTP waits and child-process cleanup are bounded. CI does not connect to Neon/production for these checks.

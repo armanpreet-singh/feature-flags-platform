@@ -873,3 +873,16 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Consequences and scope:** The API now has a predictable JSON request log stream that can be collected by its runtime. No external collector, metrics, OpenTelemetry spans, readiness endpoint, database instrumentation or deployment changes are included.
 - **Verification:** A real-process HTTP integration test checks accepted/generated response IDs, the request-log correlation key, JSON records, status/method/path fields and omission of query, bearer and cookie sentinels. API log-level parsing is covered by environment unit tests and CI.
 - **References:** `apps/api/src/http/api-fastify-adapter.ts`; `apps/api/src/http/request-correlation.ts`; `apps/api/tooling/api-observability.integration.mjs`; `apps/api/tooling/auth-environment.test.mjs`.
+
+
+## DEC-083 — Separate API liveness from database readiness
+
+- **Status:** Accepted for OBS-002.
+- **Context:** An API process can remain healthy while a dependency such as PostgreSQL is temporarily unavailable. If the liveness probe depends on the database, an outage can trigger unnecessary process restarts and amplify recovery pressure.
+- **Decision:** Keep public `GET /health` as a cheap process-liveness response that does not call PostgreSQL. Add public `GET /health/ready` as a database readiness probe that runs `SELECT 1` through the existing Prisma service. Bound each response to one second, coalesce concurrent probes, cache healthy results for one second and cache failed results for 250 ms.
+- **Failure contract:** A successful readiness query returns HTTP 200 with `{ status: "ok" }`. A failed or timed-out query returns HTTP 503 with only `{ status: "error" }`; do not expose Prisma errors, hostnames, usernames, credentials or connection strings. Emit one generic structured warning on transition to unavailable, without raw dependency details.
+- **Abuse/load boundary:** Both probes remain public platform endpoints. The short success/failure cache and shared in-flight query prevent each concurrent caller from creating a separate database query; failed state is cached only briefly to allow recovery to become visible.
+- **Security and tenancy:** These probes are operational endpoints, not tenant data surfaces. They do not require a user JWT and do not accept tenant selectors. Existing Fastify request-ID correlation remains in force.
+- **Verification:** Unit tests cover healthy readiness, short success/failure caching, the bounded timeout, generic warning/503 behavior and liveness independence. A real-process HTTP test exercises both endpoints against disposable PostgreSQL; startup polling, individual HTTP requests and child-process cleanup are bounded/race-safe.
+- **Consequences and scope:** Orchestration should use `/health` for liveness and `/health/ready` for readiness. No schema change, new dependency, metrics, tracing, external probe configuration, Neon/production write or deployment is included.
+- **References:** `apps/api/src/app.controller.ts`; `apps/api/tooling/health-readiness.test.mjs`; `apps/api/tooling/health-readiness.integration.mjs`; `apps/api/package.json`; `.github/workflows/ci.yml`.
