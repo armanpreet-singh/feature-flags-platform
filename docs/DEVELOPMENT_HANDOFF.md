@@ -2,7 +2,7 @@
 
 > **Source of truth:** this document plus the actual repository state on GitHub. Read this file first when resuming work.
 
-Last updated: 2026-11-24  
+Last updated: 2026-11-25
 Project: Feature Flags & Experimentation Platform  
 Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpreet-singh/feature-flags-platform)
 
@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` after PR #70 AUDIT-002 merge `3141602942622a7856c371ab446dcf273b943dc9`; active branch `feat/audit-003-tenant-scoped-audit-api`. |
+| Branch inspected | `main` at PR #76 SEC-004 merge `4c5e6b82fb9d920bd959335e1c3e9929bc0526fc`; new SEC-005 branch `feat/sec-005-security-regression-posture` is based on that head. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Module 12 — Audit logs and approvals. AUDIT-001 schema and AUDIT-002 transactional mutation logging are merged; AUDIT-003 tenant-scoped audit retrieval is active. AUDIT-004 approvals follow only after retrieval integrity is established. ANALYTICS-003 queue infrastructure remains deferred under DEC-064. |
+| Current phase | Phase 13 — Security and reliability hardening. SEC-001 through SEC-004 are merged; SEC-005 security regression coverage and residual-risk register are in progress. Audit and approval chunks are complete; ANALYTICS-003 remains deferred under DEC-064. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | EXP-005 — statistical readiness safeguards. PR #68 merged as `3cfd362ca2a7f9ba23e27f2080b6a7774304103b`; final PR-head CI [#45350943431](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45350943431) passed all 32 substantive steps. |
-| Current chunk | AUDIT-001 — audit event schema and actor model on `feat/audit-001-event-schema`, based on PR #68 merge `3cfd362ca2a7f9ba23e27f2080b6a7774304103b`. Defines tenant-scoped event persistence, verified user/service actor identity, resource/action identifiers, request correlation, optional snapshots and integrity/query constraints. |
-| Main head | `3cfd362ca2a7f9ba23e27f2080b6a7774304103b` (PR #68 merge). Final PR-head CI [#45350943431](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45350943431) passed 32/32 substantive steps. |
+| Last completed chunk | SEC-004 — validation, error handling, idempotency and data protection. PR #76 merged as `4c5e6b82fb9d920bd959335e1c3e9929bc0526fc`; final PR-head CI [#45674049764](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45674049764) passed all 42 workflow steps. |
+| Current chunk | SEC-005 — security regression coverage and residual-risk register on `feat/sec-005-security-regression-posture`, based on PR #76 merge `4c5e6b82fb9d920bd959335e1c3e9929bc0526fc`. |
+| Main head | `4c5e6b82fb9d920bd959335e1c3e9929bc0526fc` (PR #76 SEC-004 merge). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | EXP-001 through EXP-005 are merged. AUDIT-001 is in progress on `feat/audit-001-event-schema`. No Neon/production write or deployment is in scope. |
+| Overall status | SEC-001 through SEC-004 merged; SEC-005 is in progress. The risk register is `docs/SECURITY_POSTURE.md`. No Neon/production database write or deployment is in scope. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -719,3 +719,21 @@ Base: SEC-003 PR #75 merge commit 6b299fde773bbc937b7049580c33e554ea610180.
 - Keep mutation, audit write and any state transition atomic; SSE refresh publication and one-time credential return stay after a successful commit. Existing idempotent no-op/archive/revoke and exact analytics event-ID replay semantics remain intact.
 - Set an explicit 256 KiB Fastify JSON body limit. Add HTTP coverage for oversized (413) and malformed (400) JSON and assert responses do not reflect attacker-controlled request content or credential material.
 - Test serializable retry success, non-retry of unique/domain failures and sanitized retry exhaustion. No schema migration, Neon/production DB writes or deployments are part of this slice.
+
+## SEC-004 completion — PR #76 merged
+
+- Merge commit: `4c5e6b82fb9d920bd959335e1c3e9929bc0526fc`; final PR-head CI [#45674049764](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45674049764) passed all 42 workflow steps.
+- The API now retries only Prisma P2034 Serializable conflicts by replaying the complete transaction at most three times with bounded backoff. Exhaustion is sanitized to HTTP 409; unique/domain/unknown errors are not retried.
+- Fastify has an explicit 256 KiB JSON body limit. HTTP regressions cover malformed/oversized bodies and non-reflection of submitted markers/credentials. Transactional audit writes and post-commit-only side effects remain intact.
+- No migration, Redis, Neon/production DB write or deployment was part of SEC-004. See DEC-080.
+
+## Current chunk — SEC-005 security regression coverage and residual-risk register
+
+Branch: `feat/sec-005-security-regression-posture`  
+Base: SEC-004 PR #76 merge commit `4c5e6b82fb9d920bd959335e1c3e9929bc0526fc`.
+
+- Add a CI coverage-contract test that pins the key security test modules to their package scripts and verifies that the PR/main workflow invokes the corresponding suites.
+- Require every referenced regression module to contain at least one Node test case, and match active YAML `run:` entries rather than comments or unrelated text.
+- Pin the aggregate SDK test suite and explicit Fastify 256 KiB JSON body limit to CI/application startup.
+- Maintain `docs/SECURITY_POSTURE.md` as the canonical verified-controls and residual-risk register. This is a code/CI review, not an external penetration test or production-readiness declaration.
+- No schema migration, dependency, Redis, Neon/production write or deployment is in scope.
