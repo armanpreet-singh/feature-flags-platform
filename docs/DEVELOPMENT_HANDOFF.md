@@ -2,7 +2,7 @@
 
 > **Source of truth:** this document plus the actual repository state on GitHub. Read this file first when resuming work.
 
-Last updated: 2026-11-25
+Last updated: 2026-11-26
 Project: Feature Flags & Experimentation Platform  
 Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpreet-singh/feature-flags-platform)
 
@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at PR #76 SEC-004 merge `4c5e6b82fb9d920bd959335e1c3e9929bc0526fc`; new SEC-005 branch `feat/sec-005-security-regression-posture` is based on that head. |
+| Branch inspected | `main` at PR #77 SEC-005 merge `9fc4e96d4dca8de5b3ac435843d1244bcb7fe2bf`; current OBS-001 branch `feat/obs-001-structured-logs-correlation` is based on that head. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Phase 13 — Security and reliability hardening. SEC-001 through SEC-004 are merged; SEC-005 security regression coverage and residual-risk register are in progress. Audit and approval chunks are complete; ANALYTICS-003 remains deferred under DEC-064. |
+| Current phase | Phase 14 — Observability and performance. SEC-001 through SEC-005 and AUDIT-001 through AUDIT-004 are merged; OBS-001 structured API logs and request correlation are in progress. ANALYTICS-003 remains deferred under DEC-064. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -727,13 +727,19 @@ Base: SEC-003 PR #75 merge commit 6b299fde773bbc937b7049580c33e554ea610180.
 - Fastify has an explicit 256 KiB JSON body limit. HTTP regressions cover malformed/oversized bodies and non-reflection of submitted markers/credentials. Transactional audit writes and post-commit-only side effects remain intact.
 - No migration, Redis, Neon/production DB write or deployment was part of SEC-004. See DEC-080.
 
-## Current chunk — SEC-005 security regression coverage and residual-risk register
+## SEC-005 completion — PR #77 merged
 
-Branch: `feat/sec-005-security-regression-posture`  
-Base: SEC-004 PR #76 merge commit `4c5e6b82fb9d920bd959335e1c3e9929bc0526fc`.
+- Merge commit: `9fc4e96d4dca8de5b3ac435843d1244bcb7fe2bf`; final PR-head CI [#45676424760](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45676424760) passed all 43 workflow steps and post-merge main CI [#45678014360](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45678014360) succeeded.
+- The security regression coverage contract is wired into CI, SDK security/resilience suites and the Fastify 256 KiB body ceiling are pinned, and `docs/SECURITY_POSTURE.md` records verified controls and residual risks. See DEC-081.
+- No schema migration, dependency, Redis, Neon/production DB write or deployment was part of SEC-005.
 
-- Add a CI coverage-contract test that pins the key security test modules to their package scripts and verifies that the PR/main workflow invokes the corresponding suites.
-- Require every referenced regression module to contain at least one Node test case, and match active YAML `run:` entries rather than comments or unrelated text.
-- Pin the aggregate SDK test suite and explicit Fastify 256 KiB JSON body limit to CI/application startup.
-- Maintain `docs/SECURITY_POSTURE.md` as the canonical verified-controls and residual-risk register. This is a code/CI review, not an external penetration test or production-readiness declaration.
-- No schema migration, dependency, Redis, Neon/production write or deployment is in scope.
+## Current chunk — OBS-001 structured API logs and request correlation
+
+Branch: `feat/obs-001-structured-logs-correlation`  
+Base: PR #77 merge commit `9fc4e96d4dca8de5b3ac435843d1244bcb7fe2bf`.
+
+- Use Fastify/Pino structured JSON request logs to stdout with validated `API_LOG_LEVEL` (default `info`); disable Nest's console logger so it does not mix unstructured lines into API stdout.
+- Preserve a single bounded safe `x-request-id`; generate a UUID for missing, repeated or malformed values. Echo the effective ID in the response and include it as the Fastify request-log correlation key. IDs are diagnostic metadata only.
+- Allowlist request log method and path without query; allowlist response status and serialized error type. Do not log request headers, bodies, cookies, bearer credentials, query strings, raw error messages or stacks.
+- Add a real-process HTTP regression test and API log-level configuration tests; run both through full PR/main CI.
+- No metrics, OpenTelemetry, readiness expansion, database instrumentation, load testing, external collector, migration, Neon/production DB write or deployment is in scope.

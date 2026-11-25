@@ -15,6 +15,7 @@ test("accepts the configured database and Better Auth issuer, audience and JWKS 
   const environment = loadEnvironment(validAuthEnvironment);
 
   assert.equal(environment.port, 4000);
+  assert.equal(environment.logLevel, "info");
   assert.equal(environment.databaseUrl, validAuthEnvironment.DATABASE_URL);
   assert.equal(environment.authJwksUrl, validAuthEnvironment.AUTH_JWKS_URL);
   assert.equal(environment.authJwtIssuer, validAuthEnvironment.AUTH_JWT_ISSUER);
@@ -136,6 +137,40 @@ test("rejects a short analytics HMAC secret without echoing its value", () => {
     (error) => {
       assert.match(error.message, /ANALYTICS_SUBJECT_HMAC_SECRET/);
       assert.equal(error.message.includes(secret), false);
+      return true;
+    },
+  );
+});
+
+
+test("accepts each supported API log level", () => {
+  for (const API_LOG_LEVEL of [
+    "fatal",
+    "error",
+    "warn",
+    "info",
+    "debug",
+    "trace",
+    "silent",
+  ]) {
+    assert.equal(
+      loadEnvironment({ ...validAuthEnvironment, API_LOG_LEVEL }).logLevel,
+      API_LOG_LEVEL,
+    );
+  }
+});
+
+test("rejects an unsupported API log level without echoing its value", () => {
+  const invalidLevel = "trace-every-secret";
+  assert.throws(
+    () =>
+      loadEnvironment({
+        ...validAuthEnvironment,
+        API_LOG_LEVEL: invalidLevel,
+      }),
+    (error) => {
+      assert.match(error.message, /API_LOG_LEVEL/);
+      assert.equal(error.message.includes(invalidLevel), false);
       return true;
     },
   );
