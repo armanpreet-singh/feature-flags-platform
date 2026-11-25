@@ -13,6 +13,7 @@ import {
   MembershipAuthorizationService,
   type OrganizationPermission,
 } from "../organizations/membership-authorization.service.js";
+import { retrySerializableTransaction } from "../prisma/serializable-transaction.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { EvaluationEventStreamService } from "../evaluation/evaluation-event-stream.service.js";
 import { AuditService, userAuditActor, type AuditSnapshot } from "../audit/audit.service.js";
@@ -144,7 +145,7 @@ export class FeatureFlagService {
     const parentProjectId = parseInput(projectIdSchema, projectId);
     const parsed = parseInput(createFlagSchema, input);
     try {
-      const result = await this.prisma.$transaction(async (transaction) => {
+      const result = await retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
         const project = await transaction.project.findFirst({
           where: { id: parentProjectId, organizationId: trustedOrganizationId, archivedAt: null },
           select: { id: true },
@@ -177,7 +178,7 @@ export class FeatureFlagService {
           afterState: featureFlagAuditState(flag),
         });
         return { flag: createdFlag, environmentIds: activeEnvironments.map((environment) => environment.id) };
-      }, { isolationLevel: "Serializable" });
+      }, { isolationLevel: "Serializable" }));
       for (const environmentId of result.environmentIds) this.publishRefreshSafely(environmentId);
       return result.flag;
     } catch (error) { this.translateDatabaseError(error); }
@@ -277,7 +278,7 @@ export class FeatureFlagService {
       orderBy: [{ environmentId: "asc" as const }],
       include: { environment: { select: { id: true, key: true, name: true } } },
     }};
-    return this.prisma.$transaction(async (transaction) => {
+    return retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
       const before = await transaction.featureFlag.findFirst({ where });
       if (!before) return null;
       const changedFields: string[] = [];
@@ -293,7 +294,7 @@ export class FeatureFlagService {
         metadata: { changedFields },
       });
       return transaction.featureFlag.findFirst({ where, include });
-    }, { isolationLevel: "Serializable" });
+    }, { isolationLevel: "Serializable" }));
   }
 
   /**
@@ -313,7 +314,7 @@ export class FeatureFlagService {
     if (parsed.targeting !== undefined && parsedTargeting === null) throw new BadRequestException("Targeting configuration is invalid.");
     const targetingJson = parsedTargeting === undefined ? undefined : JSON.parse(JSON.stringify(parsedTargeting)) as Prisma.InputJsonValue;
 
-    const result = await this.prisma.$transaction(async (transaction) => {
+    const result = await retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
       const flag = await transaction.featureFlag.findFirst({
         where: { id, projectId: parentProjectId, archivedAt: null, project: { is: { organizationId: trustedOrganizationId, archivedAt: null } } },
         select: { id: true, projectId: true },
@@ -363,7 +364,7 @@ export class FeatureFlagService {
         metadata: { changedFields },
       });
       return { configuration, changed: true };
-    }, { isolationLevel: "Serializable" });
+    }, { isolationLevel: "Serializable" }));
     if (result?.changed) this.publishRefreshSafely(targetEnvironmentId);
     return result?.configuration ?? null;
   }
@@ -385,7 +386,7 @@ export class FeatureFlagService {
       orderBy: [{ environmentId: "asc" as const }],
       include: { environment: { select: { id: true, key: true, name: true } } },
     }};
-    const result = await this.prisma.$transaction(async (transaction) => {
+    const result = await retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
       const before = await transaction.featureFlag.findFirst({ where, include });
       if (!before || before.archivedAt !== null) return { flag: before, environmentIds: [] as string[] };
       const after = await transaction.featureFlag.update({ where: { id }, data: { archivedAt: new Date() } });
@@ -399,7 +400,7 @@ export class FeatureFlagService {
       const activeEnvironments = await transaction.environment.findMany({ where: { projectId: parentProjectId, archivedAt: null }, select: { id: true } });
       const flag = await transaction.featureFlag.findFirst({ where, include });
       return { flag, environmentIds: activeEnvironments.map((environment) => environment.id) };
-    }, { isolationLevel: "Serializable" });
+    }, { isolationLevel: "Serializable" }));
     for (const environmentId of result.environmentIds) this.publishRefreshSafely(environmentId);
     return result.flag;
   }

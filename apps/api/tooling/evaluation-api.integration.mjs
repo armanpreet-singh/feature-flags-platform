@@ -10,6 +10,7 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { AppModule } from "../dist/app.module.js";
 import { AnalyticsAggregationService } from "../dist/analytics/analytics-aggregation.service.js";
 import { PrismaService } from "../dist/prisma/prisma.service.js";
+import { API_HTTP_BODY_LIMIT_BYTES } from "../dist/http/api-http-options.js";
 import { EVALUATION_RATE_LIMIT_MAX_REQUESTS } from "../dist/evaluation/evaluation-rate-limiter.js";
 import {
   ANALYTICS_INGESTION_RATE_LIMIT_MAX_REQUESTS,
@@ -136,7 +137,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       [experimentVariantIds[0], experimentVariantIds[1], experimentId],
     );
 
-    app = await NestFactory.create(AppModule, new FastifyAdapter({ logger: false }), { logger: false });
+    app = await NestFactory.create(AppModule, new FastifyAdapter({ logger: false, bodyLimit: API_HTTP_BODY_LIMIT_BYTES }), { logger: false });
     await app.listen(0, "127.0.0.1");
     const apiOrigin = await app.getUrl();
     prisma = app.get(PrismaService);
@@ -230,6 +231,39 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       assert.ok(hashes.includes(createHash("sha256").update(productionCredential.token).digest("hex")));
       assert.equal(hashes.includes(developmentCredential.token), false);
       assert.equal(hashes.includes(productionCredential.token), false);
+    });
+
+    await t.test("rejects oversized and malformed JSON without reflecting request contents", async () => {
+      const marker = "sec004-sensitive-request-marker";
+      const oversized = JSON.stringify({
+        marker,
+        padding: "x".repeat(API_HTTP_BODY_LIMIT_BYTES),
+      });
+      const oversizedResponse = await fetch(apiOrigin + "/evaluation", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer " + developmentCredential.token,
+        },
+        body: oversized,
+      });
+      assert.equal(oversizedResponse.status, 413);
+      const oversizedResponseBody = await oversizedResponse.text();
+      assert.equal(oversizedResponseBody.includes(marker), false);
+      assert.equal(oversizedResponseBody.includes(developmentCredential.token), false);
+
+      const malformedResponse = await fetch(apiOrigin + "/evaluation", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer " + developmentCredential.token,
+        },
+        body: JSON.stringify({ marker }).slice(0, -1),
+      });
+      assert.equal(malformedResponse.status, 400);
+      const malformedResponseBody = await malformedResponse.text();
+      assert.equal(malformedResponseBody.includes(marker), false);
+      assert.equal(malformedResponseBody.includes(developmentCredential.token), false);
     });
 
     await t.test("credential management binds organization, project and environment IDs together", async () => {

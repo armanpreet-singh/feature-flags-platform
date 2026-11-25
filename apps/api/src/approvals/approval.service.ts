@@ -13,6 +13,7 @@ import type { Prisma } from "../generated/prisma/client.js";
 import { AuditService, userAuditActor, type AuditSnapshot } from "../audit/audit.service.js";
 import { EvaluationEventStreamService } from "../evaluation/evaluation-event-stream.service.js";
 import { MembershipAuthorizationService } from "../organizations/membership-authorization.service.js";
+import { retrySerializableTransaction } from "../prisma/serializable-transaction.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 
 const uuidSchema = z.string().uuid();
@@ -175,7 +176,7 @@ export class ApprovalService {
       "Feature flag configuration input is invalid.",
     );
 
-    return this.prisma.$transaction(async (transaction) => {
+    return retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
       const flag = await transaction.featureFlag.findFirst({
         where: {
           id: trustedFlagId,
@@ -258,7 +259,7 @@ export class ApprovalService {
         metadata: { changedFields: fields },
       });
       return publicApproval(approval);
-    }, { isolationLevel: "Serializable" }).catch((error: unknown) => {
+    }, { isolationLevel: "Serializable" })).catch((error: unknown) => {
       if (
         typeof error === "object" && error !== null &&
         "code" in error && error.code === "P2002"
@@ -317,7 +318,7 @@ export class ApprovalService {
       principal, organizationId, "approval:decide",
     );
     const id = parseInput(uuidSchema, approvalRequestId, "Approval request ID is invalid.");
-    const result = await this.prisma.$transaction(async (transaction) => {
+    const result = await retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
       const request = await transaction.approvalRequest.findFirst({
         where: { id, organizationId: membership.organizationId },
       });
@@ -423,7 +424,7 @@ export class ApprovalService {
         changed: changed.length > 0,
         environmentId: request.environmentId,
       };
-    }, { isolationLevel: "Serializable" });
+    }, { isolationLevel: "Serializable" }));
 
     if (result.changed) {
       try {
@@ -447,7 +448,7 @@ export class ApprovalService {
       principal, organizationId, "approval:decide",
     );
     const id = parseInput(uuidSchema, approvalRequestId, "Approval request ID is invalid.");
-    return this.prisma.$transaction(async (transaction) => {
+    return retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
       const request = await transaction.approvalRequest.findFirst({
         where: { id, organizationId: membership.organizationId },
       });
@@ -480,6 +481,6 @@ export class ApprovalService {
         where: { id: request.id, organizationId: membership.organizationId },
       });
       return publicApproval(updated);
-    }, { isolationLevel: "Serializable" });
+    }, { isolationLevel: "Serializable" }));
   }
 }
