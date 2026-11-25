@@ -42,11 +42,15 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
   });
 
   const organizationId = randomUUID();
+  const foreignOrganizationId = randomUUID();
   const ownerId = randomUUID();
   const adminId = randomUUID();
   const memberId = randomUUID();
+  const foreignOwnerId = randomUUID();
   const projectId = randomUUID();
+  const foreignProjectId = randomUUID();
   const environments = [randomUUID(), randomUUID()];
+  const foreignEnvironmentId = randomUUID();
   const flagId = randomUUID();
   const experimentId = randomUUID();
   const experimentVariantIds = [randomUUID(), randomUUID()];
@@ -68,18 +72,31 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     process.env.ANALYTICS_SUBJECT_HMAC_SECRET = "analytics-subject-hmac-secret-for-ci-only-0001";
 
     await pool.query(
-      'INSERT INTO auth.organization ("id", "name", "slug", "createdAt") VALUES ($1, $2, $3, NOW())',
-      [organizationId, "Evaluation API", "evaluation-api-" + organizationId],
+      'INSERT INTO auth.organization ("id", "name", "slug", "createdAt") VALUES ($1, $2, $3, NOW()), ($4, $5, $6, NOW())',
+      [
+        organizationId, "Evaluation API", "evaluation-api-" + organizationId,
+        foreignOrganizationId, "Foreign Evaluation API", "foreign-evaluation-api-" + foreignOrganizationId,
+      ],
     );
-    for (const [id, name] of [[ownerId, "Owner"], [adminId, "Admin"], [memberId, "Member"]]) {
+    for (const [id, name] of [
+      [ownerId, "Owner"],
+      [adminId, "Admin"],
+      [memberId, "Member"],
+      [foreignOwnerId, "Foreign owner"],
+    ]) {
       await pool.query(
         'INSERT INTO auth."user" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt") VALUES ($1, $2, $3, false, NOW(), NOW())',
         [id, name, id + "@example.test"],
       );
     }
     await pool.query(
-      'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW()), ($5, $2, $6, $7, NOW()), ($8, $2, $9, $10, NOW())',
-      [randomUUID(), organizationId, ownerId, "owner", randomUUID(), memberId, "member", randomUUID(), adminId, "admin"],
+      'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW()), ($5, $6, $7, $8, NOW()), ($9, $10, $11, $12, NOW()), ($13, $14, $15, $16, NOW())',
+      [
+        randomUUID(), organizationId, ownerId, "owner",
+        randomUUID(), organizationId, memberId, "member",
+        randomUUID(), organizationId, adminId, "admin",
+        randomUUID(), foreignOrganizationId, foreignOwnerId, "owner",
+      ],
     );
     await pool.query(
       "INSERT INTO public.project (id, organization_id, name, slug, created_at, updated_at) VALUES ($1, $2, 'Evaluation API', $3, NOW(), NOW())",
@@ -88,6 +105,14 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     await pool.query(
       "INSERT INTO public.environment (id, project_id, name, key, created_at, updated_at) VALUES ($1, $3, 'Development', 'development', NOW(), NOW()), ($2, $3, 'Production', 'production', NOW(), NOW())",
       [environments[0], environments[1], projectId],
+    );
+    await pool.query(
+      "INSERT INTO public.project (id, organization_id, name, slug, created_at, updated_at) VALUES ($1, $2, 'Foreign Evaluation API', $3, NOW(), NOW())",
+      [foreignProjectId, foreignOrganizationId, "foreign-evaluation-api-" + foreignProjectId],
+    );
+    await pool.query(
+      "INSERT INTO public.environment (id, project_id, name, key, created_at, updated_at) VALUES ($1, $2, 'Foreign Development', 'foreign-development', NOW(), NOW())",
+      [foreignEnvironmentId, foreignProjectId],
     );
     await pool.query(
       "INSERT INTO public.feature_flag (id, project_id, key, name, created_at, updated_at) VALUES ($1, $2, 'checkout-v2', 'Checkout v2', NOW(), NOW())",
@@ -125,8 +150,16 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     const ownerToken = await managementToken(ownerId);
     const adminToken = await managementToken(adminId);
     const memberToken = await managementToken(memberId);
+    const foreignOwnerToken = await managementToken(foreignOwnerId);
+    const scopedCredentialPath = (tenantId, targetProjectId, environmentId) =>
+      `/organizations/${tenantId}/projects/${targetProjectId}/environments/${environmentId}/evaluation-credentials`;
     const credentialPath = (environmentId) =>
-      `/organizations/${organizationId}/projects/${projectId}/environments/${environmentId}/evaluation-credentials`;
+      scopedCredentialPath(organizationId, projectId, environmentId);
+    const foreignCredentialPath = scopedCredentialPath(
+      foreignOrganizationId,
+      foreignProjectId,
+      foreignEnvironmentId,
+    );
     async function request(method, path, token, body) {
       const headers = {};
       if (token) headers.authorization = "Bearer " + token;
@@ -160,13 +193,15 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       assert.equal(eventStreams.activeConnectionCount, expected);
     }
 
-    await t.test("credential issuance requires owner/admin environment-update permission", async () => {
+    await t.test("credential issuance requires an owner/admin in the selected organization", async () => {
       assert.equal((await request("POST", credentialPath(environments[0]), undefined, { name: "SDK" })).status, 401);
       assert.equal((await request("POST", credentialPath(environments[0]), memberToken, { name: "SDK" })).status, 403);
+      assert.equal((await request("POST", credentialPath(environments[0]), foreignOwnerToken, { name: "SDK" })).status, 403);
     });
 
     let developmentCredential;
     let productionCredential;
+    let foreignCredential;
     await t.test("issues environment-specific tokens once and stores only their hashes", async () => {
       const dev = await request("POST", credentialPath(environments[0]), ownerToken, { name: "Development SDK" });
       assert.equal(dev.status, 201);
@@ -188,6 +223,61 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       assert.ok(hashes.includes(createHash("sha256").update(productionCredential.token).digest("hex")));
       assert.equal(hashes.includes(developmentCredential.token), false);
       assert.equal(hashes.includes(productionCredential.token), false);
+    });
+
+    await t.test("credential management binds organization, project and environment IDs together", async () => {
+      const validForeign = await request("POST", foreignCredentialPath, foreignOwnerToken, {
+        name: "Foreign tenant SDK",
+      });
+      assert.equal(validForeign.status, 201);
+      foreignCredential = await validForeign.json();
+      assert.equal(foreignCredential.environmentId, foreignEnvironmentId);
+
+      assert.equal(
+        (await request(
+          "POST",
+          scopedCredentialPath(organizationId, foreignProjectId, foreignEnvironmentId),
+          ownerToken,
+          { name: "Cross-tenant issue from tenant A" },
+        )).status,
+        404,
+        "an authorized tenant A user cannot issue against a tenant B project/environment",
+      );
+      assert.equal(
+        (await request(
+          "POST",
+          scopedCredentialPath(foreignOrganizationId, projectId, environments[0]),
+          foreignOwnerToken,
+          { name: "Cross-tenant issue from tenant B" },
+        )).status,
+        404,
+        "an authorized tenant B user cannot issue against a tenant A project/environment",
+      );
+      assert.equal(
+        (await request(
+          "DELETE",
+          scopedCredentialPath(foreignOrganizationId, projectId, environments[0]) + "/" + developmentCredential.id,
+          foreignOwnerToken,
+        )).status,
+        404,
+        "a tenant B owner cannot revoke a tenant A credential by substituting its identifiers",
+      );
+      assert.equal(
+        (await request(
+          "DELETE",
+          scopedCredentialPath(organizationId, foreignProjectId, foreignEnvironmentId) + "/" + foreignCredential.id,
+          ownerToken,
+        )).status,
+        404,
+        "a tenant A owner cannot revoke a tenant B credential by substituting its identifiers",
+      );
+
+      const stillActive = await prisma.evaluationCredential.findMany({
+        where: { id: { in: [developmentCredential.id, foreignCredential.id] } },
+        select: { id: true, revokedAt: true },
+      });
+      assert.equal(stillActive.length, 2);
+      assert.ok(stillActive.every((item) => item.revokedAt === null));
     });
 
     await t.test("credential alone determines environment scope; management JWT is not interchangeable", async () => {
@@ -1010,7 +1100,16 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
           ownerToken,
         )).status,
         403,
-        "a member cannot read experiment reports through a foreign organization route",
+        "a non-member cannot read experiment reports through an arbitrary organization route",
+      );
+      assert.equal(
+        (await request(
+          "GET",
+          reportPath().replace("/organizations/" + organizationId, "/organizations/" + foreignOrganizationId),
+          foreignOwnerToken,
+        )).status,
+        404,
+        "a valid foreign-tenant owner cannot substitute a project/environment/experiment from tenant A",
       );
       const reportingService = app.get(ExperimentReportingService);
       await assert.rejects(
@@ -1240,7 +1339,16 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
           ownerToken,
         )).status,
         403,
-        "a member cannot read analytics through a foreign organization route",
+        "a non-member cannot read analytics through an arbitrary organization route",
+      );
+      assert.equal(
+        (await request(
+          "GET",
+          statsPath(environments[0]).replace("/organizations/" + organizationId, "/organizations/" + foreignOrganizationId),
+          foreignOwnerToken,
+        )).status,
+        404,
+        "a valid foreign-tenant owner cannot substitute tenant A analytics project/environment IDs",
       );
       assert.equal(
         (await request("GET", statsPath(randomUUID()), ownerToken)).status,
@@ -1327,24 +1435,24 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     });
   } finally {
     if (app && prisma) {
-      await prisma.approvalRequest.deleteMany({ where: { organizationId } });
-      await prisma.auditEvent.deleteMany({ where: { organizationId } });
-      await prisma.analyticsDailyRollup.deleteMany({ where: { environmentId: { in: environments } } });
-      await prisma.analyticsEvent.deleteMany({ where: { environmentId: { in: environments } } });
-      await prisma.evaluationCredential.deleteMany({ where: { environmentId: { in: environments } } });
+      await prisma.approvalRequest.deleteMany({ where: { organizationId: { in: [organizationId, foreignOrganizationId] } } });
+      await prisma.auditEvent.deleteMany({ where: { organizationId: { in: [organizationId, foreignOrganizationId] } } });
+      await prisma.analyticsDailyRollup.deleteMany({ where: { environmentId: { in: [...environments, foreignEnvironmentId] } } });
+      await prisma.analyticsEvent.deleteMany({ where: { environmentId: { in: [...environments, foreignEnvironmentId] } } });
+      await prisma.evaluationCredential.deleteMany({ where: { environmentId: { in: [...environments, foreignEnvironmentId] } } });
       await prisma.experimentVariant.deleteMany({ where: { experimentId } });
       await prisma.experiment.deleteMany({ where: { id: experimentId } });
-      await prisma.flagEnvironmentConfig.deleteMany({ where: { projectId } });
-      await prisma.featureFlag.deleteMany({ where: { projectId } });
-      await prisma.environment.deleteMany({ where: { projectId } });
-      await prisma.project.deleteMany({ where: { id: projectId } });
+      await prisma.flagEnvironmentConfig.deleteMany({ where: { projectId: { in: [projectId, foreignProjectId] } } });
+      await prisma.featureFlag.deleteMany({ where: { projectId: { in: [projectId, foreignProjectId] } } });
+      await prisma.environment.deleteMany({ where: { projectId: { in: [projectId, foreignProjectId] } } });
+      await prisma.project.deleteMany({ where: { id: { in: [projectId, foreignProjectId] } } });
       await app.close();
     } else if (app) {
       await app.close();
     }
-    await pool.query('DELETE FROM auth.member WHERE "userId" = ANY($1::text[])', [[ownerId, adminId, memberId]]);
-    await pool.query('DELETE FROM auth.organization WHERE "id" = $1', [organizationId]);
-    await pool.query('DELETE FROM auth."user" WHERE "id" = ANY($1::text[])', [[ownerId, adminId, memberId]]);
+    await pool.query('DELETE FROM auth.member WHERE "userId" = ANY($1::text[])', [[ownerId, adminId, memberId, foreignOwnerId]]);
+    await pool.query('DELETE FROM auth.organization WHERE "id" = ANY($1::text[])', [[organizationId, foreignOrganizationId]]);
+    await pool.query('DELETE FROM auth."user" WHERE "id" = ANY($1::text[])', [[ownerId, adminId, memberId, foreignOwnerId]]);
     await pool.end();
     if (previousAnalyticsSecret === undefined) {
       delete process.env.ANALYTICS_SUBJECT_HMAC_SECRET;
