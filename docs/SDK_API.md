@@ -70,7 +70,7 @@ A client is constructed synchronously. Each evaluation is asynchronous. The opti
 
 ## Initialization and scope
 
-- apiUrl must be an absolute HTTPS base URL for remote hosts. Plain HTTP is accepted only for local loopback development hosts (localhost, *.localhost, 127.0.0.1, [::1]). The /evaluation path, credentials, query and fragment are rejected; trailing path separators are normalized and an optional API path prefix is retained.
+- apiUrl must be an absolute HTTPS base URL for remote hosts. Plain HTTP is accepted only for local loopback development hosts (localhost, 127.0.0.1, [::1]). The /evaluation path, credentials, query and fragment are rejected; trailing path separators are normalized and an optional API path prefix is retained.
 - credential must be the raw server-issued ff_eval_ token: the prefix plus exactly 43 base64url characters. A pre-prefixed Bearer value or Better Auth management JWT is rejected.
 - The options object accepts only own data properties apiUrl and credential; extra fields (including tenant/environment selectors), inherited values and accessors are rejected.
 - The normalized API base and credential are retained in private instance fields. The credential is sent only as an HTTP Bearer token, never in the JSON request body, public properties or serialized client state.

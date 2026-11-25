@@ -153,6 +153,28 @@ test("uses authenticated Fetch streaming, strictly parses refresh events and inv
   await eventually(() => reader.cancelled);
 });
 
+test("treats Fetch redirect rejection as a failed refresh connection", async (t) => {
+  let calls = 0;
+  let notifications = 0;
+  const reader = makeReader();
+  setFetch(t, async (_url, init) => {
+    calls += 1;
+    if (init.redirect === "error") throw new TypeError("redirect blocked");
+    return streamResponse(reader);
+  });
+
+  const subscription = makeClient().subscribeToRefresh(() => {
+    notifications += 1;
+  });
+  t.after(() => subscription.close());
+
+  await eventually(() => calls === 1);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(notifications, 0, "a blocked redirect must not establish an authenticated stream");
+  assert.equal(subscription.closed, false, "a transport failure remains eligible for bounded reconnect");
+  subscription.close();
+});
+
 test("reconnects after an interrupted stream with bounded exponential backoff and refreshes after reconnect", async (t) => {
   const scheduled = [];
   globalThis.setTimeout = (callback, delay) => {

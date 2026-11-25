@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     "./auth": {
-      "types": "./src/auth/index.ts"
+      "types": "./src/auth/index.ts",
+      "import": "./src/auth/index.ts"
     },
     "./audit": {
       "types": "./src/audit/index.ts"

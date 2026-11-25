@@ -28,7 +28,6 @@ test("requires HTTPS for remote API origins while allowing local loopback develo
     "http://localhost:4000",
     "http://127.0.0.1:4000",
     "http://[::1]:4000",
-    "http://api.localhost:4000",
     "https://api.example.test/platform/v1/",
   ]) {
     assert.doesNotThrow(
@@ -36,7 +35,7 @@ test("requires HTTPS for remote API origins while allowing local loopback develo
       apiUrl,
     );
   }
-  for (const apiUrl of ["http://api.example.test", "http://192.0.2.10"]) {
+  for (const apiUrl of ["http://api.example.test", "http://192.0.2.10", "http://api.localhost:4000"]) {
     assert.throws(
       () => createFeatureFlagsClient({ apiUrl, credential }),
       TypeError,
