@@ -124,6 +124,7 @@ test("uses authenticated Fetch streaming, strictly parses refresh events and inv
 
   const getRequest = requests.find((request) => request.init.method === "GET");
   assert.equal(getRequest.url, "https://api.example.test/v1/evaluation/events");
+  assert.equal(getRequest.init.redirect, "error");
   assert.deepEqual(getRequest.init.headers, {
     accept: "text/event-stream",
     authorization: `Bearer ${credential}`,
@@ -192,6 +193,7 @@ test("reconnects after an interrupted stream with bounded exponential backoff an
   await eventually(() => notifications.length === 2, "reconnect should force an immediate refresh");
 
   assert.ok(requests.every((request) => request.url.endsWith("/evaluation/events")));
+  assert.ok(requests.every((request) => request.init.redirect === "error"));
   assert.ok(requests.every((request) => request.init.headers.authorization === `Bearer ${credential}`));
   subscription.close();
   assert.equal(subscription.closed, true);

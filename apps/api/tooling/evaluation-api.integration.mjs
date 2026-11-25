@@ -205,12 +205,14 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     await t.test("issues environment-specific tokens once and stores only their hashes", async () => {
       const dev = await request("POST", credentialPath(environments[0]), ownerToken, { name: "Development SDK" });
       assert.equal(dev.status, 201);
+      assert.equal(dev.headers.get("cache-control"), "no-store");
       developmentCredential = await dev.json();
       assert.match(developmentCredential.token, /^ff_eval_[A-Za-z0-9_-]{43}$/);
       assert.equal(developmentCredential.environmentId, environments[0]);
 
       const prod = await request("POST", credentialPath(environments[1]), ownerToken, { name: "Production SDK" });
       assert.equal(prod.status, 201);
+      assert.equal(prod.headers.get("cache-control"), "no-store");
       productionCredential = await prod.json();
       assert.equal(productionCredential.environmentId, environments[1]);
 

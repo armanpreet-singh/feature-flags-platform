@@ -74,6 +74,7 @@ export function createAuthTokenVerifier(
       issuer: configuration.authJwtIssuer,
       audience: configuration.authJwtAudience,
       requiredClaims: ["iss", "aud", "sub", "exp", "iat"],
+      maxTokenAge: "15m",
     });
 
     if (

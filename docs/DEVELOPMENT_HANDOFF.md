@@ -691,13 +691,19 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 
 
 
-## Current chunk — SEC-001 tenant-isolation and RBAC review
+## SEC-001 completion — PR #73 merged
 
-Branch: `feat/sec-001-tenant-isolation-rbac-review`  
-Base: AUDIT-004 PR #72 merge commit `4ce996a55bc180eca50a1a410b056286448d7f6e`.
+- Merge commit: c0b6f11f5178fd9939396803f846189790ffe91e; final PR-head CI [#45661566850](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45661566850) passed all 41 workflow steps.
+- The route authorization metadata matrix, explicit owner/admin/member role tests and two-tenant credential issue/revoke isolation regressions are on main.
+- No critical/high tenant-isolation or RBAC issue was identified in the reviewed organization-scoped HTTP API. Trusted internal environment-ID service contracts remain a documented boundary in DEC-077.
 
-- Reviewed the organization-scoped route inventory and the corresponding controller/service authorization paths for projects, environments, feature flags, evaluation credentials, audit events, approval requests and analytics/report reads.
-- Added a route metadata matrix that asserts each organization route has its operation-specific permission and the ordered bearer-authentication/membership guards; added exact owner/admin/member role matrix assertions.
-- Extended the signed-JWT/Fastify evaluation API test with a second organization and owner. Cross-tenant project/environment/credential ID substitution is rejected for credential issuance and revocation; existing analytics/report paths also verify tenant scope with a real foreign-tenant owner.
-- Initial review found no critical/high tenant-isolation or RBAC defect in the organization-scoped HTTP API. The review records the internal trusted-environment service contract as a residual boundary.
-- Full CI and final PR-head evidence are pending. No Neon/production writes or deployments are part of this work.
+## Current chunk — SEC-002 management and SDK credential lifecycle/security review
+
+Branch: feat/sec-002-credential-lifecycle-security-review  
+Base: SEC-001 PR #73 merge commit c0b6f11f5178fd9939396803f846189790ffe91e.
+
+- Review confirms 256-bit random environment credentials, SHA-256 hash-only persistence, one-time return, audit redaction, tenant-bound issue/revoke, immediate new-request denial and 30-second batch SSE revalidation.
+- Hardening: require HTTPS for remote SDK API URLs while retaining loopback HTTP for development; reject redirects on SDK evaluation, SDK refresh-stream and server-side management requests; mark one-time credential issue responses Cache-Control: no-store; enforce 15-minute maximum management JWT age in the API.
+- Regression coverage: SDK URL/redirect tests, API no-store response tests and stale-but-unexpired management JWT test.
+- Residuals documented in DEC-078: evaluation credentials do not expire/rotate automatically; operators must perform staged manual rotation. A stateless management JWT can remain valid until its 15-minute expiry after session revocation. Without an active refresh stream, an SDK cache entry may remain visible until its 30-second TTL.
+- No schema migration, Neon/production DB write or deployment is part of this work.

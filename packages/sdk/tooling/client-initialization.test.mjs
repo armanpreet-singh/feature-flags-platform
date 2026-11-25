@@ -23,13 +23,26 @@ test("exports a synchronous factory and returns an immutable environment client"
   assert.equal(JSON.stringify(client).includes(credential), false);
 });
 
-test("accepts absolute HTTP and HTTPS API base URLs", () => {
-  assert.doesNotThrow(() =>
-    createFeatureFlagsClient({ apiUrl: "http://localhost:4000", credential }),
-  );
-  assert.doesNotThrow(() =>
-    createFeatureFlagsClient({ apiUrl: "https://api.example.test/platform/v1/", credential }),
-  );
+test("requires HTTPS for remote API origins while allowing local loopback development URLs", () => {
+  for (const apiUrl of [
+    "http://localhost:4000",
+    "http://127.0.0.1:4000",
+    "http://[::1]:4000",
+    "http://api.localhost:4000",
+    "https://api.example.test/platform/v1/",
+  ]) {
+    assert.doesNotThrow(
+      () => createFeatureFlagsClient({ apiUrl, credential }),
+      apiUrl,
+    );
+  }
+  for (const apiUrl of ["http://api.example.test", "http://192.0.2.10"]) {
+    assert.throws(
+      () => createFeatureFlagsClient({ apiUrl, credential }),
+      TypeError,
+      "remote plaintext URL must be rejected: " + apiUrl,
+    );
+  }
 });
 
 test("normalizes trailing separators and preserves an API path prefix", () => {
@@ -46,6 +59,8 @@ test("rejects non-absolute, non-HTTP(S), or ambiguous API URLs", () => {
     "api.example.test",
     "ftp://api.example.test",
     "file:///tmp/api",
+    "http://api.example.test",
+    "http://192.0.2.10",
     "https://user:password@api.example.test",
     "https://api.example.test?tenant=other",
     "https://api.example.test#fragment",

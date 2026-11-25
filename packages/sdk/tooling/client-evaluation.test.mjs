@@ -45,6 +45,7 @@ test("sends only flag key and user context to the credential-scoped evaluation e
   assert.equal(result, true);
   assert.equal(captured.url, "https://api.example.test/gateway/v1/evaluation");
   assert.equal(captured.init.method, "POST");
+  assert.equal(captured.init.redirect, "error");
   assert.deepEqual(captured.init.headers, {
     accept: "application/json",
     authorization: `Bearer ${credential}`,
