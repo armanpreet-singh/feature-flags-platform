@@ -1,8 +1,8 @@
-# Development Handoff
+# Development Handoff| Branch inspected | `main` at PR #76 SEC-004 merge `4c5e6b82fb9d920bd959335e1c3e9929bc0526fc`; new SEC-005 branch `feat/sec-005-security-regression-posture` created from that head. || Current phase | Phase 13 — Security and reliability hardening. SEC-001 through SEC-004 are merged; SEC-005 security regression coverage and residual-risk register are in progress. Audit and approval chunks are complete; ANALYTICS-003 remains deferred under DEC-064. || Last completed chunk | SEC-004 — validation, error handling, idempotency and data protection. PR #76 merged as `4c5e6b82fb9d920bd959335e1c3e9929bc0526fc`; final PR-head CI [#45674049764](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45674049764) passed all 42 workflow steps. || Current chunk | SEC-005 — security regression coverage and residual-risk register on `feat/sec-005-security-regression-posture`, based on PR #76 merge `4c5e6b82fb9d920bd959335e1c3e9929bc0526fc`. || Main head | `4c5e6b82fb9d920bd959335e1c3e9929bc0526fc` (PR #76 SEC-004 merge). || Overall status | SEC-001 through SEC-004 merged; SEC-005 is in progress. The risk register is `docs/SECURITY_POSTURE.md`. No Neon/production database write or deployment is in scope. |
 
 > **Source of truth:** this document plus the actual repository state on GitHub. Read this file first when resuming work.
 
-Last updated: 2026-11-24  
+Last updated: 2026-11-25  
 Project: Feature Flags & Experimentation Platform  
 Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpreet-singh/feature-flags-platform)
 
@@ -719,3 +719,21 @@ Base: SEC-003 PR #75 merge commit 6b299fde773bbc937b7049580c33e554ea610180.
 - Keep mutation, audit write and any state transition atomic; SSE refresh publication and one-time credential return stay after a successful commit. Existing idempotent no-op/archive/revoke and exact analytics event-ID replay semantics remain intact.
 - Set an explicit 256 KiB Fastify JSON body limit. Add HTTP coverage for oversized (413) and malformed (400) JSON and assert responses do not reflect attacker-controlled request content or credential material.
 - Test serializable retry success, non-retry of unique/domain failures and sanitized retry exhaustion. No schema migration, Neon/production DB writes or deployments are part of this slice.
+
+## SEC-004 completion — PR #76 merged
+
+- Merge commit: `4c5e6b82fb9d920bd959335e1c3e9929bc0526fc`; final PR-head CI [#45674049764](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45674049764) passed all 42 workflow steps.
+- The API now retries only Prisma P2034 Serializable conflicts by replaying the complete transaction at most three times with bounded backoff. Exhaustion is sanitized to HTTP 409; unique/domain/unknown errors are not retried.
+- Fastify has an explicit 256 KiB JSON body limit. HTTP regressions cover malformed/oversized bodies and non-reflection of submitted markers/credentials. Transactional audit writes and post-commit-only side effects remain intact.
+- No migration, Redis, Neon/production DB write or deployment was part of SEC-004. See DEC-080.
+
+## Current chunk — SEC-005 security regression coverage and residual-risk register
+
+Branch: `feat/sec-005-security-regression-posture`  
+Base: SEC-004 PR #76 merge commit `4c5e6b82fb9d920bd959335e1c3e9929bc0526fc`.
+
+- Add a CI coverage-contract test that pins the key security test modules to their package scripts and verifies that the PR/main workflow invokes the corresponding suites.
+- Cover authentication/JWT, organization and tenant authorization, management/flag APIs, transaction resilience, evaluation credential/rate-limit/SSE/ingestion paths, audit schema/mutations/reads, approvals and SDK transport/error resilience.
+- Pin the explicit Fastify 256 KiB JSON body limit to application startup.
+- Maintain `docs/SECURITY_POSTURE.md` as the canonical verified-controls and residual-risk register. This is a code/CI review, not an external penetration test or production-readiness declaration.
+- No schema migration, dependency, Redis, Neon/production write or deployment is in scope.

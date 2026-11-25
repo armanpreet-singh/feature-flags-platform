@@ -1,0 +1,41 @@
+# Security posture and residual risk register
+
+Last reviewed: 2026-11-25  
+Scope: repository-level security hardening completed through SEC-004, with SEC-005 regression-coverage controls.
+
+## Assessment boundary
+
+The SEC review covers the application code and automated tests in this repository. It is not an external penetration test, a formal threat-model certification, a cloud-account review, or evidence that the platform is production-ready. No critical/high tenant-isolation or RBAC defect was identified in the bounded SEC-001 review; that result must not be generalized beyond the routes and trust boundaries recorded in DEC-077.
+
+Behavior-level security tests are executed by the normal GitHub Actions workflow for both pull requests and pushes to `main`. The SEC-005 coverage-contract test pins the presence of key security test modules in their package scripts and their invocation by CI; it is a guard against accidental test-workflow drift, not a replacement for those tests.
+
+## Verified controls
+
+| Area | Current control and evidence |
+|---|---|
+| Management authentication | EdDSA JWT verification pins issuer, audience, required claims and a 15-minute maximum age. Only the verified subject becomes the application principal. See DEC-078 and `apps/api/tooling/auth-token-verifier.test.mjs`. |
+| Tenant authorization | Organization routes declare operation-specific permissions and ordered bearer/membership guards. Services repeat canonical membership authorization and tenant-scoped predicates. Two-tenant integration coverage and route metadata/RBAC tests run in CI. See DEC-077. |
+| SDK credentials | 256-bit random evaluation credentials; SHA-256 digests are persisted; raw values are issued once with `Cache-Control: no-store`. Environment scope comes from the validated credential, not caller selectors. |
+| Transport | Remote SDK API origins require HTTPS; bearer-bearing SDK requests reject redirects. Management requests are server-side and uncached. |
+| Abuse controls | Endpoint-specific fixed-window quotas use hashed identities, a bounded 10,000-bucket process-local map and 429/Retry-After responses. Existing analytics batch and SSE concurrency ceilings remain. |
+| Input and failure handling | Strict service-level schemas and shared contracts reject invalid inputs. Fastify JSON body parsing is capped at 256 KiB. Malformed/oversized HTTP tests assert 400/413 responses do not echo marker values or credentials. |
+| Mutation integrity | Reviewed Serializable writes retry only Prisma P2034 by replaying the whole transaction at most three times. Audit writes remain in the transaction; unique/domain failures are not retried; exhausted conflicts map to a sanitized 409. |
+| SDK error handling | SDK tests cover redirect rejection, credential-safe typed errors, no parsing of HTTP error bodies, bounded retries, cancellation and terminal credential revocation behavior. |
+
+## Residual risks and required follow-up
+
+| Risk / boundary | Current status | Follow-up / decision gate |
+|---|---|---|
+| Distributed and pre-authentication abuse | **Open operational gap.** API quotas are process-local, reset on restart and multiply across replicas. Guards run after successful authentication, so invalid bearer traffic and public Better Auth sign-in endpoints are outside these budgets. Fixed windows can burst at boundaries. | Before relying on quotas across multiple public API replicas, add a shared gateway/distributed limiter. Add pre-authentication protections at the ingress/auth edge, with an explicitly configured trusted-proxy boundary. |
+| Evaluation credential lifecycle | **Open product/security gap.** Evaluation credentials have no automatic expiry or scheduled rotation. Rotation is manual: issue replacement, deploy it to consumers, then revoke the old credential. | Define expiry/rotation and operator UX before the platform requires automated lifecycle governance. Continue treating issued tokens as secrets and never log or re-display them. |
+| Management session revocation | **Bounded residual.** JWT verification is stateless with respect to Better Auth session revocation; an already-issued management JWT may remain valid until its 15-minute expiry. | Revisit revocation/version checks if immediate session termination becomes a requirement. |
+| Revocation propagation to cached SDK results | **Bounded residual.** Active SSE streams revalidate credentials on a 30-second cadence. Without an active stream, a cached evaluation may remain available until its 30-second TTL expires. | Revisit the freshness window if the product requires a shorter revocation-to-cache-invalidation bound. |
+| Trusted internal service contracts | **Ongoing engineering boundary.** Some internal provider/service methods accept environment IDs that are expected to have been resolved by trusted application code; they are not direct HTTP authorization entrypoints. | Every new HTTP route must have route metadata coverage, authenticate before membership checks, derive environment scope from the credential guard where applicable, and call the service authorization boundary. |
+| External security validation | **Not performed by SEC-001 through SEC-005.** CI and code review do not establish resistance to infrastructure, dependency-chain, runtime or novel application attacks. | Conduct independent penetration testing and a deployment threat review before making a production-security assurance claim. Add automated dependency/SAST/DAST scanning as a separately scoped CI/security decision. |
+| Audit retention and governance | **Not defined in the audit slices.** Audit retrieval is tenant-scoped, but retention, deletion, export, legal hold and operational access governance are separate policy concerns. | Define retention and access governance before adopting long-lived audit history or bulk export. |
+| Bounded JSON request size | **Intentional product constraint.** JSON bodies above 256 KiB are rejected. | Any future bulk-ingestion API needs its own bounded batch/stream contract; do not raise the global limit without route-specific review. |
+| Infrastructure and operations | **Outside this repository-level review.** Runtime edge/TLS configuration, secret-manager policy, database backup/restore, network isolation, alerting and incident response have not been validated by the SEC CI suite. | Verify these in the deployment-readiness and operations workstreams before production exposure. |
+
+## Security release gate
+
+Do not treat completion of the SEC roadmap as a production-readiness declaration. Before a public production launch, close or explicitly accept the operational gaps above, validate the deployed infrastructure and trusted-proxy configuration, rehearse credential rotation/revocation, and obtain independent security testing. The residual-risk table is intentionally retained after SEC-005 and should be updated when a listed control or boundary changes.

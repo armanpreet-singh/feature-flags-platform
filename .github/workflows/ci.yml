@@ -173,6 +173,9 @@ jobs:
       - name: Verify organization route authorization metadata and RBAC matrix
         run: pnpm --filter @feature-flags/api test:security-tenant
 
+      - name: Verify security regression suites remain wired into CI
+        run: pnpm --filter @feature-flags/api test:security-regression
+
       - name: Verify bounded serializable transaction retry behavior
         run: pnpm --filter @feature-flags/api test:transaction-resilience
 
