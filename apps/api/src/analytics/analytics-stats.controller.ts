@@ -10,6 +10,7 @@ import type { ApplicationPrincipal } from "@feature-flags/contracts/auth";
 
 import { type AuthenticatedRequest } from "../auth/bearer-auth.guard.js";
 import { RequireOrganizationPermission } from "../organizations/organization-permission.guard.js";
+import { ANALYTICS_STATS_READ_RATE_LIMIT } from "../rate-limit/policies.js";
 import { AnalyticsStatsService } from "./analytics-stats.service.js";
 
 @Controller(
@@ -19,7 +20,7 @@ export class AnalyticsStatsController {
   constructor(private readonly analytics: AnalyticsStatsService) {}
 
   @Get("stats")
-  @RequireOrganizationPermission("analytics:read")
+  @RequireOrganizationPermission("analytics:read", ANALYTICS_STATS_READ_RATE_LIMIT)
   getDailyStats(
     @Req() request: AuthenticatedRequest,
     @Param("organizationId") organizationId: string,

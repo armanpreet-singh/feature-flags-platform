@@ -11,6 +11,11 @@ import { AppModule } from "../dist/app.module.js";
 import { AnalyticsAggregationService } from "../dist/analytics/analytics-aggregation.service.js";
 import { PrismaService } from "../dist/prisma/prisma.service.js";
 import { EVALUATION_RATE_LIMIT_MAX_REQUESTS } from "../dist/evaluation/evaluation-rate-limiter.js";
+import {
+  ANALYTICS_INGESTION_RATE_LIMIT_MAX_REQUESTS,
+  EVALUATION_STREAM_OPEN_RATE_LIMIT_MAX_REQUESTS,
+  EVALUATION_CREDENTIAL_ISSUE_RATE_LIMIT,
+} from "../dist/rate-limit/policies.js";
 import { EvaluationEventStreamService } from "../dist/evaluation/evaluation-event-stream.service.js";
 import { ExperimentReportingService } from "../dist/analytics/experiment-reporting.service.js";
 import { assignExperimentVariant } from "../dist/experiments/experiment-assignment.js";
@@ -282,6 +287,22 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       assert.ok(stillActive.every((item) => item.revokedAt === null));
     });
 
+    await t.test("credential issuance is throttled per verified management principal", async () => {
+      // adminToken has not issued credentials elsewhere in this test suite.
+      for (let index = 0; index < EVALUATION_CREDENTIAL_ISSUE_RATE_LIMIT.maxRequests; index += 1) {
+        const issued = await request("POST", credentialPath(environments[0]), adminToken, {
+          name: "Rate-limited admin SDK " + index,
+        });
+        assert.equal(issued.status, 201);
+      }
+      const limited = await request("POST", credentialPath(environments[0]), adminToken, {
+        name: "Excess admin SDK",
+      });
+      assert.equal(limited.status, 429);
+      const retryAfter = Number(limited.headers.get("retry-after"));
+      assert.ok(Number.isInteger(retryAfter) && retryAfter >= 1 && retryAfter <= 600);
+    });
+
     await t.test("credential alone determines environment scope; management JWT is not interchangeable", async () => {
       const body = {
         flagKey: "checkout-v2",
@@ -387,6 +408,33 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       assert.equal(reopened.status, 200);
       reopenedController.abort();
       await waitForStreamCount(0);
+    });
+
+    await t.test("SSE reconnect attempts are throttled independently of concurrent-stream capacity", async () => {
+      for (let index = 0; index < EVALUATION_STREAM_OPEN_RATE_LIMIT_MAX_REQUESTS; index += 1) {
+        const controller = new AbortController();
+        const response = await fetch(apiOrigin + "/evaluation/events", {
+          headers: {
+            accept: "text/event-stream",
+            authorization: "Bearer " + foreignCredential.token,
+          },
+          signal: controller.signal,
+        });
+        assert.equal(response.status, 200, "stream attempt " + (index + 1));
+        const reader = response.body.getReader();
+        await reader.read();
+        controller.abort();
+        await waitForStreamCount(0);
+      }
+      const limited = await fetch(apiOrigin + "/evaluation/events", {
+        headers: {
+          accept: "text/event-stream",
+          authorization: "Bearer " + foreignCredential.token,
+        },
+      });
+      assert.equal(limited.status, 429);
+      const retryAfter = Number(limited.headers.get("retry-after"));
+      assert.ok(Number.isInteger(retryAfter) && retryAfter >= 1 && retryAfter <= 60);
     });
 
     await t.test("a revoked evaluation credential closes its existing SSE stream on revalidation", async () => {
@@ -900,6 +948,29 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       assert.equal(lateConversionResponse.status, 202);
     });
 
+
+    await t.test("analytics ingestion has an independent per-credential request budget", async () => {
+      const repeatedBatch = {
+        events: [{
+          schemaVersion: 1,
+          eventId: randomUUID(),
+          occurredAt: "2026-11-24T12:00:00.123Z",
+          flagKey: "checkout-v2",
+          type: "feature_flag.evaluated",
+          value: true,
+          reason: "CONFIGURED",
+        }],
+      };
+      // The preceding analytics test made one request with the production credential.
+      for (let index = 1; index < ANALYTICS_INGESTION_RATE_LIMIT_MAX_REQUESTS; index += 1) {
+        const accepted = await request("POST", "/analytics/events", productionCredential.token, repeatedBatch);
+        assert.equal(accepted.status, 202);
+      }
+      const limited = await request("POST", "/analytics/events", productionCredential.token, repeatedBatch);
+      assert.equal(limited.status, 429);
+      const retryAfter = Number(limited.headers.get("retry-after"));
+      assert.ok(Number.isInteger(retryAfter) && retryAfter >= 1 && retryAfter <= 60);
+    });
 
     await t.test("EXP-004 reports privacy-safe experiment conversion outcomes by variant", async () => {
       const reportPath = (selectedExperimentId = experimentId, query = "from=2026-11-23&to=2026-11-23&conversionKey=purchase-complete", selectedEnvironmentId = environments[0]) =>

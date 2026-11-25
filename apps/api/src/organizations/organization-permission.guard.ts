@@ -15,6 +15,11 @@ import {
   type AuthenticatedRequest,
 } from "../auth/bearer-auth.guard.js";
 import {
+  EndpointRateLimitGuard,
+  ENDPOINT_RATE_LIMIT_METADATA,
+  type EndpointRateLimitPolicy,
+} from "../rate-limit/endpoint-rate-limit.guard.js";
+import {
   MembershipAuthorizationService,
   type OrganizationMembershipContext,
   type OrganizationPermission,
@@ -88,7 +93,15 @@ export class OrganizationPermissionGuard implements CanActivate {
  */
 export function RequireOrganizationPermission(
   permission: OrganizationPermission,
+  rateLimit?: EndpointRateLimitPolicy,
 ): MethodDecorator & ClassDecorator {
+  if (rateLimit) {
+    return applyDecorators(
+      SetMetadata(ORGANIZATION_PERMISSION_METADATA, permission),
+      SetMetadata(ENDPOINT_RATE_LIMIT_METADATA, rateLimit),
+      UseGuards(BearerAuthGuard, EndpointRateLimitGuard, OrganizationPermissionGuard),
+    );
+  }
   return applyDecorators(
     SetMetadata(ORGANIZATION_PERMISSION_METADATA, permission),
     UseGuards(BearerAuthGuard, OrganizationPermissionGuard),

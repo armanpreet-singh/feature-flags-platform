@@ -13,6 +13,10 @@ import type { ApplicationPrincipal } from "@feature-flags/contracts/auth";
 
 import { type AuthenticatedRequest } from "../auth/bearer-auth.guard.js";
 import { RequireOrganizationPermission } from "../organizations/organization-permission.guard.js";
+import {
+  EVALUATION_CREDENTIAL_ISSUE_RATE_LIMIT,
+  EVALUATION_CREDENTIAL_REVOKE_RATE_LIMIT,
+} from "../rate-limit/policies.js";
 import { EvaluationCredentialService } from "./evaluation-credential.service.js";
 
 @Controller(
@@ -23,7 +27,7 @@ export class EvaluationCredentialsController {
 
   @Post()
   @Header("Cache-Control", "no-store")
-  @RequireOrganizationPermission("environment:update")
+  @RequireOrganizationPermission("environment:update", EVALUATION_CREDENTIAL_ISSUE_RATE_LIMIT)
   issue(
     @Req() request: AuthenticatedRequest,
     @Param("organizationId") organizationId: string,
@@ -41,7 +45,7 @@ export class EvaluationCredentialsController {
   }
 
   @Delete(":credentialId")
-  @RequireOrganizationPermission("environment:update")
+  @RequireOrganizationPermission("environment:update", EVALUATION_CREDENTIAL_REVOKE_RATE_LIMIT)
   async revoke(
     @Req() request: AuthenticatedRequest,
     @Param("organizationId") organizationId: string,

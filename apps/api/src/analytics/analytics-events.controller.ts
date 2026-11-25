@@ -12,6 +12,8 @@ import {
   EvaluationCredentialGuard,
   type EvaluationAuthenticatedRequest,
 } from "../evaluation/evaluation-credential.guard.js";
+import { LimitEndpoint } from "../rate-limit/endpoint-rate-limit.guard.js";
+import { ANALYTICS_INGESTION_RATE_LIMIT } from "../rate-limit/policies.js";
 import { AnalyticsIngestionService } from "./analytics-ingestion.service.js";
 
 @Controller("analytics")
@@ -21,6 +23,7 @@ export class AnalyticsEventsController {
 
   @Post("events")
   @HttpCode(202)
+  @LimitEndpoint(ANALYTICS_INGESTION_RATE_LIMIT)
   ingest(
     @Req() request: EvaluationAuthenticatedRequest,
     @Body() body: unknown,
