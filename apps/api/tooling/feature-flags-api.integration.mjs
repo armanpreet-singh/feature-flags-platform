@@ -203,6 +203,24 @@ test("feature flag management HTTP routes enforce membership, role and project s
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
     }
+    async function approveConfiguration(path, token, body) {
+      const submitted = await request("PATCH", path, token, body);
+      if (submitted.status !== 202) return submitted;
+      const approvalRequest = await submitted.json();
+      const approver = token === tokens.owner ? tokens.admin : tokens.owner;
+      const decision = await request(
+        "POST",
+        "/organizations/" + organizationIds[0] + "/approval-requests/" + approvalRequest.id + "/approve",
+        approver,
+      );
+      if (decision.status !== 200) return decision;
+      const result = await decision.json();
+      return new Response(JSON.stringify(result.configuration), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+
     async function waitForStreamCount(expected) {
       for (let attempt = 0; attempt < 40; attempt += 1) {
         if (eventStreams.activeConnectionCount === expected) return;
@@ -417,12 +435,7 @@ test("feature flag management HTTP routes enforce membership, role and project s
         403,
       );
 
-      const enabledResponse = await request(
-        "PATCH",
-        configPath,
-        tokens.owner,
-        { enabled: true },
-      );
+      const enabledResponse = await approveConfiguration(configPath, tokens.owner, { enabled: true });
       assert.equal(enabledResponse.status, 200);
       const enabledConfig = await enabledResponse.json();
       assert.equal(enabledConfig.flagId, createdFlag.id);
@@ -431,12 +444,7 @@ test("feature flag management HTTP routes enforce membership, role and project s
       assert.equal(enabledConfig.rolloutPercentage, 100);
       assert.equal(enabledConfig.environment.id, environmentIds[0]);
 
-      const percentageResponse = await request(
-        "PATCH",
-        configPath,
-        tokens.admin,
-        { rolloutPercentage: 53 },
-      );
+      const percentageResponse = await approveConfiguration(configPath, tokens.admin, { rolloutPercentage: 53 });
       assert.equal(percentageResponse.status, 200);
       const percentageConfig = await percentageResponse.json();
       assert.equal(percentageConfig.enabled, true, "percentage-only updates preserve the enabled switch");
@@ -460,12 +468,7 @@ test("feature flag management HTTP routes enforce membership, role and project s
           },
         ],
       };
-      const targetingResponse = await request(
-        "PATCH",
-        configPath,
-        tokens.admin,
-        { targeting },
-      );
+      const targetingResponse = await approveConfiguration(configPath, tokens.admin, { targeting });
       assert.equal(targetingResponse.status, 200);
       const targetingConfig = await targetingResponse.json();
       assert.deepEqual(targetingConfig.targeting, targeting);
@@ -506,12 +509,7 @@ test("feature flag management HTTP routes enforce membership, role and project s
         );
       }
 
-      const disabledResponse = await request(
-        "PATCH",
-        configPath,
-        tokens.admin,
-        { enabled: false },
-      );
+      const disabledResponse = await approveConfiguration(configPath, tokens.admin, { enabled: false });
       assert.equal(disabledResponse.status, 200);
       const disabledConfig = await disabledResponse.json();
       assert.equal(disabledConfig.enabled, false);
@@ -578,23 +576,13 @@ test("feature flag management HTTP routes enforce membership, role and project s
       });
       const laterEnvironmentPath =
         flagsPathA + "/" + createdFlag.id + "/environments/" + environmentIds[4];
-      const percentageOnlyResponse = await request(
-        "PATCH",
-        laterEnvironmentPath,
-        tokens.owner,
-        { rolloutPercentage: 25 },
-      );
+      const percentageOnlyResponse = await approveConfiguration(laterEnvironmentPath, tokens.owner, { rolloutPercentage: 25 });
       assert.equal(percentageOnlyResponse.status, 200);
       const percentageOnlyConfig = await percentageOnlyResponse.json();
       assert.equal(percentageOnlyConfig.enabled, false, "new percentage-only config stays disabled");
       assert.equal(percentageOnlyConfig.rolloutPercentage, 25);
 
-      const laterEnvironmentResponse = await request(
-        "PATCH",
-        laterEnvironmentPath,
-        tokens.owner,
-        { enabled: true },
-      );
+      const laterEnvironmentResponse = await approveConfiguration(laterEnvironmentPath, tokens.owner, { enabled: true });
       assert.equal(laterEnvironmentResponse.status, 200);
       const laterConfig = await laterEnvironmentResponse.json();
       assert.equal(laterConfig.enabled, true);
@@ -940,8 +928,7 @@ test("feature flag management HTTP routes enforce membership, role and project s
           expectNoRefreshWithin(productionStream),
         ]);
 
-        const developmentConfig = await request(
-          "PATCH",
+        const developmentConfig = await approveConfiguration(
           flagsPathA + "/" + refreshFlag.id + "/environments/" + environmentIds[0],
           tokens.owner,
           { enabled: true },
@@ -950,8 +937,7 @@ test("feature flag management HTTP routes enforce membership, role and project s
         await expectRefresh(developmentStream);
         await expectNoRefreshWithin(productionStream);
 
-        const productionConfig = await request(
-          "PATCH",
+        const productionConfig = await approveConfiguration(
           flagsPathA + "/" + refreshFlag.id + "/environments/" + environmentIds[1],
           tokens.admin,
           { rolloutPercentage: 25 },
@@ -977,6 +963,9 @@ test("feature flag management HTTP routes enforce membership, role and project s
     });
   } finally {
     if (app && prisma) {
+      await prisma.approvalRequest.deleteMany({
+        where: { organizationId: { in: organizationIds } },
+      });
       await prisma.auditEvent.deleteMany({
         where: { organizationId: { in: organizationIds } },
       });

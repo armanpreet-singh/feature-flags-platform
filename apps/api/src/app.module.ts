@@ -16,6 +16,8 @@ import { BearerAuthGuard } from "./auth/bearer-auth.guard.js";
 import { loadEnvironment } from "./config/environment.js";
 import { EnvironmentService } from "./environments/environment.service.js";
 import { AuditService } from "./audit/audit.service.js";
+import { ApprovalService } from "./approvals/approval.service.js";
+import { ApprovalsController } from "./approvals/approvals.controller.js";
 import { AuditEventsController } from "./audit/audit-events.controller.js";
 import { AuditEventsService } from "./audit/audit-events.service.js";
 import { FeatureFlagService } from "./flags/feature-flag.service.js";
@@ -40,6 +42,7 @@ import { OrganizationPermissionGuard } from "./organizations/organization-permis
   controllers: [
     AppController,
     AuditEventsController,
+    ApprovalsController,
     AnalyticsEventsController,
     AnalyticsStatsController,
     ExperimentReportingController,
@@ -61,6 +64,7 @@ import { OrganizationPermissionGuard } from "./organizations/organization-permis
     BearerAuthGuard,
     PrismaService,
     AuditService,
+    ApprovalService,
     AuditEventsService,
     AnalyticsIngestionService,
     AnalyticsAggregationService,

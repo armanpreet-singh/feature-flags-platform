@@ -1,0 +1,390 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import test from "node:test";
+import "dotenv/config";
+
+import { NestFactory } from "@nestjs/core";
+import { FastifyAdapter } from "@nestjs/platform-fastify";
+import { exportJWK, generateKeyPair, SignJWT } from "jose";
+
+import { AppModule } from "../dist/app.module.js";
+import { PrismaService } from "../dist/prisma/prisma.service.js";
+
+test("flag configuration approval requires a second organization administrator and applies atomically", async (t) => {
+  const connectionString = process.env.DATABASE_URL;
+  assert.ok(connectionString, "DATABASE_URL must target disposable PostgreSQL");
+
+  const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 5_000 });
+  const keyPair = await generateKeyPair("EdDSA");
+  const publicJwk = {
+    ...(await exportJWK(keyPair.publicKey)),
+    kid: "approval-workflow-test-key",
+    alg: "EdDSA",
+    use: "sig",
+    key_ops: ["verify"],
+  };
+  const jwksServer = createServer((request, response) => {
+    if (request.method !== "GET" || request.url !== "/api/auth/jwks") {
+      response.writeHead(404).end();
+      return;
+    }
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(JSON.stringify({ keys: [publicJwk] }));
+  });
+
+  const organizationIds = [randomUUID(), randomUUID()];
+  const users = {
+    owner: randomUUID(),
+    admin: randomUUID(),
+    member: randomUUID(),
+    secondOrganizationOwner: randomUUID(),
+    outsider: randomUUID(),
+  };
+  let app;
+  let prisma;
+  let apiOrigin;
+  let projectId;
+  let environmentId;
+  let flagId;
+
+  try {
+    await new Promise((resolve, reject) => {
+      jwksServer.once("error", reject);
+      jwksServer.listen(0, "127.0.0.1", resolve);
+    });
+    const jwksAddress = jwksServer.address();
+    assert.ok(jwksAddress && typeof jwksAddress === "object");
+    const authOrigin = "http://127.0.0.1:" + jwksAddress.port;
+    process.env.NODE_ENV = "test";
+    process.env.AUTH_JWT_ISSUER = authOrigin;
+    process.env.AUTH_JWT_AUDIENCE = "feature-flags-api";
+    process.env.AUTH_JWKS_URL = authOrigin + "/api/auth/jwks";
+
+    await pool.query(
+      'INSERT INTO auth.organization ("id", "name", "slug", "createdAt") VALUES ($1, $2, $3, NOW()), ($4, $5, $6, NOW())',
+      [
+        organizationIds[0], "Approval Org A", "approval-org-a-" + organizationIds[0],
+        organizationIds[1], "Approval Org B", "approval-org-b-" + organizationIds[1],
+      ],
+    );
+    for (const [role, userId] of Object.entries(users)) {
+      await pool.query(
+        'INSERT INTO auth."user" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt") VALUES ($1, $2, $3, false, NOW(), NOW())',
+        [userId, "Approval " + role, "approval-" + role + "-" + userId + "@example.test"],
+      );
+    }
+    const memberships = [
+      [users.owner, organizationIds[0], "owner"],
+      [users.admin, organizationIds[0], "admin"],
+      [users.member, organizationIds[0], "member"],
+      [users.owner, organizationIds[1], "member"],
+      [users.secondOrganizationOwner, organizationIds[1], "owner"],
+    ];
+    for (const [userId, organizationId, role] of memberships) {
+      await pool.query(
+        'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
+        [randomUUID(), organizationId, userId, role],
+      );
+    }
+
+    app = await NestFactory.create(
+      AppModule,
+      new FastifyAdapter({ logger: false }),
+      { logger: false },
+    );
+    await app.listen(0, "127.0.0.1");
+    apiOrigin = await app.getUrl();
+    prisma = app.get(PrismaService);
+
+    const project = await prisma.project.create({
+      data: {
+        organizationId: organizationIds[0],
+        name: "Approval Project",
+        slug: "approval-project-" + randomUUID().slice(0, 8),
+      },
+    });
+    projectId = project.id;
+    const environment = await prisma.environment.create({
+      data: { projectId, name: "Production", key: "production" },
+    });
+    environmentId = environment.id;
+    const flag = await prisma.featureFlag.create({
+      data: { projectId, key: "approval-demo", name: "Approval demo" },
+    });
+    flagId = flag.id;
+
+    async function token(subject) {
+      return new SignJWT({})
+        .setProtectedHeader({ alg: "EdDSA", kid: "approval-workflow-test-key" })
+        .setIssuer(authOrigin)
+        .setAudience("feature-flags-api")
+        .setSubject(subject)
+        .setIssuedAt()
+        .setExpirationTime("5m")
+        .sign(keyPair.privateKey);
+    }
+    const tokens = {
+      owner: await token(users.owner),
+      admin: await token(users.admin),
+      member: await token(users.member),
+      secondOrganizationOwner: await token(users.secondOrganizationOwner),
+      outsider: await token(users.outsider),
+    };
+
+    async function request(method, path, bearer, body) {
+      const headers = {};
+      if (bearer) headers.authorization = "Bearer " + bearer;
+      if (body !== undefined) headers["content-type"] = "application/json";
+      return fetch(apiOrigin + path, {
+        method,
+        headers,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    }
+
+    const configurationPath =
+      "/organizations/" + organizationIds[0] +
+      "/projects/" + projectId +
+      "/flags/" + flagId +
+      "/environments/" + environmentId;
+    const approvalsPath = "/organizations/" + organizationIds[0] + "/approval-requests";
+    const otherTenantApprovalsPath = "/organizations/" + organizationIds[1] + "/approval-requests";
+
+    let initialApprovalId;
+    await t.test("submission is pending and does not mutate evaluation configuration", async () => {
+      assert.equal((await request("PATCH", configurationPath, tokens.member, { enabled: true })).status, 403);
+      assert.equal((await request("GET", approvalsPath, tokens.member)).status, 403);
+      assert.equal((await request("GET", approvalsPath, tokens.outsider)).status, 403);
+      assert.equal((await request("GET", approvalsPath, tokens.owner)).status, 200);
+
+      const targeting = {
+        rules: [{
+          conditions: [{ attribute: "plan", operator: "equals", value: "PRIVATE_TARGET_VALUE" }],
+          match: "all",
+          value: true,
+        }],
+        segments: [],
+      };
+      const submitted = await request("PATCH", configurationPath, tokens.owner, {
+        enabled: true,
+        rolloutPercentage: 45,
+        targeting,
+      });
+      assert.equal(submitted.status, 202);
+      const approval = await submitted.json();
+      assert.equal(approval.status, "pending");
+      assert.equal(approval.requestedBy, users.owner);
+      assert.equal(approval.decidedBy, null);
+      assert.deepEqual(approval.requestedState, {
+        enabled: true,
+        rolloutPercentage: 45,
+        targeting,
+      });
+      assert.equal(
+        await prisma.flagEnvironmentConfig.count({ where: { flagId, environmentId } }),
+        0,
+        "request submission must not apply the proposed configuration",
+      );
+      assert.equal(
+        await prisma.approvalRequest.count({ where: { id: approval.id, status: "pending" } }),
+        1,
+      );
+      const requestEvent = await prisma.auditEvent.findFirst({
+        where: { organizationId: organizationIds[0], action: "approval.requested", resourceId: approval.id },
+      });
+      assert.deepEqual(requestEvent?.afterState, {
+        operation: "flag_environment_config.update",
+        status: "pending",
+        requestedBy: users.owner,
+      });
+      assert.deepEqual(requestEvent?.metadata, { changedFields: ["enabled", "rolloutPercentage", "targeting"] });
+      assert.equal(JSON.stringify(requestEvent).includes("PRIVATE_TARGET_VALUE"), false);
+
+      const listed = await request("GET", approvalsPath + "?status=pending", tokens.admin);
+      assert.equal(listed.status, 200);
+      const listBody = await listed.json();
+      assert.equal(listBody.requests.length, 1);
+      assert.equal(listBody.requests[0].id, approval.id);
+
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.owner)).status,
+        409,
+        "requester must not approve their own change",
+      );
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/reject", tokens.owner)).status,
+        409,
+        "requester must not reject their own change",
+      );
+      assert.equal(
+        (await request("PATCH", configurationPath, tokens.admin, { enabled: false })).status,
+        409,
+        "only one pending request may exist for a flag/environment target",
+      );
+      assert.equal(
+        (await request("GET", otherTenantApprovalsPath, tokens.secondOrganizationOwner)).status,
+        200,
+      );
+      const foreignList = await (await request("GET", otherTenantApprovalsPath, tokens.secondOrganizationOwner)).json();
+      assert.equal(foreignList.requests.length, 0);
+      assert.equal(
+        (await request("POST", otherTenantApprovalsPath + "/" + approval.id + "/approve", tokens.secondOrganizationOwner)).status,
+        404,
+        "an approval request is not addressable from another organization",
+      );
+      initialApprovalId = approval.id;
+    });
+
+    await t.test("approval, configuration write and audit events roll back together", async () => {
+        const approvalId = initialApprovalId;
+        assert.ok(approvalId);
+
+        await pool.query(`
+          CREATE OR REPLACE FUNCTION public.fail_approval_audit_for_test()
+          RETURNS trigger LANGUAGE plpgsql AS $$
+          BEGIN
+            IF NEW.action = 'approval.approved' THEN
+              RAISE EXCEPTION 'forced approval audit failure';
+            END IF;
+            RETURN NEW;
+          END $$;
+        `);
+        await pool.query(`
+          CREATE TRIGGER fail_approval_audit_for_test
+          BEFORE INSERT ON public.audit_event
+          FOR EACH ROW EXECUTE FUNCTION public.fail_approval_audit_for_test()
+        `);
+        try {
+          const failed = await request(
+            "POST",
+            approvalsPath + "/" + approvalId + "/approve",
+            tokens.admin,
+          );
+          assert.equal(failed.status, 500);
+          assert.equal(
+            await prisma.flagEnvironmentConfig.count({ where: { flagId, environmentId } }),
+            0,
+            "failed audit insert must roll back the configuration mutation",
+          );
+          assert.equal(
+            await prisma.approvalRequest.count({ where: { id: approvalId, status: "pending" } }),
+            1,
+            "failed audit insert must leave the approval pending",
+          );
+          assert.equal(
+            await prisma.auditEvent.count({ where: { organizationId: organizationIds[0], action: "approval.approved", resourceId: approvalId } }),
+            0,
+          );
+        } finally {
+          await pool.query("DROP TRIGGER IF EXISTS fail_approval_audit_for_test ON public.audit_event");
+          await pool.query("DROP FUNCTION IF EXISTS public.fail_approval_audit_for_test()");
+        }
+
+        const approvedResponse = await request(
+          "POST",
+          approvalsPath + "/" + approvalId + "/approve",
+          tokens.admin,
+        );
+        assert.equal(approvedResponse.status, 200);
+        const approved = await approvedResponse.json();
+        assert.equal(approved.approvalRequest.status, "approved");
+        assert.equal(approved.approvalRequest.decidedBy, users.admin);
+        assert.equal(approved.configuration.enabled, true);
+        assert.equal(approved.configuration.rolloutPercentage, 45);
+        assert.deepEqual(approved.configuration.targeting, {
+          rules: [{
+            conditions: [{ attribute: "plan", operator: "equals", value: "PRIVATE_TARGET_VALUE" }],
+            match: "all",
+            value: true,
+          }],
+          segments: [],
+        });
+        const configurationEvent = await prisma.auditEvent.findFirst({
+          where: { organizationId: organizationIds[0], resourceType: "flag_environment_config", resourceId: approved.configuration.id },
+        });
+        assert.deepEqual(configurationEvent?.beforeState, null);
+        assert.deepEqual(configurationEvent?.afterState, {
+          enabled: true,
+          rolloutPercentage: 45,
+          targetingConfigured: true,
+        });
+        assert.equal(JSON.stringify(configurationEvent).includes("PRIVATE_TARGET_VALUE"), false);
+        assert.equal(
+          await prisma.auditEvent.count({ where: { organizationId: organizationIds[0], action: "approval.approved", resourceId: approvalId } }),
+          1,
+        );
+    });
+
+    await t.test("rejected proposals do not mutate configuration and decisions are one-shot", async () => {
+      const submitted = await request("PATCH", configurationPath, tokens.owner, { enabled: false });
+      assert.equal(submitted.status, 202);
+      const approval = await submitted.json();
+      const rejected = await request("POST", approvalsPath + "/" + approval.id + "/reject", tokens.admin);
+      assert.equal(rejected.status, 200);
+      const rejectedBody = await rejected.json();
+      assert.equal(rejectedBody.status, "rejected");
+      assert.equal(rejectedBody.decidedBy, users.admin);
+      const config = await prisma.flagEnvironmentConfig.findUnique({
+        where: { flagId_environmentId: { flagId, environmentId } },
+      });
+      assert.equal(config?.enabled, true);
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.owner)).status,
+        409,
+      );
+      assert.equal(
+        await prisma.auditEvent.count({ where: { organizationId: organizationIds[0], action: "approval.rejected", resourceId: approval.id } }),
+        1,
+      );
+    });
+
+    await t.test("approval is refused when the underlying configuration changes after submission", async () => {
+      const submitted = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 25 });
+      assert.equal(submitted.status, 202);
+      const approval = await submitted.json();
+      await prisma.flagEnvironmentConfig.update({
+        where: { flagId_environmentId: { flagId, environmentId } },
+        data: { rolloutPercentage: 75 },
+      });
+      const stale = await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.admin);
+      assert.equal(stale.status, 409);
+      assert.equal(
+        await prisma.approvalRequest.count({ where: { id: approval.id, status: "pending" } }),
+        1,
+      );
+      await request("POST", approvalsPath + "/" + approval.id + "/reject", tokens.admin);
+    });
+  } finally {
+    if (app) await app.close();
+    await pool.query(
+      'DELETE FROM public.approval_request WHERE "organization_id" = ANY($1::text[])',
+      [organizationIds],
+    );
+    await pool.query(
+      'DELETE FROM public.audit_event WHERE "organization_id" = ANY($1::text[])',
+      [organizationIds],
+    );
+    if (projectId) {
+      await pool.query('DELETE FROM public.flag_environment_config WHERE "project_id" = $1', [projectId]);
+      await pool.query('DELETE FROM public.feature_flag WHERE "project_id" = $1', [projectId]);
+      await pool.query('DELETE FROM public.environment WHERE "project_id" = $1', [projectId]);
+      await pool.query('DELETE FROM public.project WHERE "id" = $1', [projectId]);
+    }
+    await pool.query(
+      'DELETE FROM auth.member WHERE "organizationId" = ANY($1::text[])',
+      [organizationIds],
+    );
+    await pool.query(
+      'DELETE FROM auth.organization WHERE "id" = ANY($1::text[])',
+      [organizationIds],
+    );
+    await pool.query(
+      'DELETE FROM auth."user" WHERE "id" = ANY($1::text[])',
+      [Object.values(users)],
+    );
+    await pool.end();
+    await new Promise((resolve) => jwksServer.close(resolve));
+  }
+});

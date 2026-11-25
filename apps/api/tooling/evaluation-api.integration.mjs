@@ -43,6 +43,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
 
   const organizationId = randomUUID();
   const ownerId = randomUUID();
+  const adminId = randomUUID();
   const memberId = randomUUID();
   const projectId = randomUUID();
   const environments = [randomUUID(), randomUUID()];
@@ -70,15 +71,15 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       'INSERT INTO auth.organization ("id", "name", "slug", "createdAt") VALUES ($1, $2, $3, NOW())',
       [organizationId, "Evaluation API", "evaluation-api-" + organizationId],
     );
-    for (const [id, name] of [[ownerId, "Owner"], [memberId, "Member"]]) {
+    for (const [id, name] of [[ownerId, "Owner"], [adminId, "Admin"], [memberId, "Member"]]) {
       await pool.query(
         'INSERT INTO auth."user" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt") VALUES ($1, $2, $3, false, NOW(), NOW())',
         [id, name, id + "@example.test"],
       );
     }
     await pool.query(
-      'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW()), ($5, $2, $6, $7, NOW())',
-      [randomUUID(), organizationId, ownerId, "owner", randomUUID(), memberId, "member"],
+      'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW()), ($5, $2, $6, $7, NOW()), ($8, $2, $9, $10, NOW())',
+      [randomUUID(), organizationId, ownerId, "owner", randomUUID(), memberId, "member", randomUUID(), adminId, "admin"],
     );
     await pool.query(
       "INSERT INTO public.project (id, organization_id, name, slug, created_at, updated_at) VALUES ($1, $2, 'Evaluation API', $3, NOW(), NOW())",
@@ -122,6 +123,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
         .sign(keyPair.privateKey);
     }
     const ownerToken = await managementToken(ownerId);
+    const adminToken = await managementToken(adminId);
     const memberToken = await managementToken(memberId);
     const credentialPath = (environmentId) =>
       `/organizations/${organizationId}/projects/${projectId}/environments/${environmentId}/evaluation-credentials`;
@@ -135,6 +137,21 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
     }
+    async function applyApprovedConfiguration(body) {
+      const configPath = "/organizations/" + organizationId + "/projects/" + projectId +
+        "/flags/" + flagId + "/environments/" + environments[0];
+      const submitted = await request("PATCH", configPath, ownerToken, body);
+      assert.equal(submitted.status, 202);
+      const approval = await submitted.json();
+      const approved = await request(
+        "POST",
+        "/organizations/" + organizationId + "/approval-requests/" + approval.id + "/approve",
+        adminToken,
+      );
+      assert.equal(approved.status, 200);
+      return approved;
+    }
+
     async function waitForStreamCount(expected) {
       for (let attempt = 0; attempt < 40; attempt += 1) {
         if (eventStreams.activeConnectionCount === expected) return;
@@ -456,17 +473,11 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       }
 
       try {
-        const reset = await request(
-          "PATCH",
-          "/organizations/" + organizationId + "/projects/" + projectId +
-            "/flags/" + flagId + "/environments/" + environments[0],
-          ownerToken,
-          {
-            enabled: false,
-            rolloutPercentage: 100,
-            targeting: { rules: [], segments: [] },
-          },
-        );
+        const reset = await applyApprovedConfiguration({
+          enabled: false,
+          rolloutPercentage: 100,
+          targeting: { rules: [], segments: [] },
+        });
         assert.equal(reset.status, 200);
         assert.equal(
           await sdk.evaluateBoolean("checkout-v2", context, true),
@@ -478,13 +489,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
 
         // The event is deliberately missed: fail the first transport attempt while
         // the config changes, then let the SDK reconnect and catch up by re-evaluating.
-        const enabled = await request(
-          "PATCH",
-          "/organizations/" + organizationId + "/projects/" + projectId +
-            "/flags/" + flagId + "/environments/" + environments[0],
-          ownerToken,
-          { enabled: true },
-        );
+        const enabled = await applyApprovedConfiguration({ enabled: true });
         assert.equal(enabled.status, 200);
         initialConnectionSettled = true;
         rejectInitialConnection(new TypeError("simulated transient stream interruption"));
@@ -496,13 +501,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
           "the SDK should hold one authenticated SSE connection after reconnect",
         );
 
-        const disabled = await request(
-          "PATCH",
-          "/organizations/" + organizationId + "/projects/" + projectId +
-            "/flags/" + flagId + "/environments/" + environments[0],
-          ownerToken,
-          { enabled: false },
-        );
+        const disabled = await applyApprovedConfiguration({ enabled: false });
         assert.equal(disabled.status, 200);
         const liveRefresh = await refreshResult(1);
         assert.deepEqual(liveRefresh, { value: false });
@@ -1328,6 +1327,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     });
   } finally {
     if (app && prisma) {
+      await prisma.approvalRequest.deleteMany({ where: { organizationId } });
       await prisma.auditEvent.deleteMany({ where: { organizationId } });
       await prisma.analyticsDailyRollup.deleteMany({ where: { environmentId: { in: environments } } });
       await prisma.analyticsEvent.deleteMany({ where: { environmentId: { in: environments } } });
@@ -1342,9 +1342,9 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
     } else if (app) {
       await app.close();
     }
-    await pool.query('DELETE FROM auth.member WHERE "userId" = ANY($1::text[])', [[ownerId, memberId]]);
+    await pool.query('DELETE FROM auth.member WHERE "userId" = ANY($1::text[])', [[ownerId, adminId, memberId]]);
     await pool.query('DELETE FROM auth.organization WHERE "id" = $1', [organizationId]);
-    await pool.query('DELETE FROM auth."user" WHERE "id" = ANY($1::text[])', [[ownerId, memberId]]);
+    await pool.query('DELETE FROM auth."user" WHERE "id" = ANY($1::text[])', [[ownerId, adminId, memberId]]);
     await pool.end();
     if (previousAnalyticsSecret === undefined) {
       delete process.env.ANALYTICS_SUBJECT_HMAC_SECRET;

@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   InternalServerErrorException,
   NotFoundException,
   Param,
@@ -15,10 +17,14 @@ import type { ApplicationPrincipal } from "@feature-flags/contracts/auth";
 import { type AuthenticatedRequest } from "../auth/bearer-auth.guard.js";
 import { RequireOrganizationPermission } from "../organizations/organization-permission.guard.js";
 import { FeatureFlagService } from "./feature-flag.service.js";
+import { ApprovalService } from "../approvals/approval.service.js";
 
 @Controller("organizations/:organizationId/projects/:projectId/flags")
 export class FeatureFlagsController {
-  constructor(private readonly flags: FeatureFlagService) {}
+  constructor(
+    private readonly flags: FeatureFlagService,
+    private readonly approvals: ApprovalService,
+  ) {}
 
   @Get()
   @RequireOrganizationPermission("flag:read")
@@ -89,8 +95,9 @@ export class FeatureFlagsController {
   }
 
   @Patch(":flagId/environments/:environmentId")
+  @HttpCode(HttpStatus.ACCEPTED)
   @RequireOrganizationPermission("flag:update")
-  async updateEnvironmentConfiguration(
+  updateEnvironmentConfiguration(
     @Req() request: AuthenticatedRequest,
     @Param("organizationId") organizationId: string,
     @Param("projectId") projectId: string,
@@ -98,7 +105,9 @@ export class FeatureFlagsController {
     @Param("environmentId") environmentId: string,
     @Body() body: unknown,
   ) {
-    const configuration = await this.flags.setEnvironmentConfiguration(
+    // Configuration edits are proposals now; a different organization owner/admin
+    // must approve before the state is applied.
+    return this.approvals.requestConfigurationChange(
       this.requirePrincipal(request),
       organizationId,
       projectId,
@@ -106,12 +115,6 @@ export class FeatureFlagsController {
       environmentId,
       body,
     );
-    if (!configuration) {
-      throw new NotFoundException(
-        "Feature flag or active project environment not found.",
-      );
-    }
-    return configuration;
   }
 
   @Delete(":flagId")

@@ -24,6 +24,8 @@ export const ORGANIZATION_PERMISSIONS = [
   "flag:read",
   "analytics:read",
   "audit:read",
+  "approval:read",
+  "approval:decide",
   "flag:create",
   "flag:update",
   "flag:archive",
