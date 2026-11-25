@@ -101,6 +101,7 @@ test("every organization-scoped HTTP route declares its operation-specific permi
 
     const prototype = controller.prototype;
     const routeMethods = Object.getOwnPropertyNames(prototype).filter((name) => {
+      if (name === "constructor") return false;
       const handler = prototype[name];
       return typeof handler === "function" && Reflect.hasMetadata(PATH_METADATA, handler);
     });
