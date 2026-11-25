@@ -954,7 +954,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
         events: [{
           schemaVersion: 1,
           eventId: randomUUID(),
-          occurredAt: "2026-11-23T12:00:00.123Z",
+          occurredAt: "2026-11-24T12:00:00.123Z",
           flagKey: "checkout-v2",
           type: "feature_flag.evaluated",
           value: true,
