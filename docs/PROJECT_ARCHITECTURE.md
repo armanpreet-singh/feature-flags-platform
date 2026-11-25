@@ -741,3 +741,14 @@ Project, environment, feature-flag, environment configuration and evaluation cre
 - The common limiter uses fixed windows, separate scope+identity buckets and a bounded 10,000-entry process-local map. Expired buckets are pruned under pressure; when the map is still full, new buckets are denied. Over-budget requests receive 429 and Retry-After.
 - The management guard order is bearer verification, endpoint rate limit, then canonical organization membership/permission. Credential-backed ingestion and SSE use the validated evaluation credential digest after EvaluationCredentialGuard. No raw bearer token or raw management subject is used as a limiter key.
 - **Operational boundary:** quotas are per process and reset on restart. Multiple API replicas multiply the aggregate allowance; use a shared ingress or distributed limiter before treating these as cluster-wide quotas. The guards run after authentication and do not limit invalid-bearer attempts or public Better Auth endpoints. Fixed-window quotas can permit bursts at window boundaries. No Redis, schema change or production operation was introduced; see DEC-079.
+
+
+
+## 60. SEC-004 — validation, error handling, idempotency and data protection
+
+- Request validation remains explicit at the service boundary. Management body/query inputs use strict Zod objects and static errors; evaluation and analytics use shared contract parsers. Unknown fields are rejected rather than stripped or mass-assigned. The security review deliberately avoids a global ValidationPipe that could change established coercion/error contracts.
+- Fastify JSON request bodies are explicitly limited to 256 KiB. Oversized bodies fail with 413 and malformed JSON with 400 before route handling; regression tests assert submitted marker strings and credentials are not reflected in responses.
+- Serializable mutation transactions retry only Prisma P2034 serialization/deadlock conflicts by replaying the entire transaction up to three attempts with 10/20 ms backoff. Unique violations and application/domain errors are not retried. Exhaustion returns a generic 409 retry response without database error text.
+- Transactional audit writes stay within the same database transaction as each mutation. Stream refresh publication and one-time credential responses are outside the transaction and happen only after commit. Existing update no-ops, archive/revocation no-ops and analytics event-ID exact replay semantics remain unchanged.
+- The retry unit suite verifies bounded attempts, success after transient conflict, non-retry of P2002/domain failures and sanitized exhaustion. HTTP integration verifies JSON body limits and non-reflection. Existing disposable-PostgreSQL mutation, approval and analytics suites cover database atomicity and idempotency.
+- No schema migration or persistent retry/idempotency table is introduced. See DEC-080.

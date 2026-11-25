@@ -9,6 +9,7 @@ import type { ApplicationPrincipal } from "@feature-flags/contracts/auth";
 import { z } from "zod";
 
 import { MembershipAuthorizationService } from "../organizations/membership-authorization.service.js";
+import { retrySerializableTransaction } from "../prisma/serializable-transaction.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { AuditService, userAuditActor, type AuditSnapshot } from "../audit/audit.service.js";
 
@@ -83,7 +84,7 @@ export class EvaluationCredentialService {
     }
 
     const token = `ff_eval_${randomBytes(32).toString("base64url")}`;
-    const credential = await this.prisma.$transaction(async (transaction) => {
+    const credential = await retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
       const created = await transaction.evaluationCredential.create({
         data: {
           environmentId: environment.id,
@@ -109,7 +110,7 @@ export class EvaluationCredentialService {
         afterState: credentialAuditState(created),
       });
       return created;
-    }, { isolationLevel: "Serializable" });
+    }, { isolationLevel: "Serializable" }));
 
     // Preserve the existing response contract. The bearer token is returned once;
     // neither it nor its hash appears in the audit record.
@@ -139,7 +140,7 @@ export class EvaluationCredentialService {
     const targetEnvironmentId = parseInput(environmentIdSchema, environmentId);
     const id = parseInput(credentialIdSchema, credentialId);
 
-    return this.prisma.$transaction(async (transaction) => {
+    return retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
       const where = {
         id,
         environmentId: targetEnvironmentId,
@@ -176,7 +177,7 @@ export class EvaluationCredentialService {
         metadata: { changedFields: ["revokedAt"] },
       });
       return true;
-    }, { isolationLevel: "Serializable" });
+    }, { isolationLevel: "Serializable" }));
   }
 
   /** Database outages propagate as 5xx; they are never disguised as bad credentials. */

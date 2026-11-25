@@ -11,6 +11,7 @@ import {
   MembershipAuthorizationService,
   type OrganizationPermission,
 } from "../organizations/membership-authorization.service.js";
+import { retrySerializableTransaction } from "../prisma/serializable-transaction.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { AuditService, userAuditActor, type AuditSnapshot } from "../audit/audit.service.js";
 
@@ -99,7 +100,7 @@ export class ProjectService {
     const trustedOrganizationId = await this.authorizedOrganizationId(principal, organizationId, "project:create");
     const parsed = parseInput(createProjectSchema, input);
     try {
-      return await this.prisma.$transaction(async (transaction) => {
+      return await retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
         const project = await transaction.project.create({ data: {
           organizationId: trustedOrganizationId, name: parsed.name, slug: parsed.slug,
           description: parsed.description ?? null,
@@ -111,7 +112,7 @@ export class ProjectService {
           afterState: projectAuditState(project),
         });
         return project;
-      }, { isolationLevel: "Serializable" });
+      }, { isolationLevel: "Serializable" }));
     } catch (error) { this.translateDatabaseError(error); }
   }
 
@@ -165,7 +166,7 @@ export class ProjectService {
       ...(changes.description !== undefined ? { description: changes.description } : {}),
     };
     const where = { id, organizationId: trustedOrganizationId, archivedAt: null };
-    return this.prisma.$transaction(async (transaction) => {
+    return retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
       const before = await transaction.project.findFirst({ where });
       if (!before) return null;
       const changedFields: string[] = [];
@@ -181,7 +182,7 @@ export class ProjectService {
         metadata: { changedFields },
       });
       return after;
-    }, { isolationLevel: "Serializable" });
+    }, { isolationLevel: "Serializable" }));
   }
 
   /**
@@ -192,7 +193,7 @@ export class ProjectService {
   async archiveProject(principal: ApplicationPrincipal, organizationId: string, projectId: string) {
     const trustedOrganizationId = await this.authorizedOrganizationId(principal, organizationId, "project:archive");
     const id = parseInput(projectIdSchema, projectId);
-    return this.prisma.$transaction(async (transaction) => {
+    return retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
       const where = { id, organizationId: trustedOrganizationId };
       const before = await transaction.project.findFirst({ where });
       if (!before || before.archivedAt !== null) return before;
@@ -205,7 +206,7 @@ export class ProjectService {
         metadata: { changedFields: ["archivedAt"] },
       });
       return after;
-    }, { isolationLevel: "Serializable" });
+    }, { isolationLevel: "Serializable" }));
   }
 
   private translateDatabaseError(error: unknown): never {

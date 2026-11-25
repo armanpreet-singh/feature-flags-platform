@@ -703,13 +703,19 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 - Remote SDK API origins require HTTPS apart from exact loopback development hosts; SDK and server-side management bearer requests reject redirects. One-time credential issue responses are non-cacheable. Better Auth and API verification share MANAGEMENT_JWT_MAX_AGE.
 - SEC-002 review residuals remain: evaluation credentials have no automatic expiry/rotation; management JWTs can remain valid until their 15-minute expiry after session revocation; an SDK without an active refresh stream can retain cached results until its 30-second TTL.
 
-## Current chunk — SEC-003 endpoint-specific rate limits and abuse protections
+## SEC-003 completion — PR #75 merged
 
-Branch: feat/sec-003-endpoint-rate-limits-abuse-protections  
-Base: SEC-002 PR #74 merge commit 55aec19a88e7ccdd9e8a44ac40c8ed2f26a7c46d.
+- Merge commit: 6b299fde773bbc937b7049580c33e554ea610180; final PR-head CI [#45671650436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45671650436) passed all 41 workflow steps.
+- Evaluation, analytics ingestion, SSE connection starts, credential management, audit, approvals and analytics reads/reports now have independent endpoint-specific limits. Hashed identities, bounded process-local buckets, 429/Retry-After behavior and pre-authentication/multi-replica boundaries are recorded in DEC-079.
+- No Redis, schema change, production DB write or deployment was part of SEC-003.
 
-- Keep evaluation POST at 60 requests/minute per valid evaluation credential (existing policy). Generalize the bounded limiter to independent endpoint-scoped budgets.
-- Add 30 analytics-ingestion requests/minute and 20 SSE stream-open attempts/minute per credential. Existing maximum analytics batch size (100 events) and active stream caps (5 per credential, 1,000 total) remain in force.
-- Add management-principal budgets: credential issue 10/10 minutes; revoke 30/minute; audit reads 60/minute; approval reads 60/minute; approval decisions 10/minute; analytics stats 30/minute; experiment reports 20/minute.
-- Authentication precedes rate limiting; management membership checks follow rate limiting. Limits are keyed by validated credential digests or hashes of verified JWT subjects. Every over-budget response is 429 with Retry-After.
-- Explicit residual boundary: limiter state is bounded and process-local, so per-instance limits multiply across replicas and reset on restart. Invalid credentials and unauthenticated Better Auth endpoints are not covered by these post-authentication limits; a distributed edge/auth limiter is a later operational requirement. No Redis or production infrastructure change is part of this slice.
+## Current chunk — SEC-004 validation, error handling, idempotency and data protection
+
+Branch: feat/sec-004-validation-errors-idempotency-data-protection  
+Base: SEC-003 PR #75 merge commit 6b299fde773bbc937b7049580c33e554ea610180.
+
+- Preserve existing service-level Zod strict-object parsing and shared evaluation/analytics contract parsers. Avoid a blanket global ValidationPipe that would change current body/query semantics.
+- Review confirms the five core mutation services use PostgreSQL Serializable transactions with audit writes in the same transaction. Add a bounded retry for Prisma P2034 serialization/deadlock conflicts by replaying the entire transaction, not an individual failed statement. Max three attempts with a small bounded backoff; exhausted conflicts become sanitized HTTP 409. Other Prisma/domain errors are not retried.
+- Keep mutation, audit write and any state transition atomic; SSE refresh publication and one-time credential return stay after a successful commit. Existing idempotent no-op/archive/revoke and exact analytics event-ID replay semantics remain intact.
+- Set an explicit 256 KiB Fastify JSON body limit. Add HTTP coverage for oversized (413) and malformed (400) JSON and assert responses do not reflect attacker-controlled request content or credential material.
+- Test serializable retry success, non-retry of unique/domain failures and sanitized retry exhaustion. No schema migration, Neon/production DB writes or deployments are part of this slice.
