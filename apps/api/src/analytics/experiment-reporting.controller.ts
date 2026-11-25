@@ -10,6 +10,7 @@ import type { ApplicationPrincipal } from "@feature-flags/contracts/auth";
 
 import { type AuthenticatedRequest } from "../auth/bearer-auth.guard.js";
 import { RequireOrganizationPermission } from "../organizations/organization-permission.guard.js";
+import { EXPERIMENT_REPORT_READ_RATE_LIMIT } from "../rate-limit/policies.js";
 import { ExperimentReportingService } from "./experiment-reporting.service.js";
 
 @Controller(
@@ -19,7 +20,7 @@ export class ExperimentReportingController {
   constructor(private readonly reporting: ExperimentReportingService) {}
 
   @Get(":experimentId/report")
-  @RequireOrganizationPermission("analytics:read")
+  @RequireOrganizationPermission("analytics:read", EXPERIMENT_REPORT_READ_RATE_LIMIT)
   getReport(
     @Req() request: AuthenticatedRequest,
     @Param("organizationId") organizationId: string,

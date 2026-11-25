@@ -35,6 +35,7 @@ import { FeatureFlagsController } from "./flags/feature-flags.controller.js";
 import { PrismaService } from "./prisma/prisma.service.js";
 import { ProjectService } from "./projects/project.service.js";
 import { ProjectsController } from "./projects/projects.controller.js";
+import { EndpointRateLimitGuard } from "./rate-limit/endpoint-rate-limit.guard.js";
 import { MembershipAuthorizationService } from "./organizations/membership-authorization.service.js";
 import { OrganizationPermissionGuard } from "./organizations/organization-permission.guard.js";
 
@@ -78,6 +79,7 @@ import { OrganizationPermissionGuard } from "./organizations/organization-permis
     EvaluationEventStreamService,
     EvaluationRateLimiter,
     EvaluationRateLimitGuard,
+    EndpointRateLimitGuard,
     FeatureFlagService,
     MembershipAuthorizationService,
     OrganizationPermissionGuard,

@@ -16,6 +16,8 @@ import {
   EvaluationCredentialGuard,
   type EvaluationAuthenticatedRequest,
 } from "./evaluation-credential.guard.js";
+import { LimitEndpoint } from "../rate-limit/endpoint-rate-limit.guard.js";
+import { EVALUATION_STREAM_OPEN_RATE_LIMIT } from "../rate-limit/policies.js";
 import { EvaluationEventStreamService } from "./evaluation-event-stream.service.js";
 
 interface EvaluationEventsRequest extends EvaluationAuthenticatedRequest {
@@ -49,6 +51,7 @@ export class EvaluationEventsController {
   constructor(private readonly streams: EvaluationEventStreamService) {}
 
   @Get("events")
+  @LimitEndpoint(EVALUATION_STREAM_OPEN_RATE_LIMIT)
   open(
     @Req() request: EvaluationEventsRequest,
     @Res() reply: EvaluationEventsReply,

@@ -13,6 +13,20 @@ import {
   ORGANIZATION_PERMISSION_METADATA,
   OrganizationPermissionGuard,
 } from "../dist/organizations/organization-permission.guard.js";
+import { EndpointRateLimitGuard, ENDPOINT_RATE_LIMIT_METADATA } from "../dist/rate-limit/endpoint-rate-limit.guard.js";
+import {
+  ANALYTICS_INGESTION_RATE_LIMIT,
+  ANALYTICS_STATS_READ_RATE_LIMIT,
+  APPROVAL_DECISION_RATE_LIMIT,
+  APPROVAL_READ_RATE_LIMIT,
+  AUDIT_EVENTS_READ_RATE_LIMIT,
+  EVALUATION_CREDENTIAL_ISSUE_RATE_LIMIT,
+  EVALUATION_CREDENTIAL_REVOKE_RATE_LIMIT,
+  EVALUATION_STREAM_OPEN_RATE_LIMIT,
+  EXPERIMENT_REPORT_READ_RATE_LIMIT,
+} from "../dist/rate-limit/policies.js";
+import { AnalyticsEventsController } from "../dist/analytics/analytics-events.controller.js";
+import { EvaluationEventsController } from "../dist/evaluation/evaluation-events.controller.js";
 import { ORGANIZATION_PERMISSIONS, permissionsForOrganizationRoles } from "../dist/organizations/membership-authorization.service.js";
 import { ProjectsController } from "../dist/projects/projects.controller.js";
 import { EnvironmentsController } from "../dist/environments/environments.controller.js";
@@ -58,34 +72,34 @@ const organizationRoutes = [
   {
     controller: EvaluationCredentialsController,
     routes: {
-      issue: "environment:update",
-      revoke: "environment:update",
+      issue: { permission: "environment:update", rateLimit: EVALUATION_CREDENTIAL_ISSUE_RATE_LIMIT },
+      revoke: { permission: "environment:update", rateLimit: EVALUATION_CREDENTIAL_REVOKE_RATE_LIMIT },
     },
   },
   {
     controller: AuditEventsController,
     routes: {
-      list: "audit:read",
+      list: { permission: "audit:read", rateLimit: AUDIT_EVENTS_READ_RATE_LIMIT },
     },
   },
   {
     controller: ApprovalsController,
     routes: {
-      list: "approval:read",
-      approve: "approval:decide",
-      reject: "approval:decide",
+      list: { permission: "approval:read", rateLimit: APPROVAL_READ_RATE_LIMIT },
+      approve: { permission: "approval:decide", rateLimit: APPROVAL_DECISION_RATE_LIMIT },
+      reject: { permission: "approval:decide", rateLimit: APPROVAL_DECISION_RATE_LIMIT },
     },
   },
   {
     controller: AnalyticsStatsController,
     routes: {
-      getDailyStats: "analytics:read",
+      getDailyStats: { permission: "analytics:read", rateLimit: ANALYTICS_STATS_READ_RATE_LIMIT },
     },
   },
   {
     controller: ExperimentReportingController,
     routes: {
-      getReport: "analytics:read",
+      getReport: { permission: "analytics:read", rateLimit: EXPERIMENT_REPORT_READ_RATE_LIMIT },
     },
   },
 ];
@@ -111,7 +125,9 @@ test("every organization-scoped HTTP route declares its operation-specific permi
       controller.name + " route inventory must match the reviewed authorization matrix",
     );
 
-    for (const [methodName, expectedPermission] of Object.entries(routes)) {
+    for (const [methodName, routePolicy] of Object.entries(routes)) {
+      const expectedPermission = typeof routePolicy === "string" ? routePolicy : routePolicy.permission;
+      const expectedRateLimit = typeof routePolicy === "string" ? null : routePolicy.rateLimit;
       const handler = prototype[methodName];
       assert.equal(typeof handler, "function");
       assert.notEqual(
@@ -126,10 +142,29 @@ test("every organization-scoped HTTP route declares its operation-specific permi
       );
       assert.deepEqual(
         Reflect.getMetadata(GUARDS_METADATA, handler),
-        [BearerAuthGuard, OrganizationPermissionGuard],
-        controller.name + "." + methodName + " must authenticate before checking organization membership",
+        expectedRateLimit
+          ? [BearerAuthGuard, EndpointRateLimitGuard, OrganizationPermissionGuard]
+          : [BearerAuthGuard, OrganizationPermissionGuard],
+        controller.name + "." + methodName + " must authenticate, apply any endpoint limit, then check organization membership",
+      );
+      assert.deepEqual(
+        Reflect.getMetadata(ENDPOINT_RATE_LIMIT_METADATA, handler) ?? null,
+        expectedRateLimit,
+        controller.name + "." + methodName + " must carry only its reviewed endpoint rate-limit policy",
       );
     }
+  }
+});
+
+test("evaluation ingestion and SSE routes apply credential-scoped endpoint budgets after credential validation", () => {
+  const cases = [
+    [AnalyticsEventsController, "ingest", ANALYTICS_INGESTION_RATE_LIMIT],
+    [EvaluationEventsController, "open", EVALUATION_STREAM_OPEN_RATE_LIMIT],
+  ];
+  for (const [controller, methodName, policy] of cases) {
+    const handler = controller.prototype[methodName];
+    assert.deepEqual(Reflect.getMetadata(ENDPOINT_RATE_LIMIT_METADATA, handler), policy);
+    assert.deepEqual(Reflect.getMetadata(GUARDS_METADATA, handler), [EndpointRateLimitGuard]);
   }
 });
 

@@ -1,0 +1,68 @@
+import type { EndpointRateLimitPolicy } from "./endpoint-rate-limit.guard.js";
+
+export const ANALYTICS_INGESTION_RATE_LIMIT_MAX_REQUESTS = 30;
+export const EVALUATION_STREAM_OPEN_RATE_LIMIT_MAX_REQUESTS = 20;
+export const MANAGEMENT_RATE_LIMIT_WINDOW_MS = 60_000;
+
+export const ANALYTICS_INGESTION_RATE_LIMIT = {
+  scope: "analytics-ingestion",
+  identity: "evaluationCredential",
+  maxRequests: ANALYTICS_INGESTION_RATE_LIMIT_MAX_REQUESTS,
+  windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
+} as const satisfies EndpointRateLimitPolicy;
+
+export const EVALUATION_STREAM_OPEN_RATE_LIMIT = {
+  scope: "evaluation-stream-open",
+  identity: "evaluationCredential",
+  maxRequests: EVALUATION_STREAM_OPEN_RATE_LIMIT_MAX_REQUESTS,
+  windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
+} as const satisfies EndpointRateLimitPolicy;
+
+export const EVALUATION_CREDENTIAL_ISSUE_RATE_LIMIT = {
+  scope: "evaluation-credential-issue",
+  identity: "managementPrincipal",
+  maxRequests: 10,
+  windowMs: 10 * 60_000,
+} as const satisfies EndpointRateLimitPolicy;
+
+export const EVALUATION_CREDENTIAL_REVOKE_RATE_LIMIT = {
+  scope: "evaluation-credential-revoke",
+  identity: "managementPrincipal",
+  maxRequests: 30,
+  windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
+} as const satisfies EndpointRateLimitPolicy;
+
+export const AUDIT_EVENTS_READ_RATE_LIMIT = {
+  scope: "audit-events-read",
+  identity: "managementPrincipal",
+  maxRequests: 60,
+  windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
+} as const satisfies EndpointRateLimitPolicy;
+
+export const APPROVAL_READ_RATE_LIMIT = {
+  scope: "approval-read",
+  identity: "managementPrincipal",
+  maxRequests: 60,
+  windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
+} as const satisfies EndpointRateLimitPolicy;
+
+export const APPROVAL_DECISION_RATE_LIMIT = {
+  scope: "approval-decision",
+  identity: "managementPrincipal",
+  maxRequests: 10,
+  windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
+} as const satisfies EndpointRateLimitPolicy;
+
+export const ANALYTICS_STATS_READ_RATE_LIMIT = {
+  scope: "analytics-stats-read",
+  identity: "managementPrincipal",
+  maxRequests: 30,
+  windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
+} as const satisfies EndpointRateLimitPolicy;
+
+export const EXPERIMENT_REPORT_READ_RATE_LIMIT = {
+  scope: "experiment-report-read",
+  identity: "managementPrincipal",
+  maxRequests: 20,
+  windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
+} as const satisfies EndpointRateLimitPolicy;
