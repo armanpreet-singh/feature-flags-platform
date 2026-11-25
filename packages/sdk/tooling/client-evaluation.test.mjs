@@ -45,6 +45,7 @@ test("sends only flag key and user context to the credential-scoped evaluation e
   assert.equal(result, true);
   assert.equal(captured.url, "https://api.example.test/gateway/v1/evaluation");
   assert.equal(captured.init.method, "POST");
+  assert.equal(captured.init.redirect, "error");
   assert.deepEqual(captured.init.headers, {
     accept: "application/json",
     authorization: `Bearer ${credential}`,
@@ -59,6 +60,25 @@ test("sends only flag key and user context to the credential-scoped evaluation e
   assert.equal(Object.hasOwn(body, "environmentId"), false);
   assert.equal(Object.hasOwn(body, "projectId"), false);
   assert.equal(captured.init.body.includes(credential), false);
+});
+
+test("surfaces Fetch redirect rejection as a transport failure", async (t) => {
+  let calls = 0;
+  setFetch(t, async (_url, init) => {
+    calls += 1;
+    if (init.redirect === "error") throw new TypeError("redirect blocked");
+    return jsonResponse({
+      flagKey: "checkout-v2",
+      value: true,
+      reason: "CONFIGURED",
+    });
+  });
+
+  await assert.rejects(
+    client().evaluateBoolean("checkout-v2", { userId: "redirect-user" }, false),
+    (error) => error instanceof FeatureFlagsError && error.code === "NETWORK",
+  );
+  assert.ok(calls > 0);
 });
 
 test("returns the API Boolean for configured, rollout and targeting responses", async (t) => {

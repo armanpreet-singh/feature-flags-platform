@@ -5,7 +5,7 @@ import {
   jwtVerify,
   type RemoteJWKSetOptions,
 } from "jose";
-import type { ApplicationPrincipal } from "@feature-flags/contracts/auth";
+import { MANAGEMENT_JWT_MAX_AGE, type ApplicationPrincipal } from "@feature-flags/contracts/auth";
 
 export const AUTH_TOKEN_VERIFIER = Symbol("AUTH_TOKEN_VERIFIER");
 
@@ -74,6 +74,7 @@ export function createAuthTokenVerifier(
       issuer: configuration.authJwtIssuer,
       audience: configuration.authJwtAudience,
       requiredClaims: ["iss", "aud", "sub", "exp", "iat"],
+      maxTokenAge: MANAGEMENT_JWT_MAX_AGE,
     });
 
     if (

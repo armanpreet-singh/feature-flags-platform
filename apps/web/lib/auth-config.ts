@@ -1,3 +1,4 @@
+import { MANAGEMENT_JWT_MAX_AGE } from "@feature-flags/contracts/auth";
 import { APIError } from "better-auth/api";
 import { betterAuth } from "better-auth";
 import { jwt, organization } from "better-auth/plugins";
@@ -108,7 +109,7 @@ export const auth = betterAuth({
       jwt: {
         issuer: environment.baseUrl,
         audience: environment.jwtAudience,
-        expirationTime: "15m",
+        expirationTime: MANAGEMENT_JWT_MAX_AGE,
         // Keep API tokens to standard JWT claims; the default user object is intentionally excluded.
         definePayload: () => ({}),
       },

@@ -124,6 +124,7 @@ test("uses authenticated Fetch streaming, strictly parses refresh events and inv
 
   const getRequest = requests.find((request) => request.init.method === "GET");
   assert.equal(getRequest.url, "https://api.example.test/v1/evaluation/events");
+  assert.equal(getRequest.init.redirect, "error");
   assert.deepEqual(getRequest.init.headers, {
     accept: "text/event-stream",
     authorization: `Bearer ${credential}`,
@@ -150,6 +151,28 @@ test("uses authenticated Fetch streaming, strictly parses refresh events and inv
   subscription.close();
   assert.equal(subscription.closed, true);
   await eventually(() => reader.cancelled);
+});
+
+test("treats Fetch redirect rejection as a failed refresh connection", async (t) => {
+  let calls = 0;
+  let notifications = 0;
+  const reader = makeReader();
+  setFetch(t, async (_url, init) => {
+    calls += 1;
+    if (init.redirect === "error") throw new TypeError("redirect blocked");
+    return streamResponse(reader);
+  });
+
+  const subscription = makeClient().subscribeToRefresh(() => {
+    notifications += 1;
+  });
+  t.after(() => subscription.close());
+
+  await eventually(() => calls === 1);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(notifications, 0, "a blocked redirect must not establish an authenticated stream");
+  assert.equal(subscription.closed, false, "a transport failure remains eligible for bounded reconnect");
+  subscription.close();
 });
 
 test("reconnects after an interrupted stream with bounded exponential backoff and refreshes after reconnect", async (t) => {
@@ -192,6 +215,7 @@ test("reconnects after an interrupted stream with bounded exponential backoff an
   await eventually(() => notifications.length === 2, "reconnect should force an immediate refresh");
 
   assert.ok(requests.every((request) => request.url.endsWith("/evaluation/events")));
+  assert.ok(requests.every((request) => request.init.redirect === "error"));
   assert.ok(requests.every((request) => request.init.headers.authorization === `Bearer ${credential}`));
   subscription.close();
   assert.equal(subscription.closed, true);

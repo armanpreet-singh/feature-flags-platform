@@ -78,6 +78,7 @@ interface EvaluationFetchInit {
   readonly method: "POST";
   readonly headers: Readonly<Record<string, string>>;
   readonly body: string;
+  readonly redirect: "error";
   readonly signal: EvaluationAbortSignal;
 }
 
@@ -133,18 +134,23 @@ function readRequestOption(
 
 export function normalizeApiUrl(value: unknown): string {
   if (typeof value !== "string" || value.length === 0 || value.trim() !== value) {
-    throw new TypeError("apiUrl must be an absolute HTTP or HTTPS API base URL.");
+    throw new TypeError("apiUrl must be an absolute HTTPS API base URL or local HTTP loopback URL.");
   }
 
   let parsed: ParsedApiUrl;
   try {
     parsed = new runtime.URL(value);
   } catch {
-    throw new TypeError("apiUrl must be an absolute HTTP or HTTPS API base URL.");
+    throw new TypeError("apiUrl must be an absolute HTTPS API base URL or local HTTP loopback URL.");
   }
 
+  const isLoopbackHostname =
+    parsed.hostname === "localhost" ||
+    parsed.hostname === "127.0.0.1" ||
+    parsed.hostname === "[::1]";
   if (
-    (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+    (parsed.protocol !== "https:" &&
+      !(parsed.protocol === "http:" && isLoopbackHostname)) ||
     parsed.hostname.length === 0 ||
     parsed.username.length > 0 ||
     parsed.password.length > 0 ||
@@ -152,7 +158,7 @@ export function normalizeApiUrl(value: unknown): string {
     value.includes("#")
   ) {
     throw new TypeError(
-      "apiUrl must use HTTP(S) and cannot contain credentials, a query or a fragment.",
+      "apiUrl must use HTTPS for remote hosts (HTTP is allowed only for localhost/loopback development) and cannot contain credentials, a query or a fragment.",
     );
   }
 
@@ -729,6 +735,7 @@ class EnvironmentScopedFeatureFlagsClient implements FeatureFlagsClient {
             "content-type": "application/json",
           },
           body,
+          redirect: "error",
           signal: controller.signal,
         },
       );

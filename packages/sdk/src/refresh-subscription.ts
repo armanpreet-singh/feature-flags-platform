@@ -50,6 +50,7 @@ interface RefreshResponse {
 interface RefreshFetchInit {
   readonly method: "GET";
   readonly headers: Readonly<Record<string, string>>;
+  readonly redirect: "error";
   readonly signal: RefreshAbortSignal;
 }
 
@@ -434,6 +435,7 @@ export function createRefreshSubscription(
               accept: "text/event-stream",
               authorization: `Bearer ${credential}`,
             },
+            redirect: "error",
             signal: controller.signal,
           },
         );

@@ -145,6 +145,7 @@ async function requestActiveOrganizationApi<T>(
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      redirect: "error",
       cache: "no-store",
     });
   } catch {

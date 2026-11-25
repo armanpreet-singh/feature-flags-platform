@@ -62,6 +62,7 @@ async function signToken({
   issuer = configuration.authJwtIssuer,
   audience = configuration.authJwtAudience,
   expiration = Math.floor(Date.now() / 1000) + 300,
+  issuedAt = Math.floor(Date.now() / 1000),
   algorithm = "EdDSA",
   claims = {},
   includeKid = true,
@@ -76,7 +77,7 @@ async function signToken({
   if (subject !== null) builder = builder.setSubject(subject);
 
   return builder
-    .setIssuedAt()
+    .setIssuedAt(issuedAt)
     .setExpirationTime(expiration)
     .sign(keyPair.privateKey);
 }
@@ -146,6 +147,17 @@ test("rejects expired tokens and tokens without a subject", async () => {
   await assert.rejects(async () =>
     verifier(await signToken({ subject: null })),
   );
+});
+
+test("rejects a management JWT older than 15 minutes even when its expiry is still in the future", async () => {
+  const { verifier } = createVerifier();
+  const now = Math.floor(Date.now() / 1000);
+  const staleButUnexpired = await signToken({
+    issuedAt: now - 16 * 60,
+    expiration: now + 60,
+  });
+
+  await assert.rejects(() => verifier(staleButUnexpired));
 });
 
 test("refreshes remote JWKS when an unknown kid appears after key rotation", async () => {

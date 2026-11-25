@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  Header,
   InternalServerErrorException,
   NotFoundException,
   Param,
@@ -21,6 +22,7 @@ export class EvaluationCredentialsController {
   constructor(private readonly credentials: EvaluationCredentialService) {}
 
   @Post()
+  @Header("Cache-Control", "no-store")
   @RequireOrganizationPermission("environment:update")
   issue(
     @Req() request: AuthenticatedRequest,

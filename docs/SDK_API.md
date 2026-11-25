@@ -70,11 +70,17 @@ A client is constructed synchronously. Each evaluation is asynchronous. The opti
 
 ## Initialization and scope
 
-- apiUrl must be an absolute HTTP(S) base URL, without the /evaluation path, credentials, query or fragment. Trailing path separators are normalized; an optional API path prefix is retained.
+- apiUrl must be an absolute HTTPS base URL for remote hosts. Plain HTTP is accepted only for local loopback development hosts (localhost, 127.0.0.1, [::1]). The /evaluation path, credentials, query and fragment are rejected; trailing path separators are normalized and an optional API path prefix is retained.
 - credential must be the raw server-issued ff_eval_ token: the prefix plus exactly 43 base64url characters. A pre-prefixed Bearer value or Better Auth management JWT is rejected.
 - The options object accepts only own data properties apiUrl and credential; extra fields (including tenant/environment selectors), inherited values and accessors are rejected.
 - The normalized API base and credential are retained in private instance fields. The credential is sent only as an HTTP Bearer token, never in the JSON request body, public properties or serialized client state.
 - The credential determines the environment. One client instance is bound to that environment; use a separately issued credential and client for each environment.
+- All SDK requests that carry the evaluation credential (evaluation POST and refresh SSE) set Fetch redirect to error. A redirected endpoint is treated as a transport failure; the bearer credential is not forwarded to a redirect target.
+- The credential-issuance management response is marked Cache-Control: no-store because it contains the raw token. The token is returned once; only its SHA-256 digest is persisted and it is not copied into audit snapshots.
+- Evaluation credentials have no automatic expiration or rotation in the current model. Rotate manually: issue a replacement for the same environment, deploy the new token to consumers, verify the consumers have moved, then revoke the old credential. Revocation rejects subsequent API evaluations; active SSE connections are closed at the server's next 30-second credential revalidation.
+- The management API uses a separate Better Auth EdDSA JWT with a 15-minute lifetime. The API validates issuer, audience, signature, expiry and a 15-minute maximum token age. The web app obtains and sends this token only in server-side requests, using cache: no-store and rejecting redirects.
+- API JWT verification is stateless with respect to Better Auth sessions: a JWT already issued can remain usable until its 15-minute expiry even after its browser session is revoked. Organization membership and permissions are still checked against canonical database membership on each management request.
+- Without an active refresh subscription, an SDK's last successful cached evaluation can remain available for up to its 30-second cache TTL after credential revocation; a subsequent API request is rejected. Applications requiring faster propagation should keep the refresh subscription active and clear application-owned state on terminal auth failure.
 
 ## Evaluation and cache semantics
 
