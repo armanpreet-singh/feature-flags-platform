@@ -683,14 +683,21 @@ Working branch: `feat/roll-003-percentage-rollout-evaluation`, based on ROLL-002
 
 
 
-## Current chunk — AUDIT-004 two-person configuration approvals
+## AUDIT-004 completion — PR #72 merged
 
-Branch: `feat/audit-004-two-person-config-approvals`  
-Base: AUDIT-003 PR #71 merge commit `12b0ccfcf93e625b24a21d615a9e338e97af6866`.
+- Merge commit: `4ce996a55bc180eca50a1a410b056286448d7f6e`; final PR-head CI [#45367369371](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45367369371) passed all 40 workflow steps.
+- The environment configuration PATCH now creates pending proposals; a separate organization owner/admin must approve before the complete validated state is committed. Stale proposals and self-approval are rejected.
+- Approval, configuration and audit writes are transactional; the environment refresh is post-commit. DEC-076 documents the initial two-person approval scope.
 
-- The feature-flag environment configuration PATCH now submits a pending approval request and returns 202; it does not mutate evaluator configuration.
-- Added organization/project/flag/environment-scoped persistence with composite ownership FKs, one-pending-request uniqueness, baseline configuration fingerprinting, status/decision constraints and a distinct requester/approver database invariant.
-- Owners/admins can list, approve and reject requests. Members cannot read or decide approvals. The requester cannot approve or reject their own request.
-- Approval revalidates the target and baseline fingerprint, applies the complete validated proposal, writes configuration and approval audit events in one transaction, then publishes a best-effort environment refresh. Stale proposals conflict; rejection leaves configuration untouched.
-- Added signed-JWT/Fastify/disposable-PostgreSQL coverage for tenant/role enforcement, pending request behavior, duplicate requests, self-approval, rollback on audit failure, approve/reject behavior and stale configuration.
+
+
+## Current chunk — SEC-001 tenant-isolation and RBAC review
+
+Branch: `feat/sec-001-tenant-isolation-rbac-review`  
+Base: AUDIT-004 PR #72 merge commit `4ce996a55bc180eca50a1a410b056286448d7f6e`.
+
+- Reviewed the organization-scoped route inventory and the corresponding controller/service authorization paths for projects, environments, feature flags, evaluation credentials, audit events, approval requests and analytics/report reads.
+- Added a route metadata matrix that asserts each organization route has its operation-specific permission and the ordered bearer-authentication/membership guards; added exact owner/admin/member role matrix assertions.
+- Extended the signed-JWT/Fastify evaluation API test with a second organization and owner. Cross-tenant project/environment/credential ID substitution is rejected for credential issuance and revocation; existing analytics/report paths also verify tenant scope with a real foreign-tenant owner.
+- Initial review found no critical/high tenant-isolation or RBAC defect in the organization-scoped HTTP API. The review records the internal trusted-environment service contract as a residual boundary.
 - Full CI and final PR-head evidence are pending. No Neon/production writes or deployments are part of this work.
