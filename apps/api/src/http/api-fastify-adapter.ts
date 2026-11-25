@@ -23,15 +23,17 @@ export function createApiFastifyAdapter(
     logger: {
       level: logLevel,
       serializers: {
-        req: (request) => ({
+        req: (request: { method?: string; url?: string }) => ({
           method: request.method ?? "UNKNOWN",
           url: request.url?.split("?", 1)[0] ?? "/",
         }),
-        res: (response) => ({
+        res: (response: { statusCode: number }) => ({
           statusCode: response.statusCode,
         }),
-        err: (error) => ({
+        err: (error: Error) => ({
           type: error.name,
+          message: "Request failed",
+          stack: "",
         }),
       },
     },
