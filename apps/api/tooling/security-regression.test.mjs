@@ -105,18 +105,24 @@ test("the security coverage contract itself is executed by CI", () => {
   );
 });
 
-test("the Fastify JSON body limit stays explicit and wired at application startup", () => {
+test("the Fastify JSON body limit stays explicit and wired through the production adapter", () => {
   const options = readFileSync(resolve(apiRoot, "src/http/api-http-options.ts"), "utf8");
+  const adapter = readFileSync(resolve(apiRoot, "src/http/api-fastify-adapter.ts"), "utf8");
   const main = readFileSync(resolve(apiRoot, "src/main.ts"), "utf8");
 
   assert.match(options, /API_HTTP_BODY_LIMIT_BYTES\s*=\s*256\s*\*\s*1024/);
   assert.match(
-    main,
-    /import\s*\{\s*API_HTTP_BODY_LIMIT_BYTES\s*\}\s*from\s*["']\.\/http\/api-http-options\.js["']/,
+    adapter,
+    /import\s*\{\s*API_HTTP_BODY_LIMIT_BYTES\s*\}\s*from\s*["']\.\/api-http-options\.js["']/,
+  );
+  assert.match(
+    adapter,
+    /new FastifyAdapter\(\{[\s\S]*?bodyLimit:\s*API_HTTP_BODY_LIMIT_BYTES/,
+    "the production Fastify adapter must apply the explicit body ceiling",
   );
   assert.match(
     main,
-    /new FastifyAdapter\(\{\s*bodyLimit:\s*API_HTTP_BODY_LIMIT_BYTES\s*\}\)/,
-    "the tested body ceiling must be applied to the production Fastify adapter",
+    /createApiFastifyAdapter\(environment\.logLevel\)/,
+    "application startup must use the adapter whose body limit is pinned above",
   );
 });

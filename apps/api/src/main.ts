@@ -1,19 +1,19 @@
 import "reflect-metadata";
 import "dotenv/config";
 import { NestFactory } from "@nestjs/core";
-import {
-  FastifyAdapter,
-  NestFastifyApplication,
-} from "@nestjs/platform-fastify";
+import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { AppModule } from "./app.module.js";
 import { loadEnvironment } from "./config/environment.js";
-import { API_HTTP_BODY_LIMIT_BYTES } from "./http/api-http-options.js";
+import { createApiFastifyAdapter } from "./http/api-fastify-adapter.js";
 
 async function bootstrap(): Promise<void> {
   const environment = loadEnvironment();
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter({ bodyLimit: API_HTTP_BODY_LIMIT_BYTES }),
+    createApiFastifyAdapter(environment.logLevel),
+    // Fastify/Pino is the structured request logger; keep Nest's console
+    // logger disabled so stdout remains machine-readable JSON.
+    { logger: false },
   );
 
   await app.listen(environment.port, "0.0.0.0");

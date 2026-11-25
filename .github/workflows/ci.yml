@@ -179,6 +179,14 @@ jobs:
       - name: Verify bounded serializable transaction retry behavior
         run: pnpm --filter @feature-flags/api test:transaction-resilience
 
+      - name: Verify API structured logs and request correlation
+        env:
+          AUTH_JWT_ISSUER: "https://auth.example.test"
+          AUTH_JWT_AUDIENCE: "feature-flags-api"
+          AUTH_JWKS_URL: "https://auth.example.test/api/auth/jwks"
+          API_LOG_LEVEL: "info"
+        run: pnpm --filter @feature-flags/api test:observability
+
       - name: Test project/environment management HTTP endpoints against disposable PostgreSQL
         env:
           DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"

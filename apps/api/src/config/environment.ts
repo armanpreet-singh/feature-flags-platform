@@ -1,7 +1,12 @@
 import { z } from "zod";
 
+const apiLogLevelSchema = z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]);
+
+export type ApiLogLevel = z.infer<typeof apiLogLevelSchema>;
+
 const environmentSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
+  API_LOG_LEVEL: apiLogLevelSchema.default("info"),
   DATABASE_URL: z.string().min(1).max(2_048),
   AUTH_JWKS_URL: z.string().min(1).max(2_048),
   AUTH_JWT_ISSUER: z.string().min(1).max(512),
@@ -11,6 +16,7 @@ const environmentSchema = z.object({
 
 export interface ApiEnvironment {
   port: number;
+  logLevel: ApiLogLevel;
   databaseUrl: string;
   authJwksUrl: string;
   authJwtIssuer: string;
@@ -120,6 +126,7 @@ export function loadEnvironment(
 
   return {
     port: result.data.PORT,
+    logLevel: result.data.API_LOG_LEVEL,
     databaseUrl: databaseUrl.href,
     authJwksUrl: jwksUrl.href,
     authJwtIssuer: issuerUrl.origin,
