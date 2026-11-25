@@ -90,7 +90,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       );
     }
     await pool.query(
-      'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW()), ($5, $2, $6, $7, NOW()), ($8, $2, $9, $10, NOW()), ($11, $12, $13, $14, NOW())',
+      'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW()), ($5, $6, $7, $8, NOW()), ($9, $10, $11, $12, NOW()), ($13, $14, $15, $16, NOW())',
       [
         randomUUID(), organizationId, ownerId, "owner",
         randomUUID(), organizationId, memberId, "member",
