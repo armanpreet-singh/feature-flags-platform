@@ -20,7 +20,8 @@ async function reservePort() {
 }
 
 async function waitForApi(child, baseUrl, getOutput) {
-  for (let attempt = 0; attempt < 60; attempt += 1) {
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
     if (child.exitCode !== null || child.signalCode !== null) {
       throw new Error(
         `API process exited before listening. stdout:\n${getOutput().stdout}\nstderr:\n${getOutput().stderr}`,
@@ -28,18 +29,32 @@ async function waitForApi(child, baseUrl, getOutput) {
     }
 
     try {
-      const response = await fetch(`${baseUrl}/health`);
+      const response = await fetch(`${baseUrl}/health`, {
+        signal: AbortSignal.timeout(1_000),
+      });
       if (response.ok) return;
     } catch {
-      // The API may still be starting. Retry without failing the test.
+      // The API may still be starting or a bounded probe request may time out.
     }
-    await delay(100);
+    await delay(250);
   }
 
   const output = getOutput();
   throw new Error(
-    `API did not become ready. stdout:\n${output.stdout}\nstderr:\n${output.stderr}`,
+    `API did not become ready within 30 seconds. stdout:\n${output.stdout}\nstderr:\n${output.stderr}`,
   );
+}
+
+async function stopChild(child) {
+  await new Promise((resolve) => {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      resolve();
+      return;
+    }
+
+    child.once("exit", resolve);
+    child.kill("SIGTERM");
+  });
 }
 
 test("real API process reports liveness and PostgreSQL readiness over HTTP", async () => {
@@ -78,12 +93,15 @@ test("real API process reports liveness and PostgreSQL readiness over HTTP", asy
   try {
     await waitForApi(child, baseUrl, getOutput);
 
-    const livenessResponse = await fetch(`${baseUrl}/health`);
+    const livenessResponse = await fetch(`${baseUrl}/health`, {
+      signal: AbortSignal.timeout(3_000),
+    });
     assert.equal(livenessResponse.status, 200);
     assert.deepEqual(await livenessResponse.json(), { status: "ok" });
 
     const readinessResponse = await fetch(`${baseUrl}/health/ready`, {
       headers: { "x-request-id": "obs-002-readiness-001" },
+      signal: AbortSignal.timeout(3_000),
     });
     assert.equal(readinessResponse.status, 200);
     assert.equal(
@@ -94,9 +112,6 @@ test("real API process reports liveness and PostgreSQL readiness over HTTP", asy
     assert.deepEqual(JSON.parse(readinessBody), { status: "ok" });
     assert.equal(readinessBody.includes(process.env.DATABASE_URL), false);
   } finally {
-    if (child.exitCode === null && child.signalCode === null) {
-      child.kill("SIGTERM");
-      await new Promise((resolve) => child.once("exit", resolve));
-    }
+    await stopChild(child);
   }
 });

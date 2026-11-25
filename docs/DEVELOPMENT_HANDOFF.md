@@ -746,7 +746,7 @@ Branch: `feat/obs-002-health-readiness`
 Base: PR #78 merge commit `7f5b5cb4d0c289fc5a530d2fd250ba75493bc272`.
 
 - Preserve public `GET /health` as dependency-independent process liveness. It returns `{ status: "ok" }` without querying the database.
-- Add public `GET /health/ready` using the existing `PrismaService` to execute `SELECT 1`. Success returns `{ status: "ok" }`; database failures return HTTP 503 and generic `{ status: "error" }` only.
-- Readiness must not expose database hostnames, connection strings, credentials or raw Prisma errors; both endpoints retain the shared request-ID response behavior.
-- Add controller tests for healthy/unhealthy database states and liveness independence, plus a real-process HTTP test against disposable PostgreSQL in CI.
+- Add public `GET /health/ready` using the existing `PrismaService` to execute `SELECT 1`. Bound responses to one second, coalesce concurrent probes, cache healthy results for one second and failed results for 250 ms. Success returns `{ status: "ok" }`; database failures/timeouts return HTTP 503 with generic `{ status: "error" }` only.
+- Readiness must not expose database hostnames, connection strings, credentials or raw Prisma errors. Emit one generic structured warning on transition to unavailable; both endpoints retain shared request-ID response behavior.
+- Add controller tests for healthy/unhealthy database states, caching/single-flight behavior, timeout, sanitized warning/response and liveness independence, plus a real-process HTTP test against disposable PostgreSQL in CI. Bound each HTTP poll and startup budget and use race-safe child cleanup.
 - No auth/tenant surface, migration, new dependency, Neon/production database write, deployment, metrics, OpenTelemetry, query-plan or load-test scope.
