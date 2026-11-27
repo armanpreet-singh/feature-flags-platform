@@ -742,17 +742,17 @@ Base: SEC-003 PR #75 merge commit 6b299fde773bbc937b7049580c33e554ea610180.
 
 ## OBS-002 completion — PR #79 merged
 
-- Merge commit: \`10dc5306c4dd59d1b55ebbd538077761ca89d6ae\`; final PR-head CI [#45682820638](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45682820638) passed all 45 workflow steps; post-merge main CI [#45684036436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45684036436) passed all 45 steps.
-- \`GET /health\` remains dependency-independent; \`GET /health/ready\` probes PostgreSQL with a bounded, coalesced and briefly cached query and sanitized 503 failures. See DEC-083.
+- Merge commit: `10dc5306c4dd59d1b55ebbd538077761ca89d6ae`; final PR-head CI [#45682820638](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45682820638) passed all 45 workflow steps; post-merge main CI [#45684036436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45684036436) passed all 45 steps.
+- `GET /health` remains dependency-independent; `GET /health/ready` probes PostgreSQL with a bounded, coalesced and briefly cached query and sanitized 503 failures. See DEC-083.
 - No schema migration, dependency, production database write or deployment was part of OBS-002.
 
 ## Current chunk — OBS-003 bounded API HTTP metrics
 
-Branch: \`feat/obs-003-api-metrics\`  
-Base: PR #79 merge commit \`10dc5306c4dd59d1b55ebbd538077761ca89d6ae\`.
+Branch: `feat/obs-003-api-metrics`  
+Base: PR #79 merge commit `10dc5306c4dd59d1b55ebbd538077761ca89d6ae`.
 
 - Add process-local request totals, request-duration histogram buckets and active-request gauge to the API Fastify request lifecycle.
-- Keep metrics disabled by default. Enabling \`API_METRICS_ENABLED=true\` requires a high-entropy \`API_METRICS_TOKEN\` (at least 32 characters); protect \`GET /metrics\` with a constant-time Bearer-token comparison and \`Cache-Control: no-store\`.
+- Keep metrics disabled by default. Enabling `API_METRICS_ENABLED=true` requires a high-entropy `API_METRICS_TOKEN` (at least 32 characters); protect `GET /metrics` with a constant-time Bearer-token comparison and `Cache-Control: no-store`.
 - Use only normalized HTTP method, Fastify registered route template and status code labels. Do not expose query strings, raw paths, request IDs, bearer values or tenant/resource identifiers; cap series cardinality at 250 and aggregate overflow.
 - Add unit and real-process HTTP integration tests and wire them into pull-request/main CI. Exercise only disposable PostgreSQL.
 - There is no collector/export endpoint configured in the repository. Keep this slice dependency-free with Prometheus exposition using bounded HTTP dimensions; defer OTel SDK/trace exporters until a collector, endpoint and access policy are selected (DEC-084).

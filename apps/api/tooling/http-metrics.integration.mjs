@@ -40,7 +40,8 @@ async function waitForApi(child, baseUrl, getOutput) {
 
     try {
       const response = await fetchWithTimeout(baseUrl + "/health");
-      if (response.ok) return;
+      if (response.ok) { await response.arrayBuffer(); return; }
+      await response.arrayBuffer();
     } catch {
       // Keep polling while the application initializes.
     }
@@ -107,14 +108,18 @@ test("HTTP metrics are opt-in, bearer-protected and use bounded route labels", a
 
     const unauthorizedResponse = await fetchWithTimeout(baseUrl + "/metrics");
     assert.equal(unauthorizedResponse.status, 401);
+    assert.equal(unauthorizedResponse.headers.get("www-authenticate"), "Bearer");
+    await unauthorizedResponse.arrayBuffer();
 
     const invalidTokenResponse = await fetchWithTimeout(baseUrl + "/metrics", {
-      headers: { authorization: "Bearer " + "x".repeat(40) },
+      headers: { authorization: "Bearer " + "x".repeat(token.length) },
     });
     assert.equal(invalidTokenResponse.status, 401);
+    await invalidTokenResponse.arrayBuffer();
 
     const protectedRouteResponse = await fetchWithTimeout(baseUrl + "/auth/me");
     assert.equal(protectedRouteResponse.status, 401);
+    await protectedRouteResponse.arrayBuffer();
 
     const metricsResponse = await fetchWithTimeout(baseUrl + "/metrics", {
       headers: { authorization: "Bearer " + token },

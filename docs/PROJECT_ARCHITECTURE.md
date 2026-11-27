@@ -773,8 +773,8 @@ Project, environment, feature-flag, environment configuration and evaluation cre
 
 ## 63. Bounded API HTTP request metrics (OBS-003)
 
-- HTTP request metrics are process-local and opt-in. The API exposes \`GET /metrics\` only when \`API_METRICS_ENABLED=true\`; startup rejects this configuration unless a high-entropy \`API_METRICS_TOKEN\` of at least 32 characters is supplied.
-- Scrapes require \`Authorization: Bearer <API_METRICS_TOKEN>\`. Comparison uses equal-length buffers and a constant-time timing-safe comparison. Successful exposition responses use Prometheus text format and \`Cache-Control: no-store\`; failed scrapes return a generic 401. The metrics route and rejected scrapes are not included in request measurements.
+- HTTP request metrics are process-local and opt-in. The API exposes `GET /metrics` only when `API_METRICS_ENABLED=true`; startup rejects this configuration unless a high-entropy `API_METRICS_TOKEN` of at least 32 characters is supplied.
+- Scrapes require `Authorization: Bearer <API_METRICS_TOKEN>`. Comparison uses equal-length buffers and a constant-time timing-safe comparison. Successful exposition responses use Prometheus text format and `Cache-Control: no-store`; failed scrapes return a generic 401. The metrics route and rejected scrapes are not included in request measurements.
 - Record completed request count, duration histogram (5 ms through 5 s buckets plus +Inf) and active-request gauge. Labels are only HTTP method, Fastify's registered route template and final status code. Unknown methods/routes are normalized; raw URL, query, request ID, auth data and tenant/resource identifiers are never read into metric labels.
 - A hard 250-series limit aggregates further combinations into one overflow series. Metrics reset on process restart and are per replica; Prometheus or another scraper must collect each instance and aggregate externally.
 - Keep the endpoint disabled unless ingress/network policy limits access to trusted scrapers and operators provide a unique random token. Do not expose the metrics route through a public edge without an explicit access-control decision.
