@@ -17,7 +17,10 @@ function hasMetricsBearerToken(
   const match = /^Bearer ([A-Za-z0-9._~-]{32,256})$/.exec(authorization);
   if (!match) return false;
 
-  const supplied = Buffer.from(match[1], "utf8");
+  const token = match[1];
+  if (!token) return false;
+
+  const supplied = Buffer.from(token, "utf8");
   const expected = Buffer.from(expectedToken, "utf8");
 
   return (
