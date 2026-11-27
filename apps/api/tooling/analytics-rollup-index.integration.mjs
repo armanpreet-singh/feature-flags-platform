@@ -87,7 +87,7 @@ test("daily analytics rollups use the selective time-window index and preserve c
         " $2::timestamptz - INTERVAL '180 days'" +
         " + (series.seq % 365) * INTERVAL '1 day'" +
         " + (series.seq % 86400) * INTERVAL '1 second' AS occurred_at," +
-        " 'rollup-subject-' || series.seq AS subject_id," +
+        " lpad(to_hex(series.seq), 64, '0') AS subject_id," +
         " jsonb_build_object('value', CASE WHEN series.seq % 2 = 0 THEN 'true' ELSE 'false' END) AS payload" +
         " FROM generate_series(1, $3::integer) AS series(seq)" +
         ")" +
