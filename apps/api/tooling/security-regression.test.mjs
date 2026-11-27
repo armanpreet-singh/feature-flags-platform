@@ -122,7 +122,7 @@ test("the Fastify JSON body limit stays explicit and wired through the productio
   );
   assert.match(
     main,
-    /createApiFastifyAdapter\(environment\.logLevel\)/,
-    "application startup must use the adapter whose body limit is pinned above",
+    /createApiFastifyAdapter\(\s*environment\.logLevel,\s*metrics,\s*environment\.apiMetricsToken\s*\)/,
+    "application startup must use the pinned adapter and pass optional metrics configuration",
   );
 });
