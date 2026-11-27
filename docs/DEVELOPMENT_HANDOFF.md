@@ -55,7 +55,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
 | Last completed chunk | OBS-003 — bounded API HTTP metrics. PR #80 merged as `36fcd9dce97b0dd178680e16086b219bb73da61a`; final PR-head CI [#46005493719](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46005493719) and post-merge `main` CI [#46006356864](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46006356864) passed all 46 workflow steps. |
-| Current chunk | OBS-004 — validate the daily analytics rollup date-window query and add an evidence-backed partial time index on `feat/obs-004-analytics-rollup-index`, based on PR #80 merge commit `36fcd9dce97b0dd178680e16086b219bb73da61a`. |
+| Current chunk | OBS-004 — validate the daily analytics rollup date-window query and add an evidence-backed `occurred_at` B-tree on `feat/obs-004-analytics-rollup-index`, based on PR #80 merge commit `36fcd9dce97b0dd178680e16086b219bb73da61a`. |
 | Main head | `36fcd9dce97b0dd178680e16086b219bb73da61a` (PR #80 OBS-003 merge). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
@@ -758,7 +758,7 @@ Branch: `feat/obs-004-analytics-rollup-index`
 Base: PR #80 merge commit `36fcd9dce97b0dd178680e16086b219bb73da61a`.
 
 - The current daily rollup SQL scans `analytics_event` using only an `occurred_at` date window, across all environments. Existing analytics indexes lead with `environment_id`, so they do not directly serve this global scan.
-- Restrict the aggregate input to `feature_flag.evaluated` and `feature_flag.exposed`; these are the only event types used by the four stored rollup counters.
-- Add a partial B-tree on `occurred_at` restricted to those event types. Keep it as a manual SQL migration because Prisma schema syntax does not represent partial-index predicates.
-- Seed 120,000 synthetic mixed events in disposable PostgreSQL, run `ANALYZE` and `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`, and assert the planner selects the partial index. Invoke the actual service and compare daily/flag counters with an independent reference query.
+- The analytics_event table constraint already restricts rows to evaluated/exposed events; a partial predicate for these types would not reduce indexed rows.
+- Add a standard B-tree on `occurred_at` for the cross-environment time window, represented in the Prisma model and SQL migration.
+- Seed 120,000 synthetic evaluation/exposure events with valid evaluation links for exposure rows in disposable PostgreSQL, run `ANALYZE` and `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`, and assert the planner selects the time index. Invoke the actual service and compare daily/flag counters with an independent reference query.
 - No latency threshold or claim about the Neon production plan is made. No production database write, deployment or runtime dependency is in scope.

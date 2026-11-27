@@ -17,7 +17,7 @@ function collectIndexNames(node, names = []) {
   return names;
 }
 
-test("daily analytics rollups use the selective time-window index and preserve counts", async () => {
+test("daily analytics rollups use the global time index and preserve counters", async () => {
   const connectionString = process.env.DATABASE_URL;
   assert.ok(
     connectionString,
@@ -38,7 +38,6 @@ test("daily analytics rollups use the selective time-window index and preserve c
   const organizationId = randomUUID();
   const fixtureName = "obs-004-rollup-" + organizationId.slice(0, 8);
   let application;
-  let prisma;
   let projectId;
   let environmentId;
 
@@ -54,7 +53,7 @@ test("daily analytics rollups use the selective time-window index and preserve c
     application = await NestFactory.createApplicationContext(AppModule, {
       logger: false,
     });
-    prisma = application.get(PrismaService);
+    const prisma = application.get(PrismaService);
     const aggregation = application.get(AnalyticsAggregationService);
 
     const project = await prisma.project.create({
@@ -75,33 +74,42 @@ test("daily analytics rollups use the selective time-window index and preserve c
     });
     environmentId = environment.id;
 
-    // Store a representative year of mixed event traffic in timestamp order.
-    // Only two event types contribute to daily rollup counters.
+    // The database admits only evaluation and exposure events. Exposure rows
+    // carry a source reference to an earlier evaluation row.
     const inserted = await pool.query(
       "WITH generated AS (" +
         " SELECT series.seq," +
         " CASE WHEN series.seq % 10 < 7 THEN 'feature_flag.evaluated'" +
-        " WHEN series.seq % 10 < 9 THEN 'feature_flag.exposed'" +
-        " ELSE 'experiment.converted' END AS event_type," +
-        " CASE WHEN series.seq % 2 = 0 THEN 'rollup-even' ELSE 'rollup-odd' END AS flag_key," +
+        " ELSE 'feature_flag.exposed' END AS event_type," +
+        " md5(series.seq::text)::uuid AS event_id," +
+        " CASE WHEN series.seq % 10 < 7 THEN NULL::uuid" +
+        " ELSE md5((series.seq - (series.seq % 10) + 6)::text)::uuid" +
+        " END AS source_evaluation_event_id," +
+        " 'rollup'::varchar(63) AS flag_key," +
         " $2::timestamptz - INTERVAL '180 days'" +
         " + (series.seq % 365) * INTERVAL '1 day'" +
         " + (series.seq % 86400) * INTERVAL '1 second' AS occurred_at," +
-        " lpad(to_hex(series.seq), 64, '0') AS subject_id," +
-        " jsonb_build_object('value', CASE WHEN series.seq % 2 = 0 THEN 'true' ELSE 'false' END) AS payload" +
+        " lpad(to_hex(CASE WHEN series.seq % 10 < 7 THEN series.seq" +
+        " ELSE series.seq - (series.seq % 10) + 6 END), 64, '0') AS subject_id," +
+        " CASE WHEN series.seq % 10 < 7" +
+        " THEN jsonb_build_object('value', CASE WHEN series.seq % 2 = 0 THEN 'true' ELSE 'false' END)" +
+        " ELSE '{}'::jsonb END AS payload" +
         " FROM generate_series(1, $3::integer) AS series(seq)" +
         ")" +
         " INSERT INTO public.analytics_event (" +
-        " id, environment_id, event_id, schema_version, event_type, flag_key, occurred_at, subject_id, payload" +
+        " id, environment_id, event_id, schema_version, event_type, flag_key," +
+        " occurred_at, subject_id, source_evaluation_event_id, payload" +
         ")" +
-        " SELECT gen_random_uuid(), $1::uuid, gen_random_uuid(), 1, event_type, flag_key," +
-        " occurred_at, subject_id, payload FROM generated ORDER BY occurred_at",
+        " SELECT gen_random_uuid(), $1::uuid, event_id, 1, event_type, flag_key," +
+        " occurred_at, subject_id, source_evaluation_event_id, payload" +
+        " FROM generated ORDER BY occurred_at",
       [environmentId, startInclusive, FIXTURE_EVENT_COUNT],
     );
     assert.equal(inserted.rowCount, FIXTURE_EVENT_COUNT);
 
     await pool.query("ANALYZE public.analytics_event");
 
+    // Mirrors the aggregation service's global occurred_at filter/grouping.
     const explained = await pool.query(
       "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)" +
         " SELECT event.environment_id, event.flag_key," +
@@ -113,8 +121,7 @@ test("daily analytics rollups use the selective time-window index and preserve c
         " AND event.payload ->> 'value' = 'false') AS disabled_evaluation_count," +
         " COUNT(*) FILTER (WHERE event.event_type = 'feature_flag.exposed') AS exposure_count" +
         " FROM public.analytics_event AS event" +
-        " WHERE event.event_type IN ('feature_flag.evaluated', 'feature_flag.exposed')" +
-        " AND event.occurred_at >= $1::timestamptz" +
+        " WHERE event.occurred_at >= $1::timestamptz" +
         " AND event.occurred_at < $2::timestamptz" +
         " GROUP BY event.environment_id, event.flag_key," +
         " (event.occurred_at AT TIME ZONE 'UTC')::date",
@@ -157,7 +164,6 @@ test("daily analytics rollups use the selective time-window index and preserve c
         " COUNT(*) FILTER (WHERE event_type = 'feature_flag.exposed')::text AS exposure_count" +
         " FROM public.analytics_event" +
         " WHERE environment_id = $1::uuid" +
-        " AND event_type IN ('feature_flag.evaluated', 'feature_flag.exposed')" +
         " AND occurred_at >= $2::timestamptz AND occurred_at < $3::timestamptz" +
         " GROUP BY flag_key, (occurred_at AT TIME ZONE 'UTC')::date" +
         " ORDER BY bucket_date ASC, flag_key ASC",
@@ -179,7 +185,7 @@ test("daily analytics rollups use the selective time-window index and preserve c
       actualRows.every(
         (row) => row.evaluationCount > 0n || row.exposureCount > 0n,
       ),
-      "irrelevant event types must not create zero-only rollup buckets",
+      "rollup buckets must contain at least one evaluation or exposure",
     );
   } finally {
     if (environmentId) {

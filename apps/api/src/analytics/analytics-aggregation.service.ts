@@ -68,7 +68,7 @@ export class AnalyticsAggregationService {
         },
       });
 
-      // Only evaluated/exposed events contribute counters; align this predicate with the partial time index.
+      // The analytics_event schema constraint currently permits only evaluated and exposed event types.
       return transaction.$executeRaw(Prisma.sql`
         INSERT INTO "public"."analytics_daily_rollup" (
           "environment_id",
@@ -100,8 +100,7 @@ export class AnalyticsAggregationService {
           ) AS "exposure_count",
           CURRENT_TIMESTAMP
         FROM "public"."analytics_event" AS event
-        WHERE event."event_type" IN ('feature_flag.evaluated', 'feature_flag.exposed')
-          AND event."occurred_at" >= ${startInclusive}
+        WHERE event."occurred_at" >= ${startInclusive}
           AND event."occurred_at" < ${endExclusive}
         GROUP BY
           event."environment_id",

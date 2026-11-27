@@ -1,8 +1,7 @@
--- OBS-004: daily rollups are cross-environment and filter by occurred_at.
--- The partial predicate matches the only event types that contribute to rollup counters.
+-- OBS-004: daily rollups scan a global occurred_at window across all environments.
+-- The analytics_event schema constraint currently permits only evaluation and exposure events.
 CREATE INDEX "analytics_event_rollup_occurred_idx"
-  ON "public"."analytics_event" ("occurred_at")
-  WHERE "event_type" IN ('feature_flag.evaluated', 'feature_flag.exposed');
+  ON "public"."analytics_event" ("occurred_at");
 
 COMMENT ON INDEX "public"."analytics_event_rollup_occurred_idx" IS
-  'OBS-004: supports global UTC daily rollup date windows for evaluation/exposure events';
+  'OBS-004: supports cross-environment UTC daily rollup date windows';
