@@ -2,7 +2,7 @@
 
 > **Source of truth:** this document plus the actual repository state on GitHub. Read this file first when resuming work.
 
-Last updated: 2026-11-26
+Last updated: 2026-11-27
 Project: Feature Flags & Experimentation Platform  
 Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpreet-singh/feature-flags-platform)
 
@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at PR #78 OBS-001 merge `7f5b5cb4d0c289fc5a530d2fd250ba75493bc272`; current OBS-002 branch `feat/obs-002-health-readiness` is based on that head. |
+| Branch inspected | `main` at PR #79 OBS-002 merge `10dc5306c4dd59d1b55ebbd538077761ca89d6ae`; current OBS-003 branch `feat/obs-003-api-metrics` is based on that commit. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Phase 14 — Observability and performance. SEC-001 through SEC-005, AUDIT-001 through AUDIT-004 and OBS-001 structured API logs/request correlation are merged; OBS-002 liveness/readiness is in progress. ANALYTICS-003 remains deferred under DEC-064. |
+| Current phase | Phase 14 — Observability and performance. SEC-001 through SEC-005, AUDIT-001 through AUDIT-004, OBS-001 structured logs/request correlation and OBS-002 health/readiness are merged; OBS-003 bounded HTTP metrics is current. ANALYTICS-003 remains deferred under DEC-064. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | SEC-004 — validation, error handling, idempotency and data protection. PR #76 merged as `4c5e6b82fb9d920bd959335e1c3e9929bc0526fc`; final PR-head CI [#45674049764](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45674049764) passed all 42 workflow steps. |
-| Current chunk | SEC-005 — security regression coverage and residual-risk register on `feat/sec-005-security-regression-posture`, based on PR #76 merge `4c5e6b82fb9d920bd959335e1c3e9929bc0526fc`. |
-| Main head | `4c5e6b82fb9d920bd959335e1c3e9929bc0526fc` (PR #76 SEC-004 merge). |
+| Last completed chunk | OBS-002 — API liveness/readiness. PR #79 merged as `10dc5306c4dd59d1b55ebbd538077761ca89d6ae`; final PR-head CI [#45682820638](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45682820638) and post-merge main CI [#45684036436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45684036436) passed all 45 workflow steps. |
+| Current chunk | OBS-003 — bounded API HTTP metrics on `feat/obs-003-api-metrics`, based on PR #79 merge commit `10dc5306c4dd59d1b55ebbd538077761ca89d6ae`. |
+| Main head | `10dc5306c4dd59d1b55ebbd538077761ca89d6ae` (PR #79 OBS-002 merge). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | SEC-001 through SEC-004 merged; SEC-005 is in progress. The risk register is `docs/SECURITY_POSTURE.md`. No Neon/production database write or deployment is in scope. |
+| Overall status | OBS-001 and OBS-002 merged; OBS-003 in progress. No Neon/production database write or deployment is in scope. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -81,7 +81,7 @@ The root Node.js/pnpm baseline is declared in `package.json` and `pnpm-lock.yaml
 | Background work | Redis and BullMQ when a concrete asynchronous workload is introduced | None |
 | Real time | Server-Sent Events first; WebSockets only if justified | None |
 | Testing | Node.js `node:test`; broader browser/E2E framework not selected | CI runs focused web/API unit tests; live Better Auth and JWT/JWKS tests; project/environment lifecycle and cross-tenant membership/permission integration against disposable PostgreSQL; production builds, HTTP smoke and Compose validation |
-| Monitoring | Structured logging, OpenTelemetry; Grafana where justified | None |
+| Monitoring | Structured logs; opt-in bearer-protected HTTP metrics in progress; OTel tracing/collector deferred pending an export destination; Grafana only if justified | API metrics are disabled by default; no external collector or Grafana deployment |
 | Deployment | Select after repository and hosting requirements are known | Not selected |
 
 Do not install the whole target stack at once. Introduce a dependency only in the chunk that needs it. Select compatible, currently supported versions when the relevant setup task is approved.
@@ -740,13 +740,18 @@ Base: SEC-003 PR #75 merge commit 6b299fde773bbc937b7049580c33e554ea610180.
 - Request/response/error serializers prevent query, header, body, cookie, bearer and raw exception details from entering API request logs. See DEC-082.
 - No metrics, OpenTelemetry, collector, schema change, production database write or deployment was part of OBS-001.
 
-## Current chunk — OBS-002 API liveness and database readiness
+## OBS-002 completion — PR #79 merged
 
-Branch: `feat/obs-002-health-readiness`  
-Base: PR #78 merge commit `7f5b5cb4d0c289fc5a530d2fd250ba75493bc272`.
+- Merge `10dc5306c4dd59d1b55ebbd538077761ca89d6ae`; PR-head CI #45682820638 and post-merge CI #45684036436 both passed 45 steps.
+- `/health` is dependency-independent; `/health/ready` is a bounded, cached PostgreSQL probe with sanitized 503 failures (DEC-083).
 
-- Preserve public `GET /health` as dependency-independent process liveness. It returns `{ status: "ok" }` without querying the database.
-- Add public `GET /health/ready` using the existing `PrismaService` to execute `SELECT 1`. Bound responses to one second, coalesce concurrent probes, cache healthy results for one second and failed results for 250 ms. Success returns `{ status: "ok" }`; database failures/timeouts return HTTP 503 with generic `{ status: "error" }` only.
-- Readiness must not expose database hostnames, connection strings, credentials or raw Prisma errors. Emit one generic structured warning on transition to unavailable; both endpoints retain shared request-ID response behavior.
-- Add controller tests for healthy/unhealthy database states, caching/single-flight behavior, timeout, sanitized warning/response and liveness independence, plus a real-process HTTP test against disposable PostgreSQL in CI. Bound each HTTP poll and startup budget and use race-safe child cleanup.
-- No auth/tenant surface, migration, new dependency, Neon/production database write, deployment, metrics, OpenTelemetry, query-plan or load-test scope.
+## Current chunk — OBS-003 bounded API HTTP metrics
+
+Branch: `feat/obs-003-api-metrics`  
+Base: PR #79 merge `10dc5306c4dd59d1b55ebbd538077761ca89d6ae`.
+
+- Add process-local HTTP request counts, duration histograms and active-request gauge; expose Prometheus text at opt-in `GET /metrics`.
+- Keep `/metrics` absent by default; enable only with `API_METRICS_ENABLED=true` plus a 32+ character `API_METRICS_TOKEN`. Compare Bearer credentials safely and set `Cache-Control: no-store`.
+- Labels use normalized method, registered route template and status only; exclude scrapes and cap total series at 250.
+- CI covers environment validation, deterministic unit tests and a real-process HTTP integration against disposable PostgreSQL.
+- Defer OTel exporters until a collector, destination and access policy are selected (DEC-084). No migration, runtime dependency, production DB write or deployment.

@@ -886,3 +886,13 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Verification:** Unit tests cover healthy readiness, short success/failure caching, the bounded timeout, generic warning/503 behavior and liveness independence. A real-process HTTP test exercises both endpoints against disposable PostgreSQL; startup polling, individual HTTP requests and child-process cleanup are bounded/race-safe.
 - **Consequences and scope:** Orchestration should use `/health` for liveness and `/health/ready` for readiness. No schema change, new dependency, metrics, tracing, external probe configuration, Neon/production write or deployment is included.
 - **References:** `apps/api/src/app.controller.ts`; `apps/api/tooling/health-readiness.test.mjs`; `apps/api/tooling/health-readiness.integration.mjs`; `apps/api/package.json`; `.github/workflows/ci.yml`.
+
+
+## DEC-084 — Add opt-in bounded API HTTP metrics; defer tracing until an export destination exists
+
+- **Status:** Accepted for OBS-003.
+- **Context and decision:** The API has structured logs and health checks but no selected OTel collector, trace destination or network policy. Add dependency-free, process-local HTTP counters, duration histograms and active-request gauge, exposed as Prometheus text on `GET /metrics`.
+- **Access and privacy:** Metrics are disabled by default (route absent/404). Enabling them requires `API_METRICS_ENABLED=true` and a 32–256 character `API_METRICS_TOKEN`; protect scrapes with a constant-time Bearer comparison and `Cache-Control: no-store`. Rate-limit to 60 scrapes per source IP per minute and return `Retry-After`; emit one generic warning per minute after ten unauthorized attempts, without recording the supplied credential or source IP. Labels are normalized method, registered route template and status only; never include URLs, queries, request IDs, credentials or tenant/resource IDs.
+- **Cardinality and operations:** Cap series at 250 with one overflow series. Scrapes are excluded, and disconnected requests release the active gauge without incrementing completed-request counters. Metrics reset on restart and are per replica. Operators must keep the endpoint off public ingress or restrict it to trusted scrapers; no remote push, persistence or Grafana is included.
+- **OpenTelemetry boundary:** Defer SDK, automatic tracing and exporters until the collector, endpoint, protocol, sampling and access policy are chosen; avoid installing instrumentation with no trace destination.
+- **Consequences:** No new runtime dependency, schema migration, database query, Neon/production write or deployment. CI tests exposition, auth, label minimization and cardinality against disposable PostgreSQL.

@@ -769,3 +769,12 @@ Project, environment, feature-flag, environment configuration and evaluation cre
 - Both routes use the normal Fastify request pipeline and retain `x-request-id` response correlation. Neither route uses bearer authentication or tenant authorization. The short cache plus single-flight probe bounds database work from concurrent public readiness requests.
 - Operational distinction: orchestration liveness should target `/health`; readiness should target `/health/ready`. A database outage should remove the instance from ready traffic without turning the healthy API process into a liveness failure.
 - Unit tests cover successful readiness, cache/single-flight behavior, bounded timeout, sanitized 503 and warning behavior, and liveness independence. A real-process HTTP integration test checks both endpoints against disposable PostgreSQL; its HTTP waits and child-process cleanup are bounded. CI does not connect to Neon/production for these checks.
+
+
+## 63. Bounded API HTTP request metrics (OBS-003)
+
+- Metrics are process-local and disabled by default. Set `API_METRICS_ENABLED=true` and a 32–256 character `API_METRICS_TOKEN` to expose `GET /metrics`.
+- Scrapes require a Bearer token checked with a constant-time comparison. Successful responses use Prometheus text and `Cache-Control: no-store`; scrape requests are excluded from recorded traffic. When metrics are disabled, the route is not registered and returns 404.
+- Export request counters, duration histograms and active-request gauge. Labels are normalized method, Fastify route template and status only; cap at 250 series with an overflow bucket.
+- Never label raw URLs, queries, request IDs, auth data or tenant/resource identifiers. Metrics reset on restart and each replica must be scraped independently; restrict ingress to trusted scrapers.
+- Defer OTel SDK/traces until collector, destination, protocol, sampling and access policy are selected (DEC-084). CI verifies exposition, auth, privacy and cardinality against disposable PostgreSQL.
