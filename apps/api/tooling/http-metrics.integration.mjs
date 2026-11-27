@@ -236,15 +236,28 @@ test("HTTP metrics are opt-in, bearer-protected, rate-limited and bounded", asyn
       );
     }
 
-    // The first ten unauthorized attempts produce only one generic warning.
+    // Pino may flush to either captured stream after the request resolves.
+    // Wait briefly for the expected structured warning rather than racing the
+    // logger destination; the warning must remain generic and contain no secrets.
+    const warningDeadline = Date.now() + 1_000;
+    let capturedOutput = "";
+    while (Date.now() < warningDeadline) {
+      const output = api.getOutput();
+      capturedOutput = output.stdout + "\n" + output.stderr;
+      if (capturedOutput.includes("Repeated unauthorized metrics scrapes rejected")) {
+        break;
+      }
+      await delay(10);
+    }
+
     const warningCount = (
-      api.getOutput().stdout.match(
+      capturedOutput.match(
         /Repeated unauthorized metrics scrapes rejected/g,
       ) ?? []
     ).length;
     assert.equal(warningCount, 1);
-    assert.equal(api.getOutput().stdout.includes(token), false);
-    assert.equal(api.getOutput().stdout.includes(bearerSecret), false);
+    assert.equal(capturedOutput.includes(token), false);
+    assert.equal(capturedOutput.includes(bearerSecret), false);
 
     // The first ten attempts plus the valid scrape consumed eleven of sixty
     // requests. Consume the remaining budget, then verify the 61st is denied.
