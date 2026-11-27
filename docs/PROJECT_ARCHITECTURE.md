@@ -773,10 +773,8 @@ Project, environment, feature-flag, environment configuration and evaluation cre
 
 ## 63. Bounded API HTTP request metrics (OBS-003)
 
-- HTTP request metrics are process-local and opt-in. The API exposes `GET /metrics` only when `API_METRICS_ENABLED=true`; startup rejects this configuration unless a high-entropy `API_METRICS_TOKEN` of at least 32 characters is supplied.
-- Scrapes require `Authorization: Bearer <API_METRICS_TOKEN>`. Comparison uses equal-length buffers and a constant-time timing-safe comparison. Successful exposition responses use Prometheus text format and `Cache-Control: no-store`; failed scrapes return a generic 401. The metrics route and rejected scrapes are not included in request measurements.
-- Record completed request count, duration histogram (5 ms through 5 s buckets plus +Inf) and active-request gauge. Labels are only HTTP method, Fastify's registered route template and final status code. Unknown methods/routes are normalized; raw URL, query, request ID, auth data and tenant/resource identifiers are never read into metric labels.
-- A hard 250-series limit aggregates further combinations into one overflow series. Metrics reset on process restart and are per replica; Prometheus or another scraper must collect each instance and aggregate externally.
-- Keep the endpoint disabled unless ingress/network policy limits access to trusted scrapers and operators provide a unique random token. Do not expose the metrics route through a public edge without an explicit access-control decision.
-- The repository has no selected OpenTelemetry collector/export endpoint. The initial metrics surface is dependency-free Prometheus exposition with bounded HTTP dimensions. OTel tracing/SDK/exporters are deferred until an export destination, protocol, sampling and access policy are chosen. See DEC-084.
-- Unit and real-process HTTP integration tests cover output, authentication, sensitive-label exclusion and bounded series cardinality; CI uses disposable PostgreSQL only.
+- Metrics are process-local and disabled by default. Set `API_METRICS_ENABLED=true` and a 32–256 character `API_METRICS_TOKEN` to expose `GET /metrics`.
+- Scrapes require a Bearer token checked with a constant-time comparison. Successful responses use Prometheus text and `Cache-Control: no-store`; scrape requests are excluded from recorded traffic.
+- Export request counters, duration histograms and active-request gauge. Labels are normalized method, Fastify route template and status only; cap at 250 series with an overflow bucket.
+- Never label raw URLs, queries, request IDs, auth data or tenant/resource identifiers. Metrics reset on restart and each replica must be scraped independently; restrict ingress to trusted scrapers.
+- Defer OTel SDK/traces until collector, destination, protocol, sampling and access policy are selected (DEC-084). CI verifies exposition, auth, privacy and cardinality against disposable PostgreSQL.
