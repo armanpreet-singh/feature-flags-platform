@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { API_METRICS_TOKEN_PATTERN } from "../observability/metrics-config.js";
+
+export const API_METRICS_TOKEN_PATTERN = /^[A-Za-z0-9._~-]{32,256}$/;
+export const API_METRICS_SCRAPE_RATE_LIMIT_SCOPE = "api-metrics-scrape";
+export const API_METRICS_SCRAPE_RATE_LIMIT_MAX_REQUESTS = 60;
+export const API_METRICS_SCRAPE_RATE_LIMIT_WINDOW_MS = 60_000;
+export const API_METRICS_UNAUTHORIZED_WARNING_THRESHOLD = 10;
 
 const apiLogLevelSchema = z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]);
 

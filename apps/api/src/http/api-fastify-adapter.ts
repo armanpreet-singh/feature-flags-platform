@@ -1,14 +1,14 @@
 import { timingSafeEqual } from "node:crypto";
 import { FastifyAdapter } from "@nestjs/platform-fastify";
-import type { ApiLogLevel } from "../config/environment.js";
-import type { ApiHttpMetrics } from "../observability/http-metrics.js";
 import {
   API_METRICS_SCRAPE_RATE_LIMIT_MAX_REQUESTS,
   API_METRICS_SCRAPE_RATE_LIMIT_SCOPE,
   API_METRICS_SCRAPE_RATE_LIMIT_WINDOW_MS,
   API_METRICS_TOKEN_PATTERN,
   API_METRICS_UNAUTHORIZED_WARNING_THRESHOLD,
-} from "../observability/metrics-config.js";
+  type ApiLogLevel,
+} from "../config/environment.js";
+import type { ApiHttpMetrics } from "../observability/http-metrics.js";
 import { EvaluationRateLimiter } from "../evaluation/evaluation-rate-limiter.js";
 import { API_HTTP_BODY_LIMIT_BYTES } from "./api-http-options.js";
 import {
