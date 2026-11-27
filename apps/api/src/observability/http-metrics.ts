@@ -93,7 +93,9 @@ export class ApiHttpMetrics {
     series.durationSecondsSum += durationSeconds;
 
     HISTOGRAM_BUCKETS_SECONDS.forEach((bucket, index) => {
-      if (durationSeconds <= bucket) series.bucketCounts[index] += 1;
+      if (durationSeconds <= bucket) {
+        series.bucketCounts[index] = (series.bucketCounts[index] ?? 0) + 1;
+      }
     });
   }
 
