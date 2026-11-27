@@ -759,6 +759,6 @@ Base: PR #80 merge commit `36fcd9dce97b0dd178680e16086b219bb73da61a`.
 
 - The current daily rollup SQL scans `analytics_event` using only an `occurred_at` date window, across all environments. Existing analytics indexes lead with `environment_id`, so they do not directly serve this global scan.
 - The analytics_event table constraint already restricts rows to evaluated/exposed events; a partial predicate for these types would not reduce indexed rows.
-- Add a standard B-tree on `occurred_at` for the cross-environment time window, represented in Prisma and built with `CREATE INDEX CONCURRENTLY` in the non-transactional SQL migration.
+- Add a standard B-tree on `occurred_at` for the cross-environment time window, represented in Prisma. The supported `db:migrate:deploy` wrapper applies Prisma migrations first, then creates/repairs the physical index using `CREATE INDEX CONCURRENTLY` outside Prisma's migration transaction, under an advisory lock.
 - Seed 120,000 synthetic evaluation/exposure events with valid evaluation links for exposure rows in disposable PostgreSQL, run `ANALYZE` and `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`, and assert the planner selects the time index. Invoke the actual service and compare daily/flag counters with an independent reference query.
 - No latency threshold or claim about the Neon production plan is made. No production database write, deployment or runtime dependency is in scope.

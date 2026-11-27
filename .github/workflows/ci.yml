@@ -84,7 +84,9 @@ jobs:
       - name: Apply project ownership and analytics index migrations to isolated PostgreSQL
         env:
           DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
-        run: pnpm --filter @feature-flags/api db:migrate:deploy
+        run: |
+          pnpm --filter @feature-flags/api db:migrate:deploy
+          pnpm --filter @feature-flags/api db:migrate:deploy
 
       - name: Verify feature-flag migration constraints against disposable PostgreSQL
         env:

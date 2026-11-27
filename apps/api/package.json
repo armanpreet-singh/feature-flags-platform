@@ -12,7 +12,7 @@
     "start": "node dist/main.js",
     "typecheck": "pnpm db:generate && tsc6 --project tsconfig.json --noEmit",
     "db:generate": "prisma generate --config ./prisma.config.ts",
-    "db:migrate:deploy": "prisma migrate deploy --config ./prisma.config.ts",
+    "db:migrate:deploy": "node ./tooling/migrate-deploy.mjs",
     "test:auth": "pnpm db:generate && nest build && node --test ./tooling/auth-environment.test.mjs ./tooling/auth-token-verifier.test.mjs ./tooling/auth-guard-http.test.mjs",
     "test:projects": "pnpm db:generate && nest build && node --test ./tooling/project-lifecycle.integration.mjs ./tooling/environment-lifecycle.integration.mjs",
     "test:organizations": "pnpm db:generate && nest build && node --test ./tooling/organization-authorization.integration.mjs",
