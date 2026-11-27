@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at PR #79 OBS-002 merge `10dc5306c4dd59d1b55ebbd538077761ca89d6ae`; current OBS-003 branch `feat/obs-003-api-metrics` is based on that commit. |
+| Branch inspected | `main` at PR #80 OBS-003 merge `36fcd9dce97b0dd178680e16086b219bb73da61a`; current OBS-004 branch `feat/obs-004-analytics-rollup-index` is based on that commit. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Phase 14 — Observability and performance. SEC-001 through SEC-005, AUDIT-001 through AUDIT-004, OBS-001 structured logs/request correlation and OBS-002 health/readiness are merged; OBS-003 bounded HTTP metrics is current. ANALYTICS-003 remains deferred under DEC-064. |
+| Current phase | Phase 14 — Observability and performance. SEC-001 through SEC-005, AUDIT-001 through AUDIT-004, OBS-001 structured logs, OBS-002 health/readiness and OBS-003 bounded HTTP metrics are merged; OBS-004 analytics rollup query plan/index review is current. ANALYTICS-003 remains deferred under DEC-064. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,9 +54,9 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | OBS-002 — API liveness/readiness. PR #79 merged as `10dc5306c4dd59d1b55ebbd538077761ca89d6ae`; final PR-head CI [#45682820638](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45682820638) and post-merge main CI [#45684036436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45684036436) passed all 45 workflow steps. |
-| Current chunk | OBS-003 — bounded API HTTP metrics on `feat/obs-003-api-metrics`, based on PR #79 merge commit `10dc5306c4dd59d1b55ebbd538077761ca89d6ae`. |
-| Main head | `10dc5306c4dd59d1b55ebbd538077761ca89d6ae` (PR #79 OBS-002 merge). |
+| Last completed chunk | OBS-003 — bounded API HTTP metrics. PR #80 merged as `36fcd9dce97b0dd178680e16086b219bb73da61a`; final PR-head CI [#46005493719](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46005493719) and post-merge `main` CI [#46006356864](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46006356864) passed all 46 workflow steps. |
+| Current chunk | OBS-004 — validate the daily analytics rollup date-window query and add an evidence-backed partial time index on `feat/obs-004-analytics-rollup-index`, based on PR #80 merge commit `36fcd9dce97b0dd178680e16086b219bb73da61a`. |
+| Main head | `36fcd9dce97b0dd178680e16086b219bb73da61a` (PR #80 OBS-003 merge). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
@@ -745,13 +745,20 @@ Base: SEC-003 PR #75 merge commit 6b299fde773bbc937b7049580c33e554ea610180.
 - Merge `10dc5306c4dd59d1b55ebbd538077761ca89d6ae`; PR-head CI #45682820638 and post-merge CI #45684036436 both passed 45 steps.
 - `/health` is dependency-independent; `/health/ready` is a bounded, cached PostgreSQL probe with sanitized 503 failures (DEC-083).
 
-## Current chunk — OBS-003 bounded API HTTP metrics
+## OBS-003 completion — PR #80 merged
 
-Branch: `feat/obs-003-api-metrics`  
-Base: PR #79 merge `10dc5306c4dd59d1b55ebbd538077761ca89d6ae`.
+- Merge commit: `36fcd9dce97b0dd178680e16086b219bb73da61a`; final PR-head CI [#46005493719](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46005493719) and post-merge `main` CI [#46006356864](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46006356864) both passed all 46 workflow steps.
+- Added process-local Prometheus HTTP counters, duration histograms and active-request gauge; `/metrics` is disabled by default, bearer-protected when enabled, rate-limited and excluded from its own traffic series. See DEC-084.
+- Robin review findings were incorporated; all eight review threads were resolved. The final re-review could not run because its 50,000-character diff ceiling was exceeded; CI passed independently.
+- No runtime dependency, schema migration, Neon/production write or deployment was part of OBS-003.
 
-- Add process-local HTTP request counts, duration histograms and active-request gauge; expose Prometheus text at opt-in `GET /metrics`.
-- Keep `/metrics` absent by default; enable only with `API_METRICS_ENABLED=true` plus a 32+ character `API_METRICS_TOKEN`. Compare Bearer credentials safely and set `Cache-Control: no-store`.
-- Labels use normalized method, registered route template and status only; exclude scrapes and cap total series at 250.
-- CI covers environment validation, deterministic unit tests and a real-process HTTP integration against disposable PostgreSQL.
-- Defer OTel exporters until a collector, destination and access policy are selected (DEC-084). No migration, runtime dependency, production DB write or deployment.
+## Current chunk — OBS-004 analytics rollup query plan and index review
+
+Branch: `feat/obs-004-analytics-rollup-index`  
+Base: PR #80 merge commit `36fcd9dce97b0dd178680e16086b219bb73da61a`.
+
+- The current daily rollup SQL scans `analytics_event` using only an `occurred_at` date window, across all environments. Existing analytics indexes lead with `environment_id`, so they do not directly serve this global scan.
+- Restrict the aggregate input to `feature_flag.evaluated` and `feature_flag.exposed`; these are the only event types used by the four stored rollup counters.
+- Add a partial B-tree on `occurred_at` restricted to those event types. Keep it as a manual SQL migration because Prisma schema syntax does not represent partial-index predicates.
+- Seed 120,000 synthetic mixed events in disposable PostgreSQL, run `ANALYZE` and `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`, and assert the planner selects the partial index. Invoke the actual service and compare daily/flag counters with an independent reference query.
+- No latency threshold or claim about the Neon production plan is made. No production database write, deployment or runtime dependency is in scope.

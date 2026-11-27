@@ -778,3 +778,12 @@ Project, environment, feature-flag, environment configuration and evaluation cre
 - Export request counters, duration histograms and active-request gauge. Labels are normalized method, Fastify route template and status only; cap at 250 series with an overflow bucket.
 - Never label raw URLs, queries, request IDs, auth data or tenant/resource identifiers. Metrics reset on restart and each replica must be scraped independently; restrict ingress to trusted scrapers.
 - Defer OTel SDK/traces until collector, destination, protocol, sampling and access policy are selected (DEC-084). CI verifies exposition, auth, privacy and cardinality against disposable PostgreSQL.
+
+## 64. Analytics daily rollup query and partial time-window index (OBS-004)
+
+- `AnalyticsAggregationService.rebuildDailyRollups` rebuilds all environments for a bounded UTC date range. Its filter is global on `analytics_event.occurred_at`; existing analytics indexes begin with `environment_id` and do not directly support that cross-environment date predicate.
+- Daily rollup counters are derived only from `feature_flag.evaluated` (evaluation/enabled/disabled counts) and `feature_flag.exposed` (exposure count). The aggregate now excludes unrelated event types before grouping, avoiding zero-only buckets produced by event types that contribute no stored counter.
+- A partial B-tree index named `analytics_event_rollup_occurred_idx` covers `occurred_at` only for those two event types. It is installed by SQL migration rather than declared as `@@index`, because the Prisma schema cannot represent the partial predicate.
+- CI seeds 120,000 synthetic, time-distributed mixed events against disposable PostgreSQL, runs `ANALYZE` and `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` using the production query's filter/grouping shape, and asserts the intended index appears in the actual plan.
+- The same test calls the real aggregation service and compares daily, per-flag evaluation/enabled/disabled/exposure counts with an independent SQL reference query. It does not assert a wall-clock latency threshold; plan shape is the reproducible evidence for this selective fixture.
+- No Neon/production database write, live query-plan claim, deployment or runtime dependency is introduced. Revisit index effectiveness with representative production-safe telemetry after deployment, including write amplification and storage cost.
