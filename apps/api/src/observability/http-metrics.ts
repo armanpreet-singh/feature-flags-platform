@@ -73,13 +73,17 @@ export class ApiHttpMetrics {
     return this.now();
   }
 
+  cancelRequest(): void {
+    this.activeRequests = Math.max(0, this.activeRequests - 1);
+  }
+
   finishRequest(
     startedAt: number,
     method: string,
     route: string | undefined,
     statusCode: number,
   ): void {
-    this.activeRequests = Math.max(0, this.activeRequests - 1);
+    this.cancelRequest();
 
     const labels = {
       method: normalizeMethod(method),
@@ -167,7 +171,7 @@ export class ApiHttpMetrics {
     statusCode: string;
   }): RequestSeries {
     let boundedLabels = labels;
-    let key = JSON.stringify(boundedLabels);
+    let key = boundedLabels.method + "\0" + boundedLabels.route + "\0" + boundedLabels.statusCode;
     let series = this.series.get(key);
 
     // Reserve one slot for the overflow series so total cardinality never
@@ -178,7 +182,7 @@ export class ApiHttpMetrics {
         route: "__other__",
         statusCode: "0",
       };
-      key = JSON.stringify(boundedLabels);
+      key = boundedLabels.method + "\0" + boundedLabels.route + "\0" + boundedLabels.statusCode;
       series = this.series.get(key);
     }
 

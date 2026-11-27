@@ -28,6 +28,8 @@ async function fetchWithTimeout(url, options = {}) {
 
 async function waitForApi(child, baseUrl, getOutput) {
   const deadline = Date.now() + 30_000;
+  let successfulHealthPolls = 0;
+
   while (Date.now() < deadline) {
     if (child.exitCode !== null || child.signalCode !== null) {
       throw new Error(
@@ -40,8 +42,12 @@ async function waitForApi(child, baseUrl, getOutput) {
 
     try {
       const response = await fetchWithTimeout(baseUrl + "/health");
-      if (response.ok) { await response.arrayBuffer(); return; }
-      await response.arrayBuffer();
+      const body = await response.arrayBuffer();
+      if (response.ok) {
+        successfulHealthPolls += 1;
+        return successfulHealthPolls;
+      }
+      void body;
     } catch {
       // Keep polling while the application initializes.
     }
@@ -56,46 +62,102 @@ async function waitForApi(child, baseUrl, getOutput) {
   );
 }
 
-test("HTTP metrics are opt-in, bearer-protected and use bounded route labels", async () => {
-  const port = await reservePort();
-  const baseUrl = "http://127.0.0.1:" + port;
+async function stopChild(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+
+  // Register the listener before SIGTERM to avoid missing a fast child exit.
+  const exited = new Promise((resolve) => child.once("exit", resolve));
+  child.kill("SIGTERM");
+  await Promise.race([
+    exited,
+    delay(2_000).then(() => {
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill("SIGKILL");
+      }
+    }),
+  ]);
+}
+
+async function startApi({ metricsEnabled, token, logLevel = "silent" }) {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const port = await reservePort();
+    const baseUrl = "http://127.0.0.1:" + port;
+    const environment = {
+      ...process.env,
+      NODE_ENV: "test",
+      PORT: String(port),
+      API_LOG_LEVEL: logLevel,
+      AUTH_JWT_ISSUER: "http://127.0.0.1:3000",
+      AUTH_JWT_AUDIENCE: "feature-flags-api",
+      AUTH_JWKS_URL: "http://127.0.0.1:3000/api/auth/jwks",
+    };
+    delete environment.API_METRICS_ENABLED;
+    delete environment.API_METRICS_TOKEN;
+    if (metricsEnabled) {
+      environment.API_METRICS_ENABLED = "true";
+      environment.API_METRICS_TOKEN = token;
+    }
+
+    const child = spawn(process.execPath, ["dist/main.js"], {
+      cwd: process.cwd(),
+      env: environment,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    const getOutput = () => ({ stdout, stderr });
+
+    try {
+      const successfulHealthPolls = await waitForApi(
+        child,
+        baseUrl,
+        getOutput,
+      );
+      return {
+        child,
+        baseUrl,
+        getOutput,
+        successfulHealthPolls,
+      };
+    } catch (error) {
+      await stopChild(child);
+      if (
+        attempt < 4 &&
+        error instanceof Error &&
+        error.message.includes("EADDRINUSE")
+      ) {
+        continue;
+      }
+      throw error;
+    }
+  }
+
+  throw new Error("API could not bind an available test port after five attempts.");
+}
+
+test("HTTP metrics are opt-in, bearer-protected, rate-limited and bounded", async () => {
   const token = "ci-only-metrics-token-with-at-least-32-chars";
   const requestId = "metrics-request-id-must-not-be-exported";
   const querySecret = "query-secret-must-not-be-exported";
   const bearerSecret = "bearer-secret-must-not-be-exported";
-  const child = spawn(process.execPath, ["dist/main.js"], {
-    cwd: process.cwd(),
-    env: {
-      ...process.env,
-      NODE_ENV: "test",
-      PORT: String(port),
-      API_LOG_LEVEL: "silent",
-      API_METRICS_ENABLED: "true",
-      API_METRICS_TOKEN: token,
-      AUTH_JWT_ISSUER: "http://127.0.0.1:3000",
-      AUTH_JWT_AUDIENCE: "feature-flags-api",
-      AUTH_JWKS_URL: "http://127.0.0.1:3000/api/auth/jwks",
-    },
-    stdio: ["ignore", "pipe", "pipe"],
+  const api = await startApi({
+    metricsEnabled: true,
+    token,
+    logLevel: "warn",
   });
-
-  let stdout = "";
-  let stderr = "";
-  child.stdout.setEncoding("utf8");
-  child.stderr.setEncoding("utf8");
-  child.stdout.on("data", (chunk) => {
-    stdout += chunk;
-  });
-  child.stderr.on("data", (chunk) => {
-    stderr += chunk;
-  });
-  const getOutput = () => ({ stdout, stderr });
 
   try {
-    await waitForApi(child, baseUrl, getOutput);
-
     const healthResponse = await fetchWithTimeout(
-      baseUrl + "/health?private=" + querySecret,
+      api.baseUrl + "/health?private=" + querySecret,
       {
         headers: {
           "x-request-id": requestId,
@@ -106,37 +168,62 @@ test("HTTP metrics are opt-in, bearer-protected and use bounded route labels", a
     assert.equal(healthResponse.status, 200);
     assert.deepEqual(await healthResponse.json(), { status: "ok" });
 
-    const unauthorizedResponse = await fetchWithTimeout(baseUrl + "/metrics");
+    const unauthorizedResponse = await fetchWithTimeout(api.baseUrl + "/metrics");
     assert.equal(unauthorizedResponse.status, 401);
-    assert.equal(unauthorizedResponse.headers.get("www-authenticate"), "Bearer");
+    assert.equal(
+      unauthorizedResponse.headers.get("www-authenticate"),
+      "Bearer",
+    );
     await unauthorizedResponse.arrayBuffer();
 
-    const invalidTokenResponse = await fetchWithTimeout(baseUrl + "/metrics", {
-      headers: { authorization: "Bearer " + "x".repeat(token.length) },
-    });
-    assert.equal(invalidTokenResponse.status, 401);
-    await invalidTokenResponse.arrayBuffer();
-
-    const protectedRouteResponse = await fetchWithTimeout(baseUrl + "/auth/me");
+    const protectedRouteResponse = await fetchWithTimeout(
+      api.baseUrl + "/auth/me",
+    );
     assert.equal(protectedRouteResponse.status, 401);
     await protectedRouteResponse.arrayBuffer();
 
-    const metricsResponse = await fetchWithTimeout(baseUrl + "/metrics", {
+    // Reach the generic warning threshold without exceeding the scrape budget.
+    for (let index = 0; index < 8; index += 1) {
+      const response = await fetchWithTimeout(api.baseUrl + "/metrics");
+      assert.equal(response.status, 401);
+      await response.arrayBuffer();
+    }
+
+    const invalidTokenResponse = await fetchWithTimeout(
+      api.baseUrl + "/metrics",
+      {
+        headers: {
+          authorization: "Bearer " + "x".repeat(token.length),
+        },
+      },
+    );
+    assert.equal(invalidTokenResponse.status, 401);
+    await invalidTokenResponse.arrayBuffer();
+
+    const metricsResponse = await fetchWithTimeout(api.baseUrl + "/metrics", {
       headers: { authorization: "Bearer " + token },
     });
     assert.equal(metricsResponse.status, 200);
-    assert.match(metricsResponse.headers.get("content-type") ?? "", /text\/plain/);
+    assert.match(
+      metricsResponse.headers.get("content-type") ?? "",
+      /text\/plain/,
+    );
     assert.equal(metricsResponse.headers.get("cache-control"), "no-store");
 
     const exposition = await metricsResponse.text();
     assert.match(exposition, /# TYPE http_server_requests_total counter/);
-    assert.match(
-      exposition,
-      /http_server_requests_total\{http_request_method="GET",http_route="\/health",http_response_status_code="200"\} 1/,
+    const expectedHealthRequests = api.successfulHealthPolls + 1;
+    assert.ok(
+      exposition.includes(
+        'http_server_requests_total{http_request_method="GET",http_route="/health",http_response_status_code="200"} ' +
+          expectedHealthRequests,
+      ),
+      "startup readiness polls and the explicit liveness request should both be counted",
     );
-    assert.match(
-      exposition,
-      /http_server_requests_total\{http_request_method="GET",http_route="\/auth\/me",http_response_status_code="401"\} 1/,
+    assert.ok(
+      exposition.includes(
+        'http_server_requests_total{http_request_method="GET",http_route="/auth/me",http_response_status_code="401"} 1',
+      ),
     );
     assert.match(exposition, /http_server_active_requests 0/);
     assert.equal(exposition.includes('http_route="/metrics"'), false);
@@ -148,18 +235,44 @@ test("HTTP metrics are opt-in, bearer-protected and use bounded route labels", a
         "metrics unexpectedly contain a sensitive request value",
       );
     }
-  } finally {
-    if (child.exitCode === null && child.signalCode === null) {
-      const exited = new Promise((resolve) => child.once("exit", resolve));
-      child.kill("SIGTERM");
-      await Promise.race([
-        exited,
-        delay(2_000).then(() => {
-          if (child.exitCode === null && child.signalCode === null) {
-            child.kill("SIGKILL");
-          }
-        }),
-      ]);
+
+    // The first ten unauthorized attempts produce only one generic warning.
+    const warningCount = (
+      api.getOutput().stdout.match(
+        /Repeated unauthorized metrics scrapes rejected/g,
+      ) ?? []
+    ).length;
+    assert.equal(warningCount, 1);
+    assert.equal(api.getOutput().stdout.includes(token), false);
+    assert.equal(api.getOutput().stdout.includes(bearerSecret), false);
+
+    // The first ten attempts plus the valid scrape consumed eleven of sixty
+    // requests. Consume the remaining budget, then verify the 61st is denied.
+    for (let index = 0; index < 49; index += 1) {
+      const response = await fetchWithTimeout(api.baseUrl + "/metrics");
+      assert.equal(response.status, 401);
+      await response.arrayBuffer();
     }
+
+    const rateLimitedResponse = await fetchWithTimeout(
+      api.baseUrl + "/metrics",
+    );
+    assert.equal(rateLimitedResponse.status, 429);
+    assert.ok(Number(rateLimitedResponse.headers.get("retry-after")) >= 1);
+    await rateLimitedResponse.arrayBuffer();
+  } finally {
+    await stopChild(api.child);
+  }
+});
+
+test("the metrics endpoint is absent when opt-in is disabled by default", async () => {
+  const api = await startApi({ metricsEnabled: false });
+
+  try {
+    const response = await fetchWithTimeout(api.baseUrl + "/metrics");
+    assert.equal(response.status, 404);
+    await response.arrayBuffer();
+  } finally {
+    await stopChild(api.child);
   }
 });

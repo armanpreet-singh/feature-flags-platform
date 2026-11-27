@@ -774,7 +774,7 @@ Project, environment, feature-flag, environment configuration and evaluation cre
 ## 63. Bounded API HTTP request metrics (OBS-003)
 
 - Metrics are process-local and disabled by default. Set `API_METRICS_ENABLED=true` and a 32–256 character `API_METRICS_TOKEN` to expose `GET /metrics`.
-- Scrapes require a Bearer token checked with a constant-time comparison. Successful responses use Prometheus text and `Cache-Control: no-store`; scrape requests are excluded from recorded traffic.
+- Scrapes require a Bearer token checked with a constant-time comparison. Successful responses use Prometheus text and `Cache-Control: no-store`; scrape requests are excluded from recorded traffic. When metrics are disabled, the route is not registered and returns 404.
 - Export request counters, duration histograms and active-request gauge. Labels are normalized method, Fastify route template and status only; cap at 250 series with an overflow bucket.
 - Never label raw URLs, queries, request IDs, auth data or tenant/resource identifiers. Metrics reset on restart and each replica must be scraped independently; restrict ingress to trusted scrapers.
 - Defer OTel SDK/traces until collector, destination, protocol, sampling and access policy are selected (DEC-084). CI verifies exposition, auth, privacy and cardinality against disposable PostgreSQL.

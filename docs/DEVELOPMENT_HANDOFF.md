@@ -751,7 +751,7 @@ Branch: `feat/obs-003-api-metrics`
 Base: PR #79 merge `10dc5306c4dd59d1b55ebbd538077761ca89d6ae`.
 
 - Add process-local HTTP request counts, duration histograms and active-request gauge; expose Prometheus text at opt-in `GET /metrics`.
-- Require `API_METRICS_ENABLED=true` plus a 32+ character `API_METRICS_TOKEN`; compare Bearer credentials safely and set `Cache-Control: no-store`.
+- Keep `/metrics` absent by default; enable only with `API_METRICS_ENABLED=true` plus a 32+ character `API_METRICS_TOKEN`. Compare Bearer credentials safely and set `Cache-Control: no-store`.
 - Labels use normalized method, registered route template and status only; exclude scrapes and cap total series at 250.
 - CI covers environment validation, deterministic unit tests and a real-process HTTP integration against disposable PostgreSQL.
 - Defer OTel exporters until a collector, destination and access policy are selected (DEC-084). No migration, runtime dependency, production DB write or deployment.

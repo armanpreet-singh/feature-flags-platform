@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { API_METRICS_TOKEN_PATTERN } from "../observability/metrics-config.js";
 
 const apiLogLevelSchema = z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]);
 
@@ -13,7 +14,7 @@ const environmentSchema = z.object({
     .transform((value) => value === "true"),
   API_METRICS_TOKEN: z
     .string()
-    .regex(/^[A-Za-z0-9._~-]{32,256}$/)
+    .regex(API_METRICS_TOKEN_PATTERN)
     .optional(),
   DATABASE_URL: z.string().min(1).max(2_048),
   AUTH_JWKS_URL: z.string().min(1).max(2_048),
