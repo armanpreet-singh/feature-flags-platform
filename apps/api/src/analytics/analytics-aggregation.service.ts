@@ -68,6 +68,7 @@ export class AnalyticsAggregationService {
         },
       });
 
+      // The analytics_event schema constraint currently permits only evaluated and exposed event types.
       return transaction.$executeRaw(Prisma.sql`
         INSERT INTO "public"."analytics_daily_rollup" (
           "environment_id",

@@ -141,6 +141,7 @@ model AnalyticsEvent {
   @@index([environmentId, experimentId, occurredAt], map: "analytics_event_environment_experiment_occurred_idx")
   @@index([environmentId, experimentId, experimentVariantId, eventType, occurredAt], map: "analytics_event_experiment_variant_type_occurred_idx")
   @@index([environmentId, sourceExposureEventId], map: "analytics_event_source_exposure_idx")
+  @@index([occurredAt], map: "analytics_event_rollup_occurred_idx")
   @@map("analytics_event")
   @@schema("public")
 }
