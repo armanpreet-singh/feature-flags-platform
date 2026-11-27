@@ -35,7 +35,8 @@
     "test:transaction-resilience": "pnpm db:generate && nest build && node --test ./tooling/serializable-transaction.test.mjs",
     "test:observability": "pnpm db:generate && nest build && node --test ./tooling/api-observability.integration.mjs",
     "test:security-regression": "node --test ./tooling/security-regression.test.mjs",
-    "test:health-readiness": "pnpm db:generate && nest build && node --test ./tooling/health-readiness.test.mjs ./tooling/health-readiness.integration.mjs"
+    "test:health-readiness": "pnpm db:generate && nest build && node --test ./tooling/health-readiness.test.mjs ./tooling/health-readiness.integration.mjs",
+    "test:metrics": "pnpm db:generate && nest build && node --test ./tooling/http-metrics.test.mjs ./tooling/http-metrics.integration.mjs"
   },
   "dependencies": {
     "@feature-flags/contracts": "workspace:*",

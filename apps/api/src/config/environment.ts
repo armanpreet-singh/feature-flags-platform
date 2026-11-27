@@ -7,6 +7,14 @@ export type ApiLogLevel = z.infer<typeof apiLogLevelSchema>;
 const environmentSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
   API_LOG_LEVEL: apiLogLevelSchema.default("info"),
+  API_METRICS_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+  API_METRICS_TOKEN: z
+    .string()
+    .regex(/^[A-Za-z0-9._~-]{32,256}$/)
+    .optional(),
   DATABASE_URL: z.string().min(1).max(2_048),
   AUTH_JWKS_URL: z.string().min(1).max(2_048),
   AUTH_JWT_ISSUER: z.string().min(1).max(512),
@@ -17,6 +25,8 @@ const environmentSchema = z.object({
 export interface ApiEnvironment {
   port: number;
   logLevel: ApiLogLevel;
+  apiMetricsEnabled: boolean;
+  apiMetricsToken?: string;
   databaseUrl: string;
   authJwksUrl: string;
   authJwtIssuer: string;
@@ -103,6 +113,14 @@ export function loadEnvironment(
   }
 
   if (
+    result.success &&
+    result.data.API_METRICS_ENABLED &&
+    !result.data.API_METRICS_TOKEN
+  ) {
+    invalidFields.add("API_METRICS_TOKEN");
+  }
+
+  if (
     source.NODE_ENV === "production" &&
     ((!jwksUrl || jwksUrl.protocol !== "https:") ||
       (!issuerUrl || issuerUrl.protocol !== "https:"))
@@ -120,13 +138,19 @@ export function loadEnvironment(
     !audience
   ) {
     throw new Error(
-      `Invalid API environment configuration: ${[...invalidFields].join(", ")}. Values are not included in this error.`,
+      "Invalid API environment configuration: " +
+        [...invalidFields].join(", ") +
+        ". Values are not included in this error.",
     );
   }
 
   return {
     port: result.data.PORT,
     logLevel: result.data.API_LOG_LEVEL,
+    apiMetricsEnabled: result.data.API_METRICS_ENABLED,
+    ...(result.data.API_METRICS_TOKEN === undefined
+      ? {}
+      : { apiMetricsToken: result.data.API_METRICS_TOKEN }),
     databaseUrl: databaseUrl.href,
     authJwksUrl: jwksUrl.href,
     authJwtIssuer: issuerUrl.origin,

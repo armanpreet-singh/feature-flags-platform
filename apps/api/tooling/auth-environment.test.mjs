@@ -175,3 +175,64 @@ test("rejects an unsupported API log level without echoing its value", () => {
     },
   );
 });
+
+
+test("API metrics are disabled by default", () => {
+  const environment = loadEnvironment(validAuthEnvironment);
+  assert.equal(environment.apiMetricsEnabled, false);
+  assert.equal(environment.apiMetricsToken, undefined);
+});
+
+test("API metrics require a bounded bearer token when enabled", () => {
+  assert.throws(
+    () =>
+      loadEnvironment({
+        ...validAuthEnvironment,
+        API_METRICS_ENABLED: "true",
+      }),
+    (error) => {
+      assert.match(error.message, /API_METRICS_TOKEN/);
+      return true;
+    },
+  );
+
+  const token = "ci-only-metrics-token-with-at-least-32-chars";
+  const environment = loadEnvironment({
+    ...validAuthEnvironment,
+    API_METRICS_ENABLED: "true",
+    API_METRICS_TOKEN: token,
+  });
+  assert.equal(environment.apiMetricsEnabled, true);
+  assert.equal(environment.apiMetricsToken, token);
+});
+
+test("rejects malformed metrics flags and short tokens without echoing values", () => {
+  const invalidFlag = "true-and-secret";
+  assert.throws(
+    () =>
+      loadEnvironment({
+        ...validAuthEnvironment,
+        API_METRICS_ENABLED: invalidFlag,
+      }),
+    (error) => {
+      assert.match(error.message, /API_METRICS_ENABLED/);
+      assert.equal(error.message.includes(invalidFlag), false);
+      return true;
+    },
+  );
+
+  const shortToken = "do-not-echo";
+  assert.throws(
+    () =>
+      loadEnvironment({
+        ...validAuthEnvironment,
+        API_METRICS_ENABLED: "true",
+        API_METRICS_TOKEN: shortToken,
+      }),
+    (error) => {
+      assert.match(error.message, /API_METRICS_TOKEN/);
+      assert.equal(error.message.includes(shortToken), false);
+      return true;
+    },
+  );
+});

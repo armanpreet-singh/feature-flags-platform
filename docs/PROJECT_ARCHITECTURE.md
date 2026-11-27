@@ -769,3 +769,14 @@ Project, environment, feature-flag, environment configuration and evaluation cre
 - Both routes use the normal Fastify request pipeline and retain `x-request-id` response correlation. Neither route uses bearer authentication or tenant authorization. The short cache plus single-flight probe bounds database work from concurrent public readiness requests.
 - Operational distinction: orchestration liveness should target `/health`; readiness should target `/health/ready`. A database outage should remove the instance from ready traffic without turning the healthy API process into a liveness failure.
 - Unit tests cover successful readiness, cache/single-flight behavior, bounded timeout, sanitized 503 and warning behavior, and liveness independence. A real-process HTTP integration test checks both endpoints against disposable PostgreSQL; its HTTP waits and child-process cleanup are bounded. CI does not connect to Neon/production for these checks.
+
+
+## 63. Bounded API HTTP request metrics (OBS-003)
+
+- HTTP request metrics are process-local and opt-in. The API exposes \`GET /metrics\` only when \`API_METRICS_ENABLED=true\`; startup rejects this configuration unless a high-entropy \`API_METRICS_TOKEN\` of at least 32 characters is supplied.
+- Scrapes require \`Authorization: Bearer <API_METRICS_TOKEN>\`. Comparison uses equal-length buffers and a constant-time timing-safe comparison. Successful exposition responses use Prometheus text format and \`Cache-Control: no-store\`; failed scrapes return a generic 401. The metrics route and rejected scrapes are not included in request measurements.
+- Record completed request count, duration histogram (5 ms through 5 s buckets plus +Inf) and active-request gauge. Labels are only HTTP method, Fastify's registered route template and final status code. Unknown methods/routes are normalized; raw URL, query, request ID, auth data and tenant/resource identifiers are never read into metric labels.
+- A hard 250-series limit aggregates further combinations into one overflow series. Metrics reset on process restart and are per replica; Prometheus or another scraper must collect each instance and aggregate externally.
+- Keep the endpoint disabled unless ingress/network policy limits access to trusted scrapers and operators provide a unique random token. Do not expose the metrics route through a public edge without an explicit access-control decision.
+- The repository has no selected OpenTelemetry collector/export endpoint. The initial metrics surface is dependency-free Prometheus exposition with bounded HTTP dimensions. OTel tracing/SDK/exporters are deferred until an export destination, protocol, sampling and access policy are chosen. See DEC-084.
+- Unit and real-process HTTP integration tests cover output, authentication, sensitive-label exclusion and bounded series cardinality; CI uses disposable PostgreSQL only.
