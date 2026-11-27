@@ -35,6 +35,18 @@ test("daily analytics rollups use the global time index and preserve counters", 
     connectionTimeoutMillis: 5_000,
   });
 
+  // The CI service pins PostgreSQL 18.7 so planner cost-model changes are
+  // reviewed explicitly instead of producing unexplained plan-test failures.
+  const versionResult = await pool.query("SHOW server_version");
+  const serverVersion = String(versionResult.rows[0]?.server_version ?? "");
+  assert.equal(
+    Number(serverVersion.split(".")[0]),
+    18,
+    "review the EXPLAIN fixture and planner assertion when changing the pinned PostgreSQL major version (actual: " +
+      serverVersion +
+      ")",
+  );
+
   const organizationId = randomUUID();
   const fixtureName = "obs-004-rollup-" + organizationId.slice(0, 8);
   let application;
