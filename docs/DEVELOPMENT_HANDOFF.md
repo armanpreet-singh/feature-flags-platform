@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at PR #82 OBS-005 merge `9a70c134cf066e45351c583d50df3eeb83d2afc0`; DEPLOY-001 branch `docs/dep-001-production-configuration` is based directly on that commit. |
+| Branch inspected | `main` at PR #83 DEPLOY-001 merge `ec51ed7fa896d7a7ea20b27966ba37205383cc24`; DEPLOY-002 branch is based directly on that commit. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Phase 15 — Deployment and production readiness. OBS-001 through OBS-005 are merged; OBS-006 Grafana is deferred until a collector/target exists. DEPLOY-001 production configuration and secret management is current. ANALYTICS-003 remains deferred under DEC-064. |
+| Current phase | Phase 15 — Deployment and production readiness. OBS-001 through OBS-005 and DEPLOY-001 are merged; OBS-006 Grafana is deferred until a collector/target exists. DEPLOY-002 Docker build/runtime configuration is current. ANALYTICS-003 remains deferred under DEC-064. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -56,7 +56,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
 | Last completed chunk | OBS-005 — evaluation HTTP performance baseline. PR #82 merged as `9a70c134cf066e45351c583d50df3eeb83d2afc0`; final PR-head CI [#46134911039](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46134911039) and post-merge `main` CI [#46135354840](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46135354840) both passed all 48 workflow steps. Final capture: 360 measured + 24 warm-up requests succeeded, at concurrency 1/4/8 with p50 2.511/6.711/12.034 ms and throughput 369.08/535.97/600.46 req/s. |
 | Current chunk | DEPLOY-001 — document production web/API configuration, database connection and migration boundaries, secret storage/rotation and production preflight on `docs/dep-001-production-configuration`, based on PR #82 merge commit `9a70c134cf066e45351c583d50df3eeb83d2afc0`. |
-| Main head | `9a70c134cf066e45351c583d50df3eeb83d2afc0` (PR #82 OBS-005 merge). |
+| Main head | `ec51ed7fa896d7a7ea20b27966ba37205383cc24` (PR #83 DEPLOY-001 merge). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
@@ -764,14 +764,20 @@ Base: SEC-003 PR #75 merge commit 6b299fde773bbc937b7049580c33e554ea610180.
 - The real `POST /evaluation` HTTP path has a bounded disposable-PostgreSQL baseline across concurrency 1/4/8. The final-head run completed 360 measured and 24 warm-up requests with no failures. p50 was 2.511/6.711/12.034 ms and throughput was 369.08/535.97/600.46 req/s at concurrency 1/4/8. These are CI-runner/fixture measurements, not an SLO or production capacity estimate; see `docs/PERFORMANCE_BASELINE.md` and DEC-086.
 - Automated review's one medium and two low findings were fixed; all three inline threads are resolved. No schema change, production write or deployment.
 
-## Current chunk — DEPLOY-001 production configuration and secret management
 
-Branch: `docs/dep-001-production-configuration`  
-Base: PR #82 merge commit `9a70c134cf066e45351c583d50df3eeb83d2afc0`.
+## DEPLOY-001 completion — PR #83 merged
 
-- Document exact production web/API runtime configuration and canonical Better Auth issuer/JWKS/audience relationships.
-- Separate pooled runtime database URLs from direct schema-operation URLs; identify the auth-before-Prisma migration order and the need for a serialized release/migration task.
-- Define protected secret storage, per-environment separation, generation and rotation considerations for Better Auth, database credentials, Resend, metrics, HMAC pseudonyms and SDK evaluation credentials.
-- The current Render blueprint is development-only. No production hosting target/domain/database/secret set is selected; this slice does not provision resources, run migrations, expose values or deploy.
-- OBS-006 Grafana remains deferred until a real collector/monitoring target and access policy are selected. DEPLOY-002 through DEPLOY-006 remain future work.
+- Merge commit: `ec51ed7fa896d7a7ea20b27966ba37205383cc24`.
+- `docs/PRODUCTION_CONFIGURATION.md` records web/API runtime variables, Better Auth issuer/JWKS/audience, pooled runtime versus direct migration URLs, serialized auth-before-Prisma migration ownership, secret storage/rotation and production preflight.
+- Production provider/domain/database/secrets remain unselected and unprovisioned; current Render blueprint is development-only. No production migration or deployment.
 
+## Current chunk — DEPLOY-002 Docker build/runtime configuration
+
+Branch: `deploy/dep-002-docker-runtime`  
+Base: PR #83 merge commit `ec51ed7fa896d7a7ea20b27966ba37205383cc24`.
+
+- Add root-context Docker builds for the Next.js web app and NestJS/Fastify API using Node.js 26.13.1 and pnpm 12.21.0.
+- Keep runtime processes non-root, bind to configurable ports/interfaces, and include HTTP health checks.
+- Use Next.js standalone output; keep runtime secrets out of Docker build arguments and image configuration. Build-time auth values are non-secret CI fixtures only.
+- Extend CI to build both images and run HTTP smoke checks against the containers. CI database is disposable PostgreSQL only.
+- No production target selection, deployment, database migration/write, or production credentials.
