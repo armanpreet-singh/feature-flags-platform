@@ -11,7 +11,7 @@ This document records a reproducible CI measurement of the evaluation API. Resul
 - Request shape: one flag key and one user context containing a unique test identifier plus one scalar attribute.
 - Profiles: concurrency 1, 4 and 8; 8 warm-up requests and 120 measured requests for each profile.
 - Rate-limit control: 4 dedicated random credentials per profile; each receives 32 requests, below the 60 requests/minute process-local limit.
-- Instrumentation: request metrics disabled; Pino request logging set to `silent`; latency collected using Node's high-resolution performance timer.
+- Instrumentation: request metrics disabled; Pino request logging set to `silent`; latency collected using Node's high-resolution performance timer. The finalized harness uses a configurable 30-second CI request timeout and excludes unsuccessful responses from latency percentiles. The original reference capture used a 5-second timeout; all requests completed successfully well within that limit.
 - Reported values: throughput, min/mean/p50/p95/p99/max latency and HTTP status/error counts. Node version, PostgreSQL version and CI run/commit identity accompany the machine-readable result.
 - Validity gate: all warm-up and measured calls must return HTTP 200 and the expected configured-true response. No latency threshold is enforced.
 

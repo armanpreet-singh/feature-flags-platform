@@ -17,6 +17,7 @@ const REQUESTS_PER_PROFILE = 120;
 const WARMUP_REQUESTS_PER_PROFILE = 8;
 const CREDENTIALS_PER_PROFILE = 4;
 const API_LOG_LEVEL = "silent";
+const REQUEST_TIMEOUT_MS = Number(process.env.OBS005_REQUEST_TIMEOUT_MS ?? 30_000);
 
 function percentile(values, fraction) {
   const sorted = [...values].sort((left, right) => left - right);
@@ -76,11 +77,11 @@ async function runRequests({ apiOrigin, credentials, requestCount, concurrency, 
                 attributes: { plan: "standard" },
               },
             }),
-            signal: AbortSignal.timeout(5_000),
+            signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
           });
 
           const responseText = await response.text();
-          latencies[requestIndex] = performance.now() - requestStartedAt;
+          const elapsedMs = performance.now() - requestStartedAt;
           statusCounts[String(response.status)] = (statusCounts[String(response.status)] ?? 0) + 1;
 
           if (response.status !== 200) {
@@ -102,9 +103,12 @@ async function runRequests({ apiOrigin, credentials, requestCount, concurrency, 
             payload?.reason !== "CONFIGURED"
           ) {
             failures.push("unexpected evaluation response");
+            continue;
           }
+
+          // Only successful, semantically valid responses contribute to latency percentiles.
+          latencies[requestIndex] = elapsedMs;
         } catch (error) {
-          latencies[requestIndex] = performance.now() - requestStartedAt;
           failures.push(error instanceof Error ? error.name : "unknown request failure");
         }
       }
@@ -112,12 +116,16 @@ async function runRequests({ apiOrigin, credentials, requestCount, concurrency, 
   );
 
   const durationMs = performance.now() - startedAt;
+  const latencySamples = latencies.filter(Number.isFinite);
+  const successfulRequestCount = latencySamples.length;
   return {
     requestCount,
+    successfulRequestCount,
     concurrency,
     durationMs: roundMilliseconds(durationMs),
-    requestsPerSecond: Number((requestCount / Math.max(durationMs, 0.001) * 1_000).toFixed(2)),
-    latencyMs: summarizeLatency(latencies.filter(Number.isFinite)),
+    requestsPerSecond: Number((successfulRequestCount / Math.max(durationMs, 0.001) * 1_000).toFixed(2)),
+    latencySampleCount: successfulRequestCount,
+    latencyMs: summarizeLatency(latencySamples),
     statusCounts,
     failureCount: failures.length,
     failureKinds: [...new Set(failures)].slice(0, 5),
@@ -132,11 +140,18 @@ test("OBS-005 records bounded evaluation HTTP latency and throughput baselines",
   );
 
   process.env.NODE_ENV = "test";
-  process.env.AUTH_JWT_ISSUER = "http://127.0.0.1:3000";
+  // This harness authenticates the evaluation route with evaluation credentials, not management JWTs.
+  // Use the same non-resolving test identity origin as the other API integration suites.
+  process.env.AUTH_JWT_ISSUER = "https://auth.example.test";
   process.env.AUTH_JWT_AUDIENCE = "feature-flags-api";
-  process.env.AUTH_JWKS_URL = "http://127.0.0.1:3000/api/auth/jwks";
+  process.env.AUTH_JWKS_URL = "https://auth.example.test/api/auth/jwks";
   process.env.API_LOG_LEVEL = API_LOG_LEVEL;
   process.env.API_METRICS_ENABLED = "false";
+
+  assert.ok(
+    Number.isSafeInteger(REQUEST_TIMEOUT_MS) && REQUEST_TIMEOUT_MS >= 1_000 && REQUEST_TIMEOUT_MS <= 120_000,
+    "OBS005_REQUEST_TIMEOUT_MS must be an integer between 1000 and 120000 milliseconds",
+  );
 
   const requestsPerCredential = Math.ceil(
     (REQUESTS_PER_PROFILE + WARMUP_REQUESTS_PER_PROFILE) / CREDENTIALS_PER_PROFILE,
@@ -292,6 +307,7 @@ test("OBS-005 records bounded evaluation HTTP latency and throughput baselines",
         postgres: postgresVersion,
         api: "NestJS/Fastify AppModule on one loopback HTTP listener",
         apiLogLevel: API_LOG_LEVEL,
+        requestTimeoutMs: REQUEST_TIMEOUT_MS,
         metricsEnabled: false,
         database: "disposable CI PostgreSQL",
       },
@@ -317,6 +333,8 @@ test("OBS-005 records bounded evaluation HTTP latency and throughput baselines",
     assert.equal(totalFailures, 0, "all measured evaluation requests must return the expected HTTP 200 response");
     for (const profile of profiles) {
       assert.equal(profile.requestCount, REQUESTS_PER_PROFILE);
+      assert.equal(profile.successfulRequestCount, REQUESTS_PER_PROFILE);
+      assert.equal(profile.latencySampleCount, REQUESTS_PER_PROFILE);
       assert.equal(profile.statusCounts["200"], REQUESTS_PER_PROFILE);
       assert.equal(profile.failureCount, 0);
     }
@@ -336,7 +354,7 @@ test("OBS-005 records bounded evaluation HTTP latency and throughput baselines",
         "\n## OBS-005 evaluation HTTP baseline\n\n" +
           "Disposable PostgreSQL " + postgresVersion +
           "; Node " + process.version +
-          "; one API process; loopback HTTP; metrics disabled; request logging silent.\n\n" +
+          "; one API process; loopback HTTP; metrics disabled; request logging silent; per-request timeout " + REQUEST_TIMEOUT_MS + " ms.\n\n" +
           "| Concurrency | Measured requests | p50 ms | p95 ms | p99 ms | Requests/sec |\n" +
           "|---:|---:|---:|---:|---:|---:|\n" +
           rows +

@@ -765,6 +765,6 @@ Base: PR #81 merge commit `c8a1ad107ecdd953c8682a9807bc2cd3f99cd6b7`.
 
 - Adds a disposable-PostgreSQL HTTP load harness for the actual `POST /evaluation` route using the NestJS `AppModule` and application Fastify adapter.
 - Measures concurrency profiles 1, 4 and 8; each profile uses 8 warm-up requests, 120 measured requests and 4 dedicated random evaluation credentials. Each credential receives 32 requests, below the existing 60-request/minute process-local limit.
-- Reports Node/PostgreSQL versions, CI run/commit identity, p50/p95/p99/mean/min/max latency, throughput and response/error counts. Tokens and user-context identifiers are not emitted.
+- Reports Node/PostgreSQL versions, CI run/commit identity, p50/p95/p99/mean/min/max latency, throughput and response/error counts. The configurable request timeout defaults to 30 seconds; unsuccessful requests are counted separately and excluded from latency percentiles. Tokens and user-context identifiers are not emitted.
 - This is a bounded CI-runner baseline for one API process and disposable PostgreSQL, not an SLO, production capacity estimate or Neon performance claim. No external load generator, new dependency, production write or deployment.
 
