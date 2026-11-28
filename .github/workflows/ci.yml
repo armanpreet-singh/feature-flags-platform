@@ -295,11 +295,7 @@ jobs:
           API_LOG_LEVEL: "silent"
         run: |
           set -euo pipefail
-          docker run --detach --rm --name feature-flags-api-ci \\
-            --add-host=host.docker.internal:host-gateway --publish 4318:4000 \\
-            --env NODE_ENV=production --env PORT=4000 --env DATABASE_URL \\
-            --env AUTH_JWT_ISSUER --env AUTH_JWT_AUDIENCE --env AUTH_JWKS_URL \\
-            --env API_LOG_LEVEL feature-flags-api:ci
+          docker run --detach --rm --name feature-flags-api-ci --add-host=host.docker.internal:host-gateway --publish 4318:4000 --env NODE_ENV=production --env PORT=4000 --env "DATABASE_URL=$DATABASE_URL" --env "AUTH_JWT_ISSUER=$AUTH_JWT_ISSUER" --env "AUTH_JWT_AUDIENCE=$AUTH_JWT_AUDIENCE" --env "AUTH_JWKS_URL=$AUTH_JWKS_URL" --env "API_LOG_LEVEL=$API_LOG_LEVEL" feature-flags-api:ci
           trap 'docker stop feature-flags-api-ci >/dev/null 2>&1 || true' EXIT
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:4318/health; then exit 0; fi
@@ -319,11 +315,7 @@ jobs:
           AUTH_JWT_AUDIENCE: "feature-flags-api"
         run: |
           set -euo pipefail
-          docker run --detach --rm --name feature-flags-web-ci \\
-            --add-host=host.docker.internal:host-gateway --publish 4317:3000 \\
-            --env NODE_ENV=production --env PORT=3000 --env BETTER_AUTH_SECRET \\
-            --env BETTER_AUTH_URL --env AUTH_DATABASE_URL --env AUTH_JWT_AUDIENCE \\
-            feature-flags-web:ci
+          docker run --detach --rm --name feature-flags-web-ci --add-host=host.docker.internal:host-gateway --publish 4317:3000 --env NODE_ENV=production --env PORT=3000 --env "BETTER_AUTH_SECRET=$BETTER_AUTH_SECRET" --env "BETTER_AUTH_URL=$BETTER_AUTH_URL" --env "AUTH_DATABASE_URL=$AUTH_DATABASE_URL" --env "AUTH_JWT_AUDIENCE=$AUTH_JWT_AUDIENCE" feature-flags-web:ci
           trap 'docker stop feature-flags-web-ci >/dev/null 2>&1 || true' EXIT
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:4317 | grep -Fq "Feature Flags Platform"; then exit 0; fi
