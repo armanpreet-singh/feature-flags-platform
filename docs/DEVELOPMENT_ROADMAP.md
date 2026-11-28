@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-28
-Status: OBS-001 through OBS-005 are complete and merged on `main`. OBS-005 merged in PR #82 as `9a70c134cf066e45351c583d50df3eeb83d2afc0`; final PR-head CI [#46134911039](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46134911039) and post-merge `main` CI [#46135354840](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46135354840) both passed all 48 workflow steps. OBS-006 Grafana remains deferred until a metrics collector/target is selected. DEPLOY-001 production configuration and secret management is in progress on `docs/dep-001-production-configuration`.
+Status: OBS-001 through OBS-005 and DEPLOY-001 are complete and merged on `main`. DEPLOY-001 merged in PR #83 as `ec51ed7fa896d7a7ea20b27966ba37205383cc24`. OBS-006 Grafana remains deferred until a metrics collector/target is selected. DEPLOY-002 Docker build/runtime configuration is in progress.
 
 ## Delivery rules
 
@@ -198,7 +198,8 @@ Exit evidence: health, latency/error signals and representative performance meas
 
 ## Phase 15 — Deployment and production readiness (DEPLOY)
 
-- DEPLOY-001: **In progress — `docs/dep-001-production-configuration`**, based on PR #82 merge commit `9a70c134cf066e45351c583d50df3eeb83d2afc0`. Document production web/API environment profiles, pooled/direct database access, one-shot migration inputs, protected secret storage and rotation, network controls and preflight evidence. No target selection, provisioning, production secret values, migrations or deployment.
+- DEPLOY-001: **Complete — PR #83**, merged as `ec51ed7fa896d7a7ea20b27966ba37205383cc24`. Production web/API environment profiles, pooled/direct database access, migration inputs, secret storage/rotation and preflight evidence are documented. No target selection, provisioning, production secret values, migrations or deployment.
+- DEPLOY-002: **In progress** — define multi-stage Docker builds and production runtime contracts for the web and API; verify both images in CI. No deployment or production secret injection.
 - DEPLOY-002: define Docker build/runtime configuration.
 - DEPLOY-003: define safe database migration and rollback procedures.
 - DEPLOY-004: choose and configure the deployment target.
