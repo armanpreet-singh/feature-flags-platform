@@ -1,4 +1,5 @@
 FROM node:26.13.1-bookworm-slim AS build
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /workspace
 RUN npm install --global pnpm@12.21.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -12,6 +13,7 @@ RUN pnpm --filter @feature-flags/sdk build
 RUN DATABASE_URL=postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags DIRECT_URL=postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags pnpm --filter @feature-flags/api build
 
 FROM node:26.13.1-bookworm-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
 WORKDIR /app
 # Keep workspace links and generated Prisma artifacts intact. The root .dockerignore
