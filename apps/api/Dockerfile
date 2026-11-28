@@ -9,7 +9,7 @@ COPY packages/sdk/package.json packages/sdk/package.json
 RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm --filter @feature-flags/sdk build
-RUN pnpm --filter @feature-flags/api build
+RUN DATABASE_URL=postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags DIRECT_URL=postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags pnpm --filter @feature-flags/api build
 
 FROM node:26.13.1-bookworm-slim AS runtime
 ENV NODE_ENV=production
