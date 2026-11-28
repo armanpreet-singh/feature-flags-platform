@@ -1,0 +1,136 @@
+# Production Configuration and Secret Management
+
+Last reviewed: 2026-11-28
+
+## Status and boundary
+
+This is the production-configuration contract for DEPLOY-001. It describes the environment already consumed by the application and a safe deployment/release sequence. It does **not** provision a production database, create a production Render environment, select a hosting provider, add secret values, run migrations, or deploy services.
+
+The checked-in `render.yaml` currently defines a **development** environment only. The Neon database referenced by the service examples is the development project. Neither is a production target. Do not copy its development hostnames, credentials, region, or database into a production environment.
+
+The current system has two independently started applications:
+
+- **Web:** Next.js App Router and Better Auth. Better Auth uses PostgreSQL/Kysely and owns identity, session, organization, membership, invitation and JWKS records in schema `auth`.
+- **API:** NestJS/Fastify. Prisma with `@prisma/adapter-pg` owns product-domain records in schema `public`; the API verifies Better Auth EdDSA/JWKS management tokens.
+
+The services may use the same PostgreSQL database while retaining distinct schemas and migration owners. The external web origin is the canonical authentication issuer. The API needs to reach that origin's JWKS endpoint over HTTPS.
+
+## Environment separation
+
+Use separate, independently generated configuration and secrets for local development, hosted development, staging (if created), and production. Never promote a populated development `.env` file or development secret value into production.
+
+| Context | Configuration source | Database policy | Purpose |
+|---|---|---|---|
+| Local development | Ignored `apps/web/.env.local`, `apps/api/.env`, and root `.env` for optional Compose PostgreSQL | Development Neon or loopback-only disposable local PostgreSQL | Developer workstation only |
+| CI | Workflow-scoped dummy values and disposable PostgreSQL 18.7 | Ephemeral CI service; never Neon | Tests and builds; no live email |
+| Hosted development | Protected development service variables; current development-only `render.yaml` | Neon development branch | Shared integration environment |
+| Production | A future provider's protected production environment/secret facility | A separately created and reviewed production database | Not yet provisioned or selected |
+
+Set `NODE_ENV=production` for hosted web and API runtime. Use the repository-pinned Node.js `26.13.1` toolchain for builds and runtime. Allow the hosting platform to provide the web/API `PORT`; do not bake a port into a container image. The API defaults to port 4000 when `PORT` is absent and listens on `0.0.0.0` for container ingress. The web start command also binds Next.js to `0.0.0.0`.
+
+## Web service configuration
+
+| Variable | Required use | Sensitivity and rules |
+|---|---|---|
+| `NODE_ENV` | Hosted runtime | Set to `production`; Better Auth requires an HTTPS base URL in this mode. |
+| `BETTER_AUTH_SECRET` | Better Auth runtime | Secret. Generate a unique value per environment with `openssl rand -base64 32`; the application requires at least 32 characters and has no insecure fallback. |
+| `BETTER_AUTH_URL` | Better Auth runtime and same-origin checks | Non-secret canonical origin, e.g. `https://auth.example.com`. HTTPS only in production; origin only, with no path, query, user-info or fragment. |
+| `AUTH_DATABASE_URL` | Better Auth runtime pool | Secret-bearing PostgreSQL URI. Use the provider's TLS-enabled pooled/runtime endpoint. This application connection owns schema `auth`. |
+| `AUTH_JWT_AUDIENCE` | Better Auth JWT issuer | Non-secret exact audience string; use the same value in the API service. Current default/configuration convention is `feature-flags-api`. |
+| `FEATURE_FLAGS_API_URL` | Server-side dashboard API client | Non-secret API origin, HTTPS in production. Do not rename it to `NEXT_PUBLIC_*`; management bearer tokens are obtained and sent by server-side web code only. |
+| `ORGANIZATION_INVITATION_EMAIL_MODE` | Optional invitation/verification delivery | Set `disabled` until a verified sender and secret are configured. Use `resend` only for live delivery. `stub` is for CI, not production. |
+| `RESEND_API_KEY` | Required only when email mode is `resend` | Secret. Store in the web service's protected secret facility, never in Git or a browser bundle. |
+| `RESEND_FROM_EMAIL` | Required only when email mode is `resend` | Configuration, not a secret. Use a sender identity verified by the email provider. |
+
+The web application's authentication configuration is evaluated server-side. Keep all Better Auth and database values on the web service; no secret belongs in a client component, public build variable, browser bundle, URL query, or application log.
+
+## API service configuration
+
+| Variable | Required use | Sensitivity and rules |
+|---|---|---|
+| `NODE_ENV` | Hosted runtime | Set to `production`; issuer and JWKS URLs are required to use HTTPS. |
+| `PORT` | API listener | Platform-provided integer from 1–65535; defaults to 4000. API binds to `0.0.0.0`. |
+| `DATABASE_URL` | API Prisma runtime | Secret-bearing PostgreSQL URI for product queries in schema `public`. Use the provider's TLS-enabled pooled/runtime endpoint and preserve `schema=public`. |
+| `AUTH_JWT_ISSUER` | API JWT verifier | Non-secret HTTPS origin exactly equal to `BETTER_AUTH_URL`. |
+| `AUTH_JWKS_URL` | API JWT verifier | Non-secret HTTPS URL exactly `<BETTER_AUTH_URL>/api/auth/jwks`; same origin as the issuer. |
+| `AUTH_JWT_AUDIENCE` | API JWT verifier | Non-secret exact string equal to the web service's audience. Issuer and verifier must not drift. |
+| `API_LOG_LEVEL` | Fastify/Pino logs | Optional; defaults to `info`. Use `info` or `warn` for normal production operation; structured JSON is written to stdout. |
+| `API_METRICS_ENABLED` | Optional Prometheus endpoint | Keep `false` unless a trusted scraper and network policy exist. Metrics are disabled by default and `GET /metrics` is not registered when disabled. |
+| `API_METRICS_TOKEN` | Required only when metrics are enabled | Secret. Must match the 32–256 character allowlist; generate an independent high-entropy token. Restrict ingress to trusted scrapers even though the endpoint also checks Bearer authentication. |
+| `ANALYTICS_SUBJECT_HMAC_SECRET` | Optional subject-level analytics attribution | Secret. Generate an independent value of at least 32 characters (for example, `openssl rand -hex 32`). Do not reuse the Better Auth secret, JWT/JWKS material, database password, or metrics token. When unset, aggregate-only events remain available; events containing `subjectKey` are rejected. |
+
+The API validates its required settings at startup and reports invalid variable names without echoing values. `FEATURE_FLAGS_API_URL` is checked by the web dashboard client when it makes a server-side API request; it must be present and valid before the dashboard is used.
+
+## Database connections and release-time configuration
+
+The four PostgreSQL URL variables have different consumers and must not be interchanged:
+
+| Variable | Consumer | Connection type | Long-running runtime? |
+|---|---|---|---|
+| `DATABASE_URL` | API Prisma adapter | Pooled/runtime | Yes, API |
+| `AUTH_DATABASE_URL` | Web Better Auth Kysely/pg pool | Pooled/runtime | Yes, web |
+| `DIRECT_URL` | Prisma CLI and `apps/api/tooling/migrate-deploy.mjs` | Direct/unpooled | No; migration/build tooling only |
+| `AUTH_DATABASE_URL_DIRECT` | Better Auth CLI and organization-constraint script | Direct/unpooled | No; schema tooling only |
+
+Use provider-issued PostgreSQL URLs with TLS enabled; preserve the provider's TLS parameters and percent-encode reserved characters in credentials. A pooled hostname (Neon host includes `-pooler`) is for runtime application connections. Use the matching direct/unpooled endpoint for schema operations. Do not put credentials in command-line arguments, source files, CI logs, generated artifacts or support tickets.
+
+The current development templates use the same database owner role in their example URLs. That is a development convenience, not a reviewed least-privilege production role design. Before production exposure, provision and test dedicated application and migration principals with the minimum grants required by each schema and migration. The repository does not yet provision those roles or include a production grants script; do not invent a role name and assume its privileges.
+
+Apply schema changes through one controlled, serialized release/migration task—not independently from every web/API replica and not as an unreviewed side effect of a routine build. The required order is:
+
+1. Run `pnpm --filter @feature-flags/web auth:migrate` against the intended database/schema.
+2. Run `pnpm --filter @feature-flags/web auth:apply-organization-constraints`.
+3. Run `pnpm --filter @feature-flags/web auth:check-schema` as a read-only verification.
+4. Run `pnpm --filter @feature-flags/api db:generate`.
+5. Run `pnpm --filter @feature-flags/api db:migrate:deploy`. This invokes Prisma migration deploy through the direct `DIRECT_URL`, then creates or repairs the OBS-004 rollup index with PostgreSQL `CREATE INDEX CONCURRENTLY` outside the Prisma migration transaction.
+
+The release task therefore needs `AUTH_DATABASE_URL_DIRECT` and `DIRECT_URL` while running schema tooling. Grant those values only to the controlled task that needs them; the web/API runtime processes do not read them at request time. The current development Render blueprint runs migration commands from its API build command and exposes direct URLs to that development service. Treat that as the existing development workflow, not as the production release pattern. A production release job and deploy sequencing will be addressed in later deployment chunks.
+
+This document does not authorize running the sequence against production. DEPLOY-003 must separately define migration review, backup, recovery, compatibility, rollback/forward-fix and operator approval before any production migration.
+
+## Secret generation, storage and rotation
+
+- Generate each environment's secrets independently with a cryptographically secure generator. Never copy development/CI values to staging or production.
+- Store secrets in the selected provider's protected environment/secret facility. Limit who can read/change them; grant runtime services only the values they consume. The hosting provider is not selected yet, so no provider-specific production secret group is configured.
+- Keep populated `.env*` files ignored. Never commit, paste into pull requests/chat, place in `NEXT_PUBLIC_*`, bake into image layers/build arguments, write to artifacts, or include in logs. Review staged files before every commit; Git ignore does not protect a previously tracked file.
+- Keep secrets separate by purpose. `BETTER_AUTH_SECRET`, PostgreSQL passwords, Resend API keys, `API_METRICS_TOKEN`, `ANALYTICS_SUBJECT_HMAC_SECRET` and SDK evaluation credentials are not interchangeable.
+- Rotate a database credential by creating/reviewing the replacement database principal, updating the corresponding runtime and/or direct URLs in the protected store, restarting/redeploying dependent services or migration jobs, verifying health and a real authenticated request, then revoking the old principal. Because the development templates currently reuse one owner role across all four URLs, a production role split must be designed and tested before relying on independent runtime/migration rotation.
+- Rotate `RESEND_API_KEY` by creating a replacement key in the provider, updating the web service secret, verifying a controlled delivery from the verified sender, then revoking the previous key. Keep email mode `disabled` until this check passes.
+- Rotate `API_METRICS_TOKEN` by coordinating the scraper and API secret update. Keep metrics disabled or ingress blocked while the change is incomplete.
+- Rotating `BETTER_AUTH_SECRET` affects Better Auth's cookie/session cryptographic boundary; plan for affected users to authenticate again and verify sign-in, sign-out and session behavior. Do not confuse this secret with the EdDSA JWT signing keys: the JWT plugin exposes persisted keys through JWKS. Key rollover requires its own tested overlap procedure; do not manually edit JWKS records.
+- Do not rotate `ANALYTICS_SUBJECT_HMAC_SECRET` as routine housekeeping. Changing it derives different pseudonymous subject IDs and breaks cross-period subject linkage. There is no key-version/dual-key migration in the current implementation; a compromise requires a deliberate continuity/data-governance plan.
+- Evaluation credentials are environment-scoped bearer secrets. Only their SHA-256 digests are stored; plaintext is issued once. Rotate by issuing a replacement, deploying it to every consumer, verifying traffic, then revoking the old credential. Automatic expiry/scheduled rotation is not implemented.
+
+## Network, ingress and runtime controls
+
+- Terminate public traffic with HTTPS for both web and API; use the canonical externally visible web origin for `BETTER_AUTH_URL`, `AUTH_JWT_ISSUER` and `AUTH_JWKS_URL`.
+- Allow web-to-API calls over the API's HTTPS origin. The web server attaches the short-lived management JWT server-side, disables caching and rejects redirects. Do not put management tokens in browser storage or expose them through client-side environment variables.
+- Restrict database ingress to the application and controlled migration networks/identities. Restrict direct/unpooled database credentials further than pooled runtime credentials.
+- Keep `/metrics` disabled or reachable only from a trusted scraper network. The metric series are process-local, reset on restart, and must be collected per replica; they do not by themselves provide durable monitoring or alerting.
+- Keep `/health` available for liveness and use `/health/ready` for database readiness checks. Neither endpoint is a deployment certification.
+- Use platform logs as structured stdout/stderr. Never dump process environments, connection strings, Authorization headers, raw request bodies, tokens or exception details into logs.
+
+## Production preflight checklist
+
+Before creating a production environment, record and review:
+
+- [ ] Hosting provider, region, service names, canonical web/API domains and TLS/ingress ownership.
+- [ ] A production database/project and branch, PostgreSQL version, TLS policy, network allowlist, backup/restore owner and tested recovery path.
+- [ ] Separate runtime/migration database principals and tested minimum grants for `auth` and `public`.
+- [ ] Unique protected secrets/configuration for web runtime, API runtime and the one-shot migration task.
+- [ ] Exact origin/audience parity: `BETTER_AUTH_URL = AUTH_JWT_ISSUER`; `AUTH_JWKS_URL = BETTER_AUTH_URL + /api/auth/jwks`; identical `AUTH_JWT_AUDIENCE` in web/API.
+- [ ] Verified Resend sender and secret before setting email mode to `resend`; otherwise leave delivery `disabled`.
+- [ ] An explicit decision to keep metrics disabled or a restricted scraper path with independent token management.
+- [ ] A serialized migration/release plan with schema diff review, backup, forward/rollback strategy and operator approval.
+- [ ] Post-deploy checks for web sign-in/session, public JWKS retrieval, protected API authentication, tenant isolation, SDK evaluation, email delivery (if enabled), `/health` and `/health/ready`.
+- [ ] An owner and tested procedure for secret rotation, credential revocation, incident response and recovery.
+
+**Not a production-readiness claim:** satisfying the environment-variable checklist alone does not close DEPLOY-002 through DEPLOY-006, the security posture residual risks, backup/restore validation, alerting, or independent security review. No production service or database is configured by this document.
+
+## References
+
+- [Environment variable register and local setup](ENVIRONMENT_VARIABLES.md)
+- [Security posture and residual risks](SECURITY_POSTURE.md)
+- [Analytics subject pseudonymization contract](ANALYTICS_API.md)
+- [Development roadmap](DEVELOPMENT_ROADMAP.md)
+- [Architecture decisions](DECISIONS.md), especially DEC-013, DEC-041, DEC-078, DEC-084 and DEC-087

@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-28
-Status: OBS-001 through OBS-004 are complete and merged; OBS-004 merged in PR #81 as `c8a1ad107ecdd953c8682a9807bc2cd3f99cd6b7` with final PR-head CI #46011897723 and post-merge `main` CI #46013677699 succeeding. OBS-005 evaluation HTTP load baseline is in progress on `feat/obs-005-evaluation-load-baseline`.
+Status: OBS-001 through OBS-005 are complete and merged on `main`. OBS-005 merged in PR #82 as `9a70c134cf066e45351c583d50df3eeb83d2afc0`; final PR-head CI [#46134911039](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46134911039) and post-merge `main` CI [#46135354840](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46135354840) both passed all 48 workflow steps. OBS-006 Grafana remains deferred until a metrics collector/target is selected. DEPLOY-001 production configuration and secret management is in progress on `docs/dep-001-production-configuration`.
 
 ## Delivery rules
 
@@ -181,8 +181,8 @@ Exit evidence: documented review, passing regression/HTTP integration checks and
 - OBS-002: **Complete — PR #79 merged** as `10dc5306c4dd59d1b55ebbd538077761ca89d6ae`; final PR-head CI [#45682820638](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45682820638) passed all 45 workflow steps, and post-merge `main` CI [#45684036436](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45684036436) passed all 45 steps.
 - OBS-003: **Complete — PR #80 merged** as `36fcd9dce97b0dd178680e16086b219bb73da61a`; final PR-head CI [#46005493719](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46005493719) and post-merge `main` CI [#46006356864](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46006356864) passed all 46 workflow steps. Adds opt-in, bearer-protected Prometheus request metrics with bounded labels and scrape controls; OTel tracing remains deferred under DEC-084.
 - OBS-004: **Complete — PR #81 merged** as `c8a1ad107ecdd953c8682a9807bc2cd3f99cd6b7`; final PR-head CI [#46011897723](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46011897723) and post-merge `main` CI [#46013677699](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46013677699) both succeeded. The global daily rollup uses the `occurred_at` B-tree built concurrently; disposable PostgreSQL 18.7 verifies the selected plan and aggregation counter parity (DEC-085).
-- OBS-005: **In progress — `feat/obs-005-evaluation-load-baseline`**, based on PR #81 merge commit `c8a1ad107ecdd953c8682a9807bc2cd3f99cd6b7`. Measure the real `POST /evaluation` HTTP path against disposable PostgreSQL at concurrency 1/4/8, using dedicated short-lived credentials below the existing per-credential rate limit. Record request counts, latency percentiles and throughput; do not impose a latency threshold or claim production capacity.
-- OBS-006: add Grafana only if the metrics/deployment setup justifies it.
+- OBS-005: **Complete — PR #82 merged** as `9a70c134cf066e45351c583d50df3eeb83d2afc0`; final PR-head CI [#46134911039](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46134911039) and post-merge `main` CI [#46135354840](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46135354840) both passed all 48 steps. The real `POST /evaluation` path now has a repeatable disposable-PostgreSQL baseline at concurrency 1/4/8. Final-head capture: 360/360 measured requests and 24/24 warm-up requests succeeded; p50 latency was 2.511/6.711/12.034 ms and throughput 369.08/535.97/600.46 req/s at concurrency 1/4/8. Results are CI-fixture measurements, not an SLO or production capacity claim (DEC-086, `docs/PERFORMANCE_BASELINE.md`).
+- OBS-006: **Deferred** — no production collector, monitoring destination or scrape network is selected. Revisit Grafana only after the deployment/monitoring target is chosen; current `/metrics` remains disabled by default (DEC-084).
 
 **OBS-001 acceptance criteria:** API request logs are structured JSON on stdout and use the validated log level; Nest's default console logger does not interleave unstructured output. A valid bounded `x-request-id` is preserved, while missing/repeated/malformed values become server-generated UUIDs; the effective ID is returned in the response header and is present as the Fastify request-log ID. Log serializers allowlist method, path without query and response status only, with no request headers/body or error message/stack. A real-process HTTP regression test and environment tests run in CI. Request IDs are diagnostic only, never authorization or tenant evidence. No metrics, OpenTelemetry, readiness, query-plan work, load tests, external log collector or deployment are part of this chunk.
 
@@ -198,12 +198,16 @@ Exit evidence: health, latency/error signals and representative performance meas
 
 ## Phase 15 — Deployment and production readiness (DEPLOY)
 
-- DEPLOY-001: document production configuration and secret management.
+- DEPLOY-001: **In progress — `docs/dep-001-production-configuration`**, based on PR #82 merge commit `9a70c134cf066e45351c583d50df3eeb83d2afc0`. Document production web/API environment profiles, pooled/direct database access, one-shot migration inputs, protected secret storage and rotation, network controls and preflight evidence. No target selection, provisioning, production secret values, migrations or deployment.
 - DEPLOY-002: define Docker build/runtime configuration.
 - DEPLOY-003: define safe database migration and rollback procedures.
 - DEPLOY-004: choose and configure the deployment target.
 - DEPLOY-005: add monitoring, error tracking and backup/recovery considerations.
 - DEPLOY-006: perform a release-readiness review with test, security and operational evidence.
+
+
+**DEPLOY-001 acceptance criteria:** Document the exact web/API runtime configuration already consumed by code; required/optional values, formats and sensitivity; canonical Better Auth issuer/JWKS/audience relationships; TLS and server-only variables; separate pooled runtime and direct migration URL roles; and all build/release-time configuration dependencies. Define secret-manager ownership, per-environment separation, high-entropy generation, safe logging/storage rules, and safe rotation/revocation handling for Better Auth, database, Resend, metrics, HMAC and SDK evaluation credentials. Identify the current Render blueprint as development-only, explicitly record that no production provider/domain/database/secrets are selected or provisioned, and state the gaps between current shared development DB role examples and a least-privilege production role model. Specify a serialized, separately approved auth-then-Prisma migration task and a production preflight checklist without executing it. Update the environment register, architecture, handoff, known-issues and decision records. No secret values, production resources, schema/migration, provider selection, deployment or production-ready claim.
+
 
 Exit evidence: repeatable deployment, operational runbook, verified checks and an explicit residual-risk statement. Do not use a production-ready label without this evidence.
 

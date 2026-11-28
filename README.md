@@ -106,6 +106,7 @@ Stop while preserving database data with docker compose -f docker-compose.yml do
 - [Architecture decisions](docs/DECISIONS.md) — accepted constraints, provisional choices and open decisions.
 - [TypeScript SDK API and Node.js quickstart](docs/SDK_API.md) — secure environment credential issuance, runnable example and evaluation semantics.
 - [Environment variables](docs/ENVIRONMENT_VARIABLES.md) — Neon pooled/direct connection variables, optional local PostgreSQL fallback, migration order and secret handling.
+- [Production configuration and secret management](docs/PRODUCTION_CONFIGURATION.md) — production web/API variable matrix, migration access boundaries, secret rotation and preflight checklist; documentation only, not a deployment.
 - [Authentication assessment](docs/AUTHENTICATION_ASSESSMENT.md) — Clerk vs Better Auth comparison, selected Better Auth configuration and remaining implementation constraints.
 - [Known issues and gaps](docs/KNOWN_ISSUES.md) — current blockers, risks and verification limitations.
 - [Original project specification](Starting_prompt.md) — full requirements and engineering rules.
