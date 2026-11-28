@@ -17,7 +17,7 @@ jobs:
   verify:
     name: Verify workspace and local infrastructure config
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
       DIRECT_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
@@ -282,6 +282,55 @@ jobs:
           AUTH_TEST_BASE_URL: "http://127.0.0.1:4317"
           ORGANIZATION_INVITATION_EMAIL_MODE: "stub"
         run: pnpm smoke
+
+      - name: Build API container image
+        run: docker build --file apps/api/Dockerfile --tag feature-flags-api:ci .
+
+      - name: Run API container and verify liveness
+        env:
+          DATABASE_URL: "postgresql://feature_flags:ci-only@host.docker.internal:5432/feature_flags?schema=public"
+          AUTH_JWT_ISSUER: "https://auth.example.test"
+          AUTH_JWT_AUDIENCE: "feature-flags-api"
+          AUTH_JWKS_URL: "https://auth.example.test/api/auth/jwks"
+          API_LOG_LEVEL: "silent"
+        run: |
+          set -euo pipefail
+          docker run --detach --rm --name feature-flags-api-ci \\
+            --add-host=host.docker.internal:host-gateway --publish 4318:4000 \\
+            --env NODE_ENV=production --env PORT=4000 --env DATABASE_URL \\
+            --env AUTH_JWT_ISSUER --env AUTH_JWT_AUDIENCE --env AUTH_JWKS_URL \\
+            --env API_LOG_LEVEL feature-flags-api:ci
+          trap 'docker stop feature-flags-api-ci >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4318/health; then exit 0; fi
+            sleep 1
+          done
+          docker logs feature-flags-api-ci
+          exit 1
+
+      - name: Build web container image
+        run: docker build --file apps/web/Dockerfile --tag feature-flags-web:ci .
+
+      - name: Run web container and verify homepage
+        env:
+          BETTER_AUTH_SECRET: "ci-only-secret-not-used-outside-build-and-smoke-tests-0001"
+          BETTER_AUTH_URL: "https://auth.example.test"
+          AUTH_DATABASE_URL: "postgresql://feature_flags:ci-only@host.docker.internal:5432/feature_flags"
+          AUTH_JWT_AUDIENCE: "feature-flags-api"
+        run: |
+          set -euo pipefail
+          docker run --detach --rm --name feature-flags-web-ci \\
+            --add-host=host.docker.internal:host-gateway --publish 4317:3000 \\
+            --env NODE_ENV=production --env PORT=3000 --env BETTER_AUTH_SECRET \\
+            --env BETTER_AUTH_URL --env AUTH_DATABASE_URL --env AUTH_JWT_AUDIENCE \\
+            feature-flags-web:ci
+          trap 'docker stop feature-flags-web-ci >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4317 | grep -Fq "Feature Flags Platform"; then exit 0; fi
+            sleep 1
+          done
+          docker logs feature-flags-web-ci
+          exit 1
 
       - name: Validate local Docker Compose configuration
         shell: bash
