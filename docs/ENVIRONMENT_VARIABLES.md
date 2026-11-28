@@ -1,6 +1,6 @@
 # Environment Variables and Secret Handling
 
-Last updated: 2026-11-21
+Last updated: 2026-11-28
 
 ## Current state
 
@@ -33,12 +33,17 @@ The API template [`apps/api/.env.example`](../apps/api/.env.example) and web tem
 | `AUTH_JWT_AUDIENCE` | Web / Better Auth JWT plugin and API verifier | Required by both services | Non-secret | One exact audience string; configure the same value in the web and API environments. |
 | `AUTH_JWT_ISSUER` | API / Better Auth JWT verifier | Required by API startup | Non-secret | Origin-only URL matching `BETTER_AUTH_URL`; production requires HTTPS. |
 | `AUTH_JWKS_URL` | API / Better Auth JWT verifier | Required by API startup | Non-secret | Absolute URL to the same-origin `/api/auth/jwks` endpoint; production requires HTTPS. |
-| `PORT` | API application | Optional; defaults to `4000` | Non-secret | Integer from `1` through `65535`; parsed at API startup by Zod. API listens on `127.0.0.1`. |
+| `PORT` | API application | Optional; defaults to `4000` | Non-secret | Integer from `1` through `65535`; parsed at API startup by Zod. API binds to `0.0.0.0` for hosted/container ingress; local development is reached through the configured local port. |
 | `API_LOG_LEVEL` | API / Fastify Pino request logger | Optional; defaults to `info` | Non-secret | One of `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. Fastify emits structured JSON request logs to stdout. Request serializers omit query strings, headers and bodies; error serializers replace raw messages with a fixed generic message and blank the stack. |
 | `ORGANIZATION_INVITATION_EMAIL_MODE` | Web / Better Auth email sender | Optional; defaults to `disabled` when no Resend sender configuration is present | Non-secret | `disabled`, `resend` or `stub`. Set `resend` explicitly for live delivery. `stub` is for CI only and is rejected for production outside CI. |
 | `RESEND_API_KEY` | Web / Resend email sender | Required only when email mode is `resend` | Secret | Resend API key. Store only in an ignored local file or protected deployment secret manager; never commit it or expose it to browser code. |
 | `RESEND_FROM_EMAIL` | Web / Resend email sender | Required only when email mode is `resend` | Non-secret configuration | Valid sender email, optionally `Product Name <sender@verified-domain>`. Verify the sender domain/address in Resend before enabling delivery. |
 | `FEATURE_FLAGS_API_URL` | Web / server-side dashboard API client | Required when using the FLAG-006 dashboard | Non-secret | API origin only, e.g. `https://feature-flags-api-dev-qskg.onrender.com`; no path, query, credentials or fragment. HTTPS is required in production. Never prefix with `NEXT_PUBLIC_`. |
+| `NODE_ENV` | Web and API runtime | Platform-provided; hosted services must use `production` | Non-secret | Activates HTTPS-only auth-origin validation and production behavior such as rejecting invitation email `stub` mode. |
+| `API_METRICS_ENABLED` | API runtime | Optional; defaults to `false` | Non-secret | Exact string `true` or `false`. Keep false until a trusted scraper/network path is configured. |
+| `API_METRICS_TOKEN` | API metrics endpoint | Required only when metrics are enabled | Secret | 32–256 characters from the allowlisted base64url/safe-token alphabet. Generate independently; never reuse another secret. |
+| `ANALYTICS_SUBJECT_HMAC_SECRET` | API analytics ingestion | Optional | Secret | 32–512 characters; independently generated. Required only for events carrying `subjectKey`; changing it changes subject pseudonyms and breaks linkage across the rotation boundary. |
+
 
 Neon runtime values are `DATABASE_URL` (Prisma API) and `AUTH_DATABASE_URL` (Better Auth web). Direct schema-operation values are `DIRECT_URL` (Prisma CLI) and `AUTH_DATABASE_URL_DIRECT` (Better Auth CLI and organization-constraint script). The Prisma product variables are the current runtime and migration configuration, not transitional settings. The project uses the same Neon database for both services but keeps database schemas and migration owners separate. The optional Compose service requires `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`; `POSTGRES_PORT` defaults to `5432`. The API also consumes `PORT`, `API_LOG_LEVEL`, `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` and `AUTH_JWKS_URL`. API request logs are structured JSON written to stdout; the `x-request-id` response header echoes an accepted bounded diagnostic ID or a server-generated UUID. The web consumes `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AUTH_JWT_AUDIENCE`, `ORGANIZATION_INVITATION_EMAIL_MODE`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL` and `FEATURE_FLAGS_API_URL` for server-side dashboard-to-API calls. CI explicitly selects `stub` and does not contact Resend.
 
@@ -125,3 +130,8 @@ The checked-in Prisma commands `pnpm --filter @feature-flags/api db:generate` an
 ## Adding a variable in a future chunk
 
 When a service needs a new variable, update that service's example file and this register in the same change. The API-local safe template is `apps/api/.env.example`; copy it to the ignored `apps/api/.env` for local use. Record its owner, purpose, required/optional status, sensitivity, format, safe local placeholder and validation rule. Add an appropriate test for missing, malformed and valid values when runtime validation is implemented. Keep real developer and production values out of Git.
+
+
+## Production configuration
+
+The register above describes the variables consumed by the checked-in code. For service-specific production profiles, direct-versus-pooled database URL ownership, release-time migration access, generation/rotation guidance and a production preflight checklist, see [Production Configuration and Secret Management](PRODUCTION_CONFIGURATION.md). The current Render blueprint is development-only; no production provider, domain, database or secret group has been configured.
