@@ -2,7 +2,7 @@
 
 > **Source of truth:** this document plus the actual repository state on GitHub. Read this file first when resuming work.
 
-Last updated: 2026-11-27
+Last updated: 2026-11-28
 Project: Feature Flags & Experimentation Platform  
 Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpreet-singh/feature-flags-platform)
 
@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (private) |
-| Branch inspected | `main` at PR #80 OBS-003 merge `36fcd9dce97b0dd178680e16086b219bb73da61a`; current OBS-004 branch `feat/obs-004-analytics-rollup-index` is based on that commit. |
+| Branch inspected | `main` at PR #81 OBS-004 merge `c8a1ad107ecdd953c8682a9807bc2cd3f99cd6b7`; OBS-005 branch `feat/obs-005-evaluation-load-baseline` is based directly on that commit. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Phase 14 — Observability and performance. SEC-001 through SEC-005, AUDIT-001 through AUDIT-004, OBS-001 structured logs, OBS-002 health/readiness and OBS-003 bounded HTTP metrics are merged; OBS-004 analytics rollup query plan/index review is current. ANALYTICS-003 remains deferred under DEC-064. |
+| Current phase | Phase 14 — Observability and performance. SEC-001 through SEC-005, AUDIT-001 through AUDIT-004 and OBS-001 through OBS-004 are merged; OBS-005 evaluation HTTP load baseline is current. ANALYTICS-003 remains deferred under DEC-064. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | OBS-003 — bounded API HTTP metrics. PR #80 merged as `36fcd9dce97b0dd178680e16086b219bb73da61a`; final PR-head CI [#46005493719](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46005493719) and post-merge `main` CI [#46006356864](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46006356864) passed all 46 workflow steps. |
-| Current chunk | OBS-004 — validate the daily analytics rollup date-window query and add an evidence-backed `occurred_at` B-tree on `feat/obs-004-analytics-rollup-index`, based on PR #80 merge commit `36fcd9dce97b0dd178680e16086b219bb73da61a`. |
-| Main head | `36fcd9dce97b0dd178680e16086b219bb73da61a` (PR #80 OBS-003 merge). |
+| Last completed chunk | OBS-004 — analytics rollup query plan/index. PR #81 merged as `c8a1ad107ecdd953c8682a9807bc2cd3f99cd6b7`; final PR-head CI [#46011897723](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46011897723) and post-merge `main` CI [#46013677699](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46013677699) both succeeded. |
+| Current chunk | OBS-005 — measure real `POST /evaluation` HTTP latency and throughput against disposable PostgreSQL on `feat/obs-005-evaluation-load-baseline`, based on PR #81 merge commit `c8a1ad107ecdd953c8682a9807bc2cd3f99cd6b7`. |
+| Main head | `c8a1ad107ecdd953c8682a9807bc2cd3f99cd6b7` (PR #81 OBS-004 merge). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | OBS-001 and OBS-002 merged; OBS-003 in progress. No Neon/production database write or deployment is in scope. |
+| Overall status | OBS-001 through OBS-004 merged; OBS-005 in progress. No Neon/production database write or deployment is in scope. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -752,13 +752,19 @@ Base: SEC-003 PR #75 merge commit 6b299fde773bbc937b7049580c33e554ea610180.
 - Robin review findings were incorporated; all eight review threads were resolved. The final re-review could not run because its 50,000-character diff ceiling was exceeded; CI passed independently.
 - No runtime dependency, schema migration, Neon/production write or deployment was part of OBS-003.
 
-## Current chunk — OBS-004 analytics rollup query plan and index review
+## OBS-004 completion — PR #81 merged
 
-Branch: `feat/obs-004-analytics-rollup-index`  
-Base: PR #80 merge commit `36fcd9dce97b0dd178680e16086b219bb73da61a`.
+- Merge commit: `c8a1ad107ecdd953c8682a9807bc2cd3f99cd6b7`; final PR-head CI [#46011897723](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46011897723) and post-merge `main` CI [#46013677699](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46013677699) both succeeded.
+- Adds the global `analytics_event.occurred_at` B-tree and a concurrent, advisory-lock-protected migration wrapper. Disposable PostgreSQL 18.7 plan validation selects the index for the daily rollup window and real aggregation counters match an independent reference query (DEC-085).
+- No Neon/production migration, write or deployment.
 
-- The current daily rollup SQL scans `analytics_event` using only an `occurred_at` date window, across all environments. Existing analytics indexes lead with `environment_id`, so they do not directly serve this global scan.
-- The analytics_event table constraint already restricts rows to evaluated/exposed events; a partial predicate for these types would not reduce indexed rows.
-- Add a standard B-tree on `occurred_at` for the cross-environment time window, represented in Prisma. The supported `db:migrate:deploy` wrapper applies Prisma migrations first, then creates/repairs the physical index using `CREATE INDEX CONCURRENTLY` outside Prisma's migration transaction, under an advisory lock.
-- Seed 120,000 synthetic evaluation/exposure events with valid evaluation links for exposure rows in disposable PostgreSQL, run `ANALYZE` and `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`, and assert the planner selects the time index. Invoke the actual service and compare daily/flag counters with an independent reference query.
-- No latency threshold or claim about the Neon production plan is made. No production database write, deployment or runtime dependency is in scope.
+## Current chunk — OBS-005 evaluation HTTP load baseline
+
+Branch: `feat/obs-005-evaluation-load-baseline`  
+Base: PR #81 merge commit `c8a1ad107ecdd953c8682a9807bc2cd3f99cd6b7`.
+
+- Adds a disposable-PostgreSQL HTTP load harness for the actual `POST /evaluation` route using the NestJS `AppModule` and application Fastify adapter.
+- Measures concurrency profiles 1, 4 and 8; each profile uses 8 warm-up requests, 120 measured requests and 4 dedicated random evaluation credentials. Each credential receives 32 requests, below the existing 60-request/minute process-local limit.
+- Reports Node/PostgreSQL versions, CI run/commit identity, p50/p95/p99/mean/min/max latency, throughput and response/error counts. Tokens and user-context identifiers are not emitted.
+- This is a bounded CI-runner baseline for one API process and disposable PostgreSQL, not an SLO, production capacity estimate or Neon performance claim. No external load generator, new dependency, production write or deployment.
+
