@@ -55,3 +55,5 @@ ORG-007, Neon integration, ORG-008 and FLAG-001 through FLAG-006 are merged on `
 ## Closure policy
 
 Close an issue only when the relevant implementation exists and its acceptance evidence is recorded. Update this file and the development handoff in the same completed chunk where practical.
+
+| GAP-015 | Deployment packaging | Open until DEPLOY-002 merges | Docker build/runtime contracts are being introduced and require exact-head CI evidence for both images and container HTTP smoke checks. The production hosting target remains unselected. | Complete DEPLOY-002 CI; select/provision a target only in DEPLOY-004. |
