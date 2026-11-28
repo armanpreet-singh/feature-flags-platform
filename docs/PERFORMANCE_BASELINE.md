@@ -19,11 +19,17 @@ This document records a reproducible CI measurement of the evaluation API. Resul
 
 The workflow emits the machine-readable `OBS005_BASELINE_JSON` record and a GitHub Actions step summary on each run.
 
-| Concurrency | Requests | p50 ms | p95 ms | p99 ms | Requests/sec |
-|---:|---:|---:|---:|---:|---:|
-| 1 | 120 | Captured in CI | Captured in CI | Captured in CI | Captured in CI |
-| 4 | 120 | Captured in CI | Captured in CI | Captured in CI | Captured in CI |
-| 8 | 120 | Captured in CI | Captured in CI | Captured in CI | Captured in CI |
+Reference capture: PR #82 CI run [#46133963825](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46133963825), run number 359. The tested PR head was `212eba1f86186dd3f3b3b8189656ced7921ae8b6`; GitHub executed the pull-request merge ref `c7a43feac2f64bd00364e1f96f9d213f3cb6f6e0`. Environment: Node `v26.13.1`, PostgreSQL `18.7 (Debian 18.7-1.pgdg12+5)`, one local API process, loopback HTTP.
+
+All 360 measured requests and 24 warm-up requests returned HTTP 200. There were zero failures.
+
+| Concurrency | Requests | Min ms | Mean ms | p50 ms | p95 ms | p99 ms | Max ms | Requests/sec |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 120 | 2.879 | 3.558 | 3.367 | 4.102 | 9.714 | 11.001 | 280.40 |
+| 4 | 120 | 5.617 | 9.703 | 8.702 | 18.739 | 20.242 | 20.419 | 407.37 |
+| 8 | 120 | 8.184 | 17.135 | 15.895 | 28.306 | 32.952 | 67.150 | 462.11 |
+
+The results above are the first reference capture, not a performance guarantee. Later CI runs may vary with runner contention; compare only runs with the same workload, runtime/database versions and topology.
 
 ### Interpretation
 
