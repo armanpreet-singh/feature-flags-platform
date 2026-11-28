@@ -54,7 +54,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed chunk | OBS-005 — evaluation HTTP performance baseline. PR #82 merged as `9a70c134cf066e45351c583d50df3eeb83d2afc0`; final PR-head CI [#46134911039](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46134911039) passed all 48 steps. Final capture: 360 measured + 24 warm-up requests succeeded, at concurrency 1/4/8 with p50 2.511/6.711/12.034 ms and throughput 369.08/535.97/600.46 req/s. |
+| Last completed chunk | OBS-005 — evaluation HTTP performance baseline. PR #82 merged as `9a70c134cf066e45351c583d50df3eeb83d2afc0`; final PR-head CI [#46134911039](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46134911039) and post-merge `main` CI [#46135354840](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46135354840) both passed all 48 workflow steps. Final capture: 360 measured + 24 warm-up requests succeeded, at concurrency 1/4/8 with p50 2.511/6.711/12.034 ms and throughput 369.08/535.97/600.46 req/s. |
 | Current chunk | DEPLOY-001 — document production web/API configuration, database connection and migration boundaries, secret storage/rotation and production preflight on `docs/dep-001-production-configuration`, based on PR #82 merge commit `9a70c134cf066e45351c583d50df3eeb83d2afc0`. |
 | Main head | `9a70c134cf066e45351c583d50df3eeb83d2afc0` (PR #82 OBS-005 merge). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
@@ -760,7 +760,7 @@ Base: SEC-003 PR #75 merge commit 6b299fde773bbc937b7049580c33e554ea610180.
 
 ## OBS-005 completion — PR #82 merged
 
-- Merge commit: `9a70c134cf066e45351c583d50df3eeb83d2afc0`; final PR-head CI [#46134911039](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46134911039) passed all 48 workflow steps. Post-merge `main` CI [#46135354840](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46135354840) was triggered by the merge and is being checked.
+- Merge commit: `9a70c134cf066e45351c583d50df3eeb83d2afc0`; final PR-head CI [#46134911039](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46134911039) and post-merge `main` CI [#46135354840](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46135354840) both passed all 48 workflow steps.
 - The real `POST /evaluation` HTTP path has a bounded disposable-PostgreSQL baseline across concurrency 1/4/8. The final-head run completed 360 measured and 24 warm-up requests with no failures. p50 was 2.511/6.711/12.034 ms and throughput was 369.08/535.97/600.46 req/s at concurrency 1/4/8. These are CI-runner/fixture measurements, not an SLO or production capacity estimate; see `docs/PERFORMANCE_BASELINE.md` and DEC-086.
 - Automated review's one medium and two low findings were fixed; all three inline threads are resolved. No schema change, production write or deployment.
 
