@@ -212,4 +212,4 @@ Contributions are welcome. Before opening a pull request:
 
 ## License
 
-No license file is currently included. Until a license is added, do not assume the source is available for reuse under an open-source license.
+This project is proprietary and all rights are reserved. See the [Proprietary Software License](LICENSE). No general permission is granted to copy, modify, redistribute, republish, commercialize, or present the project's original code as your own. Public access does not make this project open source. GitHub users may still view and fork public repositories through GitHub's built-in functionality under its Terms of Service; this license does not purport to revoke those platform-level permissions. Third-party dependencies and materials remain subject to their own licenses.
