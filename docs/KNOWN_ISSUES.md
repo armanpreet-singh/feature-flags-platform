@@ -55,3 +55,5 @@ ORG-007, Neon integration, ORG-008 and FLAG-001 through FLAG-006 are merged on `
 ## Closure policy
 
 Close an issue only when the relevant implementation exists and its acceptance evidence is recorded. Update this file and the development handoff in the same completed chunk where practical.
+
+| GAP-015 | Deployment packaging | Open — deployment target not selected | Container packaging is implemented and verified in PR #84; no hosting provider, production runtime configuration or release pipeline is selected yet. | Select and configure the deployment target in DEPLOY-004; retain separate operational readiness gates. |
