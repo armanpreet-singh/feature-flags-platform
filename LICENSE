@@ -1,0 +1,67 @@
+FEATURE FLAGS PLATFORM
+PROPRIETARY SOFTWARE LICENSE — ALL RIGHTS RESERVED
+
+Copyright (c) 2026 Armanpreet Singh. All rights reserved.
+
+1. COPYRIGHT AND SCOPE
+
+This license applies only to the original source code, documentation, configuration,
+and other materials in this repository for which Armanpreet Singh owns the
+copyright or otherwise has the right to grant these terms (the "Covered Work").
+
+Materials identified as third-party works, including dependencies, libraries,
+frameworks, fonts, images, and other separately licensed materials, are not part
+of the Covered Work. They remain subject to their own copyright notices and
+license terms. No ownership of third-party material is claimed by this notice.
+
+2. NO GENERAL LICENSE
+
+All rights in the Covered Work are reserved. Except for the limited platform
+permissions described in Section 3 and rights that cannot lawfully be restricted,
+no permission or license is granted, whether express, implied, by estoppel, or
+otherwise.
+
+Without prior written permission from the copyright holder, you may not:
+
+- copy, reproduce, or download and republish the Covered Work outside the
+  permissions provided by the hosting platform;
+- modify, adapt, translate, or create derivative works from the Covered Work;
+- publish, distribute, sublicense, sell, rent, host, or otherwise make the
+  Covered Work available to others;
+- upload a copy of the Covered Work as an independent repository or product,
+  including in a way that presents the Covered Work as your own;
+- remove, alter, or conceal copyright, attribution, or proprietary notices; or
+- use the Covered Work commercially.
+
+3. PUBLIC GITHUB REPOSITORY
+
+The repository is publicly viewable. GitHub's Terms of Service grant users
+certain rights to view and fork public repositories through GitHub's service.
+Nothing in this license purports to revoke or restrict those platform-level
+permissions. Those permissions do not grant a general license to republish,
+redistribute, or exploit the Covered Work outside the uses permitted by
+GitHub's Terms of Service and functionality.
+
+4. CONTRIBUTIONS AND THIRD-PARTY MATERIAL
+
+No ownership of a contributor's work is transferred by this license. Code or
+other material authored by another rights holder remains subject to that
+rights holder's ownership and any applicable license or contribution terms.
+You are responsible for reviewing and complying with all applicable third-party
+licenses before using third-party material.
+
+5. NO WARRANTY
+
+The Covered Work is provided "AS IS", without warranties or conditions of any
+kind, to the maximum extent permitted by applicable law.
+
+6. PERMISSION REQUESTS
+
+For written permission or commercial licensing enquiries, contact the copyright
+holder through the GitHub profile below:
+
+https://github.com/armanpreet-singh
+
+Unauthorized use may be subject to legal remedies available under applicable
+law. Any infringement report must be accurate, supported by the rights holder's
+ownership or authority, and submitted through the appropriate process.
