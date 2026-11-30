@@ -4,7 +4,7 @@ Last reviewed: 2026-11-30
 
 ## Status and boundary
 
-This document records the production configuration contract (DEPLOY-001) and the migration, backup and recovery runbook (DEPLOY-003). It describes the environment already consumed by the application and the operator controls required before a release. It does **not** provision a production database, create a production Render environment, select a hosting provider, add secret values, run migrations, or deploy services.
+This document records the production configuration contract (DEPLOY-001), migration/backup/recovery runbook (DEPLOY-003), and selected Render/Neon deployment target (DEPLOY-004). The target architecture and candidate Blueprint are described in [Production Deployment Target](DEPLOYMENT_TARGET.md). Provider selection does **not** mean resources have been provisioned: there is no production Render Blueprint sync, Neon production database, production domain, protected secret set or migration job. This document does not add secret values, run migrations, or deploy services.
 
 The checked-in `render.yaml` currently defines a **development** environment only. The Neon database referenced by the service examples is the development project. Neither is a production target. Do not copy its development hostnames, credentials, region, or database into a production environment.
 
@@ -84,7 +84,7 @@ Apply schema changes through one controlled, serialized release/migration task�
 4. Run `pnpm --filter @feature-flags/api db:generate`.
 5. Run `pnpm --filter @feature-flags/api db:migrate:deploy`. This invokes Prisma migration deploy through the direct `DIRECT_URL`, then creates or repairs the OBS-004 rollup index with PostgreSQL `CREATE INDEX CONCURRENTLY` outside the Prisma migration transaction.
 
-The release task therefore needs `AUTH_DATABASE_URL_DIRECT` and `DIRECT_URL` while running schema tooling. Grant those values only to the controlled task that needs them; the web/API runtime processes do not read them at request time. The current development Render Blueprint runs migration commands from its API build command and exposes direct URLs to that development service. Treat that as the existing development workflow, not as the production release pattern. DEPLOY-003 defines the provider-neutral release procedure above; the actual provider-specific one-shot job, protected secrets and release sequencing remain unprovisioned until DEPLOY-004 selects the target.
+The release task therefore needs `AUTH_DATABASE_URL_DIRECT` and `DIRECT_URL` while running schema tooling. Grant those values only to the controlled task that needs them; the web/API runtime processes do not read them at request time. The current development Render Blueprint runs migration commands from its API build command and exposes direct URLs to that development service. Treat that as the existing development workflow, not as the production release pattern. DEPLOY-003 defines the provider-neutral release procedure above. Render is selected for application hosting under DEPLOY-004; the provider-specific one-shot migration job, Neon production database, least-privilege roles, protected secrets and release sequencing remain unprovisioned.
 
 ## DEPLOY-003 — Migration, backup and recovery runbook
 
@@ -200,12 +200,20 @@ Never use `prisma migrate reset`, `prisma db push`, manual table drops, ad hoc e
 
 Retain, without secret values: the source commit and image digests; list of Better Auth and Prisma migrations; target database identifier; backup/restore-point identifier and timestamp; operator and approver; start/end time and command outcomes; index validity result; health/auth/evaluation smoke outcomes; any failure and repair; and the final application version.
 
-Production remains blocked until a provider, database, least-privilege roles, protected migration job, database-wide backup/restore policy, and an operator-tested recovery path are selected and verified. This procedure defines the required controls; it does not certify that those controls currently exist.
+Production remains blocked until the selected Render and Neon resources, least-privilege roles, protected migration job, database-wide backup/restore policy, and operator-tested recovery path are provisioned and verified. This procedure defines the required controls; it does not certify that those controls currently exist.
+
+## DEPLOY-004 — Selected application and database providers
+
+Render is selected for the two production application services in Singapore. Neon is selected for a separate production PostgreSQL project in Singapore. See [Production Deployment Target](DEPLOYMENT_TARGET.md) and DEC-089 for the service topology and configuration contract.
+
+The checked-in candidate is `render.production.yaml`; it is separate from the development-only `render.yaml`. It disables automatic deployment, uses the existing non-root Docker images and checks API database readiness. Its database and public origin inputs remain manual/protected. The API issuer is bound to the web service's configured `BETTER_AUTH_URL`; the API now derives `AUTH_JWKS_URL` from the issuer if the explicit value is omitted.
+
+No Render Blueprint has been created, synced or approved. No Neon production resource, production domain, database role, backup policy, secret or migration job has been created. Do not approve a Blueprint sync until the plan, recurring cost, separate production database, role grants, database-wide backup/restore and DEPLOY-003 migration record have been reviewed. Keep direct migration URLs out of long-running services.
 
 ## Secret generation, storage and rotation
 
 - Generate each environment's secrets independently with a cryptographically secure generator. Never copy development/CI values to staging or production.
-- Store secrets in the selected provider's protected environment/secret facility. Limit who can read/change them; grant runtime services only the values they consume. The hosting provider is not selected yet, so no provider-specific production secret group is configured.
+- Store secrets in the selected provider's protected environment/secret facility. Limit who can read/change them; grant runtime services only the values they consume. Render is the selected application host, but its production environment/secret group is not provisioned or configured.
 - Keep populated `.env*` files ignored. Never commit, paste into pull requests/chat, place in `NEXT_PUBLIC_*`, bake into image layers/build arguments, write to artifacts, or include in logs. Review staged files before every commit; Git ignore does not protect a previously tracked file.
 - Keep secrets separate by purpose. `BETTER_AUTH_SECRET`, PostgreSQL passwords, Resend API keys, `API_METRICS_TOKEN`, `ANALYTICS_SUBJECT_HMAC_SECRET` and SDK evaluation credentials are not interchangeable.
 - Rotate a database credential by creating/reviewing the replacement database principal, updating the corresponding runtime and/or direct URLs in the protected store, restarting/redeploying dependent services or migration jobs, verifying health and a real authenticated request, then revoking the old principal. Because the development templates currently reuse one owner role across all four URLs, a production role split must be designed and tested before relying on independent runtime/migration rotation.
@@ -228,7 +236,7 @@ Production remains blocked until a provider, database, least-privilege roles, pr
 
 Before creating a production environment, record and review:
 
-- [ ] Hosting provider, region, service names, canonical web/API domains and TLS/ingress ownership.
+- [ ] Render production project and Singapore service plan/cost, service names, canonical web/API domains and TLS/ingress ownership.
 - [ ] A production database/project and branch, PostgreSQL version, TLS policy, network allowlist, backup/restore owner and tested recovery path.
 - [ ] Separate runtime/migration database principals and tested minimum grants for `auth` and `public`.
 - [ ] Unique protected secrets/configuration for web runtime, API runtime and the one-shot migration task.

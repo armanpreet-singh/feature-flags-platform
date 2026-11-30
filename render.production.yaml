@@ -1,0 +1,64 @@
+# Production-only Render Blueprint.
+# Deliberately separate from render.yaml (development).
+# Do not approve a sync until production database and service domains are provisioned/reviewed.
+projects:
+  - name: feature-flags-platform-production
+    environments:
+      - name: production
+        envVarGroups:
+          - name: feature-flags-platform-production-shared
+            envVars:
+              - key: NODE_ENV
+                value: production
+              - key: AUTH_JWT_AUDIENCE
+                value: feature-flags-api
+              - key: ORGANIZATION_INVITATION_EMAIL_MODE
+                value: disabled
+        services:
+          - type: web
+            name: feature-flags-api-prod
+            runtime: docker
+            dockerfilePath: ./apps/api/Dockerfile
+            dockerContext: .
+            plan: starter
+            region: singapore
+            branch: main
+            autoDeployTrigger: off
+            healthCheckPath: /health/ready
+            envVars:
+              - fromGroup: feature-flags-platform-production-shared
+              - key: PORT
+                value: "10000"
+              - key: DATABASE_URL
+                sync: false
+              - key: AUTH_JWT_ISSUER
+                fromService:
+                  type: web
+                  name: feature-flags-web-prod
+                  envVarKey: BETTER_AUTH_URL
+              - key: API_LOG_LEVEL
+                value: info
+              - key: API_METRICS_ENABLED
+                value: "false"
+          - type: web
+            name: feature-flags-web-prod
+            runtime: docker
+            dockerfilePath: ./apps/web/Dockerfile
+            dockerContext: .
+            plan: starter
+            region: singapore
+            branch: main
+            autoDeployTrigger: off
+            healthCheckPath: /
+            envVars:
+              - fromGroup: feature-flags-platform-production-shared
+              - key: PORT
+                value: "10000"
+              - key: BETTER_AUTH_SECRET
+                generateValue: true
+              - key: BETTER_AUTH_URL
+                sync: false
+              - key: AUTH_DATABASE_URL
+                sync: false
+              - key: FEATURE_FLAGS_API_URL
+                sync: false

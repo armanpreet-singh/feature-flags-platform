@@ -807,6 +807,14 @@ Project, environment, feature-flag, environment configuration and evaluation cre
 - Production secrets belong in a selected provider's protected secret facility and are unique per environment. The checked-in development templates currently reuse one owner role across database URL variants; production least-privilege role grants are not provisioned by the repository and need separate review. No secret values are checked in.
 - The current `render.yaml` describes development only. Production hosting, domains, database, role grants, secret facility, backups, migration rollback and monitoring destination remain unselected/unverified. See `docs/PRODUCTION_CONFIGURATION.md`, `docs/ENVIRONMENT_VARIABLES.md` and DEC-087. DEPLOY-001 is documentation only; it does not establish production readiness.
 
-## DEPLOY-002 container packaging (in progress)
+## DEPLOY-002 container packaging
 
-The web and API are built as separate root-context Docker images so both can consume the pnpm workspace and shared contracts. The web image uses Next.js standalone output; the API image runs `apps/api/dist/main.js`. Both use Node.js 26.13.1, pnpm 12.21.0 for build, an unprivileged runtime `node` user, configurable listener ports and HTTP health checks. Build-time auth settings are disposable non-secret fixtures; runtime secrets must be injected by the eventual host at container start. CI builds both images and exercises their HTTP endpoints. This is packaging verification, not a production deployment or provider selection.
+The web and API are built as separate root-context Docker images so both can consume the pnpm workspace and shared contracts. The web image uses Next.js standalone output; the API image runs `apps/api/dist/main.js`. Both use Node.js 26.13.1, pnpm 12.21.0 for build, an unprivileged runtime `node` user, configurable listener ports and HTTP health checks. Build-time auth settings are disposable non-secret fixtures; runtime secrets are injected only at container start. CI builds both images and exercises their HTTP endpoints.
+
+## DEPLOY-004 production deployment target
+
+- Render is selected for independent production web and API Docker services in Singapore; the candidate uses paid Starter instance tiers and disables automatic deployment. The plan and recurring cost require review before any sync approval.
+- Neon is selected for a separate production PostgreSQL project in Singapore. Better Auth `auth` and Prisma `public` remain in the same production database; development Neon resources are not reused.
+- `render.production.yaml` is isolated from the development Blueprint. It uses the checked-in non-root Docker images, API database readiness and web homepage health checks, generated Better Auth secret, and protected/manual database and origin variables.
+- The API's `AUTH_JWT_ISSUER` is bound to web `BETTER_AUTH_URL`; `AUTH_JWKS_URL` can be omitted because the API derives the same-origin JWKS route from the validated issuer. Runtime services receive pooled URLs only; direct URLs remain in a future serialized migration task.
+- No production Blueprint sync, Neon resource, domain, secret, migration, database write or deployment is performed. See DEC-089 and `docs/DEPLOYMENT_TARGET.md`.
