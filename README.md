@@ -182,6 +182,7 @@ The web image uses Next.js standalone output. Both runtime images run as the unp
 | [Project architecture](docs/PROJECT_ARCHITECTURE.md) | Application boundaries and persistence ownership |
 | [Security posture](docs/SECURITY_POSTURE.md) | Verified controls, residual risks and release gates |
 | [Production configuration](docs/PRODUCTION_CONFIGURATION.md) | Runtime configuration, database access and secret management |
+| [Production deployment target](docs/DEPLOYMENT_TARGET.md) | Selected Render/Neon provider topology and provisioning gates |
 | [Environment variables](docs/ENVIRONMENT_VARIABLES.md) | Variable reference and local setup |
 | [Development roadmap](docs/DEVELOPMENT_ROADMAP.md) | Implementation phases and planned work |
 | [Known issues](docs/KNOWN_ISSUES.md) | Current limitations and risks |
