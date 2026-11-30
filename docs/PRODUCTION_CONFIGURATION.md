@@ -213,7 +213,7 @@ No Render Blueprint has been created, synced or approved. No Neon production res
 ## Secret generation, storage and rotation
 
 - Generate each environment's secrets independently with a cryptographically secure generator. Never copy development/CI values to staging or production.
-- Store secrets in the selected provider's protected environment/secret facility. Limit who can read/change them; grant runtime services only the values they consume. The hosting provider is not selected yet, so no provider-specific production secret group is configured.
+- Store secrets in the selected provider's protected environment/secret facility. Limit who can read/change them; grant runtime services only the values they consume. Render is the selected application host, but its production environment/secret group is not provisioned or configured.
 - Keep populated `.env*` files ignored. Never commit, paste into pull requests/chat, place in `NEXT_PUBLIC_*`, bake into image layers/build arguments, write to artifacts, or include in logs. Review staged files before every commit; Git ignore does not protect a previously tracked file.
 - Keep secrets separate by purpose. `BETTER_AUTH_SECRET`, PostgreSQL passwords, Resend API keys, `API_METRICS_TOKEN`, `ANALYTICS_SUBJECT_HMAC_SECRET` and SDK evaluation credentials are not interchangeable.
 - Rotate a database credential by creating/reviewing the replacement database principal, updating the corresponding runtime and/or direct URLs in the protected store, restarting/redeploying dependent services or migration jobs, verifying health and a real authenticated request, then revoking the old principal. Because the development templates currently reuse one owner role across all four URLs, a production role split must be designed and tested before relying on independent runtime/migration rotation.
@@ -236,7 +236,7 @@ No Render Blueprint has been created, synced or approved. No Neon production res
 
 Before creating a production environment, record and review:
 
-- [ ] Hosting provider, region, service names, canonical web/API domains and TLS/ingress ownership.
+- [ ] Render production project and Singapore service plan/cost, service names, canonical web/API domains and TLS/ingress ownership.
 - [ ] A production database/project and branch, PostgreSQL version, TLS policy, network allowlist, backup/restore owner and tested recovery path.
 - [ ] Separate runtime/migration database principals and tested minimum grants for `auth` and `public`.
 - [ ] Unique protected secrets/configuration for web runtime, API runtime and the one-shot migration task.
