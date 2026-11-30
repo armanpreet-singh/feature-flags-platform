@@ -8,11 +8,11 @@ const blueprint = await readFile(
 );
 
 function serviceBlock(name) {
-  const marker = `            name: ${name}\n`;
+  const marker = `          - type: web\n            name: ${name}\n`;
   const start = blueprint.indexOf(marker);
   assert.notEqual(start, -1, `missing Render service ${name}`);
-  const end = blueprint.indexOf("\n          - type: web", start + marker.length);
-  return blueprint.slice(start, end === -1 ? undefined : end);
+  const nextService = blueprint.indexOf("\n          - type: web\n", start + marker.length);
+  return blueprint.slice(start, nextService === -1 ? undefined : nextService);
 }
 
 test("production Blueprint declares independent web and API Docker services", () => {
