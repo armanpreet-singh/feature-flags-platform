@@ -4,11 +4,11 @@
 
 - **Neon development project:** `feature-flags-platform-dev` (`hidden-rice-94345029`), AWS Singapore, PostgreSQL 18.7, branch `main`, database `feature_flags`.
 - **Persistence boundary:** Neon PostgreSQL is the managed development database and Prisma ORM 7.10.1 remains the product-domain ORM for tables in schema `public`. Better Auth keeps native PostgreSQL/Kysely persistence in schema `auth`. No ORM conversion is required; CI continues to exercise the checked-in Prisma implementation against disposable PostgreSQL.
-- **Migration state:** On 2026-11-21, the Render API deployment successfully applied Better Auth auth-schema/constraints first, then all three Prisma product migrations to the Neon development branch `main`. Prisma Client generation and the live schema check succeeded. CI remains isolated on disposable PostgreSQL; no production database was migrated.
+- **Last recorded development migration:** On 2026-11-21, the Render API deployment applied the then-existing Better Auth schema/constraints and three then-existing Prisma product migrations to Neon development branch `main`; Prisma Client generation and the schema check succeeded. The repository now contains additional Prisma migrations added after that date. Their current application state on Neon is not established by this inspection. CI remains isolated on disposable PostgreSQL; no production database was migrated.
 
 
-Last updated: 2026-11-28
-Status: OBS-001 through OBS-005 and DEPLOY-001 are complete and merged on `main`. DEPLOY-001 merged in PR #83 as `ec51ed7fa896d7a7ea20b27966ba37205383cc24`. OBS-006 Grafana remains deferred until a metrics collector/target is selected. DEPLOY-002 Docker build/runtime configuration is in progress.
+Last updated: 2026-11-30
+Status: OBS-001 through OBS-005 and DEPLOY-001 through DEPLOY-002 are complete and merged on `main`. DEPLOY-001 merged in PR #83; DEPLOY-002 container packaging merged in PR #84 as `769934ea5d7712583212228385441babf243db97`. DEPLOY-003 provider-neutral migration, backup and recovery runbook is the current documentation chunk. OBS-006 Grafana remains deferred until a collector/target is selected. Production hosting, database, backups and migration job remain unprovisioned.
 
 ## Delivery rules
 
@@ -198,12 +198,11 @@ Exit evidence: health, latency/error signals and representative performance meas
 
 ## Phase 15 — Deployment and production readiness (DEPLOY)
 
-- DEPLOY-001: **Complete — PR #83**, merged as `ec51ed7fa896d7a7ea20b27966ba37205383cc24`. Production web/API environment profiles, pooled/direct database access, migration inputs, secret storage/rotation and preflight evidence are documented. No target selection, provisioning, production secret values, migrations or deployment.
-- DEPLOY-002: **In progress** — define multi-stage Docker builds and production runtime contracts for the web and API; verify both images in CI. No deployment or production secret injection.
-- DEPLOY-002: define Docker build/runtime configuration.
-- DEPLOY-003: define safe database migration and rollback procedures.
+- DEPLOY-001: **Complete — PR #83**, merged as `ec51ed7fa896d7a7ea20b27966ba37205383cc24`. Production web/API environment profiles, pooled/direct database access, secret storage/rotation and preflight requirements are documented. No target selection, provisioning or deployment.
+- DEPLOY-002: **Complete — PR #84**, merged as `769934ea5d7712583212228385441babf243db97`. Separate root-context web/API Docker builds, non-root runtime contracts, health checks and container HTTP smoke tests are included in CI. No provider deployment or production secret injection.
+- DEPLOY-003: **In review on `docs/dep-003-migration-recovery`** — define a serialized Better Auth/Prisma release sequence, database-wide backup and restore gates, compatibility checks, post-migration verification, and forward-fix/restore decision paths. Documentation only; no database migration is executed.
 - DEPLOY-004: choose and configure the deployment target.
-- DEPLOY-005: add monitoring, error tracking and backup/recovery considerations.
+- DEPLOY-005: add monitoring, error tracking and operational backup/recovery integration.
 - DEPLOY-006: perform a release-readiness review with test, security and operational evidence.
 
 
@@ -475,3 +474,12 @@ Only after the core platform is stable:
 - Emit one generic structured warning on transition to unavailable, without the Prisma exception or connection details. Keep the readiness result cache short so a recovered database becomes ready promptly.
 - Exercise successful HTTP liveness/readiness against disposable PostgreSQL. Unit tests cover timeout, single-flight/cache behavior, safe warning/error output and liveness independence. The real-process test has bounded HTTP polls, a 30-second startup budget and race-safe child cleanup.
 - Keep probes independent of auth/tenant authorization. No new dependency, schema/migration, production/Neon write, deployment, metrics, tracing or load-testing work.
+
+
+## DEPLOY-003 implementation — migration, backup and recovery runbook
+
+- The production configuration guide now defines a provider-neutral, one-shot migration release procedure for the current two-schema PostgreSQL design. It keeps Better Auth's `auth` schema and Prisma's `public` schema in the same database backup/recovery boundary.
+- The required sequence is pinned Better Auth schema migration, the transactional organization membership constraints, read-only Better Auth schema verification, Prisma Client generation, then Prisma `migrate deploy` plus the concurrent analytics rollup index check.
+- Preflight covers target identity, exact migration/code review, direct/unpooled migration credentials, existing-membership uniqueness, database-wide backup/restore readiness and operator approval. Postflight checks cover migration state, index validity, readiness, authentication/JWKS and a controlled evaluation smoke test.
+- The runbook defines expand-and-contract compatibility, application rollback versus schema rollback, forward-fix preference, whole-database restore as a last resort, and recovery handling when Prisma succeeds but the concurrent index step fails.
+- No production provider, database, backup policy, roles, secrets or migration job is provisioned. No development/Neon/production database is modified.
