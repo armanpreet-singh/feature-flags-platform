@@ -83,6 +83,20 @@ test("requires the Better Auth JWKS path and matching issuer origin", () => {
   );
 });
 
+test("derives the JWKS URL from the HTTPS issuer when no explicit URL is configured", () => {
+  const environment = loadEnvironment({
+    ...validAuthEnvironment,
+    AUTH_JWKS_URL: undefined,
+    AUTH_JWT_ISSUER: "https://auth.example.com",
+    NODE_ENV: "production",
+  });
+
+  assert.equal(
+    environment.authJwksUrl,
+    "https://auth.example.com/api/auth/jwks",
+  );
+});
+
 test("requires HTTPS for issuer and JWKS URL in production", () => {
   assert.throws(
     () =>
