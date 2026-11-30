@@ -1,10 +1,10 @@
 # Production Configuration and Secret Management
 
-Last reviewed: 2026-11-28
+Last reviewed: 2026-11-30
 
 ## Status and boundary
 
-This is the production-configuration contract for DEPLOY-001. It describes the environment already consumed by the application and a safe deployment/release sequence. It does **not** provision a production database, create a production Render environment, select a hosting provider, add secret values, run migrations, or deploy services.
+This document records the production configuration contract (DEPLOY-001) and the migration, backup and recovery runbook (DEPLOY-003). It describes the environment already consumed by the application and the operator controls required before a release. It does **not** provision a production database, create a production Render environment, select a hosting provider, add secret values, run migrations, or deploy services.
 
 The checked-in `render.yaml` currently defines a **development** environment only. The Neon database referenced by the service examples is the development project. Neither is a production target. Do not copy its development hostnames, credentials, region, or database into a production environment.
 
@@ -86,7 +86,121 @@ Apply schema changes through one controlled, serialized release/migration task�
 
 The release task therefore needs `AUTH_DATABASE_URL_DIRECT` and `DIRECT_URL` while running schema tooling. Grant those values only to the controlled task that needs them; the web/API runtime processes do not read them at request time. The current development Render blueprint runs migration commands from its API build command and exposes direct URLs to that development service. Treat that as the existing development workflow, not as the production release pattern. A production release job and deploy sequencing will be addressed in later deployment chunks.
 
-This document does not authorize running the sequence against production. DEPLOY-003 must separately define migration review, backup, recovery, compatibility, rollback/forward-fix and operator approval before any production migration.
+## DEPLOY-003 — Migration, backup and recovery runbook
+
+This is a provider-neutral procedure for a future, explicitly approved production release. It is not an instruction to run migrations now. No production database, backup policy, hosting provider, production migration job or recovery target is currently provisioned or verified.
+
+### Release ownership and approval
+
+- Run schema changes from one controlled, one-shot release task using the exact reviewed repository commit and pinned toolchain (Node.js 26.13.1 and pnpm 12.21.0).
+- Serialize the entire migration sequence for a database. Do not allow web/API replicas, parallel deployment builds or two operators to run schema changes concurrently. Prisma's migration lock and the rollup-index advisory lock protect their respective operations; they do not replace a release-wide single-run gate across Better Auth, its custom constraints and Prisma.
+- Keep schema operations out of production web/API image builds and application startup. The current Render Blueprint invokes migrations from the API build command only for the development environment; it is not the production release pattern.
+- Require a reviewed change record identifying the commit, application image versions, migration files/Better Auth version, expected locks or long-running operations, backup/restore point, operator, independent approver, verification steps and recovery decision. Stop when any item is unknown.
+- Exercise the same committed migration sequence against disposable PostgreSQL 18.7 in CI and against a production-like staging database before production. CI's disposable database is evidence for the migration scripts, not a backup, restore rehearsal or production compatibility test.
+
+### Pre-migration checks
+
+1. Confirm the target using the provider console and a read-only connection. Verify the expected environment, database, PostgreSQL version, schemas and migration identity; never infer the target from a branch name or a copied connection string. A safe identity query is:
+
+   ```sql
+   SELECT current_database() AS database_name,
+          current_user AS migration_role,
+          current_setting('server_version') AS server_version;
+   ```
+
+2. Confirm that the release task has the direct/unpooled `AUTH_DATABASE_URL_DIRECT` and `DIRECT_URL` values, the required Better Auth configuration, and only the permissions needed to migrate schemas `auth` and `public`. Do not use a pooled runtime URL for production DDL. Keep these credentials in the provider's protected one-shot job environment; do not put them in shell arguments, logs, artifacts or Git.
+3. Review the complete SQL and schema diff, not only the Prisma model diff. Confirm the Better Auth CLI remains pinned to runtime version `1.7.25`, inspect the custom `apps/web/migrations/0001_organization_membership_constraints.sql`, and inspect every pending file under `apps/api/prisma/migrations/`. Check for table rewrites, constraint validation, index builds, lock duration, data backfills and application-version compatibility.
+4. Check the current migration state and known preconditions. For example, the organization-membership unique constraint cannot be created if duplicate pairs already exist:
+
+   ```sql
+   SELECT COUNT(*) AS duplicate_membership_groups
+   FROM (
+     SELECT "organizationId", "userId"
+     FROM auth."member"
+     GROUP BY "organizationId", "userId"
+     HAVING COUNT(*) > 1
+   ) AS duplicates;
+   ```
+
+   A non-zero result is a stop condition. Resolve duplicates through a separately reviewed, tenant-safe data repair; do not delete membership rows ad hoc during a release. Use `pnpm --filter @feature-flags/api exec prisma migrate status --config ./prisma.config.ts` to inspect Prisma's pending/applied state before changing `public`.
+5. Verify a current, database-wide backup or point-in-time recovery point that covers both `auth` and `public` at one consistent timestamp. Record its provider identifier, timestamp, retention and owner. A backup that covers only one schema is insufficient because product rows reference Better Auth organization records.
+6. Confirm that the recovery point can be restored to an isolated database and that the restore can be validated before relying on it. Establish the release's recovery point objective (RPO) and recovery time objective (RTO) with the service owner. If no usable recovery point or tested restore path exists, do not begin a production migration.
+
+### Supported migration sequence
+
+Execute the following steps once, from the reviewed repository root, in order. Stop on the first non-zero exit code; do not continue to later schema steps or deploy the new application version.
+
+1. Apply Better Auth's schema using the repository wrapper and pinned CLI:
+
+   ```sh
+   pnpm --filter @feature-flags/web auth:migrate
+   ```
+
+   In the CLI wrapper, `AUTH_DATABASE_URL_DIRECT` is mapped to the Better Auth CLI's `AUTH_DATABASE_URL` so schema DDL uses the direct connection.
+
+2. Apply the repository-owned organization membership constraint migration:
+
+   ```sh
+   pnpm --filter @feature-flags/web auth:apply-organization-constraints
+   ```
+
+   This script runs its SQL inside a transaction. The SQL checks for the named unique constraint and creates the user lookup index with `IF NOT EXISTS`. It is repeatable after a successful application, but it can fail when existing duplicate memberships violate the unique constraint.
+
+3. Verify the Better Auth schema without changing it:
+
+   ```sh
+   pnpm --filter @feature-flags/web auth:check-schema
+   ```
+
+4. Generate the Prisma Client from the checked-in schema and pinned generator:
+
+   ```sh
+   pnpm --filter @feature-flags/api db:generate
+   ```
+
+   Client generation is a build step, not a database migration.
+
+5. Apply the pending product migrations and the separately managed rollup index:
+
+   ```sh
+   pnpm --filter @feature-flags/api db:migrate:deploy
+   ```
+
+   This repository command first runs Prisma `migrate deploy` against `DIRECT_URL`, then validates or creates `public.analytics_event_rollup_occurred_idx` using `CREATE INDEX CONCURRENTLY` outside Prisma's migration transaction. The index step uses a PostgreSQL advisory lock and checks that the existing index is valid, ready and has the expected definition.
+
+The migration task must complete all five steps successfully before deploying application images that depend on the new schema. Do not copy direct migration credentials into long-running web or API services.
+
+### Post-migration verification and application release
+
+- Run `auth:check-schema` again and confirm Prisma reports no pending migrations with the read-only `prisma migrate status` command above.
+- Verify that the organization membership constraint and lookup index exist; verify that `analytics_event_rollup_occurred_idx` is valid and ready. Review the migration task's exit status and sanitized logs. Do not publish connection strings, user rows or raw credentials as release evidence.
+- Verify database readiness through `GET /health/ready`, public JWKS retrieval, a controlled Better Auth session/sign-in check, management JWT verification and a known-good SDK evaluation using an approved test organization/environment. Use pre-created test identities and credentials; do not exercise destructive operations or expose tokens in logs.
+- Deploy only an application image whose code is compatible with the resulting schema. Observe API/web health, authentication, evaluation and error/latency signals through the release window. Record the deployed image digests and the migration commit.
+- Prefer an expand-and-contract sequence for changes that could break older application versions: add nullable columns/tables/indexes or compatible constraints first; deploy code that can operate with both old and new shapes; backfill in a bounded, resumable and observable job; switch reads/writes; verify; and remove obsolete columns or constraints in a later, separate release after all old code is gone. Do not combine a destructive contract migration with the first application release that stops using the old shape.
+
+### Failure handling and rollback policy
+
+The repository does not provide general down-migrations for Better Auth or Prisma. Treat applied schema migrations as forward-only unless a particular change has an independently reviewed and tested reversal. Never edit an already-applied migration file to make a deployed database appear current.
+
+| Failure point | Required response |
+|---|---|
+| Target identity, backup, compatibility or precondition check fails | Stop before DDL. Correct the release record or environment and repeat preflight. |
+| Better Auth migration fails or its outcome is uncertain | Stop the sequence. Inspect the actual `auth` schema and Better Auth migration state with the database owner. Do not drop auth tables, delete migration records or assume an automatic down-migration exists. Prepare a reviewed forward repair or restore plan before retrying. |
+| Organization constraint step fails | The script wraps the constraint/index statements in a transaction, so the step is all-or-nothing. Check the duplicate-membership query and actual constraint state; remediate data only through a reviewed migration, then rerun the idempotent script. |
+| Prisma migration fails | Do not deploy the new app. Preserve the failed migration name and sanitized error, inspect Prisma migration status and actual schema state with the database owner, and choose a reviewed forward repair or recovery. Do not hand-edit `_prisma_migrations` or mark a migration applied/rolled back unless Prisma's documented recovery procedure is selected after the database state is proven. |
+| Prisma completes but the concurrent rollup-index step fails | Treat the Prisma migrations as already applied. Inspect index validity and the database error, correct the underlying resource/permission/lock issue, then rerun the supported `db:migrate:deploy` wrapper. Its index step is designed to detect and replace an invalid concurrent-build remnant under its advisory lock; do not reverse the completed Prisma migration just because the wrapper's final step failed. |
+| Application deployment fails after a successful additive migration | Revert to the previous application image only when that image is known to be compatible with the expanded schema. Leave additive schema objects in place and investigate; do not automatically run destructive reverse SQL. |
+| Data corruption or an incompatible destructive change cannot be repaired safely with a forward migration | Use the approved database restore/cutover plan only after comparing the data-loss window against the RPO. Restore the whole database—including both `auth` and `public`—to a consistent point, preferably into a new isolated target first. Validate the restore, authentication, tenant integrity and evaluation before redirecting services. Coordinate write suspension and the connection/secret cutover with the service owner. |
+
+Application rollback and database rollback are separate decisions. Re-deploying an old application image does not undo schema changes. Prefer a forward-only corrective migration for additive or data-preserving changes. A snapshot/PITR restore is a last resort because it can discard legitimate writes made after the restore point.
+
+Never use `prisma migrate reset`, `prisma db push`, manual table drops, ad hoc edits to migration history, or a guessed reverse SQL script as a production rollback. Any exceptional migration-resolution command requires a reviewed recovery record proving the exact database state and explicit database-owner approval.
+
+### Release record and stop conditions
+
+Retain, without secret values: the source commit and image digests; list of Better Auth and Prisma migrations; target database identifier; backup/restore-point identifier and timestamp; operator and approver; start/end time and command outcomes; index validity result; health/auth/evaluation smoke outcomes; any failure and repair; and the final application version.
+
+Production remains blocked until a provider, database, least-privilege roles, protected migration job, database-wide backup/restore policy, and an operator-tested recovery path are selected and verified. This procedure defines the required controls; it does not certify that those controls currently exist.
 
 ## Secret generation, storage and rotation
 
@@ -125,7 +239,7 @@ Before creating a production environment, record and review:
 - [ ] Post-deploy checks for web sign-in/session, public JWKS retrieval, protected API authentication, tenant isolation, SDK evaluation, email delivery (if enabled), `/health` and `/health/ready`.
 - [ ] An owner and tested procedure for secret rotation, credential revocation, incident response and recovery.
 
-**Not a production-readiness claim:** satisfying the environment-variable checklist alone does not close DEPLOY-002 through DEPLOY-006, the security posture residual risks, backup/restore validation, alerting, or independent security review. No production service or database is configured by this document.
+**Not a production-readiness claim:** satisfying the environment-variable checklist alone does not close DEPLOY-004 through DEPLOY-006, the security posture residual risks, provider backup/restore validation, alerting, or independent security review. No production service or database is configured by this document.
 
 ## References
 
