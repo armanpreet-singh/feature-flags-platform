@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-11-30
-Status: OBS-001 through OBS-005 and DEPLOY-001 through DEPLOY-002 are complete and merged on `main`. DEPLOY-001 merged in PR #83; DEPLOY-002 container packaging merged in PR #84 as `769934ea5d7712583212228385441babf243db97`. DEPLOY-003 provider-neutral migration, backup and recovery runbook is the current documentation chunk. OBS-006 Grafana remains deferred until a collector/target is selected. Production hosting, database, backups and migration job remain unprovisioned.
+Status: OBS-001 through OBS-005 and DEPLOY-001 through DEPLOY-003 are complete and merged on `main`. DEPLOY-004 is in progress: Render is selected for the production web/API services in Singapore and Neon for a separate production PostgreSQL project. A non-automatic production Blueprint candidate and CI contract test are on the current branch; no production resources, database or secrets have been provisioned. DEPLOY-005 and DEPLOY-006 remain open.
 
 ## Delivery rules
 
@@ -200,11 +200,13 @@ Exit evidence: health, latency/error signals and representative performance meas
 
 - DEPLOY-001: **Complete — PR #83**, merged as `ec51ed7fa896d7a7ea20b27966ba37205383cc24`. Production web/API environment profiles, pooled/direct database access, secret storage/rotation and preflight requirements are documented. No target selection, provisioning or deployment.
 - DEPLOY-002: **Complete — PR #84**, merged as `769934ea5d7712583212228385441babf243db97`. Separate root-context web/API Docker builds, non-root runtime contracts, health checks and container HTTP smoke tests are included in CI. No provider deployment or production secret injection.
-- DEPLOY-003: **In review on `docs/dep-003-migration-recovery`** — define a serialized Better Auth/Prisma release sequence, database-wide backup and restore gates, compatibility checks, post-migration verification, and forward-fix/restore decision paths. Documentation only; no database migration is executed.
-- DEPLOY-004: choose and configure the deployment target.
+- DEPLOY-003: **Complete — PR #91**, merged as `658be78870068b96f81211f3fffe4c0a9774290f`. The provider-neutral runbook defines serialized Better Auth/Prisma migrations, database-wide backup/restore, postflight checks, compatibility, and forward-fix/restore paths. Documentation only; no production migration ran.
+- DEPLOY-004: **In progress on `deploy/dep-004-render-production-target`** — Render is selected for independent web/API Docker services in Singapore; Neon is selected for a separate production PostgreSQL project. A separate manual-approval production Blueprint and CI contract assertions are being added. No Blueprint sync, production resource, secret, migration or deployment is authorized by this chunk.
 - DEPLOY-005: add monitoring, error tracking and operational backup/recovery integration.
 - DEPLOY-006: perform a release-readiness review with test, security and operational evidence.
 
+
+**DEPLOY-004 acceptance criteria:** Select and document the application host, database provider, region, service runtime/plan, domain strategy, database isolation, runtime-versus-migration credential boundaries, health/readiness checks and release controls. Add a separate production configuration that cannot modify the current development Blueprint, uses non-automatic deployment, keeps credentials as protected/manual inputs, and never places direct migration URLs in long-running services. Add CI assertions for the production configuration and update the decision record, production configuration guide, architecture, roadmap, handoff and known-issues register. Do not create/sync resources, incur costs, configure production secrets, migrate databases, or deploy as part of this chunk.
 
 **DEPLOY-001 acceptance criteria:** Document the exact web/API runtime configuration already consumed by code; required/optional values, formats and sensitivity; canonical Better Auth issuer/JWKS/audience relationships; TLS and server-only variables; separate pooled runtime and direct migration URL roles; and all build/release-time configuration dependencies. Define secret-manager ownership, per-environment separation, high-entropy generation, safe logging/storage rules, and safe rotation/revocation handling for Better Auth, database, Resend, metrics, HMAC and SDK evaluation credentials. Identify the current Render blueprint as development-only, explicitly record that no production provider/domain/database/secrets are selected or provisioned, and state the gaps between current shared development DB role examples and a least-privilege production role model. Specify a serialized, separately approved auth-then-Prisma migration task and a production preflight checklist without executing it. Update the environment register, architecture, handoff, known-issues and decision records. No secret values, production resources, schema/migration, provider selection, deployment or production-ready claim.
 
@@ -476,10 +478,19 @@ Only after the core platform is stable:
 - Keep probes independent of auth/tenant authorization. No new dependency, schema/migration, production/Neon write, deployment, metrics, tracing or load-testing work.
 
 
-## DEPLOY-003 implementation — migration, backup and recovery runbook
+## DEPLOY-003 completion — migration, backup and recovery runbook (PR #91 merged)
 
 - The production configuration guide now defines a provider-neutral, one-shot migration release procedure for the current two-schema PostgreSQL design. It keeps Better Auth's `auth` schema and Prisma's `public` schema in the same database backup/recovery boundary.
 - The required sequence is pinned Better Auth schema migration, the transactional organization membership constraints, read-only Better Auth schema verification, Prisma Client generation, then Prisma `migrate deploy` plus the concurrent analytics rollup index check.
 - Preflight covers target identity, exact migration/code review, direct/unpooled migration credentials, existing-membership uniqueness, database-wide backup/restore readiness and operator approval. Postflight checks cover migration state, index validity, readiness, authentication/JWKS and a controlled evaluation smoke test.
 - The runbook defines expand-and-contract compatibility, application rollback versus schema rollback, forward-fix preference, whole-database restore as a last resort, and recovery handling when Prisma succeeds but the concurrent index step fails.
 - No production provider, database, backup policy, roles, secrets or migration job is provisioned. No development/Neon/production database is modified.
+
+## DEPLOY-004 current implementation — Render and Neon production target
+
+- Select Render for the production Next.js/Better Auth web service and NestJS/Fastify API service, both as separate Docker web services in Singapore. Keep the development `render.yaml` unchanged.
+- Select a separate Neon PostgreSQL production project in Singapore for the shared database containing Better Auth `auth` and Prisma `public` schemas. Do not reuse the development Neon database, branch, credentials or role.
+- Add `render.production.yaml` with paid Starter service candidates, API database-readiness and web HTTP health checks, explicit manual promotion (`autoDeployTrigger: off`), generated Better Auth secret, and protected/manual database/origin inputs. The API issuer binds to the web `BETTER_AUTH_URL`; the API derives its JWKS URL from that validated issuer when the optional explicit URL is omitted.
+- Keep pooled database URIs in application runtime only; `DIRECT_URL` and `AUTH_DATABASE_URL_DIRECT` remain exclusive to a future serialized DEPLOY-003 migration task.
+- Add a Node test for the production Blueprint safety contract and invoke it from CI.
+- Provider selection/configuration only: no Render Blueprint is created or synced, no Neon production project/database/branch is created, no secret/domain is entered, and no migrations or deployment are run.
