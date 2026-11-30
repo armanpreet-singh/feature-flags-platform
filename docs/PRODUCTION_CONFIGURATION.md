@@ -84,7 +84,7 @@ Apply schema changes through one controlled, serialized release/migration taskâ€
 4. Run `pnpm --filter @feature-flags/api db:generate`.
 5. Run `pnpm --filter @feature-flags/api db:migrate:deploy`. This invokes Prisma migration deploy through the direct `DIRECT_URL`, then creates or repairs the OBS-004 rollup index with PostgreSQL `CREATE INDEX CONCURRENTLY` outside the Prisma migration transaction.
 
-The release task therefore needs `AUTH_DATABASE_URL_DIRECT` and `DIRECT_URL` while running schema tooling. Grant those values only to the controlled task that needs them; the web/API runtime processes do not read them at request time. The current development Render blueprint runs migration commands from its API build command and exposes direct URLs to that development service. Treat that as the existing development workflow, not as the production release pattern. A production release job and deploy sequencing will be addressed in later deployment chunks.
+The release task therefore needs `AUTH_DATABASE_URL_DIRECT` and `DIRECT_URL` while running schema tooling. Grant those values only to the controlled task that needs them; the web/API runtime processes do not read them at request time. The current development Render Blueprint runs migration commands from its API build command and exposes direct URLs to that development service. Treat that as the existing development workflow, not as the production release pattern. DEPLOY-003 defines the provider-neutral release procedure above; the actual provider-specific one-shot job, protected secrets and release sequencing remain unprovisioned until DEPLOY-004 selects the target.
 
 ## DEPLOY-003 â€” Migration, backup and recovery runbook
 
