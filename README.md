@@ -197,7 +197,7 @@ Security controls are implemented and tested, but this is not an independent sec
 - Prometheus metrics are disabled by default and require a bearer token when enabled.
 - Experiment reports are descriptive and include readiness diagnostics; they do not claim statistical significance when assignment assumptions cannot be established.
 - Invitation and verification email delivery remains disabled until a verified sender and protected Resend API key are configured.
-- The checked-in hosting blueprint describes development only. Production hosting, database, backup/recovery, monitoring and release/rollback procedures have not been provisioned or verified.
+- The checked-in `render.yaml` remains development-only. Render has been selected for production application hosting and Neon for a separate production database, but production resources, credentials, domains, backup/recovery, monitoring and release/rollback procedures have not been provisioned or verified.
 
 The SDK is currently a private workspace package and is not published to npm. See [Security Posture](docs/SECURITY_POSTURE.md) and the [development roadmap](docs/DEVELOPMENT_ROADMAP.md) for remaining work.
 
