@@ -332,3 +332,6 @@ jobs:
           cp .env.example .env
           git check-ignore --no-index -q .env
           docker compose -f docker-compose.yml config --quiet
+
+      - name: Validate production deployment target contract
+        run: node --test ./tooling/deployment-target.test.mjs
