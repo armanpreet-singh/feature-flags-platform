@@ -22,7 +22,7 @@ const environmentSchema = z.object({
     .regex(API_METRICS_TOKEN_PATTERN)
     .optional(),
   DATABASE_URL: z.string().min(1).max(2_048),
-  AUTH_JWKS_URL: z.string().min(1).max(2_048),
+  AUTH_JWKS_URL: z.string().min(1).max(2_048).optional(),
   AUTH_JWT_ISSUER: z.string().min(1).max(512),
   AUTH_JWT_AUDIENCE: z.string().min(1).max(256),
   ANALYTICS_SUBJECT_HMAC_SECRET: z.string().min(32).max(512).optional(),
@@ -95,8 +95,11 @@ export function loadEnvironment(
   }
 
   const databaseUrl = parseDatabaseUrl(source.DATABASE_URL);
-  const jwksUrl = parseHttpUrl(source.AUTH_JWKS_URL);
   const issuerUrl = parseHttpUrl(source.AUTH_JWT_ISSUER);
+  const jwksUrl = parseHttpUrl(
+    source.AUTH_JWKS_URL ??
+      (issuerUrl ? new URL("/api/auth/jwks", issuerUrl).toString() : undefined),
+  );
   const audience = result.success ? result.data.AUTH_JWT_AUDIENCE : undefined;
 
   if (!databaseUrl) invalidFields.add("DATABASE_URL");
