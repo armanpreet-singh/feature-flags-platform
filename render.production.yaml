@@ -1,5 +1,6 @@
-# Production-only Render Blueprint. Intentionally separate from render.yaml (development).
-# Review cost, database, secret, and release controls before creating or approving a Blueprint sync.
+# Production-only Render Blueprint.
+# Deliberately separate from render.yaml (development).
+# Do not approve a sync until production database and service domains are provisioned/reviewed.
 projects:
   - name: feature-flags-platform-production
     environments:
@@ -19,7 +20,7 @@ projects:
             runtime: docker
             dockerfilePath: ./apps/api/Dockerfile
             dockerContext: .
-            plan: 1c-2g
+            plan: starter
             region: singapore
             branch: main
             autoDeployTrigger: off
@@ -34,7 +35,7 @@ projects:
                 fromService:
                   type: web
                   name: feature-flags-web-prod
-                  envVarKey: RENDER_EXTERNAL_URL
+                  envVarKey: BETTER_AUTH_URL
               - key: API_LOG_LEVEL
                 value: info
               - key: API_METRICS_ENABLED
@@ -44,7 +45,7 @@ projects:
             runtime: docker
             dockerfilePath: ./apps/web/Dockerfile
             dockerContext: .
-            plan: 1c-2g
+            plan: starter
             region: singapore
             branch: main
             autoDeployTrigger: off
@@ -56,14 +57,8 @@ projects:
               - key: BETTER_AUTH_SECRET
                 generateValue: true
               - key: BETTER_AUTH_URL
-                fromService:
-                  type: web
-                  name: feature-flags-web-prod
-                  envVarKey: RENDER_EXTERNAL_URL
+                sync: false
               - key: AUTH_DATABASE_URL
                 sync: false
               - key: FEATURE_FLAGS_API_URL
-                fromService:
-                  type: web
-                  name: feature-flags-api-prod
-                  envVarKey: RENDER_EXTERNAL_URL
+                sync: false
