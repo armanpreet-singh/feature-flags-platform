@@ -37,7 +37,7 @@ test("production error tracking contract is explicit about log correlation and e
 });
 
 test("Neon backup policy requires paid-plan PITR, daily snapshots and a non-finalized restore drill", () => {
-  assert.equal(policy.neonBackup.minimumPlan, "Launch");
+  assert.equal(policy.neonBackup.minimumPlanForSevenDayHistory, "Launch");
   assert.equal(policy.neonBackup.historyRetentionSeconds, 7 * 24 * 60 * 60);
   assert.equal(policy.neonBackup.snapshotSchedule[0].frequency, "daily");
   assert.equal(policy.neonBackup.snapshotSchedule[0].retentionSeconds, 30 * 24 * 60 * 60);
