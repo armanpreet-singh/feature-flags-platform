@@ -32,7 +32,7 @@ test("production error tracking contract is explicit about log correlation and e
   assert.equal(policy.errorTracking.correlationHeader, "x-request-id");
   assert.equal(policy.errorTracking.externalLogExportRequiredForProduction, true);
   assert.equal(policy.errorTracking.externalExceptionGroupingConfigured, false);
-  assert.match(runbook, /external exception grouping is not configured/i);
+  assert.match(runbook, /exception-grouping destination.*not configured/i);
   assert.match(runbook, /x-request-id/i);
 });
 
@@ -49,6 +49,6 @@ test("Neon backup policy requires paid-plan PITR, daily snapshots and a non-fina
 
 test("operations runbook does not imply that monitoring or backups are already provisioned", () => {
   assert.match(runbook, /not provisioned/i);
-  assert.match(runbook, /production resources do not yet exist/i);
+  assert.match(runbook, /production Render services and Neon project have not been provisioned/i);
   assert.match(runbook, /no production backup schedule is active/i);
 });
