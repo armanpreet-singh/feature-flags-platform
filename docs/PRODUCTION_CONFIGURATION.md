@@ -212,7 +212,7 @@ No Render Blueprint has been created, synced or approved. No Neon production res
 
 ## DEPLOY-005 — Operational monitoring, error investigation and database recovery
 
-The operational policy and procedure live in [Production Operations Runbook](OPERATIONS_RUNBOOK.md), with machine-checked thresholds and Neon backup parameters in `ops/production-operations-policy.json`.
+The operational policy and procedure live in [Production Operations Runbook](OPERATIONS_RUNBOOK.md), linked from the [production deployment target](DEPLOYMENT_TARGET.md), with machine-checked thresholds and Neon backup parameters in `ops/production-operations-policy.json`.
 
 A scheduled GitHub Actions workflow probes the public web origin, API liveness and API database readiness every 15 minutes after `PRODUCTION_WEB_URL` and `PRODUCTION_API_URL` are set as repository variables. It uses no auth token or customer data. It remains dormant while production origins are absent.
 
