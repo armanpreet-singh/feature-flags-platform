@@ -30,10 +30,12 @@ test("production synthetic monitoring has an explicit bounded cadence and probe 
 test("production error tracking contract is explicit about log correlation and external-export gap", () => {
   assert.equal(policy.errorTracking.provider, "render-log-explorer");
   assert.equal(policy.errorTracking.correlationHeader, "x-request-id");
+  assert.equal(policy.errorTracking.renderGatewayHeader, "Rndr-Id");
   assert.equal(policy.errorTracking.externalLogExportRequiredForProduction, true);
   assert.equal(policy.errorTracking.externalExceptionGroupingConfigured, false);
   assert.match(runbook, /exception-grouping destination.*not configured/i);
   assert.match(runbook, /x-request-id/i);
+  assert.match(runbook, /Rndr-Id/i);
 });
 
 test("Neon backup policy requires paid-plan PITR, daily snapshots and a non-finalized restore drill", () => {
