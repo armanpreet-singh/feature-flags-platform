@@ -1,0 +1,35 @@
+name: Production synthetic monitoring
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-synthetic-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: Probe configured production endpoints
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Explain that production monitoring is not configured yet
+        if: ${{ vars.PRODUCTION_WEB_URL == '' || vars.PRODUCTION_API_URL == '' }}
+        run: |
+          echo "::notice::Synthetic monitoring is dormant until repository variables PRODUCTION_WEB_URL and PRODUCTION_API_URL are configured."
+
+      - name: Check out repository
+        if: ${{ vars.PRODUCTION_WEB_URL != '' && vars.PRODUCTION_API_URL != '' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Probe production web, API liveness and database readiness
+        if: ${{ vars.PRODUCTION_WEB_URL != '' && vars.PRODUCTION_API_URL != '' }}
+        env:
+          PRODUCTION_WEB_URL: ${{ vars.PRODUCTION_WEB_URL }}
+          PRODUCTION_API_URL: ${{ vars.PRODUCTION_API_URL }}
+        run: node ./tooling/production-healthcheck.mjs

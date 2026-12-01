@@ -20,7 +20,15 @@ export function isValidRequestId(value: string): boolean {
 export function createRequestId(
   request: Pick<IncomingMessage, "headers">,
 ): string {
-  const candidate = request.headers[REQUEST_ID_HEADER];
+  // Render injects Rndr-Id and uses the same value in its request-log entry.
+  // Prefer that gateway-generated identifier when present; otherwise retain the
+  // bounded caller x-request-id behavior used by local and non-Render hosts.
+  const renderRequestId = request.headers["rndr-id"];
+  const callerRequestId = request.headers[REQUEST_ID_HEADER];
+  const candidate =
+    typeof renderRequestId === "string" && isValidRequestId(renderRequestId)
+      ? renderRequestId
+      : callerRequestId;
 
   return typeof candidate === "string" && isValidRequestId(candidate)
     ? candidate

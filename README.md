@@ -183,6 +183,7 @@ The web image uses Next.js standalone output. Both runtime images run as the unp
 | [Security posture](docs/SECURITY_POSTURE.md) | Verified controls, residual risks and release gates |
 | [Production configuration](docs/PRODUCTION_CONFIGURATION.md) | Runtime configuration, database access and secret management |
 | [Production deployment target](docs/DEPLOYMENT_TARGET.md) | Selected Render/Neon provider topology and provisioning gates |
+| [Operations runbook](docs/OPERATIONS_RUNBOOK.md) | Synthetic monitoring, service logs/metrics, Neon backup policy and recovery drills |
 | [Environment variables](docs/ENVIRONMENT_VARIABLES.md) | Variable reference and local setup |
 | [Development roadmap](docs/DEVELOPMENT_ROADMAP.md) | Implementation phases and planned work |
 | [Known issues](docs/KNOWN_ISSUES.md) | Current limitations and risks |
@@ -197,7 +198,7 @@ Security controls are implemented and tested, but this is not an independent sec
 - Prometheus metrics are disabled by default and require a bearer token when enabled.
 - Experiment reports are descriptive and include readiness diagnostics; they do not claim statistical significance when assignment assumptions cannot be established.
 - Invitation and verification email delivery remains disabled until a verified sender and protected Resend API key are configured.
-- The checked-in `render.yaml` remains development-only. Render has been selected for production application hosting and Neon for a separate production database, but production resources, credentials, domains, backup/recovery, monitoring and release/rollback procedures have not been provisioned or verified.
+- The checked-in `render.yaml` remains development-only. Render has been selected for production application hosting and Neon for a separate production database. A 15-minute synthetic monitor and a Neon backup policy are checked in, but production origins/resources, notifications, external exception tracking, scheduled snapshots, restore drills and cross-provider backups are not yet configured. See [Operations Runbook](docs/OPERATIONS_RUNBOOK.md).
 
 The SDK is currently a private workspace package and is not published to npm. See [Security Posture](docs/SECURITY_POSTURE.md) and the [development roadmap](docs/DEVELOPMENT_ROADMAP.md) for remaining work.
 

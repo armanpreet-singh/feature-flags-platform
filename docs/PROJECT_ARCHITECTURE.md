@@ -805,7 +805,7 @@ Project, environment, feature-flag, environment configuration and evaluation cre
 - API runtime configuration includes pooled `DATABASE_URL`, HTTPS `AUTH_JWT_ISSUER` and same-origin `AUTH_JWKS_URL`, the same `AUTH_JWT_AUDIENCE`, `PORT`, `API_LOG_LEVEL`, optional metrics settings, and optional `ANALYTICS_SUBJECT_HMAC_SECRET`. Metrics are disabled by default; subject-level attribution is unavailable without its dedicated HMAC secret.
 - `DIRECT_URL` and `AUTH_DATABASE_URL_DIRECT` are schema-operation inputs, not request-time runtime inputs. Better Auth migration/constraint commands run before Prisma product migrations. The Prisma `db:migrate:deploy` wrapper also ensures the OBS-004 time index with `CREATE INDEX CONCURRENTLY`; run schema operations from one controlled release task, not concurrently from application replicas.
 - Production secrets belong in a selected provider's protected secret facility and are unique per environment. The checked-in development templates currently reuse one owner role across database URL variants; production least-privilege role grants are not provisioned by the repository and need separate review. No secret values are checked in.
-- The current `render.yaml` describes development only. Production hosting, domains, database, role grants, secret facility, backups, migration rollback and monitoring destination remain unselected/unverified. See `docs/PRODUCTION_CONFIGURATION.md`, `docs/ENVIRONMENT_VARIABLES.md` and DEC-087. DEPLOY-001 is documentation only; it does not establish production readiness.
+- `render.yaml` describes development only; `render.production.yaml` is the manually promoted production candidate selected in DEPLOY-004. The production Render services, Neon project, roles, secrets, notification destination and backup policy have not been provisioned. See `docs/DEPLOYMENT_TARGET.md`, `docs/PRODUCTION_CONFIGURATION.md` and DEC-089.
 
 ## DEPLOY-002 container packaging
 
@@ -818,3 +818,12 @@ The web and API are built as separate root-context Docker images so both can con
 - `render.production.yaml` is isolated from the development Blueprint. It uses the checked-in non-root Docker images, API database readiness and web homepage health checks, generated Better Auth secret, and protected/manual database and origin variables.
 - The API's `AUTH_JWT_ISSUER` is bound to web `BETTER_AUTH_URL`; `AUTH_JWKS_URL` can be omitted because the API derives the same-origin JWKS route from the validated issuer. Runtime services receive pooled URLs only; direct URLs remain in a future serialized migration task.
 - No production Blueprint sync, Neon resource, domain, secret, migration, database write or deployment is performed. See DEC-089 and `docs/DEPLOYMENT_TARGET.md`.
+
+
+## DEPLOY-005 operational monitoring and data recovery
+
+- `tooling/production-healthcheck.mjs` provides credential-free HTTPS probes for the public web homepage, API liveness (`/health`) and API database readiness (`/health/ready`). The `.github/workflows/production-monitor.yml` workflow runs every 15 minutes and is dormant until both production origin variables exist.
+- Render's application logs and service metrics are the initial provider-native observability system. Workspace-level failure notifications must be routed to an owner-controlled destination. API request logs include a bounded `x-request-id` and omit sensitive headers, query strings, request bodies and exception stacks. External exception grouping/log export are not yet connected.
+- `ops/production-operations-policy.json` sets the Neon production target: Launch-or-higher, 7-day PITR, daily 30-day snapshots, pre-migration manual snapshots and quarterly restore drills into an unfinalized branch. The current development Neon project is Free and remains unchanged; no production snapshot schedule is active.
+- Thresholds are initially documented for Render 5xx rate, API p95/p99, CPU and memory. They are operator review thresholds, not an automatically paging alert service. A cross-provider archive and external exception-grouping destination remain outstanding.
+- See `docs/OPERATIONS_RUNBOOK.md` and DEC-090. CI validates the monitor and backup policy, not live provider resources or recovery performance.

@@ -2,7 +2,7 @@
 
 > **Source of truth:** this document plus the actual repository state on GitHub. Read this file first when resuming work.
 
-Last updated: 2026-11-30
+Last updated: 2026-12-01
 Project: Feature Flags & Experimentation Platform  
 Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpreet-singh/feature-flags-platform)
 
@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at DEPLOY-003 merge `658be78870068b96f81211f3fffe4c0a9774290f`; DEPLOY-004 branch `deploy/dep-004-render-production-target` is based directly on this commit. |
+| Branch inspected | `main` at DEPLOY-004 merge `34b9d9f61113e0a3d454d23307294bb74d1f586d`; DEPLOY-005 branch `ops/dep-005-monitoring-backup-recovery` is based directly on this commit. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Phase 15 — Deployment and production readiness. OBS-001–005 and DEPLOY-001–003 are merged. DEPLOY-004 is in progress: Render application hosting (Singapore) and a separate Neon production PostgreSQL project are selected; production resources, secrets, domains, migration job and deployment remain unprovisioned. OBS-006 Grafana remains deferred until a collector/target exists; ANALYTICS-003 remains deferred under DEC-064. |
+| Current phase | Phase 15 — Deployment and production readiness. OBS-001–005 and DEPLOY-001–004 are merged. DEPLOY-005 is in progress: synthetic production monitoring, Render log/metrics and notifications, and Neon PITR/scheduled snapshot/restore-drill policy. Production services and database do not yet exist, so the monitor is dormant and the backup schedule is not active. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | DEPLOY-003 — migration, backup and recovery runbook, PR #91 merged as `658be78870068b96f81211f3fffe4c0a9774290f`. Final PR-head CI [#46433991672](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46433991672) passed; Robin review [#46433992390](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46433992390) reported no issues. Documentation only; no database migration or deployment. |
-| Current chunk | DEPLOY-004 — select/configure the production deployment target on `deploy/dep-004-render-production-target`: Render Singapore Docker web/API services and a separate Neon production PostgreSQL project. Candidate manifest is `render.production.yaml`; approval/sync and all resource provisioning remain out of scope. |
-| Main head | `658be78870068b96f81211f3fffe4c0a9774290f` (PR #91 DEPLOY-003 merge). |
+| Last completed development chunk | DEPLOY-004 — production hosting target selection, PR #92 merged as `34b9d9f61113e0a3d454d23307294bb74d1f586d`. Final PR-head CI [#46438770158](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46438770158) passed all 53 workflow steps. No production resources or deployment were created. |
+| Current chunk | DEPLOY-005 — operational monitoring, error tracking and backup/recovery integration on `ops/dep-005-monitoring-backup-recovery`. See `docs/OPERATIONS_RUNBOOK.md` and `ops/production-operations-policy.json`. No production resource or backup setting is modified. |
+| Main head | `34b9d9f61113e0a3d454d23307294bb74d1f586d` (PR #92 DEPLOY-004 merge). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | DEPLOY-001 through DEPLOY-003 are merged; DEPLOY-004 is in progress. Render and Neon are selected for production architecture, but production resources, domain, database roles, backups, secrets, migration job and deployment remain unprovisioned. No production write or deployment has occurred. |
+| Overall status | DEPLOY-001 through DEPLOY-004 are merged; DEPLOY-005 is in progress. Render/Neon production topology is selected but not provisioned. Synthetic monitoring is dormant pending origins; Neon scheduled snapshots/PITR policy is documented but not applied. No production write, backup or deployment has occurred. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -785,16 +785,23 @@ Base: SEC-003 PR #75 merge commit 6b299fde773bbc937b7049580c33e554ea610180.
 - Final PR-head CI [#46433991672](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46433991672) passed; Robin review [#46433992390](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46433992390) reported no issues.
 - Documentation only. No database backup, migration, Neon/production write, production secret, provider resource or deployment was executed.
 
-## Current chunk — DEPLOY-004 Render and Neon production target
+## DEPLOY-004 completion — PR #92 merged
 
-Branch: `deploy/dep-004-render-production-target`  
-Base: PR #91 merge commit `658be78870068b96f81211f3fffe4c0a9774290f`.
+- Merge commit: `34b9d9f61113e0a3d454d23307294bb74d1f586d`.
+- Render is selected for two separate Singapore Docker web services; Neon is selected for a separate production PostgreSQL project in Singapore. The production Render Blueprint is isolated from the development manifest and disables auto-deploy.
+- API `AUTH_JWKS_URL` can be derived from the validated Better Auth issuer. Runtime services use pooled URLs only; direct URLs remain migration-task-only.
+- Final-head CI [#46438770158](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46438770158) passed all 53 workflow steps. No production Blueprint sync, Neon project, secret, migration or deployment occurred.
 
-- Render is selected for the independent Next.js/Better Auth web and NestJS/Fastify API Docker services in Singapore. A separate Render production Blueprint candidate keeps the existing development `render.yaml` unchanged and disables automatic deployment.
-- Neon is selected for a new, separate production PostgreSQL project in Singapore. Production `auth` and `public` remain in one database; no development project or credentials are reused.
-- Runtime database URLs remain pooled. Direct `AUTH_DATABASE_URL_DIRECT` and `DIRECT_URL` are reserved for the controlled DEPLOY-003 migration task.
-- The production manifest uses protected/manual origin and database inputs, a generated Better Auth secret, API database readiness and web HTTP health checks. CI validates the deployment contract.
-- No Render Blueprint sync, Neon resource, DNS/domain, secret, migration, database write or deployment is performed. Cost and exact instance plan must be reviewed before any Blueprint approval.
+## Current chunk — DEPLOY-005 operational monitoring and backup/recovery
+
+Branch: `ops/dep-005-monitoring-backup-recovery`  
+Base: PR #92 merge commit `34b9d9f61113e0a3d454d23307294bb74d1f586d`.
+
+- Adds a 15-minute production-only synthetic monitor for the web homepage, API liveness and database readiness. It activates only when `PRODUCTION_WEB_URL` and `PRODUCTION_API_URL` GitHub repository variables are set.
+- Defines Render metrics/log exploration, failure notifications, request-ID correlation and sanitized error-investigation steps. External exception grouping/log export are not provisioned.
+- Defines a Neon Launch-or-higher target: seven-day PITR, daily scheduled snapshots retained 30 days, pre-migration snapshots and quarterly restore drills into a new unfinalized branch.
+- The current development Neon project is Free, has a six-hour history window, no scheduled snapshots and no listed snapshots. No development or production backup settings were changed.
+- No Render notification destination, production domain, Neon production resource, snapshot schedule, snapshot, cross-provider archive, migration or deployment is active.
 
 ## GitHub Actions automation verification
 

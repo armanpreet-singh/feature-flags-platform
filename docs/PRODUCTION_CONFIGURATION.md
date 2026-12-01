@@ -1,6 +1,6 @@
 # Production Configuration and Secret Management
 
-Last reviewed: 2026-11-30
+Last reviewed: 2026-12-01
 
 ## Status and boundary
 
@@ -209,6 +209,18 @@ Render is selected for the two production application services in Singapore. Neo
 The checked-in candidate is `render.production.yaml`; it is separate from the development-only `render.yaml`. It disables automatic deployment, uses the existing non-root Docker images and checks API database readiness. Its database and public origin inputs remain manual/protected. The API issuer is bound to the web service's configured `BETTER_AUTH_URL`; the API now derives `AUTH_JWKS_URL` from the issuer if the explicit value is omitted.
 
 No Render Blueprint has been created, synced or approved. No Neon production resource, production domain, database role, backup policy, secret or migration job has been created. Do not approve a Blueprint sync until the plan, recurring cost, separate production database, role grants, database-wide backup/restore and DEPLOY-003 migration record have been reviewed. Keep direct migration URLs out of long-running services.
+
+## DEPLOY-005 — Operational monitoring, error investigation and database recovery
+
+The operational policy and procedure live in [Production Operations Runbook](OPERATIONS_RUNBOOK.md), linked from the [production deployment target](DEPLOYMENT_TARGET.md), with machine-checked thresholds and Neon backup parameters in `ops/production-operations-policy.json`.
+
+A scheduled GitHub Actions workflow probes the public web origin, API liveness and API database readiness every 15 minutes after `PRODUCTION_WEB_URL` and `PRODUCTION_API_URL` are set as repository variables. It uses no auth token or customer data. It remains dormant while production origins are absent.
+
+Render provides the application log explorer, service metrics and configurable email/Slack notifications for failed deploys and unhealthy services. Configure the workspace notification destination and **Only failure notifications** before production; this is a dashboard setting, not a checked-in Blueprint value. The API's Pino logger correlates events using `x-request-id` while excluding request bodies, headers, query strings and raw exception stacks. Dedicated Sentry/exception grouping and durable external log export remain unconfigured and are explicit release gates.
+
+Neon production backup target: paid Launch or higher, seven days of PITR history, daily scheduled snapshots retained 30 days, a named snapshot before each schema-changing release, and a quarterly restore drill into a new branch without automatic finalization. Scheduled snapshots are unavailable on Neon Free; the observed development project is Free and has no snapshot schedule. No schedule, snapshot or project setting has been changed by DEPLOY-005.
+
+Production remains blocked until the monitoring origins and failure notifications are tested, the Neon policy is applied and verified on the production branch, and a restore drill records an approved recovery objective. A separately administered cross-provider backup copy remains to be selected and tested.
 
 ## Secret generation, storage and rotation
 

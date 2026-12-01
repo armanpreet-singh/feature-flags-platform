@@ -335,3 +335,6 @@ jobs:
 
       - name: Validate production deployment target contract
         run: node --test ./tooling/deployment-target.test.mjs
+
+      - name: Test production synthetic monitoring and operations policy
+        run: node --test ./tooling/production-healthcheck.test.mjs ./tooling/operations-policy.test.mjs
