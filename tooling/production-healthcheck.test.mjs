@@ -104,6 +104,38 @@ test("synthetic monitor fails closed on non-2xx responses and malformed readines
   );
 });
 
+test("synthetic monitor rejects oversized and non-JSON API health bodies", async () => {
+  for (const response of [
+    new Response("x".repeat(2_049), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    }),
+    new Response(JSON.stringify({ status: "ok" }), {
+      status: 200,
+      headers: { "content-type": "text/plain" },
+    }),
+  ]) {
+    const result = await checkProductionHealth({
+      webUrl: "https://web.example.com",
+      apiUrl: "https://api.example.com",
+      attempts: 1,
+      retryDelayMs: 0,
+      fetchImpl: async (url) =>
+        url.pathname === "/"
+          ? new Response("ok", { status: 200 })
+          : url.pathname === "/health"
+            ? response
+            : Response.json({ status: "ok" }, { status: 200 }),
+    });
+
+    assert.equal(result.ok, false);
+    assert.equal(
+      result.checks.find((check) => check.name === "api-liveness").error,
+      "invalid_response",
+    );
+  }
+});
+
 test("synthetic monitor never reports configured URL values in probe output", async () => {
   const webUrl = "https://private-web.example.com";
   const apiUrl = "https://private-api.example.com";
