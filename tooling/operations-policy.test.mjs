@@ -46,7 +46,7 @@ test("Neon backup policy requires paid-plan PITR, daily snapshots and a non-fina
   assert.equal(policy.neonBackup.preMigrationSnapshotRequired, true);
   assert.equal(policy.neonBackup.restoreDrillIntervalMonths, 3);
   assert.equal(policy.neonBackup.restoreTarget, "new-unfinalized-branch");
-  assert.match(runbook, /Never finalize or overwrite the production branch/i);
+  assert.match(runbook, /Never auto-finalize or overwrite the production branch/i);
 });
 
 test("operations runbook does not imply that monitoring or backups are already provisioned", () => {
