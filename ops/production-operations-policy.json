@@ -27,6 +27,7 @@
   "errorTracking": {
     "provider": "render-log-explorer",
     "correlationHeader": "x-request-id",
+    "renderGatewayHeader": "Rndr-Id",
     "externalLogExportRequiredForProduction": true,
     "externalExceptionGroupingConfigured": false
   },
