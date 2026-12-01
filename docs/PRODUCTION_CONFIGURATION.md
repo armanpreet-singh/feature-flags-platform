@@ -4,7 +4,9 @@ Last reviewed: 2026-12-01
 
 ## Status and boundary
 
-This document records the production configuration contract (DEPLOY-001), migration/backup/recovery runbook (DEPLOY-003), and selected Render/Neon deployment target (DEPLOY-004). The target architecture and candidate Blueprint are described in [Production Deployment Target](DEPLOYMENT_TARGET.md). Provider selection does **not** mean resources have been provisioned: there is no production Render Blueprint sync, Neon production database, production domain, protected secret set or migration job. This document does not add secret values, run migrations, or deploy services.
+The current go/no-go decision is recorded in [Production Release Readiness Assessment](RELEASE_READINESS.md). Do not treat a configured environment profile or passing CI as release approval.
+
+This document records the production configuration contract (DEPLOY-001), migration/backup/recovery runbook (DEPLOY-003), and selected Render/Neon deployment target (DEPLOY-004). The target architecture and candidate Blueprint are described in [Production Deployment Target](DEPLOYMENT_TARGET.md). Provider selection does **not** mean resources have been provisioned: there is no production Render Blueprint sync, Neon production database, production domain, protected secret set or migration job. The DEPLOY-006 [Production Release Readiness Assessment](RELEASE_READINESS.md) records a BLOCKED decision and the evidence required to change it. This document does not add secret values, run migrations, or deploy services.
 
 The checked-in `render.yaml` currently defines a **development** environment only. The Neon database referenced by the service examples is the development project. Neither is a production target. Do not copy its development hostnames, credentials, region, or database into a production environment.
 

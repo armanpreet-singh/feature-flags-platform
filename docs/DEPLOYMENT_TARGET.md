@@ -1,8 +1,8 @@
 # Production Deployment Target
 
-Last reviewed: 2026-11-30
+Last reviewed: 2026-12-01
 
-Operational monitoring and recovery procedures are maintained in [Operations Runbook](OPERATIONS_RUNBOOK.md).
+Operational monitoring and recovery procedures are maintained in [Operations Runbook](OPERATIONS_RUNBOOK.md). The evidence-based go/no-go decision is maintained in [Production Release Readiness Assessment](RELEASE_READINESS.md).
 
 ## Decision and current state
 
@@ -79,4 +79,4 @@ Before approving a future Render Blueprint sync:
 5. Configure and verify canonical HTTPS web/API origins, issuer/audience/JWKS parity, sign-in/session, tenant isolation, API readiness and SDK evaluation before directing production traffic.
 6. Keep auto-deploy disabled and promote an explicitly reviewed image/commit only after CI and release checks pass.
 
-DEPLOY-005 still owns monitoring, alerting and operational backup integration. DEPLOY-006 remains the evidence-based final release-readiness review. A paid hosting plan, passing CI, or a reviewed Blueprint alone is not a production-readiness claim.
+DEPLOY-005 defines the monitoring and recovery operating model. DEPLOY-006's current assessment is **BLOCKED** until every listed production gate has timestamped evidence and explicit human approval. A paid hosting plan, passing CI, or a reviewed Blueprint alone is not a production-readiness claim.

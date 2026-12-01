@@ -1,0 +1,263 @@
+{
+  "version": 1,
+  "assessment": {
+    "chunk": "DEPLOY-006",
+    "reviewDate": "2026-12-01",
+    "baseCommit": "7892988f7447d6db6e5517c3a371062baec3ddc0",
+    "decision": "BLOCKED",
+    "goLiveAuthorized": false,
+    "productionChangesAuthorized": false,
+    "productionResourcesFoundInConnectedAccounts": false,
+    "decisionRationale": "Repository and connected-provider evidence is insufficient for a production release. Production hosting/database resources, protected runtime identities, active monitoring/alert routes, applied backups, restore proof, external security assurance and production capacity evidence are absent.",
+    "scope": "Read-only inspection of the merged repository state, linked Render workspace inventory and matching Neon project. This review adds repository documentation and CI assertions only."
+  },
+  "evidence": [
+    {
+      "id": "EVID-001",
+      "area": "continuous-integration",
+      "status": "verified",
+      "finding": "DEPLOY-005 final PR-head CI passed on 4d9c1bfd6296692a22af54a9b633522d41b22b8c; run #46618841661 completed successfully with all 54 workflow steps passing.",
+      "sources": [
+        "https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46618841661",
+        "https://github.com/armanpreet-singh/feature-flags-platform/pull/93"
+      ],
+      "limitations": [
+        "This is final PR-head verification before merge; no post-merge main run is claimed here.",
+        "CI uses disposable PostgreSQL and CI-built containers; it does not validate live production resources or provider configuration."
+      ]
+    },
+    {
+      "id": "EVID-002",
+      "area": "deployment-configuration",
+      "status": "verified",
+      "finding": "DEPLOY-004 final PR-head CI passed all 53 workflow steps. The production Render candidate defines two separate Singapore Docker services, Starter plan candidates, health checks and autoDeployTrigger off.",
+      "sources": [
+        "https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46438770158",
+        "render.production.yaml",
+        "tooling/deployment-target.test.mjs"
+      ],
+      "limitations": [
+        "The candidate Blueprint has not been synced or provisioned. Plan price, capacity and availability require fresh operator approval."
+      ]
+    },
+    {
+      "id": "EVID-003",
+      "area": "render-provider-inventory",
+      "status": "verified",
+      "finding": "The connected Render workspace inventory contains the two services linked to this repository: feature-flags-web-dev-qskg and feature-flags-api-dev-qskg. Both are Singapore Free services. No Render PostgreSQL instance was returned for this workspace.",
+      "sources": [
+        "Read-only Render service inventory, 2026-12-01",
+        "docs/DEPLOYMENT_TARGET.md",
+        "docs/OPERATIONS_RUNBOOK.md"
+      ],
+      "limitations": [
+        "These are development resources, not production capacity or a production database. This observation is scoped to the connected workspace and does not cover other accounts."
+      ]
+    },
+    {
+      "id": "EVID-004",
+      "area": "neon-provider-inventory",
+      "status": "verified",
+      "finding": "The matching Neon project is feature-flags-platform-dev, PostgreSQL 18 in AWS Singapore, Free plan with 21600-second (six-hour) history. Its only/default main branch is unprotected; snapshot schedule is empty and no snapshots are listed. No separate production project for this platform appeared in the connected Neon project inventory.",
+      "sources": [
+        "Read-only Neon project, branch, snapshot-schedule and snapshot inventory, 2026-12-01",
+        "docs/OPERATIONS_RUNBOOK.md"
+      ],
+      "limitations": [
+        "This confirms the linked development project only. It does not create or validate production backup, network boundary, role grants or restore. Unrelated projects in the account are outside this assessment."
+      ]
+    },
+    {
+      "id": "EVID-005",
+      "area": "synthetic-monitoring",
+      "status": "verified",
+      "finding": "A 15-minute synthetic monitor and bounded health-check client exist for the web homepage, API liveness and API readiness. CI tests HTTPS-origin validation, bounded responses, retry behavior, failure handling and hostname-free output.",
+      "sources": [
+        ".github/workflows/production-monitor.yml",
+        "tooling/production-healthcheck.mjs",
+        "tooling/production-healthcheck.test.mjs",
+        "ops/production-operations-policy.json",
+        "https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46618841661"
+      ],
+      "limitations": [
+        "The workflow is code-gated on production origin variables and is dormant until real production origins exist. No live production probe is claimed."
+      ]
+    },
+    {
+      "id": "EVID-006",
+      "area": "logging-and-error-investigation",
+      "status": "verified",
+      "finding": "The API emits structured request logs, correlates responses through x-request-id and prefers Render Rndr-Id. The runbook defines operator investigation and starting warning/critical thresholds.",
+      "sources": [
+        "apps/api/src/http/request-correlation.ts",
+        "tooling/api-observability.integration.mjs",
+        "docs/OPERATIONS_RUNBOOK.md",
+        "ops/production-operations-policy.json",
+        "https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46618841661"
+      ],
+      "limitations": [
+        "Thresholds are operator-reviewed, not automatic paging alerts. External log export and exception grouping are explicitly unconfigured."
+      ]
+    },
+    {
+      "id": "EVID-007",
+      "area": "backup-and-recovery-policy",
+      "status": "verified",
+      "finding": "A machine-readable Neon target policy defines Launch-or-higher, seven-day PITR, daily snapshots with 30-day retention, pre-migration snapshots and quarterly restore drills into a new unfinalized branch.",
+      "sources": [
+        "ops/production-operations-policy.json",
+        "tooling/operations-policy.test.mjs",
+        "docs/OPERATIONS_RUNBOOK.md",
+        "https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46618841661"
+      ],
+      "limitations": [
+        "The policy is not applied to a production project. The observed development branch has no schedule or snapshots; no restore drill, off-provider backup, measured RPO or measured RTO exists."
+      ]
+    },
+    {
+      "id": "EVID-008",
+      "area": "application-security",
+      "status": "verified",
+      "finding": "The repository security posture records authentication, tenant authorization, input hardening, transaction integrity and SDK security controls; security regression suites are wired into CI.",
+      "sources": [
+        "docs/SECURITY_POSTURE.md",
+        ".github/workflows/ci.yml",
+        "https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46618841661"
+      ],
+      "limitations": [
+        "This is a repository-level review, not an external penetration test, cloud-account review or production threat assessment. Rate limits remain process-local; pre-authentication abuse controls and trusted-proxy review remain open."
+      ]
+    },
+    {
+      "id": "EVID-009",
+      "area": "performance-evidence",
+      "status": "verified",
+      "finding": "The repository records a repeatable evaluation API benchmark against a disposable PostgreSQL fixture on one CI runner and one API process.",
+      "sources": [
+        "docs/PERFORMANCE_BASELINE.md",
+        "DEC-086 in docs/DECISIONS.md"
+      ],
+      "limitations": [
+        "The benchmark explicitly is not a production SLO, capacity estimate or Neon measurement. No representative production-topology load/capacity evidence exists."
+      ]
+    },
+    {
+      "id": "EVID-010",
+      "area": "release-and-recovery-runbook",
+      "status": "verified",
+      "finding": "The repository documents a serialized auth-then-Prisma migration sequence, preflight/postflight checks, expand-and-contract compatibility and forward-fix/restore principles.",
+      "sources": [
+        "docs/PRODUCTION_CONFIGURATION.md",
+        "docs/OPERATIONS_RUNBOOK.md",
+        "docs/DEPLOYMENT_TARGET.md"
+      ],
+      "limitations": [
+        "No production migration task, database backup, production deployment, rollback rehearsal or live post-deploy smoke test has been executed."
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "GATE-001",
+      "area": "production-hosting",
+      "status": "open",
+      "blocking": true,
+      "accountableRole": "platform operator",
+      "requiredEvidence": "Provision the approved Render production project/environment and exactly two separately reviewed Singapore Docker web services; confirm plan, recurring cost, service names, health checks, service ownership, manual promotion and deployed image/commit identity."
+    },
+    {
+      "id": "GATE-002",
+      "area": "production-database-and-network",
+      "status": "open",
+      "blocking": true,
+      "accountableRole": "database operator",
+      "requiredEvidence": "Provision a separate Neon production project/branch, confirm PostgreSQL compatibility, approved region and paid plan, restrict ingress, verify TLS/network policy and establish the database-wide auth/public recovery boundary."
+    },
+    {
+      "id": "GATE-003",
+      "area": "least-privilege-identities-and-secrets",
+      "status": "open",
+      "blocking": true,
+      "accountableRole": "platform and database operators",
+      "requiredEvidence": "Review and test distinct least-privilege web-runtime, API-runtime and one-shot migration database roles/grants. Store unique per-environment secrets in protected provider facilities, verify access boundaries and rehearse rotation/revocation."
+    },
+    {
+      "id": "GATE-004",
+      "area": "domains-tls-and-auth-origins",
+      "status": "open",
+      "blocking": true,
+      "accountableRole": "platform operator",
+      "requiredEvidence": "Assign and verify canonical HTTPS web/API domains and certificates; configure origin values; prove BETTER_AUTH_URL equals AUTH_JWT_ISSUER, JWKS resolves at the expected route and web/API audience values match."
+    },
+    {
+      "id": "GATE-005",
+      "area": "migration-and-release-promotion",
+      "status": "open",
+      "blocking": true,
+      "accountableRole": "release operator",
+      "requiredEvidence": "Create and review the serialized one-shot migration task with direct URLs only in that task. Capture a pre-migration database-wide snapshot, run the documented auth/constraints/schema-check/Prisma/index sequence, retain logs and migration state, verify rollback/forward-fix criteria, and manually promote the reviewed commit with auto-deploy disabled."
+    },
+    {
+      "id": "GATE-006",
+      "area": "monitoring-and-alert-delivery",
+      "status": "open",
+      "blocking": true,
+      "accountableRole": "service owner/on-call operator",
+      "requiredEvidence": "Configure production origin variables, execute and verify real web/liveness/readiness probes, enable GitHub Actions and Render failure notifications to an owner-controlled destination, and demonstrate escalation for failed probes and unhealthy services."
+    },
+    {
+      "id": "GATE-007",
+      "area": "external-logs-and-exception-grouping",
+      "status": "open",
+      "blocking": true,
+      "accountableRole": "observability owner",
+      "requiredEvidence": "Select and configure approved external log export and exception-grouping destinations with access control, retention and data minimization. Demonstrate sanitized event correlation and a controlled test event without credentials or customer payloads."
+    },
+    {
+      "id": "GATE-008",
+      "area": "backup-and-recovery-proof",
+      "status": "open",
+      "blocking": true,
+      "accountableRole": "database operator",
+      "requiredEvidence": "Apply and read back seven-day PITR and daily 30-day snapshots on production; prove completed and pre-migration snapshots; establish an independently administered off-provider backup; restore to a new unfinalized branch, validate both auth and public schemas, and record measured/approved RPO and RTO."
+    },
+    {
+      "id": "GATE-009",
+      "area": "independent-security-assurance",
+      "status": "open",
+      "blocking": true,
+      "accountableRole": "security owner",
+      "requiredEvidence": "Complete a production infrastructure/threat review and independent penetration test; validate ingress and trusted-proxy boundaries; close or formally accept distributed and pre-authentication abuse gaps; review dependency/SAST/DAST results and credential/session residual risks."
+    },
+    {
+      "id": "GATE-010",
+      "area": "slo-and-capacity",
+      "status": "open",
+      "blocking": true,
+      "accountableRole": "service owner",
+      "requiredEvidence": "Approve measurable availability, latency and error-rate SLOs; run representative load tests against the production-like topology; validate service sizing, database connection budgets, autoscaling limits and recurring cost against measured traffic."
+    },
+    {
+      "id": "GATE-011",
+      "area": "production-smoke-and-tenant-validation",
+      "status": "open",
+      "blocking": true,
+      "accountableRole": "release operator and QA owner",
+      "requiredEvidence": "After a reviewed deployment, execute production smoke checks for web sign-in/session, public JWKS, protected API authentication, tenant isolation, SDK evaluation, analytics ingestion, liveness/readiness and enabled email delivery (if any). Capture timestamps, commit identity and outcomes."
+    },
+    {
+      "id": "GATE-012",
+      "area": "operational-ownership-and-approval",
+      "status": "open",
+      "blocking": true,
+      "accountableRole": "service owner and release approver",
+      "requiredEvidence": "Name the service owner/on-call and release approver; approve incident severity/escalation, credential revocation, rollback and restore responsibilities; rehearse incident and recovery procedures; record an explicit human go/no-go approval after all blocking evidence is attached."
+    }
+  ],
+  "rules": {
+    "allBlockingGatesMustBeVerified": true,
+    "explicitHumanGoNoGoApprovalRequired": true,
+    "productionEvidenceMustIncludeTimestampAndArtifactOrProviderReadback": true,
+    "ciSuccessAloneNeverAuthorizesProduction": true
+  }
+}
