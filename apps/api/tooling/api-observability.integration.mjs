@@ -129,6 +129,16 @@ test("API emits safe JSON request logs and correlates inbound, generated and ret
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
     );
 
+    const renderRequestId = "render-request-001";
+    const renderResponse = await fetch(`${baseUrl}/health`, {
+      headers: {
+        "rndr-id": renderRequestId,
+        "x-request-id": "client-request-should-not-win",
+      },
+    });
+    assert.equal(renderResponse.status, 200);
+    assert.equal(renderResponse.headers.get("x-request-id"), renderRequestId);
+
     const missingResponse = await fetch(`${baseUrl}/health`);
     assert.equal(missingResponse.status, 200);
     const generatedForMissing = missingResponse.headers.get("x-request-id");
@@ -142,13 +152,15 @@ test("API emits safe JSON request logs and correlates inbound, generated and ret
     const records = await waitForRequestLogs(getOutput, [
       acceptedId,
       generatedFromInvalid,
+      renderRequestId,
       generatedForMissing,
     ]);
-    assert.ok(records.length >= 6, "Fastify should emit request and completion records");
+    assert.ok(records.length >= 8, "Fastify should emit request and completion records");
 
     for (const requestId of [
       acceptedId,
       generatedFromInvalid,
+      renderRequestId,
       generatedForMissing,
     ]) {
       const correlatedRecords = records.filter(
