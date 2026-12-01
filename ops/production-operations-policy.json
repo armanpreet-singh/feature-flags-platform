@@ -31,7 +31,7 @@
     "externalExceptionGroupingConfigured": false
   },
   "neonBackup": {
-    "minimumPlan": "Launch",
+    "minimumPlanForSevenDayHistory": "Launch",
     "historyRetentionSeconds": 604800,
     "snapshotSchedule": [
       {
