@@ -2,6 +2,8 @@
 
 Last reviewed: 2026-11-30
 
+Operational monitoring and recovery procedures are maintained in [Operations Runbook](OPERATIONS_RUNBOOK.md).
+
 ## Decision and current state
 
 **Application hosting target: Render. Database target: a separate Neon PostgreSQL production project.** Deploy the Next.js/Better Auth web app and NestJS/Fastify API as independent Docker web services in Render's Singapore region. Keep PostgreSQL on Neon in Singapore, using separate production database resources and credentials from development.
