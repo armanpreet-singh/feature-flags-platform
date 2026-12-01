@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "syntheticMonitoring": {
+    "intervalMinutes": 15,
+    "timeoutMs": 10000,
+    "attempts": 2,
+    "checks": [
+      { "name": "web", "path": "/" },
+      { "name": "api-liveness", "path": "/health" },
+      { "name": "api-readiness", "path": "/health/ready" }
+    ],
+    "alerts": {
+      "warning": {
+        "http5xxRatePercent": 1,
+        "apiP95LatencyMs": 2000,
+        "memoryUsagePercent": 85,
+        "cpuUsagePercent": 80
+      },
+      "critical": {
+        "http5xxRatePercent": 5,
+        "apiP99LatencyMs": 5000,
+        "memoryUsagePercent": 95,
+        "cpuUsagePercent": 95
+      }
+    }
+  },
+  "errorTracking": {
+    "provider": "render-log-explorer",
+    "correlationHeader": "x-request-id",
+    "externalLogExportRequiredForProduction": true,
+    "externalExceptionGroupingConfigured": false
+  },
+  "neonBackup": {
+    "minimumPlan": "Launch",
+    "historyRetentionSeconds": 604800,
+    "snapshotSchedule": [
+      {
+        "frequency": "daily",
+        "hour": 2,
+        "retentionSeconds": 2592000
+      }
+    ],
+    "preMigrationSnapshotRequired": true,
+    "restoreDrillIntervalMonths": 3,
+    "restoreTarget": "new-unfinalized-branch"
+  }
+}
