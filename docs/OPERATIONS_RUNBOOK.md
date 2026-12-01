@@ -57,11 +57,11 @@ Render metrics are currently operator-reviewed; the GitHub synthetic workflow pr
 
 ## Error investigation and correlation
 
-The API uses Fastify/Pino JSON logs with a bounded `x-request-id` that is echoed in the response. The request serializer omits query strings, headers, bodies and response headers; the error serializer omits raw messages and stacks and writes a fixed `Request failed` message with the error type. This is deliberate secret/PII minimization, not a full exception-tracking service.
+The API uses Fastify/Pino JSON logs with a bounded correlation ID that is echoed as `x-request-id` in the response. When the service is behind Render, middleware prefers Render's gateway-generated `Rndr-Id` request header so the application request ID matches Render's HTTP request-log `requestID`; on other hosts it falls back to a bounded inbound `x-request-id`, then a generated UUID. The ID is diagnostic metadata, never an authentication/authorization signal. The request serializer omits query strings, headers, bodies and response headers; the error serializer omits raw messages and stacks and writes a fixed `Request failed` message with the error type. This is deliberate secret/PII minimization, not a full exception-tracking service. See [Render's request-log correlation documentation](https://render.com/docs/logging).
 
 For an incident:
-1. Capture UTC time, affected service, HTTP status, sanitized error type and the response `x-request-id`. Do not ask customers to send bearer tokens, cookies, request bodies or account data.
-2. In Render Logs, filter to the service, the incident time range and `level:error` (or search for the correlation ID). Inspect matching request/build/deploy logs around the same time.
+1. Capture UTC time, affected service, HTTP status, sanitized error type and the response `x-request-id` (which mirrors Render's `Rndr-Id` when present). Do not ask customers to send bearer tokens, cookies, request bodies or account data.
+2. In Render Logs, filter to the service, the incident time range and `level:error` (or search for the `requestID`/correlation ID). Inspect matching request/build/deploy logs around the same time.
 3. Compare the same window in Render Metrics for 5xx rate, latency, CPU, memory and instance count. Review recent deploys before changing capacity.
 4. Use the API readiness/liveness checks to distinguish process health from database dependency health.
 5. Record the incident timeline, request ID, affected deploy SHA, operator action and outcome without copying credentials or customer payloads into the issue.
