@@ -49,25 +49,66 @@ function probeErrorCode(error) {
 }
 
 async function verifyApiBody(response) {
-  const contentLength = Number(response.headers.get("content-length") ?? 0);
-  if (Number.isFinite(contentLength) && contentLength > MAX_HEALTH_BODY_BYTES) {
-    throw Object.assign(new Error("Health response exceeded the size limit."), {
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!/^application\\/(?:[a-z0-9.+-]+\\+)?json(?:\\s*;|$)/i.test(contentType)) {
+    throw Object.assign(new Error("Health response did not use a JSON content type."), {
       code: "invalid_response",
     });
   }
 
-  const body = await response.text();
-  if (body.length > MAX_HEALTH_BODY_BYTES) {
-    throw Object.assign(new Error("Health response exceeded the size limit."), {
+  const contentLengthHeader = response.headers.get("content-length");
+  if (contentLengthHeader !== null) {
+    if (!/^\\d+$/.test(contentLengthHeader)) {
+      throw Object.assign(new Error("Health response had an invalid content length."), {
+        code: "invalid_response",
+      });
+    }
+    if (Number(contentLengthHeader) > MAX_HEALTH_BODY_BYTES) {
+      throw Object.assign(new Error("Health response exceeded the size limit."), {
+        code: "invalid_response",
+      });
+    }
+  }
+
+  const reader = response.body?.getReader();
+  if (!reader) {
+    throw Object.assign(new Error("Health response body was empty."), {
       code: "invalid_response",
     });
+  }
+
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_HEALTH_BODY_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        throw Object.assign(new Error("Health response exceeded the size limit."), {
+          code: "invalid_response",
+        });
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
   }
 
   let parsed;
   try {
+    const body = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     parsed = JSON.parse(body);
   } catch {
-    throw Object.assign(new Error("Health response was not JSON."), {
+    throw Object.assign(new Error("Health response was not valid JSON."), {
       code: "invalid_response",
     });
   }
