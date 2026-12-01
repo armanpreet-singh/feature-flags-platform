@@ -4,6 +4,8 @@ Last reviewed: 2026-12-01
 
 ## Status and operating boundary
 
+The current go/no-go decision and remaining production proof requirements are recorded in [Production Release Readiness Assessment](RELEASE_READINESS.md). DEPLOY-005 provides the monitoring, error-investigation and database backup/recovery operating model.
+
 DEPLOY-005 introduces the monitoring, error-investigation and database backup/recovery operating model. It adds a scheduled production synthetic monitor and a versioned Neon backup policy. **The monitor is dormant and no production backup schedule is active because the production Render services and Neon project have not been provisioned.** Do not infer production coverage from a green CI run or from development resources.
 
 The connected Render workspace currently contains the two development services for this repository. Read-only Neon inspection found the development project only: it is on the Free plan, has a six-hour history window, no scheduled snapshot entries and no listed snapshots. These are development observations, not the production backup policy. This chunk did not change either provider resource.

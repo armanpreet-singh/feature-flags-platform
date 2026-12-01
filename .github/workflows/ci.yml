@@ -338,3 +338,6 @@ jobs:
 
       - name: Test production synthetic monitoring and operations policy
         run: node --test ./tooling/production-healthcheck.test.mjs ./tooling/operations-policy.test.mjs
+
+      - name: Test fail-closed production release-readiness evidence
+        run: node --test ./tooling/release-readiness.test.mjs
