@@ -28,7 +28,7 @@ Until the production origins exist, both variables remain unset and the workflow
 
 ### Render metrics and event notifications
 
-Use Render's project/environment Observability views to correlate application logs and service metrics across the web and API in Singapore. Monitor CPU, memory, HTTP request counts, HTTP status breakdown, p50/p95/p99 latency, bandwidth and instance count. The Render log/metric feature set and retention vary by workspace plan; current notification options are documented at [Render Email and Slack Notifications](https://render.com/docs/notifications).
+Use Render's project/environment Observability views to correlate application logs and service metrics across the web and API in Singapore. Monitor CPU, memory, HTTP request counts, HTTP status breakdown, p50/p95/p99 latency, bandwidth and instance count. Render currently documents log retention of 7 days on Hobby, 14 days on Pro, and 30 days on Scale/Enterprise; HTTP request-log entries require Pro or higher. Confirm the connected workspace tier rather than infer it from the paid service instance plan. See [Render Logs](https://render.com/docs/logging), [Streaming Render Service Logs](https://render.com/docs/log-streams) and [Email and Slack Notifications](https://render.com/docs/notifications).
 
 Configure Render workspace **Integrations → Notifications** before production traffic:
 - Set the default service notification level to **Only failure notifications**.
@@ -42,7 +42,7 @@ The connected Neon management API exposes branch-level `get_snapshot_schedule`/`
 
 ### Alert thresholds
 
-The initial operational thresholds in `ops/production-operations-policy.json` are starting points. Review them against production traffic and the selected Render instance limits after the first 7 days; do not treat them as a measured SLO.
+The initial operational thresholds in `ops/production-operations-policy.json` are starting points. Review them against production traffic and the selected Render instance limits after the first 7 days; do not treat them as a measured SLO. Calculate memory usage percent as `memory_usage / memory_limit * 100` using the provider-reported byte values. Correlate HTTP 5xx/latency from the Render metric breakdown or request logs; do not infer a percentage from a single aggregate count.
 
 | Signal | Warning | Critical |
 |---|---:|---:|
@@ -66,7 +66,7 @@ For an incident:
 4. Use the API readiness/liveness checks to distinguish process health from database dependency health.
 5. Record the incident timeline, request ID, affected deploy SHA, operator action and outcome without copying credentials or customer payloads into the issue.
 
-Render can forward service logs through a TLS syslog or HTTPS log stream to an external observability provider. A dedicated exception-grouping destination (for example, Sentry) and durable external log export are **not configured** in this chunk; the provider, retention policy, access controls and DSN/ingest endpoint must be selected and provisioned before production release. Keep that integration as a DEPLOY-006 release blocker rather than adding an unconfigured SDK or committing a placeholder token.
+Render can forward service logs through TLS syslog or HTTPS log streams to supported external observability providers; see [Render log streaming](https://render.com/docs/log-streams). A dedicated exception-grouping destination (for example, Sentry) and durable external log export are **not configured** in this chunk; the provider, retention policy, access controls and DSN/ingest endpoint must be selected and provisioned before production release. Keep that integration as a DEPLOY-006 release blocker rather than adding an unconfigured SDK or committing a placeholder token.
 
 ## Neon production backup policy
 
