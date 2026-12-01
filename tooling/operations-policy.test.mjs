@@ -50,7 +50,7 @@ test("Neon backup policy requires paid-plan PITR, daily snapshots and a non-fina
 });
 
 test("operations runbook does not imply that monitoring or backups are already provisioned", () => {
-  assert.match(runbook, /not provisioned/i);
+  assert.match(runbook, /not been provisioned/i);
   assert.match(runbook, /production Render services and Neon project have not been provisioned/i);
   assert.match(runbook, /no production backup schedule is active/i);
 });
