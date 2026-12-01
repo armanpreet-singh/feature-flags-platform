@@ -50,7 +50,7 @@ function probeErrorCode(error) {
 
 async function verifyApiBody(response) {
   const contentType = response.headers.get("content-type") ?? "";
-  if (!/^application\\/(?:[a-z0-9.+-]+\\+)?json(?:\\s*;|$)/i.test(contentType)) {
+  if (!/^application\/(?:[a-z0-9.+-]+\+)?json(?:\s*;|$)/i.test(contentType)) {
     throw Object.assign(new Error("Health response did not use a JSON content type."), {
       code: "invalid_response",
     });
@@ -58,7 +58,7 @@ async function verifyApiBody(response) {
 
   const contentLengthHeader = response.headers.get("content-length");
   if (contentLengthHeader !== null) {
-    if (!/^\\d+$/.test(contentLengthHeader)) {
+    if (!/^\d+$/.test(contentLengthHeader)) {
       throw Object.assign(new Error("Health response had an invalid content length."), {
         code: "invalid_response",
       });
