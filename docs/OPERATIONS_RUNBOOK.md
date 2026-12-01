@@ -36,7 +36,9 @@ Configure Render workspace **Integrations → Notifications** before production 
 - Confirm notifications for failed builds/deploys, image pull failures and a running service becoming unhealthy.
 - Keep both production services on the workspace default. Review any per-service override after Blueprint sync.
 
-These are provider-dashboard settings; they are not represented in the checked-in Blueprint and have not been configured in the connected workspace. Render documents the supported failure events (including failed deploys and unhealthy running services) and the workspace notification choices in its [official notification guide](https://render.com/docs/notifications).
+Render's documented failure notifications cover failed service builds/deploys, Docker image pull failures and a running service becoming unhealthy. The notification setting is not an application 5xx/latency alert engine; those remain operator-reviewed metrics until an external alerting destination is configured. These are provider-dashboard settings; they are not represented in the checked-in Blueprint and have not been configured in the connected workspace. See the [official Render notification guide](https://render.com/docs/notifications).
+
+The connected Neon management API exposes branch-level `get_snapshot_schedule`/`set_snapshot_schedule` and snapshot list/create controls. Use these only after a separate production project/default branch exists; read the applied schedule back and verify a completed snapshot before treating the control as active. The current development branch's empty schedule is evidence only for that branch.
 
 ### Alert thresholds
 
