@@ -28,7 +28,7 @@ Until the production origins exist, both variables remain unset and the workflow
 
 ### Render metrics and event notifications
 
-Use Render's project/environment Observability views to correlate application logs and service metrics across the web and API in Singapore. Monitor CPU, memory, HTTP request counts, HTTP status breakdown, p50/p95/p99 latency, bandwidth and instance count. The provider dashboard can show CPU/memory for each service; request-level visibility and historical log retention vary by workspace plan.
+Use Render's project/environment Observability views to correlate application logs and service metrics across the web and API in Singapore. Monitor CPU, memory, HTTP request counts, HTTP status breakdown, p50/p95/p99 latency, bandwidth and instance count. The Render log/metric feature set and retention vary by workspace plan; current notification options are documented at [Render Email and Slack Notifications](https://render.com/docs/notifications).
 
 Configure Render workspace **Integrations → Notifications** before production traffic:
 - Set the default service notification level to **Only failure notifications**.
@@ -36,7 +36,7 @@ Configure Render workspace **Integrations → Notifications** before production 
 - Confirm notifications for failed builds/deploys, image pull failures and a running service becoming unhealthy.
 - Keep both production services on the workspace default. Review any per-service override after Blueprint sync.
 
-These are provider-dashboard settings; they are not represented in the checked-in Blueprint and have not been configured in the connected workspace.
+These are provider-dashboard settings; they are not represented in the checked-in Blueprint and have not been configured in the connected workspace. Render documents the supported failure events (including failed deploys and unhealthy running services) and the workspace notification choices in its [official notification guide](https://render.com/docs/notifications).
 
 ### Alert thresholds
 
@@ -79,7 +79,7 @@ The production database must be a separate Neon project in Singapore, with Bette
 | Before schema release | Named manual snapshot after backup health verification and before DEPLOY-003 migration |
 | Restore drill | Quarterly, into a new unfinalized branch |
 
-Neon Free supports only a six-hour history window and does not provide scheduled backup snapshots. Launch supports up to seven days of point-in-time history; Scale supports up to 30 days. Scheduled snapshot storage is billed separately, so confirm the plan, retained-history and snapshot storage cost before provisioning. The chosen policy is 7-day PITR plus 30-day daily snapshots; it is not currently configured.
+The observed Neon Free project has a six-hour point-in-time history window. Neon's current plan guidance describes up to seven days on Launch and up to 30 days on Scale. The policy uses Launch-or-higher as the minimum for seven-day PITR; snapshot scheduling is a separate branch-level control. Confirm schedule availability, retention limits and estimated history/snapshot storage charges in the target account before activation. The chosen policy is 7-day PITR plus daily snapshots retained for 30 days; it is not currently configured.
 
 ### Backup verification
 
@@ -105,7 +105,7 @@ Neon instant restore changes the selected branch state and briefly interrupts co
 
 The versioned policy defines a 7-day PITR history window and 30-day daily snapshots; the service owner must approve numeric RPO/RTO objectives after the first restore drill measures actual recovery time. Do not claim an RTO before measurement.
 
-Neon PITR/snapshots remain in the same provider/project. A second, independent copy in a separately administered object-store/account is not configured. Decide and test that cross-provider copy before production readiness if the service's disaster model requires recovery from Neon account/provider-wide loss. This is a DEPLOY-006 release blocker.
+Neon PITR/snapshots remain in the same provider/project. For the current published plan limits, see [Neon's plan and restore-window guidance](https://neon.com/blog/new-usage-based-pricing). A second, independent copy in a separately administered object-store/account is not configured. Decide and test that cross-provider copy before production readiness if the service's disaster model requires recovery from Neon account/provider-wide loss. This is a DEPLOY-006 release blocker.
 
 ## Release gates
 
