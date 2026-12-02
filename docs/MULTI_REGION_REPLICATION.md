@@ -38,7 +38,7 @@ The ordered version is the tuple `(writerEpoch, revision)`, compared lexicograph
 - A revision gap requires a fresh environment snapshot rather than an attempt to replay deltas. A writer-epoch change always requires full regional resynchronization before refresh publication.
 - A delayed event from an older writer epoch can never move a region's watermark backwards.
 
-The code prototype in `packages/contracts/src/realtime/region-replication.ts` defines and validates the backend-only envelope and classifies these transitions. It does not implement the database counter, transaction outbox, broker, replica polling, or snapshot loader.
+The code prototype in `packages/contracts/src/realtime/index.ts` defines and validates the backend-only envelope and classifies these transitions. It does not implement the database counter, transaction outbox, broker, replica polling, or snapshot loader.
 
 ## Consistency and failure policy
 
