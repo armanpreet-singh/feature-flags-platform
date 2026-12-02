@@ -274,7 +274,7 @@ Example diagnostic:
       "HISTORICAL_ASSIGNMENT_AND_ALLOCATION_NOT_RETAINED"
     ],
     "limitations": [
-      "No p-values, confidence intervals, statistical-significance labels or causal-effect claims are produced.",
+      "No p-values, frequentist confidence intervals, statistical-significance labels or causal-effect claims are produced; the separate Bayesian output contains model-conditional credible intervals only.",
       "Current allocation weights must not be interpreted as the historical allocation used by exposures in the selected date range."
     ]
   }
@@ -283,7 +283,7 @@ Example diagnostic:
 
 A `failed` cross-variant check adds `SUBJECT_APPEARS_IN_MULTIPLE_VARIANTS` to `blockingReasons`. A zero cross-variant count does not prove that randomization was stable or subjects were independent. Repeated events are summarized at distinct-subject level for conversion rates; raw event counts remain operational diagnostics, not independent observations.
 
-Inferential analysis remains withheld until a later design retains auditable assignment/allocation history and can validate the relevant analysis assumptions for the full cohort window. See [DEC-072](DECISIONS.md#dec-072-withhold-inferential-claims-until-experiment-assignment-history-is-available).
+Decision-grade treatment comparisons remain withheld until a later design retains auditable assignment/allocation history and can validate the relevant analysis assumptions for the full cohort window. The ADV-001 Bayesian output is exploratory only. See [DEC-072](DECISIONS.md#dec-072-withhold-inferential-claims-until-experiment-assignment-history-is-available).
 
 ## Bayesian experiment analysis (ADV-001)
 
