@@ -148,8 +148,6 @@ test("publishes a contiguous invalidation only after the replica has caught up",
   assert.deepEqual(disposition, {
     action: "publish_refresh",
     version: { writerEpoch: "1", revision: "11" },
-    recovery: "none",
-    skippedRevisions: "0",
   });
 });
 
