@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-02
-Status: OBS-001 through OBS-005 and DEPLOY-001 through DEPLOY-006 are complete and merged on `main`. The release-readiness assessment remains BLOCKED: linked-provider inspection found only development Render/Neon resources for this application; production hosting/database, active alerts, applied backups, restore proof and independent security/capacity evidence remain open. ADV-001 exploratory Bayesian experiment reporting is now in progress. No production resources or deployment were created.
+Status: OBS-001 through OBS-005 and DEPLOY-001 through DEPLOY-006 are complete and merged on `main`. The release-readiness assessment remains BLOCKED: linked-provider inspection found only development Render/Neon resources for this application; production hosting/database, active alerts, applied backups, restore proof and independent security/capacity evidence remain open. ADV-001 exploratory Bayesian experiment reporting is merged; ADV-002 multi-region replication study/prototype is in progress. No production resources or deployment were created.
 
 ## Delivery rules
 
@@ -220,8 +220,8 @@ Exit evidence: repeatable deployment, operational runbook, verified checks and a
 ## Phase 16 — Advanced capabilities (ADV)
 
 Only after the core platform is stable:
-- ADV-001: **In progress** — decision-ineligible Beta–Binomial posterior summaries per variant. Decision-grade variant comparisons remain deferred until assignment/allocation history and analysis assumptions can be verified.
-- ADV-002: multi-region flag replication study/prototype.
+- ADV-001: **Complete — PR #95 merged** — decision-ineligible Beta–Binomial posterior summaries per variant. Decision-grade variant comparisons remain deferred until assignment/allocation history and analysis assumptions can be verified.
+- ADV-002: **In progress** — multi-region flag replication study/prototype. The current increment defines a durable single-writer/outbox/replica-fence architecture and a strict internal revision-envelope simulator; no broker or regional infrastructure is enabled.
 - ADV-003: advanced approval workflows.
 - ADV-004: advanced analytics and caching improvements.
 - ADV-005: React SDK and additional SDK integrations.
@@ -517,3 +517,18 @@ Only after the core platform is stable:
 - Preserve counts and posterior shapes as decimal strings; calculate the posterior mean with integer arithmetic and a model-conditional equal-tailed 95% credible interval within a bounded 1,000,000-subject numeric range.
 - Keep the object `exploratory_only` and `decisionEligible: false`; do not calculate cross-arm superiority or winner probabilities. EXP-005 remains `descriptive_only` because historical assignment/allocation and subject-independence evidence are unavailable.
 - Add mathematical unit tests and real API report assertions; no schema migration, dependency, provider write, production database write or deployment.
+
+
+## ADV-001 completion — Bayesian experiment summaries (PR #95 merged)
+
+- Merge commit: `a25e4d2bf9f93897570e0149a34bcc15f174a3c7`.
+- Final PR-head CI [#46822467172](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46822467172) passed all 55 workflow steps. Post-merge `main` CI [#46823317118](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46823317118) passed.
+- Per-variant Beta(1,1)-prior summaries remain explicitly exploratory and decision-ineligible. EXP-005 continues to withhold decision-grade comparisons because assignment/allocation history and subject independence remain unverified.
+
+## ADV-002 multi-region flag replication study/prototype — implementation in progress
+
+- Baseline: `main` at ADV-001 merge commit `a25e4d2bf9f93897570e0149a34bcc15f174a3c7`.
+- Study: [Multi-region flag replication](MULTI_REGION_REPLICATION.md). The target is one fenced writer, transactional per-environment revision plus outbox, durable at-least-once fanout, regional replica revision fencing, and full resynchronization on revision gaps or writer-epoch changes.
+- Prototype: an internal decimal-string PostgreSQL-BIGINT envelope and pure classifier in `packages/contracts/src/realtime/index.ts`; it is separate from and does not alter the SDK-facing `evaluation.refresh` v1 event.
+- Tests cover exact counters, malformed/sensitive envelope rejection, duplicates, reordering, replica lag, revision gaps and writer-epoch failover fencing.
+- No broker, Redis, regional service/replica, schema migration, paid resource, secret, provider/database write or deployment is part of this chunk.
