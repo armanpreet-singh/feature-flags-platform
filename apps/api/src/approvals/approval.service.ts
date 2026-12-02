@@ -39,6 +39,28 @@ const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(pageMax).default(50),
 }).strict();
 
+const approvalPolicySchema = z.object({
+  requiredApprovals: z.number().int().min(1).max(5),
+}).strict();
+
+async function countEligibleApprovers(
+  transaction: Prisma.TransactionClient,
+  organizationId: string,
+): Promise<bigint> {
+  const rows = await transaction.$queryRawUnsafe<Array<{ count: bigint }>>(
+    `SELECT COUNT(DISTINCT "userId")::bigint AS count
+     FROM auth."member"
+     WHERE "organizationId" = $1
+       AND EXISTS (
+         SELECT 1
+         FROM unnest(string_to_array("role", ',')) AS role_entry
+         WHERE btrim(role_entry) IN ('owner', 'admin')
+       )`,
+    organizationId,
+  );
+  return rows[0]?.count ?? 0n;
+}
+
 type ConfigurationState = {
   enabled: boolean;
   rolloutPercentage: number;
@@ -130,6 +152,8 @@ function publicApproval(request: {
   requestedState: Prisma.JsonValue;
   createdAt: Date;
   decidedAt: Date | null;
+  requiredApprovals?: number;
+  approvalCount?: number;
 }) {
   return {
     id: request.id,
@@ -142,6 +166,8 @@ function publicApproval(request: {
     decidedBy: request.decidedBy,
     status: request.status,
     requestedState: request.requestedState,
+    requiredApprovals: request.requiredApprovals ?? 1,
+    approvalCount: request.approvalCount ?? 0,
     createdAt: request.createdAt.toISOString(),
     decidedAt: request.decidedAt?.toISOString() ?? null,
   };
@@ -155,6 +181,89 @@ export class ApprovalService {
     private readonly audit: AuditService,
     private readonly eventStreams: EvaluationEventStreamService,
   ) {}
+
+  async getPolicy(
+    principal: ApplicationPrincipal,
+    organizationId: string,
+  ) {
+    const membership = await this.membershipAuthorization.requirePermission(
+      principal, organizationId, "approval:read",
+    );
+    const policy = await this.prisma.approvalPolicy.findUnique({
+      where: { organizationId: membership.organizationId },
+    });
+    return {
+      organizationId: membership.organizationId,
+      requiredApprovals: policy?.requiredApprovals ?? 1,
+      updatedBy: policy?.updatedBy ?? null,
+      updatedAt: policy?.updatedAt.toISOString() ?? null,
+    };
+  }
+
+  async updatePolicy(
+    principal: ApplicationPrincipal,
+    organizationId: string,
+    input: unknown,
+  ) {
+    const membership = await this.membershipAuthorization.requirePermission(
+      principal, organizationId, "approval:policy",
+    );
+    const parsed = parseInput(
+      approvalPolicySchema,
+      input,
+      "Approval policy input is invalid.",
+    );
+    return retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
+      const eligibleApprovers = await countEligibleApprovers(
+        transaction,
+        membership.organizationId,
+      );
+      if (eligibleApprovers - 1n < BigInt(parsed.requiredApprovals)) {
+        throw new ConflictException(
+          "The organization does not have enough distinct owner/admin accounts for this approval quorum.",
+        );
+      }
+      const existing = await transaction.approvalPolicy.findUnique({
+        where: { organizationId: membership.organizationId },
+      });
+      const previousRequiredApprovals = existing?.requiredApprovals ?? 1;
+      if (previousRequiredApprovals === parsed.requiredApprovals) {
+        return {
+          organizationId: membership.organizationId,
+          requiredApprovals: previousRequiredApprovals,
+          updatedBy: existing?.updatedBy ?? null,
+          updatedAt: existing?.updatedAt.toISOString() ?? null,
+        };
+      }
+      const updated = await transaction.approvalPolicy.upsert({
+        where: { organizationId: membership.organizationId },
+        create: {
+          organizationId: membership.organizationId,
+          requiredApprovals: parsed.requiredApprovals,
+          updatedBy: membership.subject,
+        },
+        update: {
+          requiredApprovals: parsed.requiredApprovals,
+          updatedBy: membership.subject,
+        },
+      });
+      await this.audit.record(transaction, {
+        organizationId: membership.organizationId,
+        actor: userAuditActor(principal),
+        action: "approval.policy.updated",
+        resourceType: "approval_policy",
+        resourceId: membership.organizationId,
+        beforeState: { requiredApprovals: previousRequiredApprovals },
+        afterState: { requiredApprovals: updated.requiredApprovals },
+      });
+      return {
+        organizationId: membership.organizationId,
+        requiredApprovals: updated.requiredApprovals,
+        updatedBy: updated.updatedBy,
+        updatedAt: updated.updatedAt.toISOString(),
+      };
+    }, { isolationLevel: "Serializable" }));
+  }
 
   async requestConfigurationChange(
     principal: ApplicationPrincipal,
@@ -229,9 +338,25 @@ export class ApprovalService {
         throw new ConflictException("A configuration approval request is already pending for this flag and environment.");
       }
 
+      const policy = await transaction.approvalPolicy.findUnique({
+        where: { organizationId: membership.organizationId },
+        select: { requiredApprovals: true },
+      });
+      const requiredApprovals = policy?.requiredApprovals ?? 1;
+      const eligibleApprovers = await countEligibleApprovers(
+        transaction,
+        membership.organizationId,
+      );
+      if (eligibleApprovers - 1n < BigInt(requiredApprovals)) {
+        throw new ConflictException(
+          "The organization no longer has enough distinct owner/admin accounts for this approval quorum.",
+        );
+      }
+
       const approval = await transaction.approvalRequest.create({
         data: {
           organizationId: membership.organizationId,
+          requiredApprovals,
           projectId: flag.projectId,
           flagId: flag.id,
           environmentId: environment.id,
@@ -258,7 +383,7 @@ export class ApprovalService {
         },
         metadata: { changedFields: fields },
       });
-      return publicApproval(approval);
+      return publicApproval({ ...approval, approvalCount: 0 });
     }, { isolationLevel: "Serializable" })).catch((error: unknown) => {
       if (
         typeof error === "object" && error !== null &&
@@ -295,12 +420,21 @@ export class ApprovalService {
       where,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: parsed.limit + 1,
+      include: {
+        decisions: {
+          where: { decision: "approved" },
+          select: { id: true },
+        },
+      },
       ...(parsed.cursor === undefined ? {} : { cursor: { id: parsed.cursor }, skip: 1 }),
     });
     const hasMore = rows.length > parsed.limit;
     const pageRows = hasMore ? rows.slice(0, parsed.limit) : rows;
     return {
-      requests: pageRows.map(publicApproval),
+      requests: pageRows.map((row) => publicApproval({
+        ...row,
+        approvalCount: row.decisions.length,
+      })),
       page: {
         limit: parsed.limit,
         hasMore,
@@ -327,6 +461,16 @@ export class ApprovalService {
         throw new ConflictException("The requester cannot approve their own change.");
       }
       if (request.status !== "pending") throw new ConflictException("Approval request has already been decided.");
+      const priorVote = await transaction.approvalDecision.findUnique({
+        where: {
+          approvalRequestId_actorId: {
+            approvalRequestId: request.id,
+            actorId: membership.subject,
+          },
+        },
+        select: { id: true },
+      });
+      if (priorVote) throw new ConflictException("You have already voted on this approval request.");
 
       const flag = await transaction.featureFlag.findFirst({
         where: {
@@ -357,17 +501,59 @@ export class ApprovalService {
         throw new ConflictException("The flag configuration changed after this request; submit a new approval request.");
       }
 
-      const requestedState = validateStoredConfiguration(request.requestedState);
-      const changed = changedFields(
-        currentState ?? { enabled: false, rolloutPercentage: 100, targeting: { rules: [], segments: [] } },
-        requestedState,
-      );
+      await transaction.approvalDecision.create({
+        data: {
+          approvalRequestId: request.id,
+          actorId: membership.subject,
+          decision: "approved",
+        },
+      });
+      const approvalsReceived = await transaction.approvalDecision.count({
+        where: { approvalRequestId: request.id, decision: "approved" },
+      });
+      await this.audit.record(transaction, {
+        organizationId: membership.organizationId,
+        projectId: request.projectId,
+        environmentId: request.environmentId,
+        actor: userAuditActor(principal),
+        action: "approval.vote_recorded",
+        resourceType: "approval_request",
+        resourceId: request.id,
+        afterState: {
+          status: "pending",
+          decision: "approved",
+          approvalsReceived,
+          approvalsRequired: request.requiredApprovals,
+        },
+      });
+
+      if (approvalsReceived < request.requiredApprovals) {
+        const pending = await transaction.approvalRequest.findFirstOrThrow({
+          where: { id: request.id, organizationId: membership.organizationId },
+        });
+        return {
+          complete: false,
+          approvalRequest: publicApproval({
+            ...pending,
+            approvalCount: approvalsReceived,
+          }),
+          configuration: null,
+          changed: false,
+          environmentId: null,
+        };
+      }
+
       const claimed = await transaction.approvalRequest.updateMany({
         where: { id: request.id, organizationId: membership.organizationId, status: "pending" },
         data: { status: "approved", decidedBy: membership.subject, decidedAt: new Date() },
       });
       if (claimed.count !== 1) throw new ConflictException("Approval request has already been decided.");
 
+      const requestedState = validateStoredConfiguration(request.requestedState);
+      const changed = changedFields(
+        currentState ?? { enabled: false, rolloutPercentage: 100, targeting: { rules: [], segments: [] } },
+        requestedState,
+      );
       const configuration = await transaction.flagEnvironmentConfig.upsert({
         where: uniqueWhere,
         create: {
@@ -413,20 +599,34 @@ export class ApprovalService {
           status: "approved",
           requestedBy: request.requestedBy,
           decidedBy: membership.subject,
+          approvalsReceived,
+          approvalsRequired: request.requiredApprovals,
         },
       });
       const updated = await transaction.approvalRequest.findFirstOrThrow({
         where: { id: request.id, organizationId: membership.organizationId },
       });
       return {
-        approvalRequest: publicApproval(updated),
+        complete: true,
+        approvalRequest: publicApproval({
+          ...updated,
+          approvalCount: approvalsReceived,
+        }),
         configuration,
         changed: changed.length > 0,
         environmentId: request.environmentId,
       };
-    }, { isolationLevel: "Serializable" }));
+    }, { isolationLevel: "Serializable" })).catch((error: unknown) => {
+      if (
+        typeof error === "object" && error !== null &&
+        "code" in error && error.code === "P2002"
+      ) {
+        throw new ConflictException("You have already voted on this approval request.");
+      }
+      throw error;
+    });
 
-    if (result.changed) {
+    if (result.complete && result.changed && result.environmentId) {
       try {
         this.eventStreams.publishRefresh(result.environmentId);
       } catch {
@@ -435,6 +635,11 @@ export class ApprovalService {
     }
     return {
       approvalRequest: result.approvalRequest,
+      progress: {
+        approvalsReceived: result.approvalRequest.approvalCount,
+        approvalsRequired: result.approvalRequest.requiredApprovals,
+        complete: result.complete,
+      },
       configuration: result.configuration,
     };
   }
@@ -457,11 +662,32 @@ export class ApprovalService {
         throw new ConflictException("The requester cannot reject their own change.");
       }
       if (request.status !== "pending") throw new ConflictException("Approval request has already been decided.");
+      const priorVote = await transaction.approvalDecision.findUnique({
+        where: {
+          approvalRequestId_actorId: {
+            approvalRequestId: request.id,
+            actorId: membership.subject,
+          },
+        },
+        select: { id: true },
+      });
+      if (priorVote) throw new ConflictException("You have already voted on this approval request.");
+
+      await transaction.approvalDecision.create({
+        data: {
+          approvalRequestId: request.id,
+          actorId: membership.subject,
+          decision: "rejected",
+        },
+      });
       const updatedCount = await transaction.approvalRequest.updateMany({
         where: { id: request.id, organizationId: membership.organizationId, status: "pending" },
         data: { status: "rejected", decidedBy: membership.subject, decidedAt: new Date() },
       });
       if (updatedCount.count !== 1) throw new ConflictException("Approval request has already been decided.");
+      const approvalsReceived = await transaction.approvalDecision.count({
+        where: { approvalRequestId: request.id, decision: "approved" },
+      });
       await this.audit.record(transaction, {
         organizationId: membership.organizationId,
         projectId: request.projectId,
@@ -475,12 +701,25 @@ export class ApprovalService {
           status: "rejected",
           requestedBy: request.requestedBy,
           decidedBy: membership.subject,
+          approvalsReceived,
+          approvalsRequired: request.requiredApprovals,
         },
       });
       const updated = await transaction.approvalRequest.findFirstOrThrow({
         where: { id: request.id, organizationId: membership.organizationId },
       });
-      return publicApproval(updated);
-    }, { isolationLevel: "Serializable" }));
+      return publicApproval({
+        ...updated,
+        approvalCount: approvalsReceived,
+      });
+    }, { isolationLevel: "Serializable" })).catch((error: unknown) => {
+      if (
+        typeof error === "object" && error !== null &&
+        "code" in error && error.code === "P2002"
+      ) {
+        throw new ConflictException("You have already voted on this approval request.");
+      }
+      throw error;
+    });
   }
 }
