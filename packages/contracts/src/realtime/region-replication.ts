@@ -34,7 +34,11 @@ export type RegionInvalidationDisposition =
   | {
       readonly action: "publish_refresh";
       readonly version: RegionConfigurationVersion;
-      readonly recovery: "none" | "revision_gap" | "writer_epoch_changed";
+    }
+  | {
+      readonly action: "resynchronize";
+      readonly version: RegionConfigurationVersion;
+      readonly reason: "revision_gap" | "writer_epoch_changed";
       /** Number of same-epoch invalidations skipped before this message. */
       readonly skippedRevisions: string;
     };
@@ -209,13 +213,20 @@ export function classifyRegionConfigurationInvalidation(
     skippedRevisions = next.revision - last.revision - 1n;
   }
 
+  const version = {
+    writerEpoch: incoming.writerEpoch,
+    revision: incoming.revision,
+  };
+  if (recovery !== "none") {
+    return {
+      action: "resynchronize",
+      version,
+      reason: recovery,
+      skippedRevisions: skippedRevisions.toString(),
+    };
+  }
   return {
     action: "publish_refresh",
-    version: {
-      writerEpoch: incoming.writerEpoch,
-      revision: incoming.revision,
-    },
-    recovery,
-    skippedRevisions: skippedRevisions.toString(),
+    version,
   };
 }
