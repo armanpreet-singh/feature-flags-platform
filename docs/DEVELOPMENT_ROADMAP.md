@@ -529,6 +529,6 @@ Only after the core platform is stable:
 
 - Baseline: `main` at ADV-001 merge commit `a25e4d2bf9f93897570e0149a34bcc15f174a3c7`.
 - Study: [Multi-region flag replication](MULTI_REGION_REPLICATION.md). The target is one fenced writer, transactional per-environment revision plus outbox, durable at-least-once fanout, regional replica revision fencing, and full resynchronization on revision gaps or writer-epoch changes.
-- Prototype: an internal decimal-string PostgreSQL-BIGINT envelope and pure classifier in `packages/contracts/src/realtime/region-replication.ts`; it is separate from and does not alter the SDK-facing `evaluation.refresh` v1 event.
+- Prototype: an internal decimal-string PostgreSQL-BIGINT envelope and pure classifier in `packages/contracts/src/realtime/index.ts`; it is separate from and does not alter the SDK-facing `evaluation.refresh` v1 event.
 - Tests cover exact counters, malformed/sensitive envelope rejection, duplicates, reordering, replica lag, revision gaps and writer-epoch failover fencing.
 - No broker, Redis, regional service/replica, schema migration, paid resource, secret, provider/database write or deployment is part of this chunk.
