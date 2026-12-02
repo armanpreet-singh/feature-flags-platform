@@ -47,8 +47,8 @@ async function countEligibleApprovers(
   transaction: Prisma.TransactionClient,
   organizationId: string,
 ): Promise<bigint> {
-  const rows = await transaction.$queryRawUnsafe<Array<{ count: bigint }>>(
-    `SELECT COUNT(DISTINCT "userId")::bigint AS count
+  const rows = await transaction.$queryRawUnsafe<Array<{ count: string }>>(
+    `SELECT COUNT(DISTINCT "userId")::text AS count
      FROM auth."member"
      WHERE "organizationId" = $1
        AND EXISTS (
@@ -58,7 +58,7 @@ async function countEligibleApprovers(
        )`,
     organizationId,
   );
-  return rows[0]?.count ?? 0n;
+  return BigInt(rows[0]?.count ?? "0");
 }
 
 type ConfigurationState = {
