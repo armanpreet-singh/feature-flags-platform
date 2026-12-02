@@ -12,7 +12,7 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { AppModule } from "../dist/app.module.js";
 import { PrismaService } from "../dist/prisma/prisma.service.js";
 
-test("flag configuration approval requires a second organization administrator and applies atomically", async (t) => {
+test("flag configuration approval supports configurable independent administrator quorums", async (t) => {
   const connectionString = process.env.DATABASE_URL;
   assert.ok(connectionString, "DATABASE_URL must target disposable PostgreSQL");
 
