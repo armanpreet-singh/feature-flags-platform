@@ -203,11 +203,19 @@ test("large revision gaps remain exact decimal strings", () => {
 test("invalid protocol versions and PostgreSQL counters are rejected by the classifier", () => {
   assert.throws(
     () => classifyRegionConfigurationInvalidation(
+      { writerEpoch: "0", revision: "0" },
+      { writerEpoch: "0", revision: "11" },
+      { writerEpoch: "0", revision: "11" },
+    ),
+    /must be positive/u,
+  );
+  assert.throws(
+    () => classifyRegionConfigurationInvalidation(
       { writerEpoch: "0", revision: "10" },
       { writerEpoch: "1", revision: "11" },
       { writerEpoch: "1", revision: "11" },
     ),
-    /must be positive/u,
+    /bootstrap version/u,
   );
   assert.throws(
     () => classifyRegionConfigurationInvalidation(
