@@ -18,6 +18,7 @@ import {
   ANALYTICS_INGESTION_RATE_LIMIT,
   ANALYTICS_STATS_READ_RATE_LIMIT,
   APPROVAL_DECISION_RATE_LIMIT,
+  APPROVAL_POLICY_WRITE_RATE_LIMIT,
   APPROVAL_READ_RATE_LIMIT,
   AUDIT_EVENTS_READ_RATE_LIMIT,
   EVALUATION_CREDENTIAL_ISSUE_RATE_LIMIT,
@@ -86,6 +87,8 @@ const organizationRoutes = [
   {
     controller: ApprovalsController,
     routes: {
+      getPolicy: { permission: "approval:read", rateLimit: APPROVAL_READ_RATE_LIMIT },
+      updatePolicy: { permission: "approval:policy", rateLimit: APPROVAL_POLICY_WRITE_RATE_LIMIT },
       list: { permission: "approval:read", rateLimit: APPROVAL_READ_RATE_LIMIT },
       approve: { permission: "approval:decide", rateLimit: APPROVAL_DECISION_RATE_LIMIT },
       reject: { permission: "approval:decide", rateLimit: APPROVAL_DECISION_RATE_LIMIT },
