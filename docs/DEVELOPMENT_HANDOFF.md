@@ -2,7 +2,7 @@
 
 > **Source of truth:** this document plus the actual repository state on GitHub. Read this file first when resuming work.
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 Project: Feature Flags & Experimentation Platform  
 Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpreet-singh/feature-flags-platform)
 
@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at DEPLOY-005 merge `7892988f7447d6db6e5517c3a371062baec3ddc0`; DEPLOY-006 branch `ops/dep-006-release-readiness-review` is based directly on this commit. |
+| Branch inspected | `main` at DEPLOY-006 merge `e6d0d74020c28b1d5ca2073dfa3538654e664fc3`; ADV-001 branch `adv/adv-001-bayesian-experiment-analysis` is based directly on this commit. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Phase 15 — Deployment and production readiness. OBS-001–005 and DEPLOY-001–005 are merged. DEPLOY-006 is under review; the release-readiness assessment is BLOCKED with 12 open production gates. No production provisioning or release is authorized. |
+| Current phase | Phase 16 — Advanced capabilities. OBS-001–005 and DEPLOY-001–006 are merged. Production release readiness remains BLOCKED with 12 open gates. ADV-001 exploratory Bayesian experiment reporting is in progress; no production provisioning or release is authorized. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -799,16 +799,21 @@ Base: SEC-003 PR #75 merge commit 6b299fde773bbc937b7049580c33e554ea610180.
 - The 15-minute synthetic monitor, bounded health-check client, Render request correlation, operations runbook and Neon PITR/snapshot/restore policy are committed and CI-tested.
 - Monitoring is conditional on production origins. No production Render services, Neon project, notifications, external exception grouping/log export, production backup schedule, snapshots or restore drills were provisioned or activated.
 
-## Current chunk — DEPLOY-006 evidence-based production release-readiness review
+## DEPLOY-006 completion — PR #94 merged
 
-Branch: `ops/dep-006-release-readiness-review`  
-Base: PR #93 merge commit `7892988f7447d6db6e5517c3a371062baec3ddc0`.
+- Merge commit: e6d0d74020c28b1d5ca2073dfa3538654e664fc3.
+- Final PR-head CI #46624753796 passed all 55 workflow steps. Post-merge main CI #46627031368 passed.
+- The evidence-based release assessment remains **BLOCKED** with 12 open production gates. No production resources, secrets, domains, notifications, snapshots, backups, migrations, deployments or traffic changes were authorized or performed.
 
-- The assessment is `docs/RELEASE_READINESS.md`; `ops/release-readiness.json` is the machine-readable evidence/gate inventory.
-- Decision: **BLOCKED**. Twelve production gates remain open. Linked Render inventory has only this repository's two development services (Free, Singapore) and no Render Postgres. The matching Neon project is development-only (Free, six-hour history); its default branch is unprotected, with an empty snapshot schedule and no listed snapshots.
-- Verified repository evidence includes DEPLOY-005 final-head CI [#46618841661](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46618841661) and DEPLOY-004 final-head CI [#46438770158](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46438770158). Neither is represented as live production validation.
-- CI runs `tooling/release-readiness.test.mjs` to enforce evidence completeness and fail-closed go/no-go behavior.
-- No paid service, production project, secret, domain, notification destination, snapshot, backup, migration, deployment or production traffic change was made.
+## Current chunk — ADV-001 exploratory Bayesian experiment analysis
+
+Branch: adv/adv-001-bayesian-experiment-analysis  
+Base: main at e6d0d74020c28b1d5ca2073dfa3538654e664fc3.
+
+- Extend the existing EXP-004 experiment report with per-variant Beta–Binomial summaries using a fixed Beta(1,1) prior and distinct exposed/converted subject counts.
+- Return exact decimal-string posterior parameters, an integer-formatted posterior mean and an equal-tailed 95% Bayesian credible interval for up to 1,000,000 exposed subjects per variant.
+- Keep the new summary exploratory_only and decisionEligible: false. Do not add winner/superiority probabilities, p-values, significance claims or ship/stop recommendations. EXP-005's descriptive_only readiness gate remains in force because assignment/allocation history and subject independence are not established.
+- Tests cover the posterior math, edge cases, large counts and report integration. No database/schema change, new dependency, provider write, production database write or deployment is included.
 
 ## GitHub Actions automation verification
 
