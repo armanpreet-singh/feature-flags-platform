@@ -144,6 +144,11 @@ function validateVersion(
   if (!allowZero && (writerEpoch === 0n || revision === 0n)) {
     throw new RangeError(field + " writerEpoch and revision must be positive.");
   }
+  if (allowZero && writerEpoch === 0n && revision !== 0n) {
+    throw new RangeError(
+      field + " bootstrap version must use writerEpoch and revision zero together.",
+    );
+  }
   return { writerEpoch, revision };
 }
 
