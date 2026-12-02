@@ -1036,6 +1036,40 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
       assert.equal(report.analysis.checks.sampleRatioMismatch.status, "not_evaluated");
       assert.ok(report.analysis.blockingReasons.includes("HISTORICAL_ASSIGNMENT_AND_ALLOCATION_NOT_RETAINED"));
       assert.ok(report.analysis.limitations.some(item => item.includes("No p-values")));
+      assert.equal(report.bayesianAnalysis.status, "exploratory_only");
+      assert.equal(report.bayesianAnalysis.model, "beta_binomial");
+      assert.equal(report.bayesianAnalysis.decisionEligible, false);
+      assert.deepEqual(report.bayesianAnalysis.prior, {
+        distribution: "beta",
+        alpha: "1",
+        beta: "1",
+      });
+      assert.equal(report.bayesianAnalysis.variants.length, report.variants.length);
+      for (const variant of report.variants) {
+        const posterior = report.bayesianAnalysis.variants.find(
+          item => item.variantId === variant.variantId,
+        );
+        assert.ok(posterior, "each report variant has a Bayesian summary");
+        assert.equal(posterior.exposedSubjectCount, variant.exposedSubjectCount);
+        assert.equal(posterior.convertedSubjectCount, variant.convertedSubjectCount);
+        assert.equal(
+          posterior.posterior.alpha,
+          (BigInt(variant.convertedSubjectCount) + 1n).toString(),
+        );
+        assert.equal(
+          posterior.posterior.beta,
+          (
+            BigInt(variant.exposedSubjectCount) -
+            BigInt(variant.convertedSubjectCount) +
+            1n
+          ).toString(),
+        );
+      }
+      assert.ok(
+        report.bayesianAnalysis.limitations.some(item =>
+          item.includes("Historical assignment and allocation snapshots are not retained"),
+        ),
+      );
 
       const sourceExposure = await pool.query(
         "SELECT event_id::text AS event_id, experiment_variant_id::text AS variant_id, subject_id, source_evaluation_event_id::text AS source_evaluation_event_id FROM public.analytics_event WHERE environment_id = $1 AND experiment_id = $2 AND event_type = 'experiment.exposed' ORDER BY occurred_at ASC LIMIT 1",

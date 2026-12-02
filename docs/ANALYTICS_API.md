@@ -274,7 +274,7 @@ Example diagnostic:
       "HISTORICAL_ASSIGNMENT_AND_ALLOCATION_NOT_RETAINED"
     ],
     "limitations": [
-      "No p-values, confidence intervals, statistical-significance labels or causal-effect claims are produced.",
+      "No p-values, frequentist confidence intervals, statistical-significance labels or causal-effect claims are produced; the separate Bayesian output contains model-conditional credible intervals only.",
       "Current allocation weights must not be interpreted as the historical allocation used by exposures in the selected date range."
     ]
   }
@@ -283,4 +283,57 @@ Example diagnostic:
 
 A `failed` cross-variant check adds `SUBJECT_APPEARS_IN_MULTIPLE_VARIANTS` to `blockingReasons`. A zero cross-variant count does not prove that randomization was stable or subjects were independent. Repeated events are summarized at distinct-subject level for conversion rates; raw event counts remain operational diagnostics, not independent observations.
 
-Inferential analysis remains withheld until a later design retains auditable assignment/allocation history and can validate the relevant analysis assumptions for the full cohort window. See [DEC-072](DECISIONS.md#dec-072-withhold-inferential-claims-until-experiment-assignment-history-is-available).
+Decision-grade treatment comparisons remain withheld until a later design retains auditable assignment/allocation history and can validate the relevant analysis assumptions for the full cohort window. The ADV-001 Bayesian output is exploratory only. See [DEC-072](DECISIONS.md#dec-072-withhold-inferential-claims-until-experiment-assignment-history-is-available).
+
+## Bayesian experiment analysis (ADV-001)
+
+The EXP-004 report response also includes a bayesianAnalysis object. This first Bayesian slice is deliberately **exploratory only** and does not change the existing analysis.status of descriptive_only or its blocking readiness checks.
+
+For each configured variant, the API models the conversion outcome of each distinct exposed subject as binary: at least one matching conversion for the requested conversionKey versus none. It uses an independent, fixed Beta(1,1) prior per variant. For s converted subjects among n exposed subjects, the posterior is Beta(s + 1, n - s + 1).
+
+The response contains the prior, exact decimal-string posterior parameters, a posterior mean conversion percentage rounded to two decimal places and an equal-tailed 95% Bayesian credible interval (percentage strings rounded to four decimal places). A variant with no exposed subjects is marked prior_only and retains the prior interval. If a variant exceeds 1,000,000 exposed subjects, its exact posterior parameters and mean are still returned, but credibleInterval95Percent is null because the numerical quantile implementation is explicitly bounded.
+
+Response shape:
+
+```json
+{
+  "bayesianAnalysis": {
+    "status": "exploratory_only",
+    "model": "beta_binomial",
+    "decisionEligible": false,
+    "prior": {
+      "distribution": "beta",
+      "alpha": "1",
+      "beta": "1"
+    },
+    "variants": [
+      {
+        "variantId": "c5c26f12-64a6-4a85-b47a-2fae3b4e4a1e",
+        "variantKey": "control",
+        "isControl": true,
+        "status": "estimated",
+        "exposedSubjectCount": "490",
+        "convertedSubjectCount": "49",
+        "posterior": {
+          "distribution": "beta",
+          "alpha": "50",
+          "beta": "442",
+          "meanConversionRatePercent": "10.16"
+        },
+        "credibleInterval95Percent": {
+          "lower": "7.6531",
+          "upper": "12.9786"
+        }
+      }
+    ]
+  }
+}
+```
+
+The numeric interval above is illustrative of the response format; actual values are computed from the selected report cohort.
+
+This output does not compare variants, calculate a probability that a treatment is superior, select a winner, apply a multiple-comparison adjustment, or produce p-values/frequentist confidence intervals/statistical-significance labels. It does not recommend shipping or stopping an experiment. decisionEligible remains false.
+
+The model assumes independent subject outcomes. The current system still does not persist per-subject assignment or the allocation configuration/version used at exposure time, so stable assignment and historical sample-ratio assumptions remain unverifiable. A zero cross-variant-subject count does not prove those assumptions. The posterior is conditional on the recorded exposure cohort and does not establish causal effects or correct instrumentation. Keep the separate EXP-005 descriptive readiness assessment visible and treat the Bayesian summary as exploratory context only.
+
+Only aggregate counts and variant IDs/keys are returned; raw subject keys and HMAC subject identifiers are not exposed. The calculation uses exact integer arithmetic for posterior shape parameters and mean formatting, with no database/schema changes, new dependencies, or data writes.

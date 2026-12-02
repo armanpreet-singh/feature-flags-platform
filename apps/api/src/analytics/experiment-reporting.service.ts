@@ -6,6 +6,7 @@ import { z } from "zod";
 import { MembershipAuthorizationService } from "../organizations/membership-authorization.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { assessExperimentAnalysisReadiness } from "./experiment-analysis-readiness.js";
+import { buildBayesianExperimentAnalysis } from "./experiment-bayesian-analysis.js";
 
 import { ANALYTICS_MAX_ROLLUP_DAYS } from "./analytics-aggregation.service.js";
 
@@ -261,6 +262,23 @@ export class ExperimentReportingService {
         .map((row) => [row.variantId as string, row] as const),
     );
     const totalsRow = metricRows.find((row) => row.isTotal === 1) ?? ZERO_METRICS;
+    const variants = experiment.variants.map((variant) => ({
+      variantId: variant.id,
+      variantKey: variant.key,
+      variantName: variant.name,
+      isControl: variant.isControl,
+      allocationWeightBasisPoints: variant.allocationWeight,
+      ...serializeMetrics(byVariant.get(variant.id) ?? ZERO_METRICS),
+    }));
+    const bayesianAnalysis = buildBayesianExperimentAnalysis(
+      variants.map((variant) => ({
+        variantId: variant.variantId,
+        variantKey: variant.variantKey,
+        isControl: variant.isControl,
+        exposedSubjectCount: variant.exposedSubjectCount,
+        convertedSubjectCount: variant.convertedSubjectCount,
+      })),
+    );
 
     return {
       environmentId: environment.id,
@@ -275,15 +293,9 @@ export class ExperimentReportingService {
       to: parsed.data.to,
       conversionKey: parsed.data.conversionKey,
       analysis,
+      bayesianAnalysis,
       totals: serializeMetrics(totalsRow),
-      variants: experiment.variants.map((variant) => ({
-        variantId: variant.id,
-        variantKey: variant.key,
-        variantName: variant.name,
-        isControl: variant.isControl,
-        allocationWeightBasisPoints: variant.allocationWeight,
-        ...serializeMetrics(byVariant.get(variant.id) ?? ZERO_METRICS),
-      })),
+      variants,
     };
   }
 }

@@ -7,8 +7,8 @@
 - **Last recorded development migration:** On 2026-11-21, the Render API deployment applied the then-existing Better Auth schema/constraints and three then-existing Prisma product migrations to Neon development branch `main`; Prisma Client generation and the schema check succeeded. The repository now contains additional Prisma migrations added after that date. Their current application state on Neon is not established by this inspection. CI remains isolated on disposable PostgreSQL; no production database was migrated.
 
 
-Last updated: 2026-12-01
-Status: OBS-001 through OBS-005 and DEPLOY-001 through DEPLOY-005 are complete and merged on `main`. DEPLOY-006 is under review on `ops/dep-006-release-readiness-review`. The release-readiness assessment is BLOCKED: linked-provider inspection found only development Render/Neon resources for this application; production hosting/database, active alerts, applied backups, restore proof and independent security/capacity evidence remain open. No production resources or deployment were created.
+Last updated: 2026-12-02
+Status: OBS-001 through OBS-005 and DEPLOY-001 through DEPLOY-006 are complete and merged on `main`. The release-readiness assessment remains BLOCKED: linked-provider inspection found only development Render/Neon resources for this application; production hosting/database, active alerts, applied backups, restore proof and independent security/capacity evidence remain open. ADV-001 exploratory Bayesian experiment reporting is now in progress. No production resources or deployment were created.
 
 ## Delivery rules
 
@@ -220,7 +220,7 @@ Exit evidence: repeatable deployment, operational runbook, verified checks and a
 ## Phase 16 — Advanced capabilities (ADV)
 
 Only after the core platform is stable:
-- ADV-001: Bayesian experiment analysis.
+- ADV-001: **In progress** — decision-ineligible Beta–Binomial posterior summaries per variant. Decision-grade variant comparisons remain deferred until assignment/allocation history and analysis assumptions can be verified.
 - ADV-002: multi-region flag replication study/prototype.
 - ADV-003: advanced approval workflows.
 - ADV-004: advanced analytics and caching improvements.
@@ -500,11 +500,20 @@ Only after the core platform is stable:
 - Provider selection/configuration only: no Render Blueprint is created or synced, no Neon production project/database/branch is created, no secret/domain is entered, and no migrations or deployment are run.
 
 
-## DEPLOY-006 evidence-based release-readiness review — implementation in progress
+## DEPLOY-006 evidence-based release-readiness review — completion (PR #94 merged)
 
-- Baseline: `main` at DEPLOY-005 merge commit `7892988f7447d6db6e5517c3a371062baec3ddc0`.
+- Merged to `main` at `e6d0d74020c28b1d5ca2073dfa3538654e664fc3` through PR #94.
 - The assessment is documented in [Production Release Readiness Assessment](RELEASE_READINESS.md) and machine-readable `ops/release-readiness.json`.
 - The decision is **BLOCKED**: the connected Render inventory has only this application's two development services (Free, Singapore) and no Render Postgres. The matching Neon project is development-only (Free, six-hour history); its default branch is unprotected, with no snapshot schedule or listed snapshots.
 - Twelve blocking gates cover hosting, database/network, least-privilege identities/secrets, domains/TLS, migration/promotion, monitoring/alerts, external logs/exception grouping, backup/restore, independent security assurance, SLO/capacity, production smoke/tenant validation and operational ownership/approval.
 - `tooling/release-readiness.test.mjs` enforces evidence/gate completeness and fail-closed go/no-go behavior in standard CI.
+- Final PR-head CI [#46624753796](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46624753796) passed all 55 workflow steps; post-merge main CI [#46627031368](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46627031368) passed.
 - Repository documentation/tests only. No production resource, secret, domain, notification, backup schedule, snapshot, migration, deployment or traffic change was made.
+
+## ADV-001 exploratory Bayesian experiment analysis — implementation in progress
+
+- Baseline: `main` at DEPLOY-006 merge commit `e6d0d74020c28b1d5ca2073dfa3538654e664fc3`.
+- Add independent Beta(1,1)-prior / Beta–Binomial posterior summaries per experiment variant using distinct exposed subjects and distinct converted subjects for the selected conversion key.
+- Preserve counts and posterior shapes as decimal strings; calculate the posterior mean with integer arithmetic and a model-conditional equal-tailed 95% credible interval within a bounded 1,000,000-subject numeric range.
+- Keep the object `exploratory_only` and `decisionEligible: false`; do not calculate cross-arm superiority or winner probabilities. EXP-005 remains `descriptive_only` because historical assignment/allocation and subject-independence evidence are unavailable.
+- Add mathematical unit tests and real API report assertions; no schema migration, dependency, provider write, production database write or deployment.

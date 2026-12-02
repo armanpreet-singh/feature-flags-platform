@@ -673,7 +673,7 @@ Totals and daily flag buckets expose decimal-string BIGINT counts for evaluation
  
 ## 52. Experiment statistical-readiness safeguards (EXP-005)
 
-- The EXP-004 report now includes an `analysis` object, but it remains `descriptive_only` and sets `inferentialTest` to `null`. No p-values, confidence intervals, significance labels or causal-effect claims are emitted.
+- The EXP-004 report includes an `analysis` object that remains `descriptive_only` and sets `inferentialTest` to `null`. EXP-005 emits no p-values, frequentist confidence intervals, significance labels or causal-effect claims. ADV-001 adds a separate exploratory-only Bayesian posterior summary; it does not relax these readiness gates.
 - The readiness helper reports explicit `validated`, `failed`, `unverifiable` and `not_evaluated` statuses. Binary per-subject conversion outcome is defined and validated; subjects with exposure events in multiple variants are counted from canonical `analytics_event` rows for the selected environment and event-time cohort.
 - Stable assignment is unverifiable because EXP-002 assignments are computed, not persisted, and EXP-003 does not retain a historical allocation-weight/configuration snapshot. The current `allocationWeightBasisPoints` field is current configuration, not historical evidence.
 - Sample-ratio-mismatch and multiple-comparison checks are not evaluated; subject independence is unverifiable. A zero cross-variant count does not prove stable assignment or subject independence.
@@ -681,6 +681,13 @@ Totals and daily flag buckets expose decimal-string BIGINT counts for evaluation
 - No assignment persistence, allocation-history storage, migration, queue, scheduler, dashboard UI or production/Neon write is included. See DEC-072 and [ANALYTICS_API.md](ANALYTICS_API.md).
 
  
+## Bayesian experiment analysis (ADV-001)
+
+- The EXP-004 report now includes separate per-variant Beta–Binomial posterior summaries using an independent fixed Beta(1,1) prior. The binary observation is one distinct exposed subject with at least one matching conversion for the selected key versus none.
+- Posterior shape parameters and counts remain decimal strings; the posterior mean is formatted using integer arithmetic. An equal-tailed 95% Bayesian credible interval is returned up to 1,000,000 exposed subjects per arm; above that bound, exact posterior shapes and mean remain available but the numeric interval is null.
+- The output is always exploratory_only and decisionEligible=false. It does not calculate arm-to-arm superiority/winner probabilities, p-values, frequentist confidence intervals, significance labels or ship/stop advice.
+- Historical assignment and allocation snapshots remain absent, so assignment stability and sample-ratio assumptions remain unverifiable; independence between subjects also cannot be proven from the event stream. The EXP-005 descriptive-only status and blocking reasons remain unchanged. See DEC-092 and ANALYTICS_API.md.
+
 ## 53. Audit event schema and actor model (AUDIT-001)
 
 - Adds `public.audit_event` as a tenant-owned audit envelope. `organization_id` references canonical `auth.organization.id`; optional `project_id` is constrained to that organization; optional `environment_id` is constrained to the selected project.

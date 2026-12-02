@@ -47,7 +47,7 @@ ORG-007, Neon integration, ORG-008 and FLAG-001 through FLAG-006 are merged on `
 3. **Rollout determinism:** hashing inputs and bucketing semantics must be stable and explicitly tested.
 4. **Evaluation availability:** configured false must remain distinct from missing configuration; storage failures must remain retryable 5xx responses and never become default-off results.
 5. **Rate-limit topology:** EVAL-005's limiter is process-local and does not coordinate multiple API replicas; introduce a shared limiter only when a multi-instance deployment requirement is established.
-6. **Experiment validity:** exposure/conversion definitions and statistical assumptions must be documented before presenting experiment results.
+6. **Experiment validity:** the ADV-001 Beta(1,1) per-variant posterior summaries are exploratory and decision-ineligible. Historical subject assignments/allocation snapshots are not retained and inter-subject independence is unverified; preserve these limits and add auditable assignment history, sample-ratio checks and a reviewed multiple-comparison plan before decision-grade comparisons.
 7. **Audit integrity:** sensitive management changes need trustworthy actor and before/after context.
 8. **Premature infrastructure:** avoid adding queues, distributed services or monitoring stacks without a demonstrated workload.
 9. **Premature production claims:** production readiness requires automated tests, security checks, documentation, operational evidence and deployment/recovery validation.

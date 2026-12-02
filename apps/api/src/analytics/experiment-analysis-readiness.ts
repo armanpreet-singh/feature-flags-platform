@@ -85,7 +85,7 @@ export function assessExperimentAnalysisReadiness(
     },
     blockingReasons,
     limitations: [
-      "No p-values, confidence intervals, statistical-significance labels or causal-effect claims are produced.",
+      "No p-values, frequentist confidence intervals, statistical-significance labels or causal-effect claims are produced; the separate Bayesian output contains model-conditional credible intervals only.",
       "Current allocation weights must not be interpreted as the historical allocation used by exposures in the selected date range.",
       "Repeated exposures and conversions are summarized per distinct pseudonymous subject; event counts are operational counts, not independent observations.",
       "A lack of observed cross-variant subjects does not prove randomization stability or independence between subjects.",
