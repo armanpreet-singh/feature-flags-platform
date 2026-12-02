@@ -18,7 +18,7 @@ A multi-tenant feature flag and experimentation platform built as a TypeScript m
 - **TypeScript SDK:** authenticated evaluation, bounded in-memory caching, request coalescing, typed errors, timeout/cancellation support and SSE refresh subscriptions.
 - **Analytics:** idempotent evaluation/exposure ingestion, optional subject pseudonymization, daily rollups and environment-scoped statistics.
 - **Experimentation:** deterministic variant allocation, exposure/conversion events and descriptive reports with statistical-readiness diagnostics.
-- **Governance:** tenant-scoped audit events and two-person approval for flag configuration changes.
+- **Governance:** tenant-scoped audit events and owner-configurable quorum approvals for flag configuration changes, with durable distinct-person votes.
 - **Operations:** structured logs, request correlation, liveness/readiness endpoints, optional protected Prometheus metrics and Docker image verification.
 
 ## Architecture
