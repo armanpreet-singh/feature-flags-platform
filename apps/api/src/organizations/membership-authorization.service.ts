@@ -26,6 +26,7 @@ export const ORGANIZATION_PERMISSIONS = [
   "audit:read",
   "approval:read",
   "approval:decide",
+  "approval:policy",
   "flag:create",
   "flag:update",
   "flag:archive",
@@ -42,7 +43,7 @@ const rolePermissions: Readonly<
 > = {
   owner: ORGANIZATION_PERMISSIONS,
   admin: ORGANIZATION_PERMISSIONS.filter(
-    (permission) => permission !== "organization:delete",
+    (permission) => permission !== "organization:delete" && permission !== "approval:policy",
   ),
   member: [
     "organization:read",
