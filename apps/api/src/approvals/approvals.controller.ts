@@ -1,9 +1,11 @@
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -13,6 +15,7 @@ import type { AuthenticatedRequest } from "../auth/bearer-auth.guard.js";
 import { RequireOrganizationPermission } from "../organizations/organization-permission.guard.js";
 import {
   APPROVAL_DECISION_RATE_LIMIT,
+  APPROVAL_POLICY_WRITE_RATE_LIMIT,
   APPROVAL_READ_RATE_LIMIT,
 } from "../rate-limit/policies.js";
 import { ApprovalService } from "./approval.service.js";
@@ -20,6 +23,25 @@ import { ApprovalService } from "./approval.service.js";
 @Controller("organizations/:organizationId/approval-requests")
 export class ApprovalsController {
   constructor(private readonly approvals: ApprovalService) {}
+
+  @Get("policy")
+  @RequireOrganizationPermission("approval:read", APPROVAL_READ_RATE_LIMIT)
+  getPolicy(
+    @Req() request: AuthenticatedRequest,
+    @Param("organizationId") organizationId: string,
+  ) {
+    return this.approvals.getPolicy(request.principal!, organizationId);
+  }
+
+  @Patch("policy")
+  @RequireOrganizationPermission("approval:policy", APPROVAL_POLICY_WRITE_RATE_LIMIT)
+  updatePolicy(
+    @Req() request: AuthenticatedRequest,
+    @Param("organizationId") organizationId: string,
+    @Body() body: unknown,
+  ) {
+    return this.approvals.updatePolicy(request.principal!, organizationId, body);
+  }
 
   @Get()
   @RequireOrganizationPermission("approval:read", APPROVAL_READ_RATE_LIMIT)
