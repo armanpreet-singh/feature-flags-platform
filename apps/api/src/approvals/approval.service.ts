@@ -53,8 +53,8 @@ async function countEligibleApprovers(
      WHERE "organizationId" = $1
        AND EXISTS (
          SELECT 1
-         FROM unnest(string_to_array("role", ',')) AS role_entry
-         WHERE btrim(role_entry) IN ('owner', 'admin')
+         FROM unnest(string_to_array("role", ',')) AS roles(role_value)
+         WHERE btrim(role_value) IN ('owner', 'admin')
        )`,
     organizationId,
   );
