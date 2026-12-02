@@ -256,7 +256,7 @@ export function buildBayesianExperimentAnalysis(
         beta: beta.toString(),
         meanConversionRatePercent: posteriorMean,
       },
-      credibleInterval95Percent,
+      credibleInterval95Percent: credibleIntervalPercent,
     };
   });
 
