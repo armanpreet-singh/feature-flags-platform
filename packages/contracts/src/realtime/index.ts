@@ -158,13 +158,6 @@ function compareVersion(
   return 0;
 }
 
-function isPlainRecord(value: unknown): value is Record<PropertyKey, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
-  }
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
 
 /** Create a canonical internal invalidation envelope. */
 export function createRegionConfigurationInvalidation(
