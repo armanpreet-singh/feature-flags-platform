@@ -321,8 +321,8 @@ Response shape:
           "meanConversionRatePercent": "10.16"
         },
         "credibleInterval95Percent": {
-          "lower": "7.6000",
-          "upper": "13.0000"
+          "lower": "7.6531",
+          "upper": "12.9786"
         }
       }
     ]
