@@ -68,3 +68,16 @@ export function parseEvaluationRefreshEvent(
 
   return createEvaluationRefreshEvent();
 }
+
+export {
+  REGION_CONFIGURATION_INVALIDATION_TYPE,
+  REGION_CONFIGURATION_INVALIDATION_VERSION,
+  classifyRegionConfigurationInvalidation,
+  createRegionConfigurationInvalidation,
+  parseRegionConfigurationInvalidation,
+} from "./region-replication.js";
+export type {
+  RegionConfigurationInvalidation,
+  RegionConfigurationVersion,
+  RegionInvalidationDisposition,
+} from "./region-replication.js";
