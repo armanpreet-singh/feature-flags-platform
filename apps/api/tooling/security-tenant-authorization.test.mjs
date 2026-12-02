@@ -181,7 +181,9 @@ test("owner, admin and member role grants remain least-privilege and explicit", 
   assert.deepEqual(owner, [...ORGANIZATION_PERMISSIONS]);
   assert.deepEqual(
     admin,
-    ORGANIZATION_PERMISSIONS.filter((permission) => permission !== "organization:delete"),
+    ORGANIZATION_PERMISSIONS.filter((permission) =>
+      permission !== "organization:delete" && permission !== "approval:policy",
+    ),
   );
   assert.deepEqual(member, [
     "organization:read",
