@@ -153,16 +153,16 @@ test("publishes a contiguous invalidation only after the replica has caught up",
   });
 });
 
-test("a revision gap requires a fresh snapshot rather than applying deltas", () => {
+test("a revision gap requires a fresh snapshot before refresh publication", () => {
   const disposition = classifyRegionConfigurationInvalidation(
     BASELINE,
     { writerEpoch: "1", revision: "15" },
     { writerEpoch: "1", revision: "16" },
   );
   assert.deepEqual(disposition, {
-    action: "publish_refresh",
+    action: "resynchronize",
     version: { writerEpoch: "1", revision: "15" },
-    recovery: "revision_gap",
+    reason: "revision_gap",
     skippedRevisions: "4",
   });
 });
@@ -181,9 +181,9 @@ test("a writer epoch change requires full resynchronization and remains fenced",
     { writerEpoch: "2", revision: "1" },
   );
   assert.deepEqual(caughtUp, {
-    action: "publish_refresh",
+    action: "resynchronize",
     version: { writerEpoch: "2", revision: "1" },
-    recovery: "writer_epoch_changed",
+    reason: "writer_epoch_changed",
     skippedRevisions: "0",
   });
 });
@@ -194,12 +194,12 @@ test("large revision gaps remain exact decimal strings", () => {
     { writerEpoch: "1", revision: "9007199254740993" },
     { writerEpoch: "1", revision: "9007199254740993" },
   );
-  assert.equal(disposition.action, "publish_refresh");
-  if (disposition.action !== "publish_refresh") {
-    assert.fail("expected a caught-up regional refresh");
+  assert.equal(disposition.action, "resynchronize");
+  if (disposition.action !== "resynchronize") {
+    assert.fail("expected a full resynchronization after the skipped revisions");
   }
   assert.equal(disposition.skippedRevisions, "9007199254740991");
-  assert.equal(disposition.recovery, "revision_gap");
+  assert.equal(disposition.reason, "revision_gap");
 });
 
 test("invalid protocol versions and PostgreSQL counters are rejected by the classifier", () => {
