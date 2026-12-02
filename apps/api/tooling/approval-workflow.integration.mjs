@@ -12,7 +12,7 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { AppModule } from "../dist/app.module.js";
 import { PrismaService } from "../dist/prisma/prisma.service.js";
 
-test("flag configuration approval requires a second organization administrator and applies atomically", async (t) => {
+test("flag configuration approval supports configurable independent administrator quorums", async (t) => {
   const connectionString = process.env.DATABASE_URL;
   assert.ok(connectionString, "DATABASE_URL must target disposable PostgreSQL");
 
@@ -38,6 +38,7 @@ test("flag configuration approval requires a second organization administrator a
   const users = {
     owner: randomUUID(),
     admin: randomUUID(),
+    secondAdmin: randomUUID(),
     member: randomUUID(),
     secondOrganizationOwner: randomUUID(),
     outsider: randomUUID(),
@@ -78,6 +79,7 @@ test("flag configuration approval requires a second organization administrator a
     const memberships = [
       [users.owner, organizationIds[0], "owner"],
       [users.admin, organizationIds[0], "admin"],
+      [users.secondAdmin, organizationIds[0], "admin"],
       [users.member, organizationIds[0], "member"],
       [users.owner, organizationIds[1], "member"],
       [users.secondOrganizationOwner, organizationIds[1], "owner"],
@@ -128,6 +130,7 @@ test("flag configuration approval requires a second organization administrator a
     const tokens = {
       owner: await token(users.owner),
       admin: await token(users.admin),
+      secondAdmin: await token(users.secondAdmin),
       member: await token(users.member),
       secondOrganizationOwner: await token(users.secondOrganizationOwner),
       outsider: await token(users.outsider),
@@ -151,6 +154,7 @@ test("flag configuration approval requires a second organization administrator a
       "/environments/" + environmentId;
     const approvalsPath = "/organizations/" + organizationIds[0] + "/approval-requests";
     const otherTenantApprovalsPath = "/organizations/" + organizationIds[1] + "/approval-requests";
+    const policyPath = approvalsPath + "/policy";
 
     let initialApprovalId;
     await t.test("submission is pending and does not mutate evaluation configuration", async () => {
@@ -356,10 +360,142 @@ test("flag configuration approval requires a second organization administrator a
       );
       await request("POST", approvalsPath + "/" + approval.id + "/reject", tokens.admin);
     });
+
+    await t.test("approval policy is owner-managed, bounded and requires enough independent approvers", async () => {
+      const current = await request("GET", policyPath, tokens.owner);
+      assert.equal(current.status, 200);
+      assert.equal((await current.json()).requiredApprovals, 1);
+      assert.equal((await request("GET", policyPath, tokens.admin)).status, 200);
+      assert.equal((await request("GET", policyPath, tokens.member)).status, 403);
+      assert.equal(
+        (await request("PATCH", policyPath, tokens.admin, { requiredApprovals: 2 })).status,
+        403,
+        "admins may decide approvals but only owners may change the organization policy",
+      );
+      assert.equal(
+        (await request("PATCH", policyPath, tokens.secondOrganizationOwner, { requiredApprovals: 2 })).status,
+        403,
+        "a user who owns another organization cannot change this organization's policy",
+      );
+      assert.equal(
+        (await request("PATCH", policyPath, tokens.owner, { requiredApprovals: 0 })).status,
+        400,
+        "quorum must be bounded from one through five",
+      );
+      assert.equal(
+        (await request("PATCH", policyPath, tokens.owner, { requiredApprovals: 5 })).status,
+        409,
+        "policy must not demand more approvers than the organization can supply",
+      );
+      const updated = await request("PATCH", policyPath, tokens.owner, { requiredApprovals: 2 });
+      assert.equal(updated.status, 200);
+      assert.equal((await updated.json()).requiredApprovals, 2);
+      assert.equal(
+        await prisma.auditEvent.count({
+          where: { organizationId: organizationIds[0], action: "approval.policy.updated" },
+        }),
+        1,
+      );
+    });
+
+    await t.test("quorum is snapshotted, records distinct votes and applies only at threshold", async () => {
+      const submitted = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 60 });
+      assert.equal(submitted.status, 202);
+      const approval = await submitted.json();
+      assert.equal(approval.status, "pending");
+      assert.equal(approval.requiredApprovals, 2);
+      assert.equal(approval.approvalCount, 0);
+      const firstVoteResponse = await request(
+        "POST",
+        approvalsPath + "/" + approval.id + "/approve",
+        tokens.admin,
+      );
+      assert.equal(firstVoteResponse.status, 200);
+      const firstVote = await firstVoteResponse.json();
+      assert.equal(firstVote.approvalRequest.status, "pending");
+      assert.equal(firstVote.approvalRequest.approvalCount, 1);
+      assert.deepEqual(firstVote.progress, {
+        approvalsReceived: 1,
+        approvalsRequired: 2,
+        complete: false,
+      });
+      const unchanged = await prisma.flagEnvironmentConfig.findUnique({
+        where: { flagId_environmentId: { flagId, environmentId } },
+      });
+      assert.equal(unchanged?.rolloutPercentage, 75, "one vote must not apply configuration");
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.admin)).status,
+        409,
+        "one administrator cannot cast multiple votes",
+      );
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.owner)).status,
+        409,
+        "the requester cannot count as an approver",
+      );
+
+      const changedPolicy = await request("PATCH", policyPath, tokens.owner, { requiredApprovals: 1 });
+      assert.equal(changedPolicy.status, 200);
+      const secondVoteResponse = await request(
+        "POST",
+        approvalsPath + "/" + approval.id + "/approve",
+        tokens.secondAdmin,
+      );
+      assert.equal(secondVoteResponse.status, 200);
+      const finalVote = await secondVoteResponse.json();
+      assert.equal(finalVote.approvalRequest.status, "approved");
+      assert.equal(finalVote.approvalRequest.requiredApprovals, 2);
+      assert.equal(finalVote.approvalRequest.approvalCount, 2);
+      assert.deepEqual(finalVote.progress, {
+        approvalsReceived: 2,
+        approvalsRequired: 2,
+        complete: true,
+      });
+      assert.equal(finalVote.configuration.rolloutPercentage, 60);
+      assert.equal(
+        await prisma.approvalDecision.count({
+          where: { approvalRequestId: approval.id, decision: "approved" },
+        }),
+        2,
+      );
+      assert.equal(
+        await prisma.auditEvent.count({
+          where: { organizationId: organizationIds[0], action: "approval.vote_recorded", resourceId: approval.id },
+        }),
+        2,
+        "each distinct vote must be independently auditable",
+      );
+    });
+
+    await t.test("a rejection vetoes a quorum request without applying configuration", async () => {
+      const policy = await request("PATCH", policyPath, tokens.owner, { requiredApprovals: 2 });
+      assert.equal(policy.status, 200);
+      const submitted = await request("PATCH", configurationPath, tokens.owner, { enabled: false });
+      assert.equal(submitted.status, 202);
+      const approval = await submitted.json();
+      const rejected = await request("POST", approvalsPath + "/" + approval.id + "/reject", tokens.admin);
+      assert.equal(rejected.status, 200);
+      const result = await rejected.json();
+      assert.equal(result.status, "rejected");
+      assert.equal(result.requiredApprovals, 2);
+      assert.equal(
+        await prisma.approvalDecision.count({ where: { approvalRequestId: approval.id } }),
+        1,
+      );
+      const configuration = await prisma.flagEnvironmentConfig.findUnique({
+        where: { flagId_environmentId: { flagId, environmentId } },
+      });
+      assert.equal(configuration?.enabled, true);
+      await request("PATCH", policyPath, tokens.owner, { requiredApprovals: 1 });
+    });
   } finally {
     if (app) await app.close();
     await pool.query(
       'DELETE FROM public.approval_request WHERE "organization_id" = ANY($1::text[])',
+      [organizationIds],
+    );
+    await pool.query(
+      'DELETE FROM public.approval_policy WHERE "organization_id" = ANY($1::text[])',
       [organizationIds],
     );
     await pool.query(

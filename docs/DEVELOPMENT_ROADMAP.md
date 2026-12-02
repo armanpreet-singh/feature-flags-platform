@@ -221,8 +221,8 @@ Exit evidence: repeatable deployment, operational runbook, verified checks and a
 
 Only after the core platform is stable:
 - ADV-001: **Complete — PR #95 merged** — decision-ineligible Beta–Binomial posterior summaries per variant. Decision-grade variant comparisons remain deferred until assignment/allocation history and analysis assumptions can be verified.
-- ADV-002: **In progress** — multi-region flag replication study/prototype. The current increment defines a durable single-writer/outbox/replica-fence architecture and a strict internal revision-envelope simulator; no broker or regional infrastructure is enabled.
-- ADV-003: advanced approval workflows.
+- ADV-002: **Complete — PR #96 merged** — multi-region single-writer replication study and strict internal revision-envelope/replica-fence prototype. No broker or regional infrastructure is enabled.
+- ADV-003: **In progress** — owner-managed approval quorum policy, immutable per-request quorum snapshots, distinct durable approval votes and apply-on-threshold semantics. Existing organizations retain the default single independent approver.
 - ADV-004: advanced analytics and caching improvements.
 - ADV-005: React SDK and additional SDK integrations.
 - ADV-006: advanced operational dashboards.

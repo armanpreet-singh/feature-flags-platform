@@ -1,6 +1,6 @@
 # Known Issues, Gaps and Risks
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 
 This file records observed gaps and unresolved risks. The repository now contains working authentication, organization/project/environment management, flag-management APIs through soft archival, the first project/flag dashboard slice and EVAL-001 through EVAL-005, including the credential-protected `POST /evaluation` API, generic retryable 503 storage errors and process-local per-credential rate limiting. EVAL-005 PR #36 merged as `234feb10c167dfa2052d21eb519c1f2fdb462358`; final PR-head CI [#44880808406](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44880808406) passed all 26 primary workflow steps. ROLL-001 is complete and merged in PR #37 as `e4261a3770681980f1565c4b2c1b7e56c458b546`; final PR CI [#44881669198](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44881669198) passed all 26 primary workflow steps. ROLL-002 is complete and merged in PR #38 as `c14f077b79670a170b805691c8c962dae958bde7`; final PR-head CI [#44902810414](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44902810414) passed all 26 primary workflow steps. ROLL-003 is in progress on `feat/roll-003-percentage-rollout-evaluation`, adding stored per-environment percentage allocation and evaluator integration. Targeting, SDK and experimentation are not implemented; the EVAL-005 rate limiter is process-local and not distributed across API replicas.
 
@@ -63,3 +63,6 @@ Close an issue only when the relevant implementation exists and its acceptance e
 
 
 | GAP-017 | Multi-region refresh fanout and replica consistency not implemented | Open — ADV-002 | The current SSE service is process-local and best-effort. The ADV-002 revision-envelope prototype and study do not implement a durable outbox, broker delivery, per-environment revision writes, regional read replicas, replica replay fencing, writer-epoch lease, failover, or a freshness SLO. | Complete a separately approved migration/outbox/transport design, prove replica fencing and single-writer failover under duplicates, reordering, broker outage, lag and restore, measure end-to-end freshness/cost, and obtain explicit production pilot approval. |
+
+
+| GAP-018 | Approval request lifecycle and routing remain intentionally limited | Open — ADV-003 | ADV-003 adds owner-managed per-organization approval quorum for flag-environment configuration changes, distinct persisted votes, capacity checks and immutable request thresholds. Requests still have no expiry, requester cancellation, delegation, escalation, staged approver groups, condition-based routing or dedicated approval dashboard. | Add lifecycle transitions and richer routing only with separately reviewed state-machine, authorization, audit-retention and operational requirements. Keep the current owner-only policy boundary, distinct-person votes, snapshot semantics and transactional apply guarantees. |

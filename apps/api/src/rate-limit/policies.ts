@@ -66,3 +66,10 @@ export const EXPERIMENT_REPORT_READ_RATE_LIMIT = {
   maxRequests: 20,
   windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
 } as const satisfies EndpointRateLimitPolicy;
+
+export const APPROVAL_POLICY_WRITE_RATE_LIMIT = {
+  scope: "approval-policy-write",
+  identity: "managementPrincipal",
+  maxRequests: 10,
+  windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
+} as const satisfies EndpointRateLimitPolicy;
