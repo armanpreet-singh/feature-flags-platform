@@ -55,6 +55,10 @@ test("posterior shapes and mean use distinct-subject binary outcomes", () => {
   assert.equal(treatment.posterior.alpha, "7");
   assert.equal(treatment.posterior.beta, "5");
   assert.equal(treatment.posterior.meanConversionRatePercent, "58.33");
+  assert.deepEqual(control.credibleInterval95Percent, {
+    lower: "16.7488",
+    upper: "69.2095",
+  });
   for (const arm of result.variants) {
     const interval = arm.credibleInterval95Percent;
     assert.ok(interval);
