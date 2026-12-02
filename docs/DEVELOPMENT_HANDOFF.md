@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at DEPLOY-006 merge `e6d0d74020c28b1d5ca2073dfa3538654e664fc3`; ADV-001 branch `adv/adv-001-bayesian-experiment-analysis` is based directly on this commit. |
+| Branch inspected | `main` at ADV-001 merge `a25e4d2bf9f93897570e0149a34bcc15f174a3c7`; ADV-002 branch `adv/adv-002-multi-region-replication-study` is based directly on this commit. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Phase 16 — Advanced capabilities. OBS-001–005 and DEPLOY-001–006 are merged. Production release readiness remains BLOCKED with 12 open gates. ADV-001 exploratory Bayesian experiment reporting is in progress; no production provisioning or release is authorized. |
+| Current phase | Phase 16 — Advanced capabilities. OBS-001–005, DEPLOY-001–006 and ADV-001 are merged. Production release readiness remains BLOCKED with 12 open gates. ADV-002 multi-region replication study/prototype is in progress; no production provisioning or release is authorized. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -805,15 +805,21 @@ Base: SEC-003 PR #75 merge commit 6b299fde773bbc937b7049580c33e554ea610180.
 - Final PR-head CI #46624753796 passed all 55 workflow steps. Post-merge main CI #46627031368 passed.
 - The evidence-based release assessment remains **BLOCKED** with 12 open production gates. No production resources, secrets, domains, notifications, snapshots, backups, migrations, deployments or traffic changes were authorized or performed.
 
-## Current chunk — ADV-001 exploratory Bayesian experiment analysis
+## ADV-001 completion — PR #95 merged
 
-Branch: adv/adv-001-bayesian-experiment-analysis  
-Base: main at e6d0d74020c28b1d5ca2073dfa3538654e664fc3.
+- Merge commit: a25e4d2bf9f93897570e0149a34bcc15f174a3c7.
+- Final PR-head CI [#46822467172](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46822467172) passed all 55 workflow steps. Post-merge main CI [#46823317118](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46823317118) passed.
+- Per-variant Beta(1,1)-prior summaries are explicitly exploratory and decision-ineligible. No assignment-history, significance or causal inference claim is made.
 
-- Extend the existing EXP-004 experiment report with per-variant Beta–Binomial summaries using a fixed Beta(1,1) prior and distinct exposed/converted subject counts.
-- Return exact decimal-string posterior parameters, an integer-formatted posterior mean and an equal-tailed 95% Bayesian credible interval for up to 1,000,000 exposed subjects per variant.
-- Keep the new summary exploratory_only and decisionEligible: false. Do not add winner/superiority probabilities, p-values, significance claims or ship/stop recommendations. EXP-005's descriptive_only readiness gate remains in force because assignment/allocation history and subject independence are not established.
-- Tests cover the posterior math, edge cases, large counts and report integration. No database/schema change, new dependency, provider write, production database write or deployment is included.
+## Current chunk — ADV-002 multi-region flag replication study/prototype
+
+Branch: adv/adv-002-multi-region-replication-study  
+Base: main at a25e4d2bf9f93897570e0149a34bcc15f174a3c7.
+
+- Study: docs/MULTI_REGION_REPLICATION.md. Retain one fenced writer; increment a per-environment revision and insert a durable outbox record in the same evaluation-affecting mutation transaction; publish to a durable at-least-once broker keyed by environment; and fence regional refresh until the regional replica has replayed the message version.
+- Prototype: internal region.configuration.invalidate v1 envelope with writerEpoch/revision decimal strings and a pure classifier for stale/duplicate/out-of-order messages, replica lag, revision gaps and writer-epoch changes.
+- The public SDK-facing evaluation.refresh v1 contract remains unchanged. The prototype is not wired to a broker, replica, outbox, regional cache or runtime evaluation path.
+- No schema migration, provider/broker resource, regional service, paid plan, secret, production database write or deployment is included. The production release remains BLOCKED with 12 open gates.
 
 ## GitHub Actions automation verification
 
