@@ -26,7 +26,7 @@ test('CodeQL scans JavaScript and TypeScript on PRs, main pushes and a weekly sc
 
 test('all external actions in the security workflow are pinned to full commit SHAs', async () => {
   const workflow = await readRepositoryFile('.github/workflows/security.yml');
-  const actionRefs = [...workflow.matchAll(/^\\s+uses:\\s+[^@\\s]+@([^\\s#]+)/gm)]
+  const actionRefs = [...workflow.matchAll(/^\s+uses:\s+[^@\s]+@([^\s#]+)/gm)]
     .map((match) => match[1]);
 
   assert.equal(actionRefs.length, 6);
