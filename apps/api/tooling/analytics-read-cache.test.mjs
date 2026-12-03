@@ -35,6 +35,18 @@ test("bounded TTL cache uses LRU eviction and clones values", () => {
   assert.equal(cache.size, 2);
 });
 
+test("cache rejects non-JSON runtime values at the boundary", () => {
+  const cache = new BoundedTtlCache(4, 1_000);
+  assert.throws(() => cache.set("function", () => "not JSON"), /JSON-compatible/u);
+  assert.throws(() => cache.set("date", new Date()), /plain JSON objects/u);
+  assert.throws(() => cache.set("undefined", { nested: undefined }), /JSON-compatible/u);
+  assert.throws(() => cache.set("infinity", Number.POSITIVE_INFINITY), /finite JSON numbers/u);
+  const cyclic = {};
+  cyclic.self = cyclic;
+  assert.throws(() => cache.set("cyclic", cyclic), /cyclic references/u);
+  assert.equal(cache.size, 0);
+});
+
 test("cache validates capacity and expiry configuration", () => {
   assert.throws(() => new BoundedTtlCache(0, 10), RangeError);
   assert.throws(() => new BoundedTtlCache(1.5, 10), RangeError);

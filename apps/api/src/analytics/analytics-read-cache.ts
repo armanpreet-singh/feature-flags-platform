@@ -15,6 +15,53 @@ interface CacheEntry {
   readonly expiresAt: number;
 }
 
+function assertJsonCompatible(
+  value: unknown,
+  ancestors = new Set<object>(),
+): asserts value is JsonCompatible {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return;
+  if (typeof value === "number") {
+    if (Number.isFinite(value)) return;
+    throw new TypeError("Cache values must contain only finite JSON numbers.");
+  }
+  if (typeof value !== "object") {
+    throw new TypeError("Cache values must be JSON-compatible.");
+  }
+  if (ancestors.has(value)) {
+    throw new TypeError("Cache values must not contain cyclic references.");
+  }
+  ancestors.add(value);
+
+  if (Array.isArray(value)) {
+    if (Object.getOwnPropertySymbols(value).length > 0) {
+      throw new TypeError("Cache arrays must not contain symbol properties.");
+    }
+    for (const key of Object.keys(value)) {
+      if (!/^(0|[1-9]\d*)$/u.test(key)) {
+        throw new TypeError("Cache arrays must not contain custom properties.");
+      }
+    }
+    for (const item of value) assertJsonCompatible(item, ancestors);
+  } else {
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw new TypeError("Cache values must contain only plain JSON objects.");
+    }
+    if (Object.getOwnPropertySymbols(value).length > 0) {
+      throw new TypeError("Cache values must not contain symbol properties.");
+    }
+    for (const key of Object.keys(value)) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !("value" in descriptor)) {
+        throw new TypeError("Cache values must not contain accessor properties.");
+      }
+      assertJsonCompatible(descriptor.value, ancestors);
+    }
+  }
+
+  ancestors.delete(value);
+}
+
 /**
  * Small process-local TTL/LRU cache for successful JSON-compatible read models.
  * Values are cloned on ingress and egress; in-flight misses for the same key
@@ -40,7 +87,7 @@ export class BoundedTtlCache {
     return this.entries.size;
   }
 
-  get<T extends JsonCompatible>(key: string, now = Date.now()): T | undefined {
+  get<T>(key: string, now = Date.now()): T | undefined {
     this.removeExpired(now);
     const entry = this.entries.get(key);
     if (!entry) return undefined;
@@ -51,10 +98,11 @@ export class BoundedTtlCache {
     return structuredClone(entry.value) as T;
   }
 
-  set<T extends JsonCompatible>(key: string, value: T, now = Date.now()): void {
+  set<T>(key: string, value: T, now = Date.now()): void {
     if (typeof key !== "string" || key.length === 0) {
       throw new TypeError("Cache keys must be non-empty strings.");
     }
+    assertJsonCompatible(value);
     this.removeExpired(now);
     this.entries.delete(key);
     this.entries.set(key, {
@@ -69,38 +117,44 @@ export class BoundedTtlCache {
     }
   }
 
-  async getOrLoad<T extends JsonCompatible>(
-    key: string,
-    load: () => Promise<T>,
-  ): Promise<T> {
+  async getOrLoad<T>(key: string, load: () => Promise<T>): Promise<T> {
     const cached = this.get<T>(key);
     if (cached !== undefined) return cached;
 
     const existing = this.inFlight.get(key);
     if (existing) return structuredClone(await existing) as T;
 
-    // Keep active loader references bounded too. When the flight map is full,
-    // execute an uncached in-flight read; its successful result still enters the LRU.
+    // Keep active loader references bounded too; untracked overflow reads are not cached.
     if (this.inFlight.size >= this.maxEntries) {
-      // Do not cache an untracked loader: an environment invalidation could not fence it.
-      return structuredClone(await load());
+      const loaded = await load();
+      assertJsonCompatible(loaded);
+      return structuredClone(loaded);
     }
 
-    // Start the loader before publishing its promise so synchronous loader errors
-    // are converted into a rejected promise and shared with concurrent callers.
-    const request = (async (): Promise<JsonCompatible> => {
-      const loaded = await load();
-      this.set(key, loaded);
-      return loaded;
-    })();
+    // Promise callbacks run after this assignment, allowing invalidation to fence the result.
+    let request: Promise<JsonCompatible>;
+    request = Promise.resolve()
+      .then(load)
+      .then((loaded) => {
+        assertJsonCompatible(loaded);
+        if (this.inFlight.get(key) === request) this.set(key, loaded);
+        return loaded;
+      });
     this.inFlight.set(key, request);
 
     try {
       return structuredClone(await request) as T;
     } finally {
-      if (this.inFlight.get(key) === request) {
-        this.inFlight.delete(key);
-      }
+      if (this.inFlight.get(key) === request) this.inFlight.delete(key);
+    }
+  }
+
+  deleteWhere(predicate: (key: string) => boolean): void {
+    for (const key of this.entries.keys()) {
+      if (predicate(key)) this.entries.delete(key);
+    }
+    for (const key of this.inFlight.keys()) {
+      if (predicate(key)) this.inFlight.delete(key);
     }
   }
 
@@ -123,3 +177,16 @@ export const analyticsReadCache = new BoundedTtlCache(
   ANALYTICS_READ_CACHE_MAX_ENTRIES,
   ANALYTICS_READ_CACHE_TTL_MS,
 );
+
+export function invalidateExperimentReportCacheForEnvironment(environmentId: string): void {
+  analyticsReadCache.deleteWhere((key) => {
+    try {
+      const parts: unknown = JSON.parse(key);
+      return Array.isArray(parts) &&
+        parts[0] === "experiment-report:v1" &&
+        parts[3] === environmentId;
+    } catch {
+      return false;
+    }
+  });
+}

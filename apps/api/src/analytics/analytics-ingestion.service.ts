@@ -16,6 +16,7 @@ import type { Prisma } from "../generated/prisma/client.js";
 import { loadEnvironment } from "../config/environment.js";
 import { assignExperimentVariant } from "../experiments/experiment-assignment.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { invalidateExperimentReportCacheForEnvironment } from "./analytics-read-cache.js";
 
 export const ANALYTICS_INGESTION_MAX_BATCH_SIZE = 100;
 const EVENT_FIELDS = new Set([
@@ -250,7 +251,7 @@ export class AnalyticsIngestionService {
 
     const uniqueEvents = [...deduplicated.values()];
 
-    return this.prisma.$transaction(async (transaction) => {
+    const result = await this.prisma.$transaction(async (transaction) => {
       const experimentEvents = uniqueEvents.filter(
         (item) => item.experimentId !== null,
       );
@@ -578,5 +579,11 @@ export class AnalyticsIngestionService {
         duplicates: events.length - inserted.count,
       };
     });
+
+    // The reports are event-backed. Invalidate only after the transaction commits.
+    if (result.accepted > 0) {
+      invalidateExperimentReportCacheForEnvironment(environmentId);
+    }
+    return result;
   }
 }
