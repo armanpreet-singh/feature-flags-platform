@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at ADV-004 merge `59d5e366605cc92112cd11fbbadcbf2167d11471`; ADV-005 branch `adv/adv-005-react-sdk` is based directly on this commit. |
+| Branch inspected | `main` at ADV-005 merge `2a209558447164af16d8ace45efc8a2d8129add9`; ADV-006 branch `adv/adv-006-operations-dashboard` is based directly on this commit. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Phase 16 — Advanced capabilities. OBS-001–005, DEPLOY-001–006 and ADV-001–ADV-004 are merged. ADV-005 credential-safe React SDK integration is in progress. Production release readiness remains BLOCKED with 12 open gates; no production provisioning or release is authorized. |
+| Current phase | Phase 16 — Advanced capabilities. OBS-001–005, DEPLOY-001–006 and ADV-001–ADV-005 are merged. ADV-006 operator-only operations dashboard is in progress. Production release readiness remains BLOCKED with 12 open gates; no production provisioning or release is authorized. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | ADV-004 — bounded tenant-scoped analytics read caching, PR #98 merged as `59d5e366605cc92112cd11fbbadcbf2167d11471`. Final PR-head CI [#47039678857](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47039678857) passed all 52 substantive steps; post-merge `main` CI [#47041493810](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47041493810) passed. |
-| Current chunk | ADV-005 — credential-safe React SDK integration on `adv/adv-005-react-sdk`, based on ADV-004 merge `59d5e366605cc92112cd11fbbadcbf2167d11471`. |
-| Main head | `59d5e366605cc92112cd11fbbadcbf2167d11471` (PR #98 ADV-004 merge). |
+| Last completed development chunk | ADV-005 — credential-safe React SDK integration, PR #99 merged as `2a209558447164af16d8ace45efc8a2d8129add9`. Final PR-head CI [#47057621974](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47057621974) passed 57/57 steps; post-merge `main` CI [#47061184425](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47061184425) passed. |
+| Current chunk | ADV-006 — operator-only, read-only operations dashboard on `adv/adv-006-operations-dashboard`, based on ADV-005 merge `2a209558447164af16d8ace45efc8a2d8129add9`. |
+| Main head | `2a209558447164af16d8ace45efc8a2d8129add9` (PR #99 ADV-005 merge). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | DEPLOY-001 through DEPLOY-006 and ADV-001–ADV-004 are merged. ADV-005 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | DEPLOY-001 through DEPLOY-006 and ADV-001–ADV-005 are merged. ADV-006 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -859,10 +859,19 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - Final PR-head CI [#47039678857](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47039678857) passed all 52 substantive steps. Post-merge main CI [#47041493810](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47041493810) passed.
 - Added a bounded five-second analytics read cache with tenant/resource-scoped keys, same-key single-flight, successful-ingestion invalidation and per-request authorization/resource checks. No production DB write or deployment.
 
-## Current chunk — ADV-005 credential-safe React SDK integration
+## ADV-005 completion — PR #99 merged
 
-- Baseline: main at ADV-004 merge 59d5e366605cc92112cd11fbbadcbf2167d11471.
-- Implement private @feature-flags/react bindings for React 18/19: provider, useFeatureFlag, loading/default/error state and refresh.
-- Do not pass a credential-bearing @feature-flags/sdk client or ff_eval_ token into browser props/state/bundles. React evaluation delegates to an application-owned authenticated server action/proxy; the server authenticates the caller and derives the trusted user identity.
-- SSR renders the caller default. Evaluation begins after hydration; obsolete/unmounted results are ignored. Optional refresh uses an application-owned browser-safe subscription adapter.
-- Add workspace build/typecheck, SSR tests, CI and docs. No runtime dependency, migration, provider write, production database write or deployment.
+- Merge commit: `2a209558447164af16d8ace45efc8a2d8129add9`.
+- Final PR-head CI [#47057621974](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47057621974) passed 57/57 workflow steps; post-merge `main` CI [#47061184425](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47061184425) passed.
+- The private `@feature-flags/react` package provides React 18/19 provider/hooks with deterministic default SSR, post-hydration evaluation, per-flag/provider refresh and stale-result/unmount fencing. Browser requests omit user identity; the consuming server derives it from the verified session.
+- All 14 inline review threads were resolved. Robin's final automated pass could not run because the PR diff exceeded its configured 50,000-character limit; this is not recorded as an approval.
+- No production database change or deployment.
+
+## Current chunk — ADV-006 operator-only operations dashboard
+
+- Baseline: `main` at ADV-005 merge `2a209558447164af16d8ace45efc8a2d8129add9`; post-merge CI [#47061184425](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47061184425) passed.
+- Add an operator-only read-only `/operations` page. Access is limited to a signed-in Better Auth user whose exact ID is in server-only `PLATFORM_OPERATOR_USER_IDS`; missing/malformed allowlists deny access.
+- Check existing API liveness/readiness and optionally scrape the existing protected `/metrics` endpoint with a separate server-only web secret matching API `API_METRICS_TOKEN`.
+- Show only aggregate request/5xx/active-request and histogram bucket summaries. Do not expose raw Prometheus labels, request paths, tenant IDs, request IDs or credentials.
+- Explain process-local/lifetime counter limitations and that this page is not alerting or evidence of production readiness.
+- Add unit tests, CI, environment documentation, architecture/decision/roadmap/handoff updates. No schema, API behavior, production resource, secret, migration, production DB write or deployment.

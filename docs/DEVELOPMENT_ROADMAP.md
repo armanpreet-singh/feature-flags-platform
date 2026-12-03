@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-03
-Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006 and ADV-001 through ADV-004 are merged on `main`. ADV-005 React integration is in progress. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
+Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006 and ADV-001 through ADV-005 are merged on `main`. ADV-006 operator-only operations dashboard is in progress. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
 
 ## Delivery rules
 
@@ -224,8 +224,8 @@ Only after the core platform is stable:
 - ADV-002: **Complete — PR #96 merged** — multi-region single-writer replication study and strict internal revision-envelope/replica-fence prototype. No broker or regional infrastructure is enabled.
 - ADV-003: **Complete — PR #97 merged** — owner-managed approval quorum policy, immutable per-request quorum snapshots, distinct durable approval votes and apply-on-threshold semantics. Final PR-head CI [#46850037575](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46850037575) passed; post-merge `main` CI [#46852299154](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46852299154) passed.
 - ADV-004: **Complete — PR #98 merged** — bounded tenant-scoped analytics read caching with five-second freshness, same-key single-flight, successful-ingestion invalidation and per-request tenant/resource authorization. Final PR-head CI [#47039678857](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47039678857) passed all 52 substantive steps; post-merge `main` CI [#47041493810](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47041493810) passed.
-- ADV-005: **In progress** — add a separate credential-safe React bindings package using an application-owned server evaluator; evaluation credentials remain server-only.
-- ADV-006: advanced operational dashboards.
+- ADV-005: **Complete — PR #99 merged** — credential-safe React 18/19 provider and hooks use an application-owned authenticated server evaluator; evaluation credentials remain server-only. Merge commit `2a209558447164af16d8ace45efc8a2d8129add9`; final PR-head CI [#47057621974](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47057621974) passed 57/57 steps and post-merge `main` CI [#47061184425](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47061184425) passed.
+- ADV-006: **In progress** — operator-only read-only operations dashboard for API liveness/readiness and existing opt-in, bearer-protected HTTP metrics. Server-side exact-user allowlist; never expose the scrape secret or raw Prometheus labels. This does not add alerting, provider integration or production-readiness evidence.
 
 ## Proposed sequencing principles
 
@@ -550,3 +550,12 @@ Only after the core platform is stable:
 - The React layer must not receive a credential-bearing SDK client or raw ff_eval_ token. It delegates Boolean evaluation to an application-owned authenticated server action/proxy that verifies the session and derives user identity server-side.
 - Render caller defaults during SSR; evaluate after hydration; expose loading/error/default state; ignore obsolete/unmounted request results; close optional application-owned refresh subscriptions on cleanup.
 - Acceptance: package build/typecheck and SSR tests are permanent CI steps. No runtime dependency, server route/auth implementation, migration, production write or deployment is in scope.
+
+## ADV-006 implementation — operator-only operations dashboard
+
+- Baseline: `main` at ADV-005 PR #99 merge `2a209558447164af16d8ace45efc8a2d8129add9`; post-merge CI [#47061184425](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47061184425) passed.
+- Add a dynamic, read-only `/operations` page available only to signed-in Better Auth user IDs explicitly listed in server-side `PLATFORM_OPERATOR_USER_IDS`; missing or malformed allowlists fail closed.
+- Probe existing API `/health` and `/health/ready` endpoints with bounded no-store requests. Read `/metrics` only through the existing bearer-protected API endpoint with a dedicated server-only web secret identical to `API_METRICS_TOKEN`.
+- Aggregate request totals, 5xx count/share, active requests and a bounded histogram p95 bucket; never render raw exposition, route/tenant labels, request IDs or secrets. Missing metrics are not represented as zero.
+- Explain that counters are per-process since boot, the p95 is a bucket estimate, provider metrics/alerts remain external, and the dashboard is not a production-readiness signal.
+- Acceptance: deterministic tests cover fail-closed allowlist parsing and aggregate metric parsing/limits; CI runs them and full web typecheck/build. No API behavior, schema, migration, dependency, production resource, provider setting, secret, production DB write or deployment is changed.
