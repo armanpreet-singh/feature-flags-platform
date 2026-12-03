@@ -21,6 +21,7 @@ class MiniElement extends MiniNode{
  removeAttribute(k){this.attributes.delete(k);}removeAttributeNS(_n,k){this.removeAttribute(k);}
  addEventListener(){}removeEventListener(){}focus(){this.ownerDocument.activeElement=this;}
 }
+class MiniIFrameElement extends MiniElement {}
 class MiniDocument extends MiniNode{
  constructor(){super(9,null);this.ownerDocument=this;this.defaultView=null;this.documentElement=this.createElement("html");this.body=this.createElement("body");this.documentElement.appendChild(this.body);this.appendChild(this.documentElement);this.activeElement=this.body;}
  createElement(t){return new MiniElement(t,this);}createElementNS(ns,t){return new MiniElement(t,this,ns);}
@@ -28,7 +29,7 @@ class MiniDocument extends MiniNode{
  addEventListener(){}removeEventListener(){}getElementById(){return null;}
 }
 const document=new MiniDocument();
-const window={document,Node:MiniNode,Element:MiniElement,HTMLElement:MiniElement,navigator:{userAgent:"mini-dom"},location:{protocol:"http:"},addEventListener(){},removeEventListener(){},getComputedStyle:()=>({getPropertyValue:()=>""}),requestAnimationFrame:cb=>setTimeout(cb,0),cancelAnimationFrame:id=>clearTimeout(id)};
+const window={document,Node:MiniNode,Element:MiniElement,HTMLElement:MiniElement,HTMLIFrameElement:MiniIFrameElement,navigator:{userAgent:"mini-dom"},location:{protocol:"http:"},addEventListener(){},removeEventListener(){},getComputedStyle:()=>({getPropertyValue:()=>""}),requestAnimationFrame:cb=>setTimeout(cb,0),cancelAnimationFrame:id=>clearTimeout(id)};
 document.defaultView=window;
 Object.assign(globalThis,{document,window,Node:MiniNode,Element:MiniElement,HTMLElement:MiniElement,IS_REACT_ACT_ENVIRONMENT:true});
 if(!globalThis.navigator)Object.defineProperty(globalThis,"navigator",{configurable:true,value:window.navigator});
