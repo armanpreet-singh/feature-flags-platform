@@ -883,3 +883,9 @@ The web and API are built as separate root-context Docker images so both can con
 - Raw metrics exposition is parsed on the web server; only aggregate request count, HTTP 5xx count/share, active-request gauge and p95 histogram bucket estimate reach the server-rendered page. No labels, route templates, request IDs, tenant/resource IDs or credentials are emitted.
 - Counters are API-process-local and reset on restart; multiple replicas are not aggregated. A histogram bucket is an upper-bound estimate, not an exact p95. Disabled or missing metrics are shown as unavailable states, not zero.
 - The page is read-only and does not create an alert, notification, paging, tracing or provider integration. Render's provider metrics remain the source for CPU/memory, bandwidth and deploy history; the page does not alter DEPLOY-006's blocked decision.
+
+## Security automation
+
+The repository runs a separate `.github/workflows/security.yml` workflow on pull requests, pushes to `main` and a weekly schedule. It performs CodeQL JavaScript/TypeScript analysis with the `security-extended` query suite, audits the workspace lockfile using the pinned pnpm toolchain at a high-severity reporting threshold. The audit output is visible but temporarily non-blocking because the current baseline contains tracked pre-existing high/critical advisories (GAP-021). Dependabot checks GitHub Actions weekly. Pull-request Dependency Review is deferred because GitHub reports this repository's Dependency Graph is disabled; the unsupported action is not included in CI. Third-party Actions are SHA-pinned; the configuration is covered by a node:test regression contract invoked by the ordinary CI workflow.
+
+CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks high and critical advisories. This source/dependency automation does not replace DAST, secret scanning, independent penetration testing, infrastructure review or production release evidence.

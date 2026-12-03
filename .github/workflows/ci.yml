@@ -352,3 +352,6 @@ jobs:
 
       - name: Test fail-closed production release-readiness evidence
         run: node --test ./tooling/release-readiness.test.mjs
+
+      - name: Test automated security scanning workflow contract
+        run: node --test ./tooling/security-workflow.test.mjs
