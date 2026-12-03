@@ -29,7 +29,7 @@ test('all external actions in the security workflow are pinned to full commit SH
   const actionRefs = [...workflow.matchAll(/^\s+uses:\s+[^@\s]+@([^\s#]+)/gm)]
     .map((match) => match[1]);
 
-  assert.equal(actionRefs.length, 6);
+  assert.equal(actionRefs.length, 5);
   assert.ok(actionRefs.every((ref) => /^[a-f0-9]{40}$/.test(ref)));
 });
 
@@ -42,18 +42,12 @@ test('workspace dependency audit runs at a high-severity threshold using the pin
   assert.match(workflow, /pnpm audit --audit-level high/);
 });
 
-test('dependency review blocks newly introduced high-severity vulnerabilities without write permissions', async () => {
+test('unsupported Dependency Review is not enabled until the repository Dependency Graph is active', async () => {
   const workflow = await readRepositoryFile('.github/workflows/security.yml');
 
-  assert.match(workflow, /dependency-review:\s*\n\s+name:/);
-  assert.match(workflow, /if: github\.event_name == 'pull_request'/);
-  assert.match(workflow, /fail-on-severity:\s*high/);
-  assert.match(workflow, /comment-summary-in-pr:\s*never/);
-  assert.doesNotMatch(workflow, /pull-requests:\s*write/);
-  assert.match(workflow, /uses:\s*actions\/dependency-review-action@[a-f0-9]{40}/);
-});
-
-test('Dependabot keeps commit-pinned GitHub Actions updates under review', async () => {
+  assert.doesNotMatch(workflow, /dependency-review-action/);
+  assert.doesNotMatch(workflow, /^\\s*dependency-review:/m);
+});test('Dependabot keeps commit-pinned GitHub Actions updates under review', async () => {
   const config = await readRepositoryFile('.github/dependabot.yml');
 
   assert.match(config, /package-ecosystem:\s*github-actions/);
