@@ -94,6 +94,36 @@ test("getOrLoad coalesces concurrent misses for the same key", async () => {
   assert.equal(loads, 1);
 });
 
+test("in-flight loader tracking stays bounded at cache capacity", async () => {
+  const cache = new BoundedTtlCache(1, 1_000);
+  let release;
+  let firstLoads = 0;
+  let overflowLoads = 0;
+  const blocked = new Promise((resolve) => {
+    release = resolve;
+  });
+  const firstLoader = async () => {
+    firstLoads += 1;
+    await blocked;
+    return { value: "first" };
+  };
+
+  const first = cache.getOrLoad("first", firstLoader);
+  const joined = cache.getOrLoad("first", firstLoader);
+  assert.equal(firstLoads, 1, "same-key reads still join when capacity is full");
+
+  const overflow = await cache.getOrLoad("overflow", async () => {
+    overflowLoads += 1;
+    return { value: "overflow" };
+  });
+  assert.deepEqual(overflow, { value: "overflow" });
+  assert.equal(overflowLoads, 1, "a new key at the flight limit uses a bounded direct load");
+
+  release();
+  assert.deepEqual(await first, { value: "first" });
+  assert.deepEqual(await joined, { value: "first" });
+});
+
 test("daily statistics cache only the aggregate read after per-request authorization and scope checks", async () => {
   const organizationA = "org-" + randomUUID();
   const organizationB = "org-" + randomUUID();

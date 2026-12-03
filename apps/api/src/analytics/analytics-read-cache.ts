@@ -79,6 +79,14 @@ export class BoundedTtlCache {
     const existing = this.inFlight.get(key);
     if (existing) return structuredClone(await existing) as T;
 
+    // Keep active loader references bounded too. When the flight map is full,
+    // execute an uncached in-flight read; its successful result still enters the LRU.
+    if (this.inFlight.size >= this.maxEntries) {
+      const loaded = await load();
+      this.set(key, loaded);
+      return structuredClone(loaded);
+    }
+
     // Start the loader before publishing its promise so synchronous loader errors
     // are converted into a rejected promise and shared with concurrent callers.
     const request = (async (): Promise<JsonCompatible> => {
