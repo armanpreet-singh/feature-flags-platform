@@ -33,7 +33,6 @@ jobs:
         run: npm install --global pnpm@12.21.0
 
       - name: Audit the committed workspace lockfile
-        continue-on-error: true # Existing high/critical lockfile advisories are tracked in GAP-021.
         run: pnpm audit --audit-level high
 
   codeql:

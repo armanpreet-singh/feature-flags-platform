@@ -1059,3 +1059,15 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Limitations:** Static analysis and public advisory databases are point-in-time signals. They do not replace manual review, secret scanning, dynamic testing, infrastructure assessment, penetration testing, incident monitoring or dependency license approval. Pull-request Dependency Review remains deferred until GitHub Dependency Graph is enabled; the lockfile audit evaluates the workspace snapshot. The current baseline audit reported five vulnerabilities (one critical, two high and two moderate); the critical/high findings are tracked in GAP-021 and must be remediated before changing the audit step to a blocking gate. A clean result is not a production-security or readiness certification.
 - **Consequences:** No application runtime code, dependency, package lock, database/schema, provider resource, secret, migration or deployment changes. Existing 12 production release gates remain open.
 - **References:** `.github/workflows/security.yml`; `.github/dependabot.yml`; `tooling/security-workflow.test.mjs`; `.github/workflows/ci.yml`.
+
+
+## DEC-099 — Remediate workspace dependency advisories and enforce the audit gate
+
+- **Status:** Accepted for SEC-007.
+- **Context:** SEC-006's first pinned-toolchain audit found five advisories in transitive workspace dependencies: one critical, two high and two moderate. The temporary non-blocking audit was a documented baseline exception, not an acceptable steady state.
+- **Decision:** Use supported path-specific dependency overrides in `pnpm-workspace.yaml` rather than the ineffective root `package.json` `pnpm.overrides` field described in the dependency-resolution note above. Pin `foreground-child>cross-spawn` to `7.1.0`, `@prisma/config>effect` to `3.22.1`, and `@nestjs/cli>minimatch` to `11.0.8`; regenerate `pnpm-lock.yaml` with the pinned Node.js 26.13.1 / pnpm 12.21.0 toolchain.
+- **Gate:** Remove `continue-on-error` from the permanent `pnpm audit --audit-level high` step. Keep the threshold and visible output unchanged. The helper run [#47070979374](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47070979374) reported no known vulnerabilities at both high and full-severity thresholds after lockfile regeneration.
+- **Regression coverage:** Update the security workflow contract suite to assert the high-severity audit is blocking and the scoped workspace overrides plus patched lockfile versions remain committed.
+- **Limitations:** The registry audit is a point-in-time snapshot, not a guarantee against future disclosures. It does not enable GitHub Dependency Review because the repository Dependency Graph remains disabled; it also does not replace DAST, secret scanning, license governance, infrastructure review or penetration testing.
+- **Consequences:** No application runtime code, schema or migration, production database, provider resource, secret or deployment is changed. Existing 12 production release gates remain open.
+- **References:** `pnpm-workspace.yaml`; `pnpm-lock.yaml`; `.github/workflows/security.yml`; `tooling/security-workflow.test.mjs`; GAP-021.

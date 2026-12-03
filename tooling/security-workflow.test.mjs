@@ -33,13 +33,29 @@ test('all external actions in the security workflow are pinned to full commit SH
   assert.ok(actionRefs.every((ref) => /^[a-f0-9]{40}$/.test(ref)));
 });
 
-test('baseline dependency advisories remain visible without blocking this scanning increment', async () => {
+test('the committed workspace dependency audit is a blocking high-severity gate', async () => {
   const workflow = await readRepositoryFile('.github/workflows/security.yml');
   const auditStep = workflow.match(/- name: Audit the committed workspace lockfile([\s\S]*?)(?=\n  codeql:)/)?.[1];
 
   assert.ok(auditStep, 'the lockfile audit step must remain configured');
-  assert.match(auditStep, /continue-on-error:\s*true/);
+  assert.doesNotMatch(auditStep, /continue-on-error/);
   assert.match(auditStep, /pnpm audit --audit-level high/);
+});
+
+test('GAP-021 scoped overrides and the regenerated lockfile retain patched dependency versions', async () => {
+  const workspace = await readRepositoryFile('pnpm-workspace.yaml');
+  const lockfile = await readRepositoryFile('pnpm-lock.yaml');
+
+  assert.match(workspace, /foreground-child>cross-spawn.*7\.1\.0/);
+  assert.match(workspace, /@prisma\/config>effect.*3\.22\.1/);
+  assert.match(workspace, /@nestjs\/cli>minimatch.*11\.0\.8/);
+
+  assert.match(lockfile, /cross-spawn@7\.1\.0/);
+  assert.match(lockfile, /effect@3\.22\.1/);
+  assert.match(lockfile, /minimatch@11\.0\.8/);
+  assert.doesNotMatch(lockfile, /cross-spawn@7\.0\.6/);
+  assert.doesNotMatch(lockfile, /effect@3\.20\.0/);
+  assert.doesNotMatch(lockfile, /minimatch@11\.0\.5|minimatch@11\.0\.7/);
 });
 
 test('workspace dependency audit runs at a high-severity threshold using the pinned toolchain', async () => {
