@@ -8,9 +8,7 @@ import {
 } from "../dist/evaluation.js";
 
 async function flushMicrotasks() {
-  await Promise.resolve();
-  await Promise.resolve();
-  await Promise.resolve();
+  await new Promise((resolve) => setImmediate(resolve));
 }
 
 function deferred() {
