@@ -346,7 +346,8 @@ The authenticated daily-statistics and experiment-report endpoints use a small s
 - Cache entries live for five seconds and the process retains at most 128 entries using least-recently-used eviction.
 - The key includes the canonical organization ID, complete project/environment/experiment scope, validated date range and all endpoint filters. Experiment report keys also include the current experiment/variant definition.
 - Membership authorization and active resource ownership checks still run on every request before a cache hit can be used. Permission results and resource-existence results are not cached.
-- Only successful aggregate response objects are cached. Values are cloned on storage and retrieval, so a caller cannot mutate a later response. Failures are not cached.
+- Only JSON-compatible aggregate response objects are cached. Values are cloned on storage and retrieval, so a caller cannot mutate a later response. The TypeScript cache boundary excludes arbitrary non-clonable runtime objects, and failures are not cached.
+- Concurrent misses for the same cache key share one in-flight loader promise, avoiding duplicate aggregate queries within one API process. Failed in-flight loads are cleared so a later request can retry.
 - This cache is process-local. Different API processes may return different aggregate snapshots for up to five seconds after ingestion or rollup rebuild. It is not a distributed cache, and no browser/CDN/shared-proxy cache is enabled for these authenticated endpoints.
 
 The five-second freshness bound is intentional. This increment does not add Redis, a worker, a scheduler, schema changes or provider infrastructure. See [DEC-095](DECISIONS.md#dec-095--bound-and-tenant-scope-server-side-analytics-read-caching).

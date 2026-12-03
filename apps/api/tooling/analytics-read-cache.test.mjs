@@ -68,6 +68,32 @@ test("getOrLoad caches successful cloned values and does not cache failures", as
   assert.equal(loads, 3);
 });
 
+test("getOrLoad coalesces concurrent misses for the same key", async () => {
+  const cache = new BoundedTtlCache(2, 1_000);
+  let loads = 0;
+  let release;
+  const blocked = new Promise((resolve) => {
+    release = resolve;
+  });
+  const loader = async () => {
+    loads += 1;
+    await blocked;
+    return { result: ["shared"] };
+  };
+
+  const first = cache.getOrLoad("shared", loader);
+  const second = cache.getOrLoad("shared", loader);
+  await Promise.resolve();
+  assert.equal(loads, 1, "one loader runs for concurrent misses on one key");
+
+  release();
+  const [firstResult, secondResult] = await Promise.all([first, second]);
+  firstResult.result.push("caller mutation");
+  assert.deepEqual(secondResult, { result: ["shared"] });
+  assert.deepEqual(await cache.getOrLoad("shared", loader), { result: ["shared"] });
+  assert.equal(loads, 1);
+});
+
 test("daily statistics cache only the aggregate read after per-request authorization and scope checks", async () => {
   const organizationA = "org-" + randomUUID();
   const organizationB = "org-" + randomUUID();
