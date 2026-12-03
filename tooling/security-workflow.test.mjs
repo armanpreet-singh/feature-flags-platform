@@ -24,6 +24,15 @@ test('CodeQL scans JavaScript and TypeScript on PRs, main pushes and a weekly sc
   assert.equal(new Set(codeqlPins).size, 1, 'init and analyze must use the same pinned release');
 });
 
+test('all external actions in the security workflow are pinned to full commit SHAs', async () => {
+  const workflow = await readRepositoryFile('.github/workflows/security.yml');
+  const actionRefs = [...workflow.matchAll(/^\\s+uses:\\s+[^@\\s]+@([^\\s#]+)/gm)]
+    .map((match) => match[1]);
+
+  assert.equal(actionRefs.length, 6);
+  assert.ok(actionRefs.every((ref) => /^[a-f0-9]{40}$/.test(ref)));
+});
+
 test('workspace dependency audit runs at a high-severity threshold using the pinned toolchain', async () => {
   const workflow = await readRepositoryFile('.github/workflows/security.yml');
 
