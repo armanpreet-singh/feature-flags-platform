@@ -866,3 +866,12 @@ The web and API are built as separate root-context Docker images so both can con
 - A shared in-process LRU holds at most 128 JSON-compatible response values for five seconds. Values are cloned on write/read; failed loaders do not populate the cache. Concurrent same-key misses share one in-flight promise. Keys contain no actor, subject, event payload or credential material.
 - This is a per-process optimization, not a distributed consistency mechanism. New analytics events and rollup rebuilds become visible within at most five seconds per process; different API processes may have different cached values during that interval. The authenticated endpoints do not opt into browser/CDN/shared-proxy caching.
 - No schema, migration, runtime dependency, Redis, background timer, provider resource, production database write or deployment is added. See DEC-095 and `docs/ANALYTICS_API.md`.
+
+## 70. Credential-safe React bindings (ADV-005)
+
+- @feature-flags/react is a separate React 18/19 peer integration. It exports FeatureFlagsProvider, useFeatureFlag and useFeatureFlags.
+- The provider accepts an application-owned evaluator callback, normally a server action or same-origin authenticated proxy. The React package does not import or instantiate the raw credential-bearing SDK client.
+- The application server authenticates each evaluation call, derives the authoritative user ID from the verified session and allow-lists any client attributes before calling @feature-flags/sdk. Only the Boolean result returns to React.
+- Hooks render the caller default during SSR, evaluate after hydration and ignore stale results from changed dependencies or unmounted components. The optional refresh adapter is application-owned and its subscription is closed during cleanup.
+- Raw ff_eval_ credentials and Better Auth management JWTs never enter browser props, state or bundles. Direct browser evaluation/SSE with the raw SDK credential remains prohibited by the SDK security contract.
+- No API route, auth provider, schema change, runtime dependency, migration, provider resource, production write or deployment is introduced. See DEC-096 and docs/SDK_API.md.

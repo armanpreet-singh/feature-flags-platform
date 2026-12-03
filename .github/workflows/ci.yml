@@ -145,6 +145,9 @@ jobs:
       - name: Test SDK initialization, evaluation and resilience semantics
         run: pnpm test:sdk
 
+      - name: Test React SDK provider and server-action integration semantics
+        run: pnpm test:react-sdk
+
       - name: Test Better Auth configuration and principal mapping
         run: pnpm --filter @feature-flags/web test:auth
 
@@ -264,7 +267,7 @@ jobs:
       - name: Test LIVE-005, ANALYTICS-002 ingestion, ANALYTICS-004 rollups and ANALYTICS-005 stats against disposable PostgreSQL
         run: pnpm --filter @feature-flags/api test:evaluation-api
 
-      - name: Build SDK, web and API applications
+      - name: Build SDK, React SDK, web and API applications
         env:
           NEXT_TELEMETRY_DISABLED: "1"
           BETTER_AUTH_SECRET: "ci-only-secret-not-used-outside-build-and-smoke-tests-0001"

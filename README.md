@@ -15,7 +15,7 @@ A multi-tenant feature flag and experimentation platform built as a TypeScript m
 - **Feature flags:** project-scoped flag lifecycle, soft archival and independent per-environment configuration.
 - **Evaluation engine:** authenticated Boolean evaluation, deterministic percentage rollouts, ordered targeting rules and reusable segments.
 - **Environment-scoped credentials:** separate `ff_eval_` credentials for evaluation and event ingestion.
-- **TypeScript SDK:** authenticated evaluation, bounded in-memory caching, request coalescing, typed errors, timeout/cancellation support and SSE refresh subscriptions.
+- **TypeScript SDK + React bindings:** authenticated server-side evaluation, bounded in-memory caching, typed errors, timeout/cancellation, SSE refresh subscriptions and credential-safe React provider/hooks via an application-owned server evaluator.
 - **Analytics:** idempotent evaluation/exposure ingestion, optional subject pseudonymization, daily rollups and environment-scoped statistics.
 - **Experimentation:** deterministic variant allocation, exposure/conversion events and descriptive reports with statistical-readiness diagnostics.
 - **Governance:** tenant-scoped audit events and owner-configurable quorum approvals for flag configuration changes, with durable distinct-person votes.
@@ -201,7 +201,7 @@ Security controls are implemented and tested, but this is not an independent sec
 - Invitation and verification email delivery remains disabled until a verified sender and protected Resend API key are configured.
 - The checked-in `render.yaml` remains development-only. Render has been selected for production application hosting and Neon for a separate production database. A 15-minute synthetic monitor and a Neon backup policy are checked in, but production origins/resources, notifications, external exception tracking, scheduled snapshots, restore drills and cross-provider backups are not yet configured. The DEPLOY-006 [release-readiness assessment](docs/RELEASE_READINESS.md) remains **BLOCKED** until all production gates are verified and explicitly approved.
 
-The SDK is currently a private workspace package and is not published to npm. See [Security Posture](docs/SECURITY_POSTURE.md) and the [development roadmap](docs/DEVELOPMENT_ROADMAP.md) for remaining work.
+The TypeScript SDK and React bindings are private workspace packages and are not published to npm. See [Security Posture](docs/SECURITY_POSTURE.md) and the [development roadmap](docs/DEVELOPMENT_ROADMAP.md) for remaining work.
 
 ## Contributing
 
