@@ -1,0 +1,88 @@
+const DEFAULT_MAX_ENTRIES = 128;
+const DEFAULT_TTL_MS = 5_000;
+
+interface CacheEntry {
+  readonly value: unknown;
+  readonly expiresAt: number;
+}
+
+/**
+ * Small process-local TTL/LRU cache for successful, JSON-compatible read models.
+ * Values are cloned on both ingress and egress so callers cannot mutate cached state.
+ */
+export class BoundedTtlCache {
+  private readonly entries = new Map<string, CacheEntry>();
+
+  constructor(
+    private readonly maxEntries = DEFAULT_MAX_ENTRIES,
+    private readonly ttlMs = DEFAULT_TTL_MS,
+  ) {
+    if (!Number.isInteger(maxEntries) || maxEntries < 1) {
+      throw new RangeError("Cache maxEntries must be a positive integer.");
+    }
+    if (!Number.isFinite(ttlMs) || ttlMs <= 0) {
+      throw new RangeError("Cache ttlMs must be a positive finite number.");
+    }
+  }
+
+  get size(): number {
+    return this.entries.size;
+  }
+
+  get<T>(key: string, now = Date.now()): T | undefined {
+    this.removeExpired(now);
+    const entry = this.entries.get(key);
+    if (!entry) return undefined;
+
+    // Map insertion order doubles as the least-recently-used ordering.
+    this.entries.delete(key);
+    this.entries.set(key, entry);
+    return structuredClone(entry.value) as T;
+  }
+
+  set<T>(key: string, value: T, now = Date.now()): void {
+    if (typeof key !== "string" || key.length === 0) {
+      throw new TypeError("Cache keys must be non-empty strings.");
+    }
+    this.removeExpired(now);
+    this.entries.delete(key);
+    this.entries.set(key, {
+      value: structuredClone(value),
+      expiresAt: now + this.ttlMs,
+    });
+
+    while (this.entries.size > this.maxEntries) {
+      const leastRecentlyUsed = this.entries.keys().next().value as string | undefined;
+      if (leastRecentlyUsed === undefined) break;
+      this.entries.delete(leastRecentlyUsed);
+    }
+  }
+
+  async getOrLoad<T>(key: string, load: () => Promise<T>): Promise<T> {
+    const cached = this.get<T>(key);
+    if (cached !== undefined) return cached;
+
+    // Failed loads are not cached. The TTL begins after successful completion.
+    const loaded = await load();
+    this.set(key, loaded);
+    return structuredClone(loaded);
+  }
+
+  clear(): void {
+    this.entries.clear();
+  }
+
+  private removeExpired(now: number): void {
+    for (const [key, entry] of this.entries) {
+      if (entry.expiresAt <= now) this.entries.delete(key);
+    }
+  }
+}
+
+/** Five-second, 128-entry per-process cache; no browser or shared-proxy caching. */
+export const ANALYTICS_READ_CACHE_TTL_MS = DEFAULT_TTL_MS;
+export const ANALYTICS_READ_CACHE_MAX_ENTRIES = DEFAULT_MAX_ENTRIES;
+export const analyticsReadCache = new BoundedTtlCache(
+  ANALYTICS_READ_CACHE_MAX_ENTRIES,
+  ANALYTICS_READ_CACHE_TTL_MS,
+);

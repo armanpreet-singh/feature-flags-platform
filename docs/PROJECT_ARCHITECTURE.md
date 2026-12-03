@@ -856,3 +856,13 @@ The web and API are built as separate root-context Docker images so both can con
 - **Rejection:** one independent owner/admin rejection vetoes the proposal immediately. The requester cannot approve or reject, duplicate votes are rejected, and stale baseline fingerprints still return HTTP 409 before a vote is recorded.
 - **Audit/data protection:** policy changes and every recorded vote produce audit events. Vote audit metadata contains only decision status and quorum counts; it does not contain requested targeting values or configuration payloads. The durable decision table stores actor ID, decision and timestamp.
 - **Scope boundary:** approvals still cover only feature-flag environment configuration. There is no expiry, requester cancellation, delegation, staged approver groups, condition-based routing or approval dashboard in this increment. No production/Neon migration or deployment is performed. See DEC-094.
+
+
+## 69. Bounded tenant-scoped analytics read cache (ADV-004)
+
+- `AnalyticsStatsService` caches only the aggregate rollup read and response construction for an identical organization/project/environment/date/flag-filter key.
+- `ExperimentReportingService` caches only the expensive aggregate query results and report model. Its key includes trusted organization/project/environment/experiment identity, the experiment's current metadata and ordered variant definition, the date window and conversion key.
+- Both services repeat canonical organization membership authorization and active project/environment/experiment checks before every cache lookup. Authorization decisions and resource existence are never cached.
+- A shared in-process LRU holds at most 128 response values for five seconds. Values are cloned on write/read; failed loaders do not populate the cache. Keys contain no actor, subject, event payload or credential material.
+- This is a per-process optimization, not a distributed consistency mechanism. New analytics events and rollup rebuilds become visible within at most five seconds per process; different API processes may have different cached values during that interval. The authenticated endpoints do not opt into browser/CDN/shared-proxy caching.
+- No schema, migration, runtime dependency, Redis, background timer, provider resource, production database write or deployment is added. See DEC-095 and `docs/ANALYTICS_API.md`.

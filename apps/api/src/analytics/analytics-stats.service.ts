@@ -6,6 +6,7 @@ import { MembershipAuthorizationService } from "../organizations/membership-auth
 import { PrismaService } from "../prisma/prisma.service.js";
 
 import { ANALYTICS_MAX_ROLLUP_DAYS } from "./analytics-aggregation.service.js";
+import { analyticsReadCache } from "./analytics-read-cache.js";
 
 const UTC_DAY_MS = 24 * 60 * 60 * 1000;
 const projectIdSchema = z.string().uuid();
@@ -112,7 +113,17 @@ export class AnalyticsStatsService {
       throw new NotFoundException("Environment not found.");
     }
 
-    const rows = await this.prisma.analyticsDailyRollup.findMany({
+    const cacheKey = JSON.stringify([
+      "daily-stats:v1",
+      membership.organizationId,
+      parentProjectId.data,
+      environment.id,
+      parsed.data.from,
+      parsed.data.to,
+      parsed.data.flagKey ?? null,
+    ]);
+    return analyticsReadCache.getOrLoad(cacheKey, async () => {
+      const rows = await this.prisma.analyticsDailyRollup.findMany({
       where: {
         environmentId: environment.id,
         bucketDate: { gte: from, lt: endExclusive },
@@ -147,12 +158,13 @@ export class AnalyticsStatsService {
       };
     });
 
-    return {
-      environmentId: environment.id,
-      from: parsed.data.from,
-      to: parsed.data.to,
-      totals: serializeCounts(totals),
-      daily,
-    };
+      return {
+        environmentId: environment.id,
+        from: parsed.data.from,
+        to: parsed.data.to,
+        totals: serializeCounts(totals),
+        daily,
+      };
+    });
   }
 }

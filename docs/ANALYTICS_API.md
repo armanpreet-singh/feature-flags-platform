@@ -337,3 +337,16 @@ This output does not compare variants, calculate a probability that a treatment 
 The model assumes independent subject outcomes. The current system still does not persist per-subject assignment or the allocation configuration/version used at exposure time, so stable assignment and historical sample-ratio assumptions remain unverifiable. A zero cross-variant-subject count does not prove those assumptions. The posterior is conditional on the recorded exposure cohort and does not establish causal effects or correct instrumentation. Keep the separate EXP-005 descriptive readiness assessment visible and treat the Bayesian summary as exploratory context only.
 
 Only aggregate counts and variant IDs/keys are returned; raw subject keys and HMAC subject identifiers are not exposed. The calculation uses exact integer arithmetic for posterior shape parameters and mean formatting, with no database/schema changes, new dependencies, or data writes.
+
+
+## Analytics read-cache behavior (ADV-004)
+
+The authenticated daily-statistics and experiment-report endpoints use a small server-side cache to avoid repeating identical aggregate database reads within one API process.
+
+- Cache entries live for five seconds and the process retains at most 128 entries using least-recently-used eviction.
+- The key includes the canonical organization ID, complete project/environment/experiment scope, validated date range and all endpoint filters. Experiment report keys also include the current experiment/variant definition.
+- Membership authorization and active resource ownership checks still run on every request before a cache hit can be used. Permission results and resource-existence results are not cached.
+- Only successful aggregate response objects are cached. Values are cloned on storage and retrieval, so a caller cannot mutate a later response. Failures are not cached.
+- This cache is process-local. Different API processes may return different aggregate snapshots for up to five seconds after ingestion or rollup rebuild. It is not a distributed cache, and no browser/CDN/shared-proxy cache is enabled for these authenticated endpoints.
+
+The five-second freshness bound is intentional. This increment does not add Redis, a worker, a scheduler, schema changes or provider infrastructure. See [DEC-095](DECISIONS.md#dec-095--bound-and-tenant-scope-server-side-analytics-read-caching).

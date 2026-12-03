@@ -7,8 +7,8 @@
 - **Last recorded development migration:** On 2026-11-21, the Render API deployment applied the then-existing Better Auth schema/constraints and three then-existing Prisma product migrations to Neon development branch `main`; Prisma Client generation and the schema check succeeded. The repository now contains additional Prisma migrations added after that date. Their current application state on Neon is not established by this inspection. CI remains isolated on disposable PostgreSQL; no production database was migrated.
 
 
-Last updated: 2026-12-02
-Status: OBS-001 through OBS-005 and DEPLOY-001 through DEPLOY-006 are complete and merged on `main`. The release-readiness assessment remains BLOCKED: linked-provider inspection found only development Render/Neon resources for this application; production hosting/database, active alerts, applied backups, restore proof and independent security/capacity evidence remain open. ADV-001 exploratory Bayesian experiment reporting is merged; ADV-002 multi-region replication study/prototype is in progress. No production resources or deployment were created.
+Last updated: 2026-12-03
+Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006 and ADV-001 through ADV-003 are merged on `main`. ADV-004 is in progress with a bounded tenant-scoped cache for authenticated analytics reads. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
 
 ## Delivery rules
 
@@ -222,8 +222,8 @@ Exit evidence: repeatable deployment, operational runbook, verified checks and a
 Only after the core platform is stable:
 - ADV-001: **Complete — PR #95 merged** — decision-ineligible Beta–Binomial posterior summaries per variant. Decision-grade variant comparisons remain deferred until assignment/allocation history and analysis assumptions can be verified.
 - ADV-002: **Complete — PR #96 merged** — multi-region single-writer replication study and strict internal revision-envelope/replica-fence prototype. No broker or regional infrastructure is enabled.
-- ADV-003: **In progress** — owner-managed approval quorum policy, immutable per-request quorum snapshots, distinct durable approval votes and apply-on-threshold semantics. Existing organizations retain the default single independent approver.
-- ADV-004: advanced analytics and caching improvements.
+- ADV-003: **Complete — PR #97 merged** — owner-managed approval quorum policy, immutable per-request quorum snapshots, distinct durable approval votes and apply-on-threshold semantics. Final PR-head CI [#46850037575](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46850037575) passed; post-merge `main` CI [#46852299154](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46852299154) passed.
+- ADV-004: **In progress** — bounded, tenant-keyed five-second server-side caching for daily statistics and experiment reports. This increment retains per-request membership/resource checks and documents process-local coherence limits.
 - ADV-005: React SDK and additional SDK integrations.
 - ADV-006: advanced operational dashboards.
 
@@ -532,3 +532,13 @@ Only after the core platform is stable:
 - Prototype: an internal decimal-string PostgreSQL-BIGINT envelope and pure classifier in `packages/contracts/src/realtime/index.ts`; it is separate from and does not alter the SDK-facing `evaluation.refresh` v1 event.
 - Tests cover exact counters, malformed/sensitive envelope rejection, duplicates, reordering, replica lag, revision gaps and writer-epoch failover fencing.
 - No broker, Redis, regional service/replica, schema migration, paid resource, secret, provider/database write or deployment is part of this chunk.
+
+
+## ADV-004 — bounded analytics read caching (implementation in progress)
+
+- Baseline: `main` at ADV-003 merge commit `ee4cec6bda3b4f56a7383ee4b6e7d6755cd5daca`.
+- Cache repeated daily-statistics rollup reads and experiment-report aggregate queries in one dependency-free, per-process TTL/LRU cache (128 entries, five seconds).
+- Re-run canonical organization membership and active project/environment/experiment checks on every request before cache lookup. Namespace keys by endpoint and include trusted tenant/resource scope, complete date/filter inputs and the current experiment/variant definition.
+- Cache only successful aggregate response objects and clone on ingress/egress. Never cache authorization outcomes, errors, raw events, subject identifiers, credentials or targeting payloads.
+- Keep HTTP/browser/CDN caching disabled for these authenticated endpoints. Document that independent API processes may have different entries for at most five seconds; no distributed cache or invalidation service is introduced.
+- Acceptance: deterministic tests cover expiry, LRU bound, clone isolation, failed loaders, tenant/filter/definition key separation, per-request authorization/resource checks and actual service cache hits. Permanent CI runs the suite.
