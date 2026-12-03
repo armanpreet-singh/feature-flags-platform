@@ -18,10 +18,5 @@
   },
   "devDependencies": {
     "typescript": "7.0.2"
-  },
-  "pnpm": {
-    "overrides": {
-      "better-call": "1.4.5"
-    }
   }
 }

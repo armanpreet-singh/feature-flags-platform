@@ -2,6 +2,9 @@ packages:
   - "apps/*"
   - "packages/*"
 
+overrides:
+  better-call: 1.4.5
+
 allowBuilds:
   '@prisma/engines@7.10.1': true
   'prisma@7.10.1': true
