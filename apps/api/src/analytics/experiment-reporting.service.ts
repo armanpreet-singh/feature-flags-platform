@@ -9,6 +9,7 @@ import { assessExperimentAnalysisReadiness } from "./experiment-analysis-readine
 import { buildBayesianExperimentAnalysis } from "./experiment-bayesian-analysis.js";
 
 import { ANALYTICS_MAX_ROLLUP_DAYS } from "./analytics-aggregation.service.js";
+import { analyticsReadCache } from "./analytics-read-cache.js";
 
 const UTC_DAY_MS = 24 * 60 * 60 * 1000;
 // Better Auth organization IDs are opaque text identifiers, not product UUIDs.
@@ -188,9 +189,31 @@ export class ExperimentReportingService {
       throw new NotFoundException("Experiment not found.");
     }
 
-    // Attribute conversions only to exposures in the selected cohort and date range.
-    // This keeps the numerator a subset of the exposed-subject denominator.
-    const metricRows = await this.prisma.$queryRaw<ExperimentMetricRow[]>(Prisma.sql`
+    const cacheKey = JSON.stringify([
+      "experiment-report:v1",
+      membership.organizationId,
+      parentProjectId.data,
+      environment.id,
+      experiment.id,
+      experiment.key,
+      experiment.name,
+      experiment.status,
+      experiment.flag.key,
+      experiment.variants.map((variant) => [
+        variant.id,
+        variant.key,
+        variant.name,
+        variant.isControl,
+        variant.allocationWeight,
+      ]),
+      parsed.data.from,
+      parsed.data.to,
+      parsed.data.conversionKey,
+    ]);
+    return analyticsReadCache.getOrLoad(cacheKey, async () => {
+      // Attribute conversions only to exposures in the selected cohort and date range.
+      // This keeps the numerator a subset of the exposed-subject denominator.
+      const metricRows = await this.prisma.$queryRaw<ExperimentMetricRow[]>(Prisma.sql`
       WITH cohort_exposures AS (
         SELECT
           exposure.environment_id,
@@ -292,10 +315,11 @@ export class ExperimentReportingService {
       from: parsed.data.from,
       to: parsed.data.to,
       conversionKey: parsed.data.conversionKey,
-      analysis,
-      bayesianAnalysis,
-      totals: serializeMetrics(totalsRow),
-      variants,
-    };
+        analysis,
+        bayesianAnalysis,
+        totals: serializeMetrics(totalsRow),
+        variants,
+      };
+    });
   }
 }

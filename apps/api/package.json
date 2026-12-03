@@ -38,7 +38,8 @@
     "test:health-readiness": "pnpm db:generate && nest build && node --test ./tooling/health-readiness.test.mjs ./tooling/health-readiness.integration.mjs",
     "test:metrics": "pnpm db:generate && nest build && node --test ./tooling/http-metrics.test.mjs ./tooling/http-metrics.integration.mjs",
     "test:analytics-rollup-index": "pnpm db:generate && nest build && node --test ./tooling/analytics-rollup-index.integration.mjs",
-    "test:evaluation-load-baseline": "pnpm db:generate && nest build && node --test ./tooling/evaluation-load-baseline.integration.mjs"
+    "test:evaluation-load-baseline": "pnpm db:generate && nest build && node --test ./tooling/evaluation-load-baseline.integration.mjs",
+    "test:analytics-cache": "pnpm db:generate && nest build && node --test ./tooling/analytics-read-cache.test.mjs"
   },
   "dependencies": {
     "@feature-flags/contracts": "workspace:*",

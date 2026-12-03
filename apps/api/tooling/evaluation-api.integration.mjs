@@ -19,6 +19,7 @@ import {
 } from "../dist/rate-limit/policies.js";
 import { EvaluationEventStreamService } from "../dist/evaluation/evaluation-event-stream.service.js";
 import { ExperimentReportingService } from "../dist/analytics/experiment-reporting.service.js";
+import { invalidateExperimentReportCacheForEnvironment } from "../dist/analytics/analytics-read-cache.js";
 import { assignExperimentVariant } from "../dist/experiments/experiment-assignment.js";
 import { createFeatureFlagsClient, FeatureFlagsError } from "../../../packages/sdk/dist/index.js";
 
@@ -1108,6 +1109,8 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
           JSON.stringify(crossVariantPayload),
         ],
       );
+      // This fixture writes directly to PostgreSQL, bypassing ingestion-service cache invalidation.
+      invalidateExperimentReportCacheForEnvironment(environments[0]);
       try {
         const contaminatedResponse = await request("GET", reportPath(), ownerToken);
         assert.equal(contaminatedResponse.status, 200);
@@ -1121,6 +1124,7 @@ test("evaluation HTTP API enforces scoped credentials, request validation and re
           "DELETE FROM public.analytics_event WHERE environment_id = $1 AND event_id = $2",
           [environments[0], crossVariantExposureId],
         );
+        invalidateExperimentReportCacheForEnvironment(environments[0]);
       }
       assert.deepEqual(report.totals, {
         exposureCount: "1",

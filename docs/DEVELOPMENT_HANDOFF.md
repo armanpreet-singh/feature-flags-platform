@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at ADV-002 merge `dbc1522c44c9a0447609dd494e534b799970cb15`; ADV-003 branch `adv/adv-003-approval-quorum-workflows` is based directly on this commit. |
+| Branch inspected | `main` at ADV-003 merge `ee4cec6bda3b4f56a7383ee4b6e7d6755cd5daca`; ADV-004 branch `adv/adv-004-analytics-read-cache` is based directly on this commit. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Phase 16 — Advanced capabilities. OBS-001–005, DEPLOY-001–006, ADV-001 and ADV-002 are merged. Production release readiness remains BLOCKED with 12 open gates. ADV-003 configurable approval quorum is in progress; no production provisioning or release is authorized. |
+| Current phase | Phase 16 — Advanced capabilities. OBS-001–005, DEPLOY-001–006 and ADV-001–ADV-003 are merged. ADV-004 bounded analytics read caching is in progress. Production release readiness remains BLOCKED with 12 open gates; no production provisioning or release is authorized. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | ADV-002 — multi-region flag replication study/prototype, PR #96 merged as `dbc1522c44c9a0447609dd494e534b799970cb15`. Final PR-head CI [#46834000898](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46834000898) passed all 55 workflow steps. No broker, replica, production resource or deployment was enabled. |
-| Current chunk | ADV-003 — configurable approval quorum workflows on `adv/adv-003-approval-quorum-workflows`, based on ADV-002 merge `dbc1522c44c9a0447609dd494e534b799970cb15`. |
-| Main head | `dbc1522c44c9a0447609dd494e534b799970cb15` (PR #96 ADV-002 merge). |
+| Last completed development chunk | ADV-003 — configurable approval quorum workflows, PR #97 merged as `ee4cec6bda3b4f56a7383ee4b6e7d6755cd5daca`. Final PR-head CI [#46850037575](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46850037575) and post-merge `main` CI [#46852299154](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46852299154) passed. |
+| Current chunk | ADV-004 — bounded tenant-scoped analytics read caching on `adv/adv-004-analytics-read-cache`, based on ADV-003 merge `ee4cec6bda3b4f56a7383ee4b6e7d6755cd5daca`. |
+| Main head | `ee4cec6bda3b4f56a7383ee4b6e7d6755cd5daca` (PR #97 ADV-003 merge). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | DEPLOY-001 through DEPLOY-006 and ADV-001–ADV-002 are merged. Production remains BLOCKED with 12 open gates. Connected-provider inventory contains only this application's Render/Neon development resources; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | DEPLOY-001 through DEPLOY-006 and ADV-001–ADV-003 are merged. ADV-004 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -826,6 +826,20 @@ Base: main at ADV-002 merge `dbc1522c44c9a0447609dd494e534b799970cb15`.
 - Snapshot the policy threshold into each request and require distinct owner/admin votes. Intermediate approvals do not mutate flag configuration; the final vote applies the fingerprint-checked state transactionally with audit events.
 - Rejection remains an immediate veto. Requesters cannot vote; policy administration is owner-only; insufficient distinct approvers prevent policy configuration/proposal submission.
 - Include schema/migration, tenant/RBAC/API/integration tests, decision and architecture docs. No Neon/production migration or deployment.
+
+## ADV-003 completion — PR #97 merged
+
+- Merge commit: `ee4cec6bda3b4f56a7383ee4b6e7d6755cd5daca`.
+- Final PR-head CI [#46850037575](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46850037575) and post-merge `main` CI [#46852299154](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46852299154) passed.
+- Organization-owned approval quorum (one through five), immutable request snapshots, durable distinct-person votes, threshold-only transactional application and rejection veto are merged. No production database write or deployment occurred.
+
+## Current chunk — ADV-004 bounded analytics read caching
+
+- Baseline: `main` at ADV-003 merge `ee4cec6bda3b4f56a7383ee4b6e7d6755cd5daca`.
+- Cache daily rollup statistics and expensive experiment-report aggregate reads for five seconds in a 128-entry per-process LRU.
+- Keep canonical organization membership and active resource checks on every request before cache lookup. Keys include trusted organization/resource scope, filters and current experiment/variant definition.
+- Cache only successful JSON-compatible cloned response objects; concurrent same-key misses share one loader. Successful analytics ingestion invalidates affected environment reports after commit. No auth decisions, failures, event payloads, subject identifiers or credentials are cached.
+- No browser/CDN/shared cache, Redis, schema change, provider write, Neon/production migration or deployment.
 
 ## GitHub Actions automation verification
 
