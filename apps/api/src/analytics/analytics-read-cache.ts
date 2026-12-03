@@ -82,9 +82,8 @@ export class BoundedTtlCache {
     // Keep active loader references bounded too. When the flight map is full,
     // execute an uncached in-flight read; its successful result still enters the LRU.
     if (this.inFlight.size >= this.maxEntries) {
-      const loaded = await load();
-      this.set(key, loaded);
-      return structuredClone(loaded);
+      // Do not cache an untracked loader: an environment invalidation could not fence it.
+      return structuredClone(await load());
     }
 
     // Start the loader before publishing its promise so synchronous loader errors

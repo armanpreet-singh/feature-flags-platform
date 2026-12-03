@@ -838,7 +838,7 @@ Base: main at ADV-002 merge `dbc1522c44c9a0447609dd494e534b799970cb15`.
 - Baseline: `main` at ADV-003 merge `ee4cec6bda3b4f56a7383ee4b6e7d6755cd5daca`.
 - Cache daily rollup statistics and expensive experiment-report aggregate reads for five seconds in a 128-entry per-process LRU.
 - Keep canonical organization membership and active resource checks on every request before cache lookup. Keys include trusted organization/resource scope, filters and current experiment/variant definition.
-- Cache only successful JSON-compatible cloned response objects; concurrent same-key misses share one loader. No auth decisions, failures, event payloads, subject identifiers or credentials are cached.
+- Cache only successful JSON-compatible cloned response objects; concurrent same-key misses share one loader. Successful analytics ingestion invalidates affected environment reports after commit. No auth decisions, failures, event payloads, subject identifiers or credentials are cached.
 - No browser/CDN/shared cache, Redis, schema change, provider write, Neon/production migration or deployment.
 
 ## GitHub Actions automation verification

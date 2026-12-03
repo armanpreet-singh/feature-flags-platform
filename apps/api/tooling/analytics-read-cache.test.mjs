@@ -4,7 +4,11 @@ import test from "node:test";
 
 import { AnalyticsStatsService } from "../dist/analytics/analytics-stats.service.js";
 import { ExperimentReportingService } from "../dist/analytics/experiment-reporting.service.js";
-import { BoundedTtlCache } from "../dist/analytics/analytics-read-cache.js";
+import {
+  BoundedTtlCache,
+  analyticsReadCache,
+  invalidateExperimentReportCacheForEnvironment,
+} from "../dist/analytics/analytics-read-cache.js";
 
 test("bounded TTL cache expires entries at the TTL boundary", () => {
   const cache = new BoundedTtlCache(4, 50);
@@ -66,6 +70,39 @@ test("getOrLoad caches successful cloned values and does not cache failures", as
     /retry loader called/u,
   );
   assert.equal(loads, 3);
+});
+
+test("environment invalidation removes only that environment's cached experiment reports", () => {
+  analyticsReadCache.clear();
+  const reportA = JSON.stringify(["experiment-report:v1", "org-a", "project-a", "env-a", "experiment-a"]);
+  const reportB = JSON.stringify(["experiment-report:v1", "org-a", "project-a", "env-b", "experiment-b"]);
+  const daily = JSON.stringify(["daily-stats:v1", "org-a", "project-a", "env-a", "2026-12-01", "2026-12-01", null]);
+  analyticsReadCache.set(reportA, { status: "cached" });
+  analyticsReadCache.set(reportB, { status: "cached" });
+  analyticsReadCache.set(daily, { status: "cached" });
+
+  invalidateExperimentReportCacheForEnvironment("env-a");
+  assert.equal(analyticsReadCache.get(reportA), undefined);
+  assert.deepEqual(analyticsReadCache.get(reportB), { status: "cached" });
+  assert.deepEqual(analyticsReadCache.get(daily), { status: "cached" });
+  analyticsReadCache.clear();
+});
+
+test("environment invalidation fences an in-flight report from repopulating stale data", async () => {
+  const cache = new BoundedTtlCache(2, 1_000);
+  let release;
+  const blocked = new Promise((resolve) => {
+    release = resolve;
+  });
+  const pending = cache.getOrLoad("report-key", async () => {
+    await blocked;
+    return { status: "pre-invalidation snapshot" };
+  });
+
+  cache.deleteWhere((key) => key === "report-key");
+  release();
+  assert.deepEqual(await pending, { status: "pre-invalidation snapshot" });
+  assert.equal(cache.get("report-key"), undefined, "the old loader cannot recache its stale result");
 });
 
 test("getOrLoad coalesces concurrent misses for the same key", async () => {
