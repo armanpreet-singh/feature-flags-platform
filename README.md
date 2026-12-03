@@ -1,6 +1,7 @@
 # Feature Flags Platform
 
-[![CI](https://github.com/armanpreet-singh/feature-flags-platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/armanpreet-singh/feature-flags-platform/actions/workflows/ci.yml)\n[![Security scanning](https://github.com/armanpreet-singh/feature-flags-platform/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/armanpreet-singh/feature-flags-platform/actions/workflows/security.yml)
+[![CI](https://github.com/armanpreet-singh/feature-flags-platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/armanpreet-singh/feature-flags-platform/actions/workflows/ci.yml)
+[![Security scanning](https://github.com/armanpreet-singh/feature-flags-platform/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/armanpreet-singh/feature-flags-platform/actions/workflows/security.yml)
 [![Node.js](https://img.shields.io/badge/Node.js-26.13.1-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-12.21.0-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
 
