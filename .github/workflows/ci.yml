@@ -154,6 +154,9 @@ jobs:
       - name: Test ANALYTICS-006 dashboard filter validation
         run: pnpm --filter @feature-flags/web test:analytics
 
+      - name: Test operator-only operations dashboard parsing and access policy
+        run: pnpm --filter @feature-flags/web test:operations
+
       - name: Test API JWT verification and environment configuration
         env:
           DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"

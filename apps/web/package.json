@@ -14,7 +14,8 @@
     "auth:migrate": "node ./tooling/auth-cli.mjs migrate",
     "auth:check-schema": "node ./tooling/auth-cli.mjs check schema",
     "auth:apply-organization-constraints": "node ./tooling/apply-organization-constraints.mjs",
-    "test:analytics": "node --test ./tooling/analytics-input.test.mjs"
+    "test:analytics": "node --test ./tooling/analytics-input.test.mjs",
+    "test:operations": "node --test ./tooling/operations-dashboard.test.mjs"
   },
   "dependencies": {
     "better-auth": "1.7.25",
