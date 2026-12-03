@@ -3,14 +3,22 @@ const MAX_METRICS_BYTES = 512 * 1024;
 const MAX_METRICS_LINES = 20_000;
 
 function isValidOperatorId(value) {
-  return typeof value === "string" && value.length >= 1 && value.length <= 256 &&
-    !/[\\s,\\u0000-\\u001f\\u007f]/u.test(value);
+  return typeof value === "string" &&
+    value.length >= 1 &&
+    value.length <= 256 &&
+    !/[\s,\u0000-\u001f\u007f]/u.test(value);
 }
 
+/**
+ * Parse a comma-separated operator allowlist. Any malformed entry fails closed
+ * for the complete value rather than silently granting a partial allowlist.
+ */
 export function parsePlatformOperatorUserIds(value) {
   if (typeof value !== "string" || value.trim() === "") return [];
   const entries = value.split(",").map((entry) => entry.trim());
-  if (entries.length > MAX_OPERATOR_IDS || entries.some((entry) => !isValidOperatorId(entry))) return [];
+  if (entries.length > MAX_OPERATOR_IDS || entries.some((entry) => !isValidOperatorId(entry))) {
+    return [];
+  }
   return [...new Set(entries)];
 }
 
@@ -25,30 +33,37 @@ function parseLabels(source) {
   while (index < source.length) {
     while (source[index] === " " || source[index] === ",") index += 1;
     if (index >= source.length) break;
+
     const keyMatch = /^[a-zA-Z_][a-zA-Z0-9_]*/u.exec(source.slice(index));
     if (!keyMatch) return null;
     const key = keyMatch[0];
     index += key.length;
     if (source[index] !== "=" || source[index + 1] !== '"') return null;
     index += 2;
+
     let value = "";
     let closed = false;
     while (index < source.length) {
       const character = source[index];
-      if (character === '"') { closed = true; index += 1; break; }
-      if (character === "\\\\") {
+      if (character === '"') {
+        closed = true;
+        index += 1;
+        break;
+      }
+      if (character === "\\") {
         index += 1;
         const escaped = source[index];
-        if (escaped === "n") value += "\\n";
-        else if (escaped === '"' || escaped === "\\\\") value += escaped;
+        if (escaped === "n") value += "\n";
+        else if (escaped === '"' || escaped === "\\") value += escaped;
         else return null;
         index += 1;
         continue;
       }
-      if (character === "\\n" || character === "\\r") return null;
+      if (character === "\n" || character === "\r") return null;
       value += character;
       index += 1;
     }
+
     if (!closed || Object.hasOwn(labels, key)) return null;
     labels[key] = value;
     while (source[index] === " ") index += 1;
@@ -58,7 +73,7 @@ function parseLabels(source) {
 }
 
 function parseMetricLine(line) {
-  const match = /^([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\\{([^}]*)\\})?\\s+([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?|[+-]Inf|NaN)(?:\\s+\\d+)?\\s*$/u.exec(line);
+  const match = /^([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{([^}]*)\})?\s+([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[+-]Inf|NaN)(?:\s+\d+)?\s*$/u.exec(line);
   if (!match) return null;
   const value = Number(match[3]);
   if (!Number.isFinite(value) || value < 0) return null;
@@ -67,9 +82,13 @@ function parseMetricLine(line) {
   return { name: match[1], labels, value };
 }
 
+/**
+ * Aggregate only the bounded metric families used by the operations UI.
+ * Raw labels, routes and exposition text are never returned to the caller.
+ */
 export function parsePrometheusMetrics(exposition) {
   if (typeof exposition !== "string" || exposition.length > MAX_METRICS_BYTES) return null;
-  const lines = exposition.split(/\\r?\\n/u);
+  const lines = exposition.split(/\r?\n/u);
   if (lines.length > MAX_METRICS_LINES) return null;
 
   let requestCount = 0;
@@ -85,7 +104,9 @@ export function parsePrometheusMetrics(exposition) {
 
     if (sample.name === "http_server_requests_total") {
       requestCount += sample.value;
-      if (/^5[0-9]{2}$/u.test(sample.labels.http_response_status_code ?? "")) serverErrorCount += sample.value;
+      if (/^5[0-9]{2}$/u.test(sample.labels.http_response_status_code ?? "")) {
+        serverErrorCount += sample.value;
+      }
     } else if (sample.name === "http_server_request_duration_seconds_bucket") {
       const upper = sample.labels.le;
       if (upper === "+Inf") {
