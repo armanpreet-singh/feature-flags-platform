@@ -1,7 +1,7 @@
 # Project Architecture
 
-Last updated: 2026-11-26
-Status: OBS-002 — API liveness and database readiness — is in progress on `feat/obs-002-health-readiness`, based on PR #78 merge `7f5b5cb4d0c289fc5a530d2fd250ba75493bc272`. OBS-001 structured request logging/correlation is complete; SEC-001 through SEC-005 and AUDIT-001 through AUDIT-004 are complete and merged. ANALYTICS-003 remains deferred under DEC-064.
+Last updated: 2026-12-03
+Status: This document records the platform's implemented architecture and accepted decisions. Per-chunk implementation status is maintained in `DEVELOPMENT_ROADMAP.md`; production release readiness remains BLOCKED with 12 open gates.
 
 ## 1. Architectural goals
 
