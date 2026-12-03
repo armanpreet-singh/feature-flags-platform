@@ -145,7 +145,7 @@ jobs:
       - name: Test SDK initialization, evaluation and resilience semantics
         run: pnpm test:sdk
 
-      - name: Test React SDK provider and server-action integration semantics
+      - name: Test React SDK rendering and evaluation lifecycle semantics
         run: pnpm test:react-sdk
 
       - name: Test Better Auth configuration and principal mapping

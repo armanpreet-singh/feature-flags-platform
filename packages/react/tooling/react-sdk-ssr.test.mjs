@@ -34,7 +34,7 @@ function createFakeEvaluator() {
 test("React provider renders the caller default during SSR without evaluating or subscribing", () => {
   const fake = createFakeEvaluator();
   function FlagProbe() {
-    const state = useFeatureFlag("checkout-v2", { userId: "user-123" }, false);
+    const state = useFeatureFlag("checkout-v2", { attributes: { plan: "free" } }, false);
     return createElement(
       "output",
       {
@@ -70,7 +70,7 @@ test("React provider renders the caller default during SSR without evaluating or
 test("useFeatureFlag preserves a true caller default during SSR", () => {
   const fake = createFakeEvaluator();
   function FlagProbe() {
-    const state = useFeatureFlag("beta-checkout", { userId: "user-456" }, true);
+    const state = useFeatureFlag("beta-checkout", { attributes: { plan: "pro" } }, true);
     return createElement("output", { "data-value": String(state.value) }, "ready");
   }
 
@@ -112,7 +112,7 @@ test("hooks fail clearly when rendered without FeatureFlagsProvider", () => {
     return createElement(
       "output",
       null,
-      String(useFeatureFlag("checkout-v2", { userId: "user-123" }, false).value),
+      String(useFeatureFlag("checkout-v2", { attributes: { plan: "free" } }, false).value),
     );
   }
 

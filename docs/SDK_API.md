@@ -263,15 +263,21 @@ Server-only action module (the example application supplies requireAuthenticated
 import { createFeatureFlagsClient } from "@feature-flags/sdk";
 import type { FeatureFlagEvaluationRequest } from "@feature-flags/react";
 
-const flags = createFeatureFlagsClient({
-  apiUrl: process.env.FEATURE_FLAGS_API_URL!,
-  credential: process.env.FEATURE_FLAGS_EVALUATION_CREDENTIAL!,
-});
+const apiUrl = process.env.FEATURE_FLAGS_API_URL;
+const credential = process.env.FEATURE_FLAGS_EVALUATION_CREDENTIAL;
+if (!apiUrl || !credential) {
+  throw new Error("Feature flag evaluation server configuration is missing.");
+}
+const flags = createFeatureFlagsClient({ apiUrl, credential });
+const EVALUABLE_FLAG_KEYS = new Set(["checkout-v2"]);
 
 export async function evaluateFeatureFlag(input: FeatureFlagEvaluationRequest): Promise<boolean> {
   const user = await requireAuthenticatedUser();
+  if (!EVALUABLE_FLAG_KEYS.has(input.flagKey)) {
+    throw new Error("This flag is not available to the current application.");
+  }
   const context = {
-    // Ignore any browser-supplied userId; bind identity to the verified session.
+    // The browser request type has no userId field; bind identity to the verified session.
     userId: user.id,
     // Validate and allow-list attributes before forwarding them.
     ...(input.context.attributes ? { attributes: validateFlagAttributes(input.context.attributes) } : {}),
@@ -314,10 +320,10 @@ export function CheckoutButton({ plan }: { plan: "free" | "pro" }) {
 }
 ```
 
-The browser example sends only the allow-listed `plan` targeting attribute; it does not accept or transmit a user identifier. The server action must authenticate every invocation, ignore or override any `userId` found in browser input, bind identity exclusively to the verified session, and validate/allow-list every targeting attribute. A browser-supplied user identifier is not an authentication claim. Evaluation credentials remain server-side; only the Boolean result crosses the server-action boundary.
+The browser request type exposes targeting attributes only; it cannot express a `userId`. The server action authenticates every invocation, binds identity exclusively to the verified session, allow-lists evaluable flag keys and validates/allow-lists every targeting attribute. Evaluation credentials remain server-side; only the Boolean result crosses the server-action boundary. The example fails fast when either server environment variable is missing.
 
-useFeatureFlag renders defaultValue during server rendering and starts evaluation after hydration. When its flag key, context, default or provider refresh revision changes, the prior result is treated as stale and a new evaluation begins. Late results from obsolete requests or unmounted hooks are ignored. Evaluation failures are exposed as error and retain the caller default; they are never silently represented as a successful result.
+useFeatureFlag renders defaultValue during server rendering and starts evaluation after hydration. Its returned refresh() re-evaluates only that flag; useFeatureFlags().refresh() and the provider refresh subscription re-evaluate every mounted flag. Refresh notifications received within one microtask are coalesced. A refresh retains the last known Boolean while loading and after a failed refresh; the caller default is used until the first successful result. Late results from obsolete requests or unmounted hooks are ignored. Evaluation failures are exposed as error; they are never silently represented as a successful result.
 
-The provider optionally accepts an application-owned, browser-safe subscribeToRefresh(onRefresh) adapter. Its subscription is closed when the provider unmounts or the adapter changes. Without an adapter, call the hook's refresh() operation after application-known updates or navigation. The raw SDK SSE subscription uses the evaluation credential and must not be connected directly from browser code.
+The provider optionally accepts an application-owned, browser-safe subscribeToRefresh(onRefresh) adapter. Its subscription is closed when the provider unmounts or the adapter changes; cleanup failures are reported through onRefreshError. Wrap evaluate and subscribeToRefresh in useCallback/useMemo so parent renders do not replace adapters unnecessarily. evaluate is held behind a stable provider callback; changing subscribeToRefresh intentionally replaces its subscription. Use per-flag refresh() or provider-wide useFeatureFlags().refresh() after application-known updates. The raw SDK SSE subscription uses the evaluation credential and must not be connected directly from browser code.
 
 The React package is a peer integration for React 18/19; it does not bundle React or add a runtime dependency. It remains a private workspace package alongside @feature-flags/sdk.
