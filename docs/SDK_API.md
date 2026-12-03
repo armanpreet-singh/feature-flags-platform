@@ -271,7 +271,7 @@ const flags = createFeatureFlagsClient({
 export async function evaluateFeatureFlag(input: FeatureFlagEvaluationRequest): Promise<boolean> {
   const user = await requireAuthenticatedUser();
   const context = {
-    // Never trust the userId supplied by the browser.
+    // Ignore any browser-supplied userId; bind identity to the verified session.
     userId: user.id,
     // Validate and allow-list attributes before forwarding them.
     ...(input.context.attributes ? { attributes: validateFlagAttributes(input.context.attributes) } : {}),
@@ -301,10 +301,10 @@ A client component can then consume the flag:
 
 import { useFeatureFlag } from "@feature-flags/react";
 
-export function CheckoutButton({ userId }: { userId: string }) {
+export function CheckoutButton({ plan }: { plan: "free" | "pro" }) {
   const { value, isLoading, error, refresh } = useFeatureFlag(
     "checkout-v2",
-    { userId },
+    { attributes: { plan } },
     false,
   );
 
@@ -314,7 +314,7 @@ export function CheckoutButton({ userId }: { userId: string }) {
 }
 ```
 
-The server action must authenticate every invocation, bind the evaluation context to the verified session, and validate the requested flag/attributes. A browser-supplied user identifier is not an authentication claim. Evaluation credentials remain server-side; only the Boolean result crosses the server-action boundary.
+The browser example sends only the allow-listed `plan` targeting attribute; it does not accept or transmit a user identifier. The server action must authenticate every invocation, ignore or override any `userId` found in browser input, bind identity exclusively to the verified session, and validate/allow-list every targeting attribute. A browser-supplied user identifier is not an authentication claim. Evaluation credentials remain server-side; only the Boolean result crosses the server-action boundary.
 
 useFeatureFlag renders defaultValue during server rendering and starts evaluation after hydration. When its flag key, context, default or provider refresh revision changes, the prior result is treated as stale and a new evaluation begins. Late results from obsolete requests or unmounted hooks are ignored. Evaluation failures are exposed as error and retain the caller default; they are never silently represented as a successful result.
 

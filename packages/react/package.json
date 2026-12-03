@@ -16,7 +16,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.build.json",
-    "test": "pnpm build && node --test ./tooling/*.test.mjs"
+    "test": "pnpm build && node --test tooling/"
   },
   "dependencies": {
     "@feature-flags/contracts": "workspace:*"

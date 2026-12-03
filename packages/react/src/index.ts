@@ -14,6 +14,12 @@ import {
 
 import type { FeatureFlagsContext } from "@feature-flags/contracts/sdk";
 
+import {
+  createFeatureFlagRequestKey,
+  startFeatureFlagEvaluation,
+  startFeatureFlagRefreshSubscription,
+} from "./evaluation.js";
+
 /** Serializable request passed to an application-owned server evaluator. */
 export interface FeatureFlagEvaluationRequest {
   readonly flagKey: string;
@@ -68,12 +74,6 @@ interface StoredFeatureFlagState {
 
 const FeatureFlagsReactContext = createContext<FeatureFlagsContextValue | null>(null);
 
-function normalizeError(error: unknown): Error {
-  return error instanceof Error
-    ? error
-    : new Error("Feature flag evaluation failed.");
-}
-
 function fingerprintContext(context: FeatureFlagsContext): string {
   try {
     const serialized = JSON.stringify(context);
@@ -101,22 +101,21 @@ export function FeatureFlagsProvider({
     setRefreshRevision((revision) => revision + 1);
   }, []);
 
-  useEffect(() => {
-    if (!subscribeToRefresh) return undefined;
-
-    let subscription: FeatureFlagsRefreshSubscription | undefined;
-    try {
-      subscription = subscribeToRefresh(refresh);
-    } catch (error) {
-      try {
-        onRefreshErrorRef.current?.(normalizeError(error));
-      } catch {
-        // Keep application error handlers isolated from the provider lifecycle.
-      }
-    }
-
-    return () => subscription?.close();
-  }, [subscribeToRefresh, refresh]);
+  useEffect(
+    () =>
+      startFeatureFlagRefreshSubscription(
+        subscribeToRefresh,
+        refresh,
+        (error) => {
+          try {
+            onRefreshErrorRef.current?.(error);
+          } catch {
+            // Keep application error handlers isolated from the provider lifecycle.
+          }
+        },
+      ),
+    [subscribeToRefresh, refresh],
+  );
 
   const value = useMemo(
     () => ({ evaluate, refreshRevision, refresh }),
@@ -150,12 +149,12 @@ export function useFeatureFlag(
   }
 
   const contextFingerprint = fingerprintContext(context);
-  const requestKey = JSON.stringify([
+  const requestKey = createFeatureFlagRequestKey(
     flagKey,
     contextFingerprint,
     defaultValue,
     provider.refreshRevision,
-  ]);
+  );
   const initialState: StoredFeatureFlagState = {
     requestKey,
     value: defaultValue,
@@ -166,36 +165,27 @@ export function useFeatureFlag(
   const visible = stored.requestKey === requestKey ? stored : initialState;
 
   useEffect(() => {
-    let active = true;
     setStored(initialState);
-
-    void Promise.resolve()
-      .then(() => provider.evaluate({ flagKey, context, defaultValue }))
-      .then((value) => {
-        if (!active) return;
-        if (typeof value !== "boolean") {
-          throw new TypeError("Feature flag evaluator must resolve to a Boolean.");
-        }
+    return startFeatureFlagEvaluation(
+      provider.evaluate,
+      { flagKey, context, defaultValue },
+      (value) => {
         setStored({
           requestKey,
           value,
           isLoading: false,
           error: null,
         });
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
+      },
+      (error) => {
         setStored({
           requestKey,
           value: defaultValue,
           isLoading: false,
-          error: normalizeError(error),
+          error,
         });
-      });
-
-    return () => {
-      active = false;
-    };
+      },
+    );
   }, [provider.evaluate, provider.refresh, flagKey, contextFingerprint, defaultValue, requestKey]);
 
   return {
