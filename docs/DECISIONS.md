@@ -1047,3 +1047,15 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Consequences:** No new API route, database schema, runtime package, external telemetry provider, alert integration or provider resource is introduced. Existing production release-readiness gates remain unchanged.
 - **Verification:** Unit tests cover exact allowlist behavior, fail-closed malformed configuration, aggregate 5xx calculations, histogram p95 bucket selection, oversized exposition and missing/invalid samples; CI executes the suite and normal web typecheck/build.
 - **References:** `apps/web/app/operations/page.tsx`; `apps/web/lib/operations-dashboard.ts`; `apps/web/lib/operations-dashboard-data.mjs`; `apps/web/tooling/operations-dashboard.test.mjs`.
+
+## DEC-098 — Add automated static and dependency security analysis
+
+- **Status:** Accepted for SEC-006.
+- **Context:** SEC-005 protects security regression tests from workflow drift, but the repository has no automated source analysis or dependency vulnerability gate. Review and CI tests alone do not detect every source-level or disclosed third-party dependency issue.
+- **Decision:** Add a dedicated least-privilege GitHub Actions workflow. Run CodeQL JavaScript/TypeScript analysis with the `security-extended` query suite on pull requests, pushes to `main`, and a weekly schedule. Use CodeQL's interpreted-language `build-mode: none`; do not execute a custom build script for analysis.
+- **Dependency controls:** Run `pnpm audit --audit-level high` against the committed workspace lockfile on pull requests, pushes to `main`, and the same weekly schedule. On pull requests, run GitHub Dependency Review and fail for newly introduced high/critical vulnerabilities; do not post comments or grant pull-request write permission. Configure Dependabot weekly updates for GitHub Actions.
+- **Supply-chain controls:** Pin every third-party workflow action to a full commit SHA and retain a human-readable release comment. Dependabot proposals remain subject to ordinary review and CI; they do not auto-merge or bypass branch rules.
+- **Verification:** A node:test configuration-contract suite checks workflow triggers, scanner languages/query set, action SHA pins, dependency-audit threshold, Dependency Review permissions/severity, weekly Dependabot configuration and permanent CI wiring.
+- **Limitations:** Static analysis and public advisory databases are point-in-time signals. They do not replace manual review, secret scanning, dynamic testing, infrastructure assessment, penetration testing, incident monitoring or dependency license approval. Dependency Review covers changed dependencies in a pull request; the lockfile audit evaluates the workspace snapshot. A clean result is not a production-security or readiness certification.
+- **Consequences:** No application runtime code, dependency, package lock, database/schema, provider resource, secret, migration or deployment changes. Existing 12 production release gates remain open.
+- **References:** `.github/workflows/security.yml`; `.github/dependabot.yml`; `tooling/security-workflow.test.mjs`; `.github/workflows/ci.yml`.
