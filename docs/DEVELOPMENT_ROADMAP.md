@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-03
-Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006 and ADV-001 through ADV-003 are merged on `main`. ADV-004 is in progress with a bounded tenant-scoped cache for authenticated analytics reads. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
+Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006 and ADV-001 through ADV-004 are merged on `main`. ADV-005 React integration is in progress. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
 
 ## Delivery rules
 
@@ -223,8 +223,8 @@ Only after the core platform is stable:
 - ADV-001: **Complete — PR #95 merged** — decision-ineligible Beta–Binomial posterior summaries per variant. Decision-grade variant comparisons remain deferred until assignment/allocation history and analysis assumptions can be verified.
 - ADV-002: **Complete — PR #96 merged** — multi-region single-writer replication study and strict internal revision-envelope/replica-fence prototype. No broker or regional infrastructure is enabled.
 - ADV-003: **Complete — PR #97 merged** — owner-managed approval quorum policy, immutable per-request quorum snapshots, distinct durable approval votes and apply-on-threshold semantics. Final PR-head CI [#46850037575](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46850037575) passed; post-merge `main` CI [#46852299154](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46852299154) passed.
-- ADV-004: **In progress** — bounded, tenant-keyed five-second server-side caching for daily statistics and experiment reports. This increment retains per-request membership/resource checks and documents process-local coherence limits.
-- ADV-005: React SDK and additional SDK integrations.
+- ADV-004: **Complete — PR #98 merged** — bounded tenant-scoped analytics read caching with five-second freshness, same-key single-flight, successful-ingestion invalidation and per-request tenant/resource authorization. Final PR-head CI [#47039678857](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47039678857) passed all 52 substantive steps; post-merge `main` CI [#47041493810](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47041493810) passed.
+- ADV-005: **In progress** — add a separate credential-safe React bindings package using an application-owned server evaluator; evaluation credentials remain server-only.
 - ADV-006: advanced operational dashboards.
 
 ## Proposed sequencing principles
@@ -542,3 +542,11 @@ Only after the core platform is stable:
 - Cache only successful JSON-compatible aggregate response objects, clone on ingress/egress and coalesce same-key in-flight misses. Successful event ingestion must invalidate same-environment report entries after commit, including in-flight entries. Never cache authorization outcomes, errors, raw events, subject identifiers, credentials or targeting payloads.
 - Keep HTTP/browser/CDN caching disabled for these authenticated endpoints. Document that independent API processes may have different entries for at most five seconds; no distributed cache or invalidation service is introduced.
 - Acceptance: deterministic tests cover expiry, LRU bound, clone isolation, failed loaders, tenant/filter/definition key separation, per-request authorization/resource checks and actual service cache hits. Permanent CI runs the suite.
+
+## ADV-005 — credential-safe React SDK integration (implementation in progress)
+
+- Baseline: main at ADV-004 PR #98 merge 59d5e366605cc92112cd11fbbadcbf2167d11471; post-merge CI [#47041493810](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47041493810) passed.
+- Add private workspace package @feature-flags/react for React 18/19 with FeatureFlagsProvider, useFeatureFlag and manual refresh.
+- The React layer must not receive a credential-bearing SDK client or raw ff_eval_ token. It delegates Boolean evaluation to an application-owned authenticated server action/proxy that verifies the session and derives user identity server-side.
+- Render caller defaults during SSR; evaluate after hydration; expose loading/error/default state; ignore obsolete/unmounted request results; close optional application-owned refresh subscriptions on cleanup.
+- Acceptance: package build/typecheck and SSR tests are permanent CI steps. No runtime dependency, server route/auth implementation, migration, production write or deployment is in scope.

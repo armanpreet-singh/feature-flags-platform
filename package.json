@@ -10,17 +10,13 @@
   "scripts": {
     "dev:web": "pnpm --filter @feature-flags/web dev",
     "dev:api": "pnpm --filter @feature-flags/api dev",
-    "build": "pnpm --filter @feature-flags/sdk build && pnpm --filter @feature-flags/web build && pnpm --filter @feature-flags/api build",
-    "typecheck": "tsc --project tsconfig.json && pnpm --filter @feature-flags/sdk typecheck && pnpm --filter @feature-flags/web typecheck && pnpm --filter @feature-flags/api typecheck",
+    "build": "pnpm --filter @feature-flags/sdk build && pnpm --filter @feature-flags/react build && pnpm --filter @feature-flags/web build && pnpm --filter @feature-flags/api build",
+    "typecheck": "tsc --project tsconfig.json && pnpm --filter @feature-flags/sdk typecheck && pnpm --filter @feature-flags/react typecheck && pnpm --filter @feature-flags/web typecheck && pnpm --filter @feature-flags/api typecheck",
     "smoke": "bash tooling/smoke-apps.sh",
-    "test:sdk": "pnpm --filter @feature-flags/sdk build && pnpm --filter @feature-flags/sdk test"
+    "test:sdk": "pnpm --filter @feature-flags/sdk build && pnpm --filter @feature-flags/sdk test",
+    "test:react-sdk": "pnpm --filter @feature-flags/react test"
   },
   "devDependencies": {
     "typescript": "7.0.2"
-  },
-  "pnpm": {
-    "overrides": {
-      "better-call": "1.4.5"
-    }
   }
 }

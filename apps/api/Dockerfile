@@ -7,6 +7,7 @@ COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/contracts/package.json packages/contracts/package.json
 COPY packages/sdk/package.json packages/sdk/package.json
+COPY packages/react/package.json packages/react/package.json
 RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm --filter @feature-flags/sdk build

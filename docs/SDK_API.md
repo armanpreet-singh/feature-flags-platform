@@ -246,3 +246,84 @@ For detailed cache, timeout, cancellation, retry and error behavior, see the sec
 - LIVE-004: add an authenticated Fetch-based SSE subscription, strict refresh-event parsing, SDK cache/in-flight invalidation, reconnect catch-up with bounded backoff, and explicit close/AbortSignal lifecycle.
 
 SDK-005, SDK-006 and LIVE-004 add no runtime dependency, database migration, Neon/production write or Render deployment. The package remains private until its private contracts declaration dependency can be bundled or separately published.
+
+## React integration (ADV-005)
+
+The private @feature-flags/react package provides FeatureFlagsProvider, useFeatureFlag and useFeatureFlags. It is designed for client-rendered React UI while keeping the raw environment evaluation credential in a trusted server runtime.
+
+**Security boundary:** do not create @feature-flags/sdk clients in browser code, pass them through React props, or embed ff_eval_ credentials in a client bundle. The React provider accepts an application-owned evaluator function—typically a Next.js Server Action or a same-origin authenticated proxy. The server action creates/uses the core SDK client in the server runtime, authenticates the user, derives the authoritative userId from the session, validates any allowed targeting attributes and returns only the Boolean result.
+
+### Next.js Server Action adapter
+
+Server-only action module (the example application supplies requireAuthenticatedUser and its attribute allowlist):
+
+```ts
+"use server";
+
+import { createFeatureFlagsClient } from "@feature-flags/sdk";
+import type { FeatureFlagEvaluationRequest } from "@feature-flags/react";
+
+const apiUrl = process.env.FEATURE_FLAGS_API_URL;
+const credential = process.env.FEATURE_FLAGS_EVALUATION_CREDENTIAL;
+if (!apiUrl || !credential) {
+  throw new Error("Feature flag evaluation server configuration is missing.");
+}
+const flags = createFeatureFlagsClient({ apiUrl, credential });
+const EVALUABLE_FLAG_KEYS = new Set(["checkout-v2"]);
+
+export async function evaluateFeatureFlag(input: FeatureFlagEvaluationRequest): Promise<boolean> {
+  const user = await requireAuthenticatedUser();
+  if (!EVALUABLE_FLAG_KEYS.has(input.flagKey)) {
+    throw new Error("This flag is not available to the current application.");
+  }
+  const context = {
+    // The browser request type has no userId field; bind identity to the verified session.
+    userId: user.id,
+    // Validate and allow-list attributes before forwarding them.
+    ...(input.context.attributes ? { attributes: validateFlagAttributes(input.context.attributes) } : {}),
+  };
+  return flags.evaluateBoolean(input.flagKey, context, input.defaultValue);
+}
+```
+
+Client provider wrapper:
+
+```tsx
+"use client";
+
+import type { ReactNode } from "react";
+import { FeatureFlagsProvider } from "@feature-flags/react";
+import { evaluateFeatureFlag } from "./actions";
+
+export function AppFeatureFlagsProvider({ children }: { children: ReactNode }) {
+  return <FeatureFlagsProvider evaluate={evaluateFeatureFlag}>{children}</FeatureFlagsProvider>;
+}
+```
+
+A client component can then consume the flag:
+
+```tsx
+"use client";
+
+import { useFeatureFlag } from "@feature-flags/react";
+
+export function CheckoutButton({ plan }: { plan: "free" | "pro" }) {
+  const { value, isLoading, error, refresh } = useFeatureFlag(
+    "checkout-v2",
+    { attributes: { plan } },
+    false,
+  );
+
+  if (isLoading) return <button disabled>Loading checkout…</button>;
+  if (error) return <button onClick={refresh}>Retry checkout availability</button>;
+  return value ? <button>New checkout</button> : <button>Classic checkout</button>;
+}
+```
+
+The browser request type exposes targeting attributes only; it cannot express a `userId`. The server action authenticates every invocation, binds identity exclusively to the verified session, allow-lists evaluable flag keys and validates/allow-lists every targeting attribute. Evaluation credentials remain server-side; only the Boolean result crosses the server-action boundary. The example fails fast when either server environment variable is missing.
+
+useFeatureFlag renders defaultValue during server rendering and starts evaluation after hydration. Its returned refresh() re-evaluates only that flag; useFeatureFlags().refresh() and the provider refresh subscription re-evaluate every mounted flag. Refresh notifications received within one microtask are coalesced. A refresh retains the last known Boolean while loading and after a failed refresh; the caller default is used until the first successful result. Late results from obsolete requests or unmounted hooks are ignored. Evaluation failures are exposed as error; they are never silently represented as a successful result.
+
+The provider optionally accepts an application-owned, browser-safe subscribeToRefresh(onRefresh) adapter. Its subscription is closed when the provider unmounts or the adapter changes; cleanup failures are reported through onRefreshError. Wrap evaluate and subscribeToRefresh in useCallback/useMemo so parent renders do not replace adapters unnecessarily. evaluate is held behind a stable provider callback; changing subscribeToRefresh intentionally replaces its subscription. Use per-flag refresh() or provider-wide useFeatureFlags().refresh() after application-known updates. The raw SDK SSE subscription uses the evaluation credential and must not be connected directly from browser code.
+
+The React package is a peer integration for React 18/19; it does not bundle React or add a runtime dependency. It remains a private workspace package alongside @feature-flags/sdk.
