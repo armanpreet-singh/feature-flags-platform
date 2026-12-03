@@ -40,10 +40,10 @@ Behavior-level security tests are executed by the normal GitHub Actions workflow
 
 - CodeQL analyzes JavaScript/TypeScript with the `security-extended` query suite on pull requests, pushes to `main` and weekly. The interpreted-language workflow uses `build-mode: none`; results are uploaded to GitHub code scanning.
 - `pnpm audit --audit-level high` checks the committed workspace lockfile on the same event schedule. The threshold blocks high and critical advisories; lower-severity findings remain visible in audit output but do not fail this job.
-- GitHub Dependency Review blocks newly introduced high/critical vulnerable dependencies in pull requests. It does not post comments or receive pull-request write permissions.
+- Pull-request Dependency Review is **not active**. Its initial CI execution failed because GitHub reports Dependency Review is unsupported while this repository's Dependency Graph is disabled. The job was removed rather than leaving a guaranteed-failing check; enable the Dependency Graph before reintroducing the action.
 - Dependabot proposes weekly GitHub Actions updates. Actions in the security workflow are pinned to full commit SHAs and its configuration is covered by the ordinary CI regression suite.
 
-These checks are supplementary controls, not proof of exploitability or safety. CodeQL can produce false positives/negatives; advisory coverage depends on published database data; Dependency Review evaluates PR dependency changes, whereas pnpm audit checks the current lockfile. This configuration does not provide DAST, secret scanning, license approval, independent penetration testing, trusted-proxy validation, infrastructure assurance or runtime threat monitoring. A clean run does not close any production release gate.
+These checks are supplementary controls, not proof of exploitability or safety. CodeQL can produce false positives/negatives and advisory coverage depends on published database data. pnpm audit checks the current lockfile; there is currently no PR dependency-delta review. This configuration does not provide DAST, secret scanning, license approval, independent penetration testing, trusted-proxy validation, infrastructure assurance or runtime threat monitoring. A clean run does not close any production release gate.
  
 ## Security release gate
 
