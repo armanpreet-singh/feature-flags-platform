@@ -159,6 +159,7 @@ test("in-flight loader tracking stays bounded at cache capacity", async () => {
 
   const first = cache.getOrLoad("first", firstLoader);
   const joined = cache.getOrLoad("first", firstLoader);
+  await Promise.resolve();
   assert.equal(firstLoads, 1, "same-key reads still join when capacity is full");
 
   const overflow = await cache.getOrLoad("overflow", async () => {
