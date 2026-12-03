@@ -10,4 +10,4 @@ allowBuilds:
 overrides:
   "foreground-child>cross-spawn": "7.1.0"
   "@prisma/config>effect": "3.22.1"
-  "@nestjs/cli>minimatch": "11.0.7"
+  "@nestjs/cli>minimatch": "11.0.8"
