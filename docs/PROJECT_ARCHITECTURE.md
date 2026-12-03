@@ -1,7 +1,7 @@
 # Project Architecture
 
-Last updated: 2026-11-26
-Status: OBS-002 — API liveness and database readiness — is in progress on `feat/obs-002-health-readiness`, based on PR #78 merge `7f5b5cb4d0c289fc5a530d2fd250ba75493bc272`. OBS-001 structured request logging/correlation is complete; SEC-001 through SEC-005 and AUDIT-001 through AUDIT-004 are complete and merged. ANALYTICS-003 remains deferred under DEC-064.
+Last updated: 2026-12-03
+Status: This document records the platform's implemented architecture and accepted decisions. Per-chunk implementation status is maintained in `DEVELOPMENT_ROADMAP.md`; production release readiness remains BLOCKED with 12 open gates.
 
 ## 1. Architectural goals
 
@@ -875,3 +875,11 @@ The web and API are built as separate root-context Docker images so both can con
 - Hooks render the caller default during SSR, evaluate after hydration and ignore stale results from changed dependencies or unmounted components. The optional refresh adapter is application-owned and its subscription is closed during cleanup.
 - Raw ff_eval_ credentials and Better Auth management JWTs never enter browser props, state or bundles. Direct browser evaluation/SSE with the raw SDK credential remains prohibited by the SDK security contract.
 - No API route, auth provider, schema change, runtime dependency, migration, provider resource, production write or deployment is introduced. See DEC-096 and docs/SDK_API.md.
+
+## 71. Operator-only operations dashboard (ADV-006)
+
+- The web app exposes a dynamic `/operations` page only to signed-in Better Auth users whose exact IDs appear in server-side `PLATFORM_OPERATOR_USER_IDS`. This is a platform-level allowlist, not organization RBAC; an absent or malformed value fails closed.
+- The web server makes bounded, no-store requests to API `/health` and `/health/ready`. Optional metrics come from the API's existing bearer-protected `/metrics` endpoint using the server-only web variable `OPS_DASHBOARD_API_METRICS_TOKEN`, which must equal API `API_METRICS_TOKEN`.
+- Raw metrics exposition is parsed on the web server; only aggregate request count, HTTP 5xx count/share, active-request gauge and p95 histogram bucket estimate reach the server-rendered page. No labels, route templates, request IDs, tenant/resource IDs or credentials are emitted.
+- Counters are API-process-local and reset on restart; multiple replicas are not aggregated. A histogram bucket is an upper-bound estimate, not an exact p95. Disabled or missing metrics are shown as unavailable states, not zero.
+- The page is read-only and does not create an alert, notification, paging, tracing or provider integration. Render's provider metrics remain the source for CPU/memory, bandwidth and deploy history; the page does not alter DEPLOY-006's blocked decision.

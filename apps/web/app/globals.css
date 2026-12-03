@@ -842,3 +842,85 @@ h1 {
     flex-direction: column;
   }
 }
+
+
+/* ADV-006 operator-only, read-only operations dashboard */
+.operations-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.operations-card h2,
+.operations-metrics h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.operations-card p {
+  margin: 0.25rem 0 0;
+  color: #64748b;
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+.operations-status,
+.operations-metrics-status {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #dbe2ea;
+  border-radius: 999px;
+  padding: 0.28rem 0.65rem;
+  color: #526078;
+  background: #f8fafc;
+  font-size: 0.73rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.operations-status-healthy {
+  border-color: #a7d8bb;
+  color: #17633a;
+  background: #f0fbf4;
+}
+
+.operations-status-unavailable {
+  border-color: #f1c4c4;
+  color: #9b2424;
+  background: #fff5f5;
+}
+
+.operations-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  margin: 1rem 0 0;
+}
+
+.operations-details dt {
+  color: #64748b;
+  font-size: 0.72rem;
+}
+
+.operations-details dd {
+  margin: 0.2rem 0 0;
+  color: #172033;
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.operations-metrics {
+  margin-top: 1rem;
+}
+
+.operations-disclaimer {
+  margin-top: 1rem;
+}
+
+@media (max-width: 42rem) {
+  .operations-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

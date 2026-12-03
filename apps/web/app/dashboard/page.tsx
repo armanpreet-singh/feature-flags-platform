@@ -15,6 +15,7 @@ import {
   type ProjectSummary,
 } from "@/lib/feature-api";
 import { auth } from "@/lib/auth";
+import { isPlatformOperatorId } from "@/lib/operations-dashboard";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -148,6 +149,7 @@ export default async function DashboardPage({
           Feature Flags Platform
         </Link>
         <nav aria-label="Dashboard navigation">
+          {isPlatformOperatorId(session.user.id) ? <Link href="/operations">Operations</Link> : null}
           <Link href="/organizations">Switch organization</Link>
           <Link href="/profile">Profile</Link>
         </nav>
