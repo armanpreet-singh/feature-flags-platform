@@ -878,6 +878,6 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 
 - Baseline: `main` at ADV-006 PR #100 merge `a6cf0edba1fcd4066a97d9f1b3f73a5ba017f778`; post-merge CI [#47065208231](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47065208231) passed 58/58 steps.
 - Add a dedicated security workflow for CodeQL JavaScript/TypeScript `security-extended` analysis and `pnpm audit --audit-level high` on pull requests, pushes to `main` and a weekly schedule.
-- Add pull-request Dependency Review for newly introduced high/critical vulnerabilities, without comment or PR write permission. Keep third-party actions pinned to full commit SHAs.
+- Dependency Review was tested but is currently unsupported because the repository Dependency Graph is disabled; its failing action was removed. Revisit after the repository owner enables that feature. All active workflow actions are pinned to full commit SHAs.
 - Configure weekly Dependabot updates for GitHub Actions. A configuration-contract test runs in the main PR/push CI workflow.
-- This does not constitute DAST, secret scanning, dependency license approval, penetration testing, infrastructure review or a production security certification. No application runtime, dependency, database, provider or deployment changes.
+- The active checks do not constitute Dependency Review, DAST, secret scanning, dependency license approval, penetration testing, infrastructure review or a production security certification. No application runtime, dependency, database, provider or deployment changes.
