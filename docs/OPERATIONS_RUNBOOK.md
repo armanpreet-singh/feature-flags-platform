@@ -12,6 +12,16 @@ The connected Render workspace currently contains the two development services f
 
 ## Service monitoring
 
+### Operator dashboard
+
+Authorized platform operators can open the read-only `/operations` page in the web app. Access requires a signed-in Better Auth session whose exact user ID appears in the server-only `PLATFORM_OPERATOR_USER_IDS` comma-separated allowlist. An empty or malformed allowlist grants no access. This allowlist is independent of organization membership and is intended for a small, explicitly controlled platform-operator group.
+
+The page checks API liveness (`/health`) and database readiness (`/health/ready`) with bounded no-store requests. HTTP metrics are shown only when the API's protected `/metrics` endpoint is enabled and the web service has `OPS_DASHBOARD_API_METRICS_TOKEN` configured with the same value as API `API_METRICS_TOKEN`. Keep both variables in server-side secret/configuration stores; never expose the scrape credential through browser variables or page props.
+
+The page aggregates only total requests, HTTP 5xx count/share, the active-request gauge and an estimated p95 histogram bucket. It does not render raw Prometheus labels or exposition, route names, tenant/resource identifiers, request IDs or credentials. Counts are local to the API process and cumulative since that process started; they reset on restart and are not aggregated across replicas. The p95 display is a histogram bucket upper bound, not an exact percentile. A disabled/unconfigured scrape is shown as unavailable/configuration state, never as inferred zero traffic.
+
+This page is a point-in-time operator view, not an alert engine, paging destination, SLO report or production-readiness check. It does not show provider CPU/memory, deploy history or cross-process metrics. Continue to use Render Observability, synthetic monitoring and the explicit release gates below; a healthy page does not close any DEPLOY-006 gate.
+
 ### Synthetic monitor
 
 `.github/workflows/production-monitor.yml` runs every 15 minutes and can also be started manually. It is activated only after both repository Actions variables are configured:
