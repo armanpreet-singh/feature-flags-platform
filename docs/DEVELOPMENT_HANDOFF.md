@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at ADV-005 merge `2a209558447164af16d8ace45efc8a2d8129add9`; ADV-006 branch `adv/adv-006-operations-dashboard` is based directly on this commit. |
+| Branch inspected | `main` at ADV-006 PR #100 merge `a6cf0edba1fcd4066a97d9f1b3f73a5ba017f778`; SEC-006 branch `sec/sec-006-automated-security-scanning` is based directly on this commit. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Phase 16 — Advanced capabilities. OBS-001–005, DEPLOY-001–006 and ADV-001–ADV-005 are merged. ADV-006 operator-only operations dashboard is in progress. Production release readiness remains BLOCKED with 12 open gates; no production provisioning or release is authorized. |
+| Current phase | Phase 13 — Security and reliability hardening. OBS-001–005, DEPLOY-001–006 and ADV-001–ADV-006 are merged. SEC-006 automated security scanning is in progress. Production release readiness remains BLOCKED with 12 open gates; no production provisioning or release is authorized. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | ADV-005 — credential-safe React SDK integration, PR #99 merged as `2a209558447164af16d8ace45efc8a2d8129add9`. Final PR-head CI [#47057621974](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47057621974) passed 57/57 steps; post-merge `main` CI [#47061184425](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47061184425) passed. |
-| Current chunk | ADV-006 — operator-only, read-only operations dashboard on `adv/adv-006-operations-dashboard`, based on ADV-005 merge `2a209558447164af16d8ace45efc8a2d8129add9`. |
-| Main head | `2a209558447164af16d8ace45efc8a2d8129add9` (PR #99 ADV-005 merge). |
+| Last completed development chunk | ADV-006 — operator-only operations dashboard, PR #100 merged as `a6cf0edba1fcd4066a97d9f1b3f73a5ba017f778`; post-merge `main` CI [#47065208231](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47065208231) passed all 58 steps. |
+| Current chunk | SEC-006 — automated security scanning on `sec/sec-006-automated-security-scanning`, based on ADV-006 merge `a6cf0edba1fcd4066a97d9f1b3f73a5ba017f778`. |
+| Main head | `a6cf0edba1fcd4066a97d9f1b3f73a5ba017f778` (PR #100 ADV-006 merge). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | DEPLOY-001 through DEPLOY-006 and ADV-001–ADV-005 are merged. ADV-006 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | DEPLOY-001 through DEPLOY-006 and ADV-001–ADV-006 are merged. SEC-006 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -867,11 +867,17 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - All 14 inline review threads were resolved. Robin's final automated pass could not run because the PR diff exceeded its configured 50,000-character limit; this is not recorded as an approval.
 - No production database change or deployment.
 
-## Current chunk — ADV-006 operator-only operations dashboard
+## ADV-006 completion — PR #100 merged
 
-- Baseline: `main` at ADV-005 merge `2a209558447164af16d8ace45efc8a2d8129add9`; post-merge CI [#47061184425](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47061184425) passed.
-- Add an operator-only read-only `/operations` page. Access is limited to a signed-in Better Auth user whose exact ID is in server-only `PLATFORM_OPERATOR_USER_IDS`; missing/malformed allowlists deny access.
-- Check existing API liveness/readiness and optionally scrape the existing protected `/metrics` endpoint with a separate server-only web secret matching API `API_METRICS_TOKEN`.
-- Show only aggregate request/5xx/active-request and histogram bucket summaries. Do not expose raw Prometheus labels, request paths, tenant IDs, request IDs or credentials.
-- Explain process-local/lifetime counter limitations and that this page is not alerting or evidence of production readiness.
-- Add unit tests, CI, environment documentation, architecture/decision/roadmap/handoff updates. No schema, API behavior, production resource, secret, migration, production DB write or deployment.
+- Merge commit: `a6cf0edba1fcd4066a97d9f1b3f73a5ba017f778`.
+- Post-merge `main` CI [#47065208231](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47065208231) passed all 58 workflow steps.
+- Added the server-side allowlisted, read-only `/operations` dashboard, bounded liveness/readiness probes and optional aggregate-only protected metrics view. The panel is not alerting, an SLO report or a production-readiness signal.
+- No production database change, secret update, provider change or deployment.
+
+## Current chunk — SEC-006 automated security scanning
+
+- Baseline: `main` at ADV-006 PR #100 merge `a6cf0edba1fcd4066a97d9f1b3f73a5ba017f778`; post-merge CI [#47065208231](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47065208231) passed 58/58 steps.
+- Add a dedicated security workflow for CodeQL JavaScript/TypeScript `security-extended` analysis and `pnpm audit --audit-level high` on pull requests, pushes to `main` and a weekly schedule.
+- Add pull-request Dependency Review for newly introduced high/critical vulnerabilities, without comment or PR write permission. Keep third-party actions pinned to full commit SHAs.
+- Configure weekly Dependabot updates for GitHub Actions. A configuration-contract test runs in the main PR/push CI workflow.
+- This does not constitute DAST, secret scanning, dependency license approval, penetration testing, infrastructure review or a production security certification. No application runtime, dependency, database, provider or deployment changes.
