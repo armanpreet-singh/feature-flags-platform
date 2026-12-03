@@ -39,7 +39,7 @@ Behavior-level security tests are executed by the normal GitHub Actions workflow
 ## Automated analysis baseline (SEC-006)
 
 - CodeQL analyzes JavaScript/TypeScript with the `security-extended` query suite on pull requests, pushes to `main` and weekly. The interpreted-language workflow uses `build-mode: none`; results are uploaded to GitHub code scanning.
-- `pnpm audit --audit-level high` checks the committed workspace lockfile on the same event schedule. The threshold blocks high and critical advisories; lower-severity findings remain visible in audit output but do not fail this job.
+- `pnpm audit --audit-level high` checks the committed workspace lockfile on the same event schedule. Its output is visible, but the step currently uses `continue-on-error` because the baseline contains pre-existing findings; it is not yet a blocking security gate. The first run reported five vulnerabilities (one critical, two high and two moderate), including `cross-spawn@7.0.6`, `effect@3.20.0` and `minimatch@11.0.5`; see GAP-021.
 - Pull-request Dependency Review is **not active**. Its initial CI execution failed because GitHub reports Dependency Review is unsupported while this repository's Dependency Graph is disabled. The job was removed rather than leaving a guaranteed-failing check; enable the Dependency Graph before reintroducing the action.
 - Dependabot proposes weekly GitHub Actions updates. Actions in the security workflow are pinned to full commit SHAs and its configuration is covered by the ordinary CI regression suite.
 
