@@ -27,9 +27,9 @@ test('CodeQL scans JavaScript and TypeScript on PRs, main pushes and a weekly sc
 test('workspace dependency audit runs at a high-severity threshold using the pinned toolchain', async () => {
   const workflow = await readRepositoryFile('.github/workflows/security.yml');
 
-  assert.match(workflow, /pnpm-audit:\\s*\\n\\s+name: Audit workspace dependencies/);
-  assert.match(workflow, /node-version: 26\\.13\\.1/);
-  assert.match(workflow, /pnpm@12\\.21\\.0/);
+  assert.match(workflow, /pnpm-audit:\s*\n\s+name: Audit workspace dependencies/);
+  assert.match(workflow, /node-version: 26\.13\.1/);
+  assert.match(workflow, /pnpm@12\.21\.0/);
   assert.match(workflow, /pnpm audit --audit-level high/);
 });
 
