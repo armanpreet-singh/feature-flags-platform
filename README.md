@@ -1,6 +1,6 @@
 # Feature Flags Platform
 
-[![CI](https://github.com/armanpreet-singh/feature-flags-platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/armanpreet-singh/feature-flags-platform/actions/workflows/ci.yml)
+[![CI](https://github.com/armanpreet-singh/feature-flags-platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/armanpreet-singh/feature-flags-platform/actions/workflows/ci.yml)\n[![Security scanning](https://github.com/armanpreet-singh/feature-flags-platform/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/armanpreet-singh/feature-flags-platform/actions/workflows/security.yml)
 [![Node.js](https://img.shields.io/badge/Node.js-26.13.1-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-12.21.0-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
 
@@ -19,7 +19,7 @@ A multi-tenant feature flag and experimentation platform built as a TypeScript m
 - **Analytics:** idempotent evaluation/exposure ingestion, optional subject pseudonymization, daily rollups and environment-scoped statistics.
 - **Experimentation:** deterministic variant allocation, exposure/conversion events and descriptive reports with statistical-readiness diagnostics.
 - **Governance:** tenant-scoped audit events and owner-configurable quorum approvals for flag configuration changes, with durable distinct-person votes.
-- **Operations:** structured logs, request correlation, liveness/readiness endpoints, optional protected Prometheus metrics, an allow-listed read-only operator dashboard and Docker image verification.
+- **Operations and security automation:** structured logs, request correlation, liveness/readiness endpoints, optional protected Prometheus metrics, an allow-listed read-only operator dashboard, Docker image verification, CodeQL analysis, dependency auditing and pull-request dependency review.
 
 ## Architecture
 
