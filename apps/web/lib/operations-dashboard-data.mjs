@@ -15,7 +15,9 @@ function isValidOperatorId(value) {
  */
 export function parsePlatformOperatorUserIds(value) {
   if (typeof value !== "string" || value.trim() === "") return [];
-  const entries = value.split(",").map((entry) => entry.trim());
+  const rawEntries = value.split(",");
+  if (rawEntries.some((entry) => /[\u0000-\u001f\u007f]/u.test(entry))) return [];
+  const entries = rawEntries.map((entry) => entry.trim());
   if (entries.length > MAX_OPERATOR_IDS || entries.some((entry) => !isValidOperatorId(entry))) {
     return [];
   }
