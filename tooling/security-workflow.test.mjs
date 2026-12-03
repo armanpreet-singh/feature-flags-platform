@@ -46,8 +46,10 @@ test('unsupported Dependency Review is not enabled until the repository Dependen
   const workflow = await readRepositoryFile('.github/workflows/security.yml');
 
   assert.doesNotMatch(workflow, /dependency-review-action/);
-  assert.doesNotMatch(workflow, /^\\s*dependency-review:/m);
-});test('Dependabot keeps commit-pinned GitHub Actions updates under review', async () => {
+  assert.doesNotMatch(workflow, /^\s*dependency-review:/m);
+});
+
+test('Dependabot keeps commit-pinned GitHub Actions updates under review', async () => {
   const config = await readRepositoryFile('.github/dependabot.yml');
 
   assert.match(config, /package-ecosystem:\s*github-actions/);
