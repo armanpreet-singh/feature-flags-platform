@@ -33,6 +33,15 @@ test('all external actions in the security workflow are pinned to full commit SH
   assert.ok(actionRefs.every((ref) => /^[a-f0-9]{40}$/.test(ref)));
 });
 
+test('baseline dependency advisories remain visible without blocking this scanning increment', async () => {
+  const workflow = await readRepositoryFile('.github/workflows/security.yml');
+  const auditStep = workflow.match(/- name: Audit the committed workspace lockfile([\\s\\S]*?)(?=\\n  codeql:)/)?.[1];
+
+  assert.ok(auditStep, 'the lockfile audit step must remain configured');
+  assert.match(auditStep, /continue-on-error:\\s*true/);
+  assert.match(auditStep, /pnpm audit --audit-level high/);
+});
+
 test('workspace dependency audit runs at a high-severity threshold using the pinned toolchain', async () => {
   const workflow = await readRepositoryFile('.github/workflows/security.yml');
 
