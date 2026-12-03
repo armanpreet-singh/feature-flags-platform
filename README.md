@@ -20,7 +20,7 @@ A multi-tenant feature flag and experimentation platform built as a TypeScript m
 - **Analytics:** idempotent evaluation/exposure ingestion, optional subject pseudonymization, daily rollups and environment-scoped statistics.
 - **Experimentation:** deterministic variant allocation, exposure/conversion events and descriptive reports with statistical-readiness diagnostics.
 - **Governance:** tenant-scoped audit events and owner-configurable quorum approvals for flag configuration changes, with durable distinct-person votes.
-- **Operations and security automation:** structured logs, request correlation, liveness/readiness endpoints, optional protected Prometheus metrics, an allow-listed read-only operator dashboard, Docker image verification, CodeQL analysis, dependency auditing and pull-request dependency review.
+- **Operations and security automation:** structured logs, request correlation, liveness/readiness endpoints, optional protected Prometheus metrics, an allow-listed read-only operator dashboard, Docker image verification, CodeQL source analysis and workspace dependency auditing.
 
 ## Architecture
 
