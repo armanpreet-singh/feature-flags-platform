@@ -17,6 +17,7 @@ import { EndpointRateLimitGuard, ENDPOINT_RATE_LIMIT_METADATA } from "../dist/ra
 import {
   ANALYTICS_INGESTION_RATE_LIMIT,
   ANALYTICS_STATS_READ_RATE_LIMIT,
+  APPROVAL_CANCELLATION_RATE_LIMIT,
   APPROVAL_DECISION_RATE_LIMIT,
   APPROVAL_POLICY_WRITE_RATE_LIMIT,
   APPROVAL_READ_RATE_LIMIT,
@@ -92,6 +93,7 @@ const organizationRoutes = [
       list: { permission: "approval:read", rateLimit: APPROVAL_READ_RATE_LIMIT },
       approve: { permission: "approval:decide", rateLimit: APPROVAL_DECISION_RATE_LIMIT },
       reject: { permission: "approval:decide", rateLimit: APPROVAL_DECISION_RATE_LIMIT },
+      cancel: { permission: "flag:update", rateLimit: APPROVAL_CANCELLATION_RATE_LIMIT },
     },
   },
   {
