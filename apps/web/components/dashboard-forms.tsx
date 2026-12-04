@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 
 import {
   archiveFlagAction,
   createFlagAction,
   createProjectAction,
   requestFlagEnvironmentConfigurationAction,
+  updateApprovalPolicyAction,
   updateFlagAction,
   type DashboardActionState,
 } from "@/app/dashboard/actions";
@@ -282,6 +283,65 @@ export function FeatureFlagEnvironmentRequestForm({
         {pending
           ? "Submitting…"
           : enabled ? "Request disable" : "Request enable"}
+      </button>
+    </form>
+  );
+}
+
+export function ApprovalPolicyForm({
+  requiredApprovals,
+}: {
+  requiredApprovals: number;
+}) {
+  const [selectedApprovals, setSelectedApprovals] = useState(
+    String(requiredApprovals),
+  );
+  const [state, formAction, pending] = useActionState(
+    updateApprovalPolicyAction,
+    initialActionState,
+  );
+
+  useEffect(() => {
+    setSelectedApprovals(String(requiredApprovals));
+  }, [requiredApprovals]);
+
+  return (
+    <form action={formAction} className="dashboard-approval-policy-form">
+      <label className="dashboard-field">
+        <span>Required independent approvals</span>
+        <select
+          name="requiredApprovals"
+          onChange={(event) => setSelectedApprovals(event.currentTarget.value)}
+          value={selectedApprovals}
+        >
+          {[1, 2, 3, 4, 5].map((count) => (
+            <option key={count} value={count}>
+              {count} {count === 1 ? "approval" : "approvals"}
+            </option>
+          ))}
+        </select>
+        <small>
+          The requester cannot approve their own change. The API verifies there
+          are enough other eligible owners/admins before saving.
+        </small>
+      </label>
+
+      {state.status !== "idle" ? (
+        <p
+          className={state.status === "error" ? "auth-error" : "auth-notice"}
+          role={state.status === "error" ? "alert" : "status"}
+        >
+          {state.message}
+        </p>
+      ) : null}
+
+      <p className="dashboard-help">
+        Only an organization owner can change this policy. New requests capture
+        the saved quorum; existing requests keep their original requirement.
+      </p>
+
+      <button className="dashboard-secondary-submit" disabled={pending} type="submit">
+        {pending ? "Saving policy…" : "Save approval policy"}
       </button>
     </form>
   );
