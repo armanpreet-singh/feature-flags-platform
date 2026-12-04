@@ -444,53 +444,56 @@ test("flag configuration approval supports configurable independent administrato
         requiredApprovals: 2,
         requestExpiryDays: 14,
       });
-      assert.equal(updatedPolicy.status, 200);
-      const policyBody = await updatedPolicy.json();
-      assert.equal(policyBody.requiredApprovals, 2);
-      assert.equal(policyBody.requestExpiryDays, 14);
-      const expiryAudit = await prisma.auditEvent.findFirst({
-        where: { organizationId: organizationIds[0], action: "approval.policy.updated" },
-        orderBy: { occurredAt: "desc" },
-      });
-      assert.deepEqual(expiryAudit?.beforeState, {
-        requiredApprovals: 1,
-        requestExpiryDays: 7,
-      });
-      assert.deepEqual(expiryAudit?.afterState, {
-        requiredApprovals: 2,
-        requestExpiryDays: 14,
-      });
-      const preserved = await prisma.approvalRequest.findUnique({
-        where: { id: firstApproval.id },
-        select: { expiresAt: true },
-      });
-      assert.equal(
-        preserved?.expiresAt.toISOString(),
-        firstApproval.expiresAt,
-        "changing policy must not rewrite an existing request's deadline",
-      );
+      try {
+        assert.equal(updatedPolicy.status, 200);
+        const policyBody = await updatedPolicy.json();
+        assert.equal(policyBody.requiredApprovals, 2);
+        assert.equal(policyBody.requestExpiryDays, 14);
+        const expiryAudit = await prisma.auditEvent.findFirst({
+          where: { organizationId: organizationIds[0], action: "approval.policy.updated" },
+          orderBy: { occurredAt: "desc" },
+        });
+        assert.deepEqual(expiryAudit?.beforeState, {
+          requiredApprovals: 1,
+          requestExpiryDays: 7,
+        });
+        assert.deepEqual(expiryAudit?.afterState, {
+          requiredApprovals: 2,
+          requestExpiryDays: 14,
+        });
+        const preserved = await prisma.approvalRequest.findUnique({
+          where: { id: firstApproval.id },
+          select: { expiresAt: true },
+        });
+        assert.equal(
+          preserved?.expiresAt.toISOString(),
+          firstApproval.expiresAt,
+          "changing policy must not rewrite an existing request's deadline",
+        );
 
-      const secondFlag = await prisma.featureFlag.create({
-        data: {
-          projectId,
-          key: "approval-expiry-policy-second-" + randomUUID().slice(0, 8),
-          name: "Approval expiry policy second",
-        },
-      });
-      const secondConfigurationPath = configurationPath.replace(flagId, secondFlag.id);
-      const secondSubmission = await request("PATCH", secondConfigurationPath, tokens.owner, { rolloutPercentage: 32 });
-      assert.equal(secondSubmission.status, 202);
-      const secondApproval = await secondSubmission.json();
-      assert.equal(
-        Date.parse(secondApproval.expiresAt) - Date.parse(secondApproval.createdAt),
-        14 * 24 * 60 * 60 * 1000,
-        "subsequent requests use the updated fourteen-day lifetime",
-      );
-
-      await prisma.approvalPolicy.update({
-        where: { organizationId: organizationIds[0] },
-        data: { requestExpiryDays: 7 },
-      });
+        const secondFlag = await prisma.featureFlag.create({
+          data: {
+            projectId,
+            key: "approval-expiry-policy-second-" + randomUUID().slice(0, 8),
+            name: "Approval expiry policy second",
+          },
+        });
+        const secondConfigurationPath = configurationPath.replace(flagId, secondFlag.id);
+        const secondSubmission = await request("PATCH", secondConfigurationPath, tokens.owner, { rolloutPercentage: 32 });
+        assert.equal(secondSubmission.status, 202);
+        const secondApproval = await secondSubmission.json();
+        assert.equal(
+          Date.parse(secondApproval.expiresAt) - Date.parse(secondApproval.createdAt),
+          14 * 24 * 60 * 60 * 1000,
+          "subsequent requests use the updated fourteen-day lifetime",
+        );
+      } finally {
+        // Restore shared approval policy state even when an assertion above fails.
+        await prisma.approvalPolicy.update({
+          where: { organizationId: organizationIds[0] },
+          data: { requestExpiryDays: 7 },
+        });
+      }
       const restored = await prisma.approvalPolicy.findUnique({
         where: { organizationId: organizationIds[0] },
       });
