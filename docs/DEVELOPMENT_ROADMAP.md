@@ -650,19 +650,19 @@ Only after the core platform is stable:
 
 ## APPROVAL-UI-005 — dashboard control for configurable approval expiry
 
-- **Status:** Complete — PR #111 merged as \`1c72fc0751db1f16528cc100d17244846c7975a2\`; post-merge main CI [#47366064351](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47366064351) and Security [#47366064338](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47366064338) passed on the exact main merge SHA.
-- Extended the existing Approval policy form with the organization's \`requestExpiryDays\` value, retaining the required-approvals control and submitting both settings through the existing policy server action/API method.
+- **Status:** Complete — PR #111 merged as `1c72fc0751db1f16528cc100d17244846c7975a2`; post-merge main CI [#47366064351](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47366064351) and Security [#47366064338](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47366064338) passed on the exact main merge SHA.
+- Extended the existing Approval policy form with the organization's `requestExpiryDays` value, retaining the required-approvals control and submitting both settings through the existing policy server action/API method.
 - The dashboard shows current quorum and expiry window. It explains that only new requests use updated settings; existing requests retain their persisted quorum and expiry deadline.
 - Server-action validation enforces required approvals 1–5 and expiry days 1–30 before calling the API. API-side owner authorization remains authoritative.
 - Success feedback states the effective settings and forward-only semantics. Revalidation is limited to the approval dashboard and a cache-refresh failure does not misreport a successful mutation.
-- Permanent web \`test:approvals\` covers both bounds, invalid-input rejection, combined payload, owner/validation error mapping, successful revalidation and revalidation-failure isolation.
+- Permanent web `test:approvals` covers both bounds, invalid-input rejection, combined payload, owner/validation error mapping, successful revalidation and revalidation-failure isolation.
 - **Boundaries:** Web dashboard form/page/server action/helper/style/tests/docs only. No new API endpoint, authorization rule, schema/migration, production DB write, provider resource, secret or deployment.
 
 ## APPROVAL-ARCH-001 — organization-scoped approval delegation design
 
-- **Status:** In progress on \`docs/approval-arch-001-delegation-design\`, based directly on \`main\` at PR #111 merge \`1c72fc0751db1f16528cc100d17244846c7975a2\`.
-- Publish a design-only proposal for explicit, accepted, same-organization and time-bounded delegation. A delegate votes as their own verified identity; do not add global \`approval:decide\` to the member role.
+- **Status:** In progress on `docs/approval-arch-001-delegation-design`, based directly on `main` at PR #111 merge `1c72fc0751db1f16528cc100d17244846c7975a2`.
+- Publish a design-only proposal for explicit, accepted, same-organization and time-bounded delegation. A delegate votes as their own verified identity; do not add global `approval:decide` to the member role.
 - Define immutable per-request eligible-voter snapshots, distinct-human quorum counting, requester self-approval denial, decision-time grant/membership revalidation, revocation semantics, grant lifecycle, audit/retention and failure handling.
 - Include conceptual persistence shapes, proposed route boundaries, threat/alternative analysis, PostgreSQL/HTTP acceptance tests and explicit unresolved choices before implementation.
-- **Acceptance:** Review the complete state machine and grant cardinality/duration rules; verify organization scoping and membership authority; preserve actual actor attribution, one-person-one-vote, immutable quorum/expiry/request snapshots, transactional audit/application and current terminal-state behavior; resolve the open policy questions listed in \`docs/APPROVAL_DELEGATION_DESIGN.md\`.
+- **Acceptance:** Review the complete state machine and grant cardinality/duration rules; verify organization scoping and membership authority; preserve actual actor attribution, one-person-one-vote, immutable quorum/expiry/request snapshots, transactional audit/application and current terminal-state behavior; resolve the open policy questions listed in `docs/APPROVAL_DELEGATION_DESIGN.md`.
 - **Boundaries:** Design only. No endpoints, permission changes, Prisma models, migrations, scheduler, dashboard, notifications, dependencies, production database/provider/secret changes or deployment. Escalation, staged approver groups and conditional routing remain separate deferred designs. Implementation requires explicit design approval.
