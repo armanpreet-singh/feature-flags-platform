@@ -1336,6 +1336,63 @@ test("flag configuration approval supports configurable independent administrato
         (await request("POST", approvalsPath + "/" + oldApproval.id + "/reject", tokens.admin)).status,
         200,
       );
+
+      const beforeDisable = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 65 });
+      assert.equal(beforeDisable.status, 202);
+      const beforeDisableApproval = await beforeDisable.json();
+      const delegatedSnapshot = await prisma.approvalRequestApprover.findUnique({
+        where: {
+          approvalRequestId_approverSubject: {
+            approvalRequestId: beforeDisableApproval.id,
+            approverSubject: users.member,
+          },
+        },
+      });
+      assert.equal(delegatedSnapshot?.source, "delegated");
+
+      const disabled = await request("PATCH", policyPath, tokens.owner, {
+        approvalDelegationEnabled: false,
+      });
+      assert.equal(disabled.status, 200);
+      assert.equal((await disabled.json()).approvalDelegationEnabled, false);
+      const retainedSnapshot = await prisma.approvalRequestApprover.findUnique({
+        where: {
+          approvalRequestId_approverSubject: {
+            approvalRequestId: beforeDisableApproval.id,
+            approverSubject: users.member,
+          },
+        },
+      });
+      assert.equal(retainedSnapshot?.delegationId, delegatedSnapshot?.delegationId,
+        "turning the organization opt-in off does not rewrite existing request snapshots");
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + beforeDisableApproval.id + "/approve", tokens.member)).status,
+        200,
+        "a snapshot created before opt-out remains valid while its grant is active",
+      );
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + beforeDisableApproval.id + "/approve", tokens.admin)).status,
+        200,
+      );
+
+      const afterDisable = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 66 });
+      assert.equal(afterDisable.status, 202);
+      const afterDisableApproval = await afterDisable.json();
+      assert.equal(
+        await prisma.approvalRequestApprover.count({
+          where: { approvalRequestId: afterDisableApproval.id, approverSubject: users.member },
+        }),
+        0,
+        "future request snapshots exclude delegates while the organization opt-in is disabled",
+      );
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + afterDisableApproval.id + "/approve", tokens.member)).status,
+        403,
+      );
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + afterDisableApproval.id + "/reject", tokens.admin)).status,
+        200,
+      );
       assert.equal(
         (await request("POST", delegationsPath + "/" + newGrant.id + "/revoke", tokens.owner)).status,
         200,
