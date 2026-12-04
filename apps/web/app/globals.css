@@ -999,6 +999,43 @@ h1 {
   opacity: 0.65;
 }
 
+.dashboard-archive-confirmation {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.dashboard-archive-confirmation .dashboard-help {
+  margin: 0;
+}
+
+.dashboard-archive-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.dashboard-secondary-submit {
+  min-height: 2.45rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: #334155;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.dashboard-secondary-submit:hover {
+  background: #f8fafc;
+}
+
+.dashboard-secondary-submit:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 @media (max-width: 38rem) {
   .dashboard-flag-actions {
     flex-direction: column;
