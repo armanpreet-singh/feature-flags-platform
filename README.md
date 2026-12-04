@@ -13,7 +13,7 @@ A multi-tenant feature flag and experimentation platform built as a TypeScript m
 
 - **Organizations and access control:** organization membership, projects, environments and role-based authorization.
 - **Authentication:** Better Auth email/password flows, EdDSA management JWTs and API-side JWKS verification.
-- **Feature flags:** project-scoped flag creation, metadata editing and soft archival in the authenticated dashboard, with independent per-environment configuration. Environment-state changes use the organization approval workflow.
+- **Feature flags:** project-scoped flag lifecycle, soft archival and independent per-environment configuration.
 - **Evaluation engine:** authenticated Boolean evaluation, deterministic percentage rollouts, ordered targeting rules and reusable segments.
 - **Environment-scoped credentials:** separate `ff_eval_` credentials for evaluation and event ingestion.
 - **TypeScript SDK + React bindings:** authenticated server-side evaluation, bounded in-memory caching, typed errors, timeout/cancellation, SSE refresh subscriptions and credential-safe React provider/hooks via an application-owned server evaluator.
