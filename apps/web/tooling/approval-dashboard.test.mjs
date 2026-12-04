@@ -73,9 +73,35 @@ test("approval summaries expose only state, rollout and targeting counts", () =>
   assert.equal(JSON.stringify(summary).includes("private-value"), false);
 });
 
-test("cancelled requests are filterable and rejected filters remain bounded", () => {
-  assert.equal(parseApprovalFilters({ status: "cancelled", cursor: "44444444-4444-4444-8444-444444444444" }).success, true);
-  assert.equal(parseApprovalFilters({ status: "expired" }).success, false);
+test("cancelled and expired requests are filterable with bounded cursors", () => {
+  assert.equal(
+    parseApprovalFilters({
+      status: "cancelled",
+      cursor: "44444444-4444-4444-8444-444444444444",
+    }).success,
+    true,
+  );
+  assert.deepEqual(parseApprovalFilters({ status: "expired" }), {
+    success: true,
+    status: "expired",
+    filters: { status: "expired", limit: 50 },
+  });
+  assert.deepEqual(
+    parseApprovalFilters({
+      status: "expired",
+      cursor: "44444444-4444-4444-8444-444444444444",
+    }),
+    {
+      success: true,
+      status: "expired",
+      filters: {
+        status: "expired",
+        cursor: "44444444-4444-4444-8444-444444444444",
+        limit: 50,
+      },
+    },
+  );
+  assert.equal(parseApprovalFilters({ status: "waiting" }).success, false);
 });
 
 test("only the original requester sees cancellation for a pending request", () => {
