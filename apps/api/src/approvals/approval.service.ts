@@ -567,6 +567,27 @@ export class ApprovalService {
           requestedState: requestedState as unknown as Prisma.InputJsonValue,
         },
       });
+      if (delegationEnabled) {
+        await transaction.$queryRaw(Prisma.sql`
+          SELECT delegation."id"
+          FROM "public"."approval_delegation" AS delegation
+          JOIN auth."member" AS delegate_member
+            ON delegate_member."organizationId" = delegation."organization_id"
+           AND delegate_member."userId" = delegation."delegate_subject"
+          JOIN auth."member" AS delegator_member
+            ON delegator_member."organizationId" = delegation."organization_id"
+           AND delegator_member."userId" = delegation."delegator_subject"
+          WHERE delegation."organization_id" = ${membership.organizationId}
+            AND delegation."status" = 'active'
+            AND delegation."expires_at" > clock_timestamp()
+            AND EXISTS (
+              SELECT 1
+              FROM unnest(string_to_array(delegator_member."role", ',')) AS roles(role_value)
+              WHERE btrim(role_value) IN ('owner', 'admin')
+            )
+          FOR SHARE OF delegation, delegate_member, delegator_member
+        `);
+      }
       const directSnapshotRows = await transaction.$queryRaw<Array<{ approverSubject: string }>>(Prisma.sql`
         INSERT INTO "public"."approval_request_approver" (
           "approval_request_id", "organization_id", "approver_subject",
@@ -586,6 +607,25 @@ export class ApprovalService {
             SELECT 1
             FROM unnest(string_to_array(direct_member."role", ',')) AS roles(role_value)
             WHERE btrim(role_value) IN ('owner', 'admin')
+          )
+          AND (
+            ${delegationEnabled}::boolean = FALSE
+            OR NOT EXISTS (
+              SELECT 1
+              FROM "public"."approval_delegation" AS delegated
+              JOIN auth."member" AS delegated_grantor
+                ON delegated_grantor."organizationId" = delegated."organization_id"
+               AND delegated_grantor."userId" = delegated."delegator_subject"
+              WHERE delegated."organization_id" = ${membership.organizationId}
+                AND delegated."delegate_subject" = direct_member."userId"
+                AND delegated."status" = 'active'
+                AND delegated."expires_at" > clock_timestamp()
+                AND EXISTS (
+                  SELECT 1
+                  FROM unnest(string_to_array(delegated_grantor."role", ',')) AS grantor_roles(role_value)
+                  WHERE btrim(role_value) IN ('owner', 'admin')
+                )
+            )
           )
         RETURNING "approver_subject" AS "approverSubject"
       `);
