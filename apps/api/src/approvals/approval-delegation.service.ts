@@ -211,6 +211,14 @@ export class ApprovalDelegationService {
         membership.organizationId,
         [membership.subject, parsed.delegateSubject],
       );
+      const grantorRoles = await this.currentRoles(
+        transaction,
+        membership.organizationId,
+        membership.subject,
+      );
+      if (!grantorRoles.some((role) => role === "owner" || role === "admin")) {
+        throw new ForbiddenException("Only active organization owners and admins may delegate approval authority.");
+      }
 
       const policy = await transaction.approvalPolicy.findUnique({
         where: { organizationId: membership.organizationId },
@@ -308,6 +316,14 @@ export class ApprovalDelegationService {
         where: { id, organizationId: membership.organizationId },
       });
       if (!grant) throw new NotFoundException("Approval delegation not found.");
+      const delegateRoles = await this.currentRoles(
+        transaction,
+        membership.organizationId,
+        membership.subject,
+      );
+      if (delegateRoles.length === 0) {
+        throw new ForbiddenException("An active organization membership is required to accept a delegation.");
+      }
       if (grant.delegateSubject !== membership.subject) {
         throw new ForbiddenException("Only the intended delegate can accept this approval delegation.");
       }
@@ -389,6 +405,14 @@ export class ApprovalDelegationService {
         where: { id, organizationId: membership.organizationId },
       });
       if (!grant) throw new NotFoundException("Approval delegation not found.");
+      const delegateRoles = await this.currentRoles(
+        transaction,
+        membership.organizationId,
+        membership.subject,
+      );
+      if (delegateRoles.length === 0) {
+        throw new ForbiddenException("An active organization membership is required to decline a delegation.");
+      }
       if (grant.delegateSubject !== membership.subject) {
         throw new ForbiddenException("Only the intended delegate can decline this approval delegation.");
       }
@@ -465,6 +489,9 @@ export class ApprovalDelegationService {
         membership.organizationId,
         membership.subject,
       );
+      if (actorRoles.length === 0) {
+        throw new ForbiddenException("An active organization membership is required to revoke a delegation.");
+      }
       if (
         grant.delegatorSubject !== membership.subject &&
         !actorRoles.includes("owner")
