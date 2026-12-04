@@ -17,6 +17,8 @@ import { loadEnvironment } from "./config/environment.js";
 import { EnvironmentService } from "./environments/environment.service.js";
 import { AuditService } from "./audit/audit.service.js";
 import { ApprovalService } from "./approvals/approval.service.js";
+import { ApprovalDelegationService } from "./approvals/approval-delegation.service.js";
+import { ApprovalDelegationsController } from "./approvals/approval-delegations.controller.js";
 import { ApprovalExpiryScheduler } from "./approvals/approval-expiry-scheduler.service.js";
 import { ApprovalsController } from "./approvals/approvals.controller.js";
 import { AuditEventsController } from "./audit/audit-events.controller.js";
@@ -45,6 +47,7 @@ import { OrganizationPermissionGuard } from "./organizations/organization-permis
     AppController,
     AuditEventsController,
     ApprovalsController,
+    ApprovalDelegationsController,
     AnalyticsEventsController,
     AnalyticsStatsController,
     ExperimentReportingController,
@@ -67,6 +70,7 @@ import { OrganizationPermissionGuard } from "./organizations/organization-permis
     PrismaService,
     AuditService,
     ApprovalService,
+    ApprovalDelegationService,
     ApprovalExpiryScheduler,
     AuditEventsService,
     AnalyticsIngestionService,
