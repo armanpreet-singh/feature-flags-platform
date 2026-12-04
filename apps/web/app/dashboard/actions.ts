@@ -23,9 +23,7 @@ import {
   performUpdateFlagMutation,
 } from "@/lib/feature-dashboard-mutations.mjs";
 import {
-  getApprovalErrorNotice,
   isApprovalRequestId,
-  mapApprovalDashboardError,
   performFlagConfigurationProposal,
 } from "@/lib/approval-dashboard.mjs";
 
