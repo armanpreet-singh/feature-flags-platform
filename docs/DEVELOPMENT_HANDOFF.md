@@ -1,4 +1,4 @@
-# Development Handoff
+| Overall status | DEPLOY-001 through DEPLOY-006, ADV-001–ADV-006 and SEC-006/SEC-007 are merged. APPROVAL-UI-001 and APPROVAL-UI-002 are merged; APPROVAL-API-001 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 > **Source of truth:** this document plus the actual repository state on GitHub. Read this file first when resuming work.
 
@@ -898,7 +898,7 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - Post-merge security [#47330098945](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330098945) passed; post-merge main CI [#47330098962](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330098962) was still running at this handoff update.
 - No API/service, schema/migration, dependency, production database, provider, secret or deployment change.
 
-## Current chunk — APPROVAL-UI-002 owner-managed approval quorum settings
+## APPROVAL-UI-002 implementation details — merged
 
 - **Baseline:** `main` at PR #104 merge `32651cf0763729c034047c6fc7051c4fd4d78f5b`.
 - **Branch:** `feat/approval-ui-002-quorum-policy`.
@@ -910,3 +910,24 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Docs:** DEC-102, architecture section 73, roadmap, GAP-018 and this handoff.
 - **Out of scope:** expiry, requester cancellation, delegation, escalation, staged groups, conditional routing, API/service changes, schema/migration, dependencies, production writes, provider resources, secrets and deployment.
 - **Merge policy:** open PR and stop for review; do not merge without explicit approval.
+
+
+## APPROVAL-UI-002 completion — PR #105 merged
+
+- Merge commit: `14728f84e46f69165d12ca5a4be3e5064d40557f`.
+- Final PR-head CI [#47330918794](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330918794) and security [#47330918790](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330918790) passed.
+- Post-merge main CI [#47332738693](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47332738693) and security [#47332738661](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47332738661) passed.
+- Owner-managed quorum settings from one through five now use the existing owner-only audited policy endpoint; pending requests retain their captured quorum.
+- Robin AI Review [#47330919515](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330919515) completed with a separate workflow failure; CI and security workflows passed. No review findings or threads were present in the last PR review inspection.
+- No production database write/migration, provider change, secret update or deployment.
+
+## Current chunk — APPROVAL-API-001 requester cancellation
+
+- **Baseline:** `main` at PR #105 merge `14728f84e46f69165d12ca5a4be3e5064d40557f`.
+- **Branch:** `feat/approval-api-001-requester-cancellation`, created directly from that merge commit.
+- **Scope:** add requester-only `POST /organizations/:organizationId/approval-requests/:approvalRequestId/cancel` for pending requests. The route uses the existing tenant-scoped `flag:update` permission and the service independently verifies the request's original requester.
+- **State and audit:** introduce `cancelled`, `cancelled_by` and `cancelled_at`; preserve `decided_by` / `decided_at` for approvals/rejections. Keep prior votes and quorum snapshot. The same serializable transaction updates cancellation metadata and records `approval.cancelled`; failed audit insertion must roll back the transition. Cancellation never mutates active flag configuration.
+- **Read and safety behavior:** list filtering includes `status=cancelled`; the terminal status releases the existing pending-target uniqueness slot. A dedicated cancellation rate limit is applied.
+- **Tests:** extend API `test:approvals` integration coverage for ownership/RBAC, retained votes, unchanged configuration, terminal-state behavior, cancelled listing, replacement submissions, SQL state constraints and audit-failure rollback. Forward-only Prisma migration is run only by disposable PostgreSQL CI.
+- **Out of scope:** dashboard cancellation control, automatic expiry, background jobs, delegation, escalation, staged approver groups and conditional routing.
+- **Verification:** full CI and security must pass on the exact PR head before this chunk is presented as ready. No Neon/production migration, provider resource, secret or deployment.
