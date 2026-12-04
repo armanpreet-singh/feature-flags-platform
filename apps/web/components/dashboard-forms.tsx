@@ -7,6 +7,7 @@ import {
   archiveFlagAction,
   createFlagAction,
   createProjectAction,
+  requestFlagEnvironmentConfigurationAction,
   updateFlagAction,
   type DashboardActionState,
 } from "@/app/dashboard/actions";
@@ -230,3 +231,50 @@ export function FeatureFlagArchiveForm({
     />
   );
 }
+
+export function FeatureFlagEnvironmentRequestForm({
+  projectId,
+  flagId,
+  environmentId,
+  enabled,
+}: {
+  projectId: string;
+  flagId: string;
+  environmentId: string;
+  enabled: boolean;
+}) {
+  const action = (
+    previousState: DashboardActionState,
+    formData: FormData,
+  ) => requestFlagEnvironmentConfigurationAction(
+    projectId,
+    flagId,
+    environmentId,
+    previousState,
+    formData,
+  );
+  const [state, formAction, pending] = useActionState(
+    action,
+    initialActionState,
+  );
+
+  return (
+    <form action={formAction} className="dashboard-config-request">
+      <input name="enabled" type="hidden" value={enabled ? "false" : "true"} />
+      {state.status !== "idle" ? (
+        <p
+          className={state.status === "error" ? "auth-error" : "auth-notice"}
+          role={state.status === "error" ? "alert" : "status"}
+        >
+          {state.message}
+        </p>
+      ) : null}
+      <button className="dashboard-secondary-submit" disabled={pending} type="submit">
+        {pending
+          ? "Submitting…"
+          : enabled ? "Request disable" : "Request enable"}
+      </button>
+    </form>
+  );
+}
+
