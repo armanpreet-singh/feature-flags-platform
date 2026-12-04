@@ -175,6 +175,11 @@ The following choices were accepted with APPROVAL-ARCH-001 and govern APPROVAL-A
 5. Delegation requires an explicit organization-owner opt-in. The setting defaults to false and is exposed by the existing approval-policy endpoint. Disabling it prevents new grants and excludes delegates from future request snapshots; it does not rewrite snapshots already created.
 6. No free-form reason is stored in the first implementation. Durable actor, grantor, delegate, grant ID, before/after state and timestamp context are recorded in audit events.
 
-. Delegation requires an explicit organization-owner opt-in. The setting defaults to false and is exposed by the existing approval-policy endpoint. Disabling it prevents new grants and excludes delegates from future request snapshots; it does not rewrite snapshots already created.
-6. No free-form reason is stored in the first implementation. Durable actor, grantor, delegate, grant ID, before/after state and timestamp context are recorded in audit events.
+## 11. Delivery sequence and boundaries
 
+1. APPROVAL-ARCH-001 and DEC-109 are accepted.
+2. APPROVAL-API-004 implements the API/data foundation and real authorization/invariant tests without dashboard UI.
+3. Add an authenticated dashboard grant/accept/revoke flow in a separate UI chunk.
+4. Consider notification delivery only after a verified provider sender and delivery-failure compensation are explicitly approved.
+
+The approved design does not authorize production/Neon migrations or writes, provider configuration, secret changes or deployment. Escalation, staged groups and conditional routing remain separately deferred.
