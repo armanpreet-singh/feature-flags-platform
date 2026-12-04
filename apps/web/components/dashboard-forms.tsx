@@ -215,7 +215,7 @@ export function FeatureFlagArchiveForm({
 
   return (
     <FeatureFlagArchiveFormView
-      confirmArchive={(message) => window.confirm(message)}
+      confirmArchive={(message: string) => window.confirm(message)}
       flagKey={flagKey}
       formAction={formAction}
       presentation={presentation}
