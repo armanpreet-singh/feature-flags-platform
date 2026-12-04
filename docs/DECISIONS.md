@@ -1115,3 +1115,14 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Read behavior:** The organization list filter accepts `status=cancelled`; cancelled requests remain visible in historical listing. Cancellation is rate limited with a dedicated management-principal policy.
 - **Boundaries:** No automatic expiry, worker/scheduler, requester dashboard control, vote deletion, delegation, escalation, staged approver group, conditional routing, production migration or provider change is included. The migration is exercised only in disposable PostgreSQL CI until a separately authorized deployment/migration plan exists.
 - **References:** `apps/api/src/approvals/approval.service.ts`; `apps/api/src/approvals/approvals.controller.ts`; `apps/api/prisma/migrations/20261204123000_add_approval_request_cancellation/migration.sql`; `apps/api/tooling/approval-workflow.integration.mjs`; GAP-018.
+
+## DEC-104 — Expose requester cancellation in the approval dashboard
+
+- **Status:** Accepted for APPROVAL-UI-003.
+- **Context:** APPROVAL-API-001 provides a requester-only cancellation endpoint and an explicit cancelled request state. The approval dashboard currently has no way for the requester to withdraw a pending proposal or view cancelled history through a dedicated filter.
+- **Decision:** Add a two-step confirmation affordance only on a pending card when the verified server-side session subject matches the request's immutable `requestedBy`. The UI helper gates presentation, but the API remains authoritative for `flag:update`, tenant scope, requester identity and pending-state checks.
+- **Server boundary:** A server action validates the canonical request UUID and calls the existing active-organization API client. The browser submits only the request ID; tenant ID, role and management token are derived server-side. On success, revalidate `/dashboard` and `/dashboard/approvals`; cache-refresh failure must not change the result of the committed cancellation.
+- **History:** Add a bounded `status=cancelled` filter and show the cancellation timestamp. The All filter remains inclusive of all request terminal states. Do not display actor IDs or raw targeting payloads.
+- **Errors:** Render safe messages for non-requester/permission denial, missing request, stale or terminal request, and service unavailability. Cancellation remains distinct from rejection.
+- **Boundaries:** No API/service change, schema/migration, expiry scheduler, delegation, escalation, dependencies, provider resource, secret, production database write or deployment.
+- **References:** `apps/web/app/dashboard/approvals/page.tsx`; `apps/web/app/dashboard/actions.ts`; `apps/web/components/dashboard-forms.tsx`; `apps/web/lib/feature-api.ts`; `apps/web/lib/approval-dashboard.mjs`; `apps/web/tooling/approval-dashboard.test.mjs`; DEC-103; GAP-018.
