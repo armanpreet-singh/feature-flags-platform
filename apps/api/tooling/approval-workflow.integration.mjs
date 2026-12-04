@@ -661,10 +661,11 @@ test("flag configuration approval supports configurable independent administrato
       const firstVote = await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.admin);
       assert.equal(firstVote.status, 200);
       assert.equal((await firstVote.json()).approvalRequest.approvalCount, 1);
-      await prisma.approvalRequest.update({
-        where: { id: approval.id },
-        data: { expiresAt: new Date(Date.now() - 1_000) },
-      });
+      await pool.query(
+        'UPDATE public.approval_request SET expires_at = created_at + INTERVAL \'1 millisecond\' WHERE id = $1',
+        [approval.id],
+      );
+      await new Promise((resolve) => setTimeout(resolve, 10));
 
       assert.equal(
         (await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.secondAdmin)).status,
@@ -756,10 +757,11 @@ test("flag configuration approval supports configurable independent administrato
       const submitted = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 50 });
       assert.equal(submitted.status, 202);
       const approval = await submitted.json();
-      await prisma.approvalRequest.update({
-        where: { id: approval.id },
-        data: { expiresAt: new Date(Date.now() - 1_000) },
-      });
+      await pool.query(
+        'UPDATE public.approval_request SET expires_at = created_at + INTERVAL \'1 millisecond\' WHERE id = $1',
+        [approval.id],
+      );
+      await new Promise((resolve) => setTimeout(resolve, 10));
 
       await pool.query(`
         CREATE OR REPLACE FUNCTION public.fail_approval_expiry_audit_for_test()
