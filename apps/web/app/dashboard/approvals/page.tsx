@@ -7,7 +7,7 @@ import {
   approveApprovalRequestAction,
   rejectApprovalRequestAction,
 } from "@/app/dashboard/actions";
-import { ApprovalPolicyForm } from "@/components/dashboard-forms";
+import { ApprovalCancellationForm, ApprovalPolicyForm } from "@/components/dashboard-forms";
 import {
   FeatureApiError,
   getApprovalPolicyForActiveOrganization,
@@ -72,7 +72,7 @@ function StatusLink({
   current,
   label,
 }: {
-  status: "pending" | "approved" | "rejected" | "all";
+  status: "pending" | "approved" | "rejected" | "cancelled" | "all";
   current: string;
   label: string;
 }) {
@@ -104,6 +104,7 @@ function ApprovalCard({
   const summary = summarizeApprovalConfiguration(request.requestedState);
   const isOwnRequest = request.requestedBy === currentSubject;
   const canDecide = request.status === "pending" && !isOwnRequest;
+  const canCancel = request.status === "pending" && isOwnRequest;
   const statusLabel =
     request.status.charAt(0).toUpperCase() + request.status.slice(1);
 
@@ -157,6 +158,12 @@ function ApprovalCard({
             <dd>{formatDate(request.decidedAt)}</dd>
           </div>
         ) : null}
+        {request.cancelledAt ? (
+          <div>
+            <dt>Cancelled</dt>
+            <dd>{formatDate(request.cancelledAt)}</dd>
+          </div>
+        ) : null}
       </dl>
 
       <p className="dashboard-approval-note">
@@ -168,7 +175,7 @@ function ApprovalCard({
       {request.status === "pending" && isOwnRequest ? (
         <p className="dashboard-approval-note">
           You submitted this request. Another eligible organization owner or admin
-          must decide it.
+          must decide it, or you can cancel it while it is still pending.
         </p>
       ) : null}
 
@@ -186,6 +193,11 @@ function ApprovalCard({
               Reject
             </button>
           </form>
+        </div>
+      ) : null}
+      {canCancel ? (
+        <div className="dashboard-approval-actions">
+          <ApprovalCancellationForm approvalRequestId={request.id} />
         </div>
       ) : null}
 
@@ -325,6 +337,7 @@ export default async function ApprovalDashboardPage({
           <StatusLink status="all" current={currentStatus} label="All" />
           <StatusLink status="approved" current={currentStatus} label="Approved" />
           <StatusLink status="rejected" current={currentStatus} label="Rejected" />
+          <StatusLink status="cancelled" current={currentStatus} label="Cancelled" />
         </div>
 
         {!filters.success ? (
