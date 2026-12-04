@@ -1333,7 +1333,7 @@ test("flag configuration approval supports configurable independent administrato
         403,
         "the member route is only a transport gate; service-level snapshot authorization still denies the vote",
       );
-      await request("POST", approvalsPath + "/" + approval.id + "/reject", tokens.admin);
+      await request("POST", approvalsPath + "/" + approval.id + "/reject", tokens.secondOwner);
 
       const oldRequest = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 64 });
       assert.equal(oldRequest.status, 202);
@@ -1358,7 +1358,7 @@ test("flag configuration approval supports configurable independent administrato
       const noRetroactive = await request("POST", approvalsPath + "/" + oldApproval.id + "/approve", tokens.member);
       assert.equal(noRetroactive.status, 403, "a grant accepted after submission does not amend the request snapshot");
       assert.equal(
-        (await request("POST", approvalsPath + "/" + oldApproval.id + "/reject", tokens.admin)).status,
+        (await request("POST", approvalsPath + "/" + oldApproval.id + "/reject", tokens.secondOwner)).status,
         200,
       );
 
@@ -1429,7 +1429,7 @@ test("flag configuration approval supports configurable independent administrato
         403,
       );
       assert.equal(
-        (await request("POST", approvalsPath + "/" + afterDisableApproval.id + "/reject", tokens.admin)).status,
+        (await request("POST", approvalsPath + "/" + afterDisableApproval.id + "/reject", tokens.secondOwner)).status,
         200,
       );
       assert.equal(
