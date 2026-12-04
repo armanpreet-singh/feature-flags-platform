@@ -368,7 +368,7 @@ export function getApprovalPolicyForActiveOrganization(): Promise<ApprovalPolicy
 }
 
 export function listApprovalRequestsForActiveOrganization(filters: {
-  status?: "pending" | "approved" | "rejected";
+  status?: "pending" | "approved" | "rejected" | "cancelled";
   cursor?: string;
   limit?: number;
 }): Promise<ApprovalRequestPage> {
@@ -395,6 +395,15 @@ export function rejectApprovalRequestForActiveOrganization(
 ): Promise<ApprovalRequest> {
   return requestActiveOrganizationApi<ApprovalRequest>(
     `/approval-requests/${encodeURIComponent(approvalRequestId)}/reject`,
+    "POST",
+  );
+}
+
+export function cancelApprovalRequestForActiveOrganization(
+  approvalRequestId: string,
+): Promise<ApprovalRequest> {
+  return requestActiveOrganizationApi<ApprovalRequest>(
+    `/approval-requests/${encodeURIComponent(approvalRequestId)}/cancel`,
     "POST",
   );
 }

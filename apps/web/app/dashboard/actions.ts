@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import {
   approveApprovalRequestForActiveOrganization,
+  cancelApprovalRequestForActiveOrganization,
   archiveFlagForProject,
   createFlagForProject,
   createProjectForActiveOrganization,
@@ -25,6 +26,7 @@ import {
 } from "@/lib/feature-dashboard-mutations.mjs";
 import {
   isApprovalRequestId,
+  performApprovalRequestCancellation,
   performApprovalPolicyUpdate,
   performFlagConfigurationProposal,
 } from "@/lib/approval-dashboard.mjs";
@@ -197,6 +199,21 @@ export async function approveApprovalRequestAction(formData: FormData): Promise<
 
 export async function rejectApprovalRequestAction(formData: FormData): Promise<never> {
   return decideApprovalRequest(formData, "reject");
+}
+
+export async function cancelApprovalRequestAction(formData: FormData): Promise<never> {
+  const result = await performApprovalRequestCancellation({
+    approvalRequestId: formData.get("approvalRequestId"),
+    cancelRequest: cancelApprovalRequestForActiveOrganization,
+    FeatureApiError,
+    revalidate: revalidatePath,
+  });
+
+  if (result.status === "error") {
+    redirect("/dashboard/approvals?error=" + encodeURIComponent(result.code));
+  }
+
+  redirect("/dashboard/approvals?status=cancelled&notice=request-cancelled");
 }
 
 export async function updateApprovalPolicyAction(

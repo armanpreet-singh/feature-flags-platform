@@ -53,13 +53,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | APPROVAL-UI-002 — owner-managed approval quorum settings, PR #105 merged as `14728f84e46f69165d12ca5a4be3e5064d40557f`. Final PR-head CI [#47330918794](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330918794) and security [#47330918790](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330918790) passed. Post-merge main CI [#47332738693](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47332738693) and security [#47332738661](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47332738661) passed. |
-| Current chunk | APPROVAL-API-001 — requester-only cancellation of pending approval requests; PR [#106](https://github.com/armanpreet-singh/feature-flags-platform/pull/106) is open on `feat/approval-api-001-requester-cancellation`, based directly on PR #105 merge `14728f84e46f69165d12ca5a4be3e5064d40557f`. Do not merge until owner review. |
-| Main head | `14728f84e46f69165d12ca5a4be3e5064d40557f` (PR #105 APPROVAL-UI-002 merge). Post-merge main CI [#47332738693](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47332738693) and security [#47332738661](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47332738661) both passed. |
+| Last completed development chunk | APPROVAL-API-001 — requester-only cancellation, PR #106 merged as `4cbfcfcc780294d23d2ab8f40d5bc22211e62168`. Final PR-head CI [#47337246240](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47337246240) and Security [#47337246247](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47337246247) passed. Post-merge main CI [#47338459759](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47338459759) and Security [#47338459724](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47338459724) passed. |
+| Current chunk | APPROVAL-UI-003 — requester cancellation controls; PR [#107](https://github.com/armanpreet-singh/feature-flags-platform/pull/107) is open on `feat/approval-ui-003-requester-cancellation`, based directly on PR #106 merge `4cbfcfcc780294d23d2ab8f40d5bc22211e62168`. Exact-head CI [#47339544836](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47339544836) and Security [#47339544818](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47339544818) passed; Robin AI Review [#47339546599](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47339546599) passed with no issues found. Do not merge until owner review. |
+| Main head | `4cbfcfcc780294d23d2ab8f40d5bc22211e62168` (PR #106 APPROVAL-API-001 merge). Post-merge main CI [#47338459759](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47338459759) and Security [#47338459724](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47338459724) both passed. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | DEPLOY-001 through DEPLOY-006, ADV-001–ADV-006 and SEC-006/SEC-007 are merged. APPROVAL-UI-001 and APPROVAL-UI-002 are merged; APPROVAL-API-001 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | DEPLOY-001 through DEPLOY-006, ADV-001–ADV-006 and SEC-006/SEC-007 are merged. APPROVAL-UI-001/002 and APPROVAL-API-001 are merged; APPROVAL-UI-003 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -920,7 +920,7 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - Robin AI Review [#47330919515](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330919515) completed with a separate workflow failure; CI and security workflows passed. No review findings or threads were present in the last PR review inspection.
 - No production database write/migration, provider change, secret update or deployment.
 
-## Current chunk — APPROVAL-API-001 requester cancellation
+## APPROVAL-API-001 completion — PR #106 merged
 
 - **Baseline:** `main` at PR #105 merge `14728f84e46f69165d12ca5a4be3e5064d40557f`.
 - **Branch:** `feat/approval-api-001-requester-cancellation`, created directly from that merge commit.
@@ -930,3 +930,22 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Tests:** extend API `test:approvals` integration coverage for ownership/RBAC, retained votes, unchanged configuration, terminal-state behavior, cancelled listing, replacement submissions, SQL state constraints and audit-failure rollback. Forward-only Prisma migration is run only by disposable PostgreSQL CI.
 - **Out of scope:** dashboard cancellation control, automatic expiry, background jobs, delegation, escalation, staged approver groups and conditional routing.
 - **Verification:** full CI and security must pass on the exact PR head before this chunk is presented as ready. No Neon/production migration, provider resource, secret or deployment.
+
+## APPROVAL-API-001 completion — PR #106 merged
+
+- Merge commit: `4cbfcfcc780294d23d2ab8f40d5bc22211e62168`; `main` was verified identical to this SHA.
+- Final PR-head CI [#47337246240](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47337246240) and Security [#47337246247](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47337246247) passed.
+- Post-merge main CI [#47338459759](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47338459759) and Security [#47338459724](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47338459724) passed.
+- The API now permits the original requester to cancel only their own pending request; requester identity is immutable in PostgreSQL; cancellation is a separate terminal state and audit event, preserving prior votes/quorum without changing active flag configuration.
+- All six automated review threads were answered and resolved before merge. No production/Neon migration, provider change, secret update or deployment.
+
+## Current chunk — APPROVAL-UI-003 requester cancellation controls
+
+- **Baseline:** `main` at PR #106 merge `4cbfcfcc780294d23d2ab8f40d5bc22211e62168`.
+- **Branch:** `feat/approval-ui-003-requester-cancellation`, created directly from that merge commit.
+- **Scope:** add a two-step cancel confirmation only to the original requester's own pending approval cards. Use the existing server-only active-organization client to call the PR #106 cancellation endpoint. The API remains authoritative for tenant scope, `flag:update`, requester identity and pending-state checks.
+- **History:** add a `Cancelled` filter with the API's existing `status=cancelled` list filter; `All` includes cancelled requests. Display cancellation timestamps without exposing raw actor IDs or targeting values.
+- **Feedback:** map requester/permission denial, missing request, stale/terminal requests and service failure to safe notices. Revalidate dashboard and approval inbox after a successful mutation; revalidation failure must not report the committed cancellation as failed.
+- **Tests:** web `test:approvals` covers filter parsing, own-pending visibility, UUID validation, API invocation, cancellation error mapping, notices and cache-refresh isolation. Exact PR-head CI [#47339544836](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47339544836) passed all 60 steps; Security [#47339544818](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47339544818) passed CodeQL and dependency audit. Robin AI Review [#47339546599](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47339546599) completed successfully with no issues found.
+- **Out of scope:** API/service or schema/migration changes, expiry scheduler, delegation, escalation, dependencies, production database write, provider resource, secret or deployment.
+- **Merge policy:** open PR and stop for review; do not merge without explicit approval.

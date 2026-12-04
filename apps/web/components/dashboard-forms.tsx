@@ -5,6 +5,7 @@ import { useActionState, useEffect, useState } from "react";
 
 import {
   archiveFlagAction,
+  cancelApprovalRequestAction,
   createFlagAction,
   createProjectAction,
   requestFlagEnvironmentConfigurationAction,
@@ -284,6 +285,49 @@ export function FeatureFlagEnvironmentRequestForm({
           ? "Submitting…"
           : enabled ? "Request disable" : "Request enable"}
       </button>
+    </form>
+  );
+}
+
+
+export function ApprovalCancellationForm({
+  approvalRequestId,
+}: {
+  approvalRequestId: string;
+}) {
+  const [confirming, setConfirming] = useState(false);
+
+  if (!confirming) {
+    return (
+      <button
+        className="dashboard-danger-submit"
+        onClick={() => setConfirming(true)}
+        type="button"
+      >
+        Cancel request
+      </button>
+    );
+  }
+
+  return (
+    <form action={cancelApprovalRequestAction} className="dashboard-approval-cancel-confirmation">
+      <input name="approvalRequestId" type="hidden" value={approvalRequestId} />
+      <p role="status">
+        Cancel this pending request? Existing votes remain in its history and the
+        active flag configuration will not change.
+      </p>
+      <div className="dashboard-approval-cancel-confirmation-actions">
+        <button
+          className="dashboard-secondary-submit"
+          onClick={() => setConfirming(false)}
+          type="button"
+        >
+          Keep request
+        </button>
+        <button className="dashboard-danger-submit" type="submit">
+          Confirm cancellation
+        </button>
+      </div>
     </form>
   );
 }
