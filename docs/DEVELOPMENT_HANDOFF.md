@@ -891,4 +891,4 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - Base: SEC-007 merge `944a28cafe3d5e1ac2c254d834d6b3c0b860443d`; branch `feat/flag-007-dashboard-flag-management`.
 - Add authenticated dashboard actions to edit flag name/description and soft-archive through existing tenant-scoped owner/admin API routes. Keys stay immutable; forms cannot change ownership.
 - Confirm archive, revalidate after mutations and preserve archived keys/configuration history. Environment changes remain read-only because the API submits them for approval.
-- Verify parser and UI wiring tests plus full frozen-lockfile CI/security. No schema, dependency, production DB, provider, secret or deployment changes.
+- Unit-test update/archive execution, API authorization/error mapping, form pending/error feedback and archive confirmation; run full frozen-lockfile CI/security. No schema, dependency, production DB, provider, secret or deployment changes.
