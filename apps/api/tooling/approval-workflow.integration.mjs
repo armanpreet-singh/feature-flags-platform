@@ -488,6 +488,132 @@ test("flag configuration approval supports configurable independent administrato
       assert.equal(configuration?.enabled, true);
       await request("PATCH", policyPath, tokens.owner, { requiredApprovals: 1 });
     });
+
+    await t.test("requester can cancel a pending approval without applying configuration or erasing votes", async () => {
+      const policy = await request("PATCH", policyPath, tokens.owner, { requiredApprovals: 2 });
+      assert.equal(policy.status, 200);
+
+      const before = await prisma.flagEnvironmentConfig.findUnique({
+        where: { flagId_environmentId: { flagId, environmentId } },
+      });
+      const submitted = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 42 });
+      assert.equal(submitted.status, 202);
+      const approval = await submitted.json();
+
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/cancel", tokens.secondAdmin)).status,
+        403,
+        "another eligible approver cannot cancel a request they did not create",
+      );
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/cancel", tokens.member)).status,
+        403,
+        "a member without flag:update cannot cancel an approval",
+      );
+
+      const vote = await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.admin);
+      assert.equal(vote.status, 200);
+      assert.equal((await vote.json()).approvalRequest.approvalCount, 1);
+
+      const cancelledResponse = await request(
+        "POST",
+        approvalsPath + "/" + approval.id + "/cancel",
+        tokens.owner,
+      );
+      assert.equal(cancelledResponse.status, 200);
+      const cancelled = await cancelledResponse.json();
+      assert.equal(cancelled.status, "cancelled");
+      assert.equal(cancelled.cancelledBy, users.owner);
+      assert.ok(cancelled.cancelledAt);
+      assert.equal(cancelled.decidedBy, null);
+      assert.equal(cancelled.decidedAt, null);
+      assert.equal(cancelled.approvalCount, 1);
+
+      const after = await prisma.flagEnvironmentConfig.findUnique({
+        where: { flagId_environmentId: { flagId, environmentId } },
+      });
+      assert.equal(after?.rolloutPercentage, before?.rolloutPercentage);
+      assert.equal(after?.enabled, before?.enabled);
+      assert.equal(
+        await prisma.approvalDecision.count({ where: { approvalRequestId: approval.id } }),
+        1,
+        "cancellation retains prior votes as an immutable audit trail",
+      );
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.admin)).status,
+        409,
+      );
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/reject", tokens.admin)).status,
+        409,
+      );
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/cancel", tokens.owner)).status,
+        409,
+      );
+      assert.equal(
+        await prisma.auditEvent.count({
+          where: { organizationId: organizationIds[0], action: "approval.cancelled", resourceId: approval.id },
+        }),
+        1,
+      );
+
+      const cancelledPage = await request("GET", approvalsPath + "?status=cancelled", tokens.admin);
+      assert.equal(cancelledPage.status, 200);
+      assert.ok((await cancelledPage.json()).requests.some((item) => item.id === approval.id));
+
+      const replacement = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 43 });
+      assert.equal(replacement.status, 202, "a cancelled request releases the pending-target uniqueness slot");
+      const replacementApproval = await replacement.json();
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + replacementApproval.id + "/cancel", tokens.owner)).status,
+        200,
+      );
+      await request("PATCH", policyPath, tokens.owner, { requiredApprovals: 1 });
+    });
+
+    await t.test("a failed cancellation audit insert rolls back the cancelled state", async () => {
+      const submitted = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 44 });
+      assert.equal(submitted.status, 202);
+      const approval = await submitted.json();
+
+      await pool.query(`
+        CREATE OR REPLACE FUNCTION public.fail_approval_cancel_audit_for_test()
+        RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF NEW.action = 'approval.cancelled' THEN
+            RAISE EXCEPTION 'forced approval cancellation audit failure';
+          END IF;
+          RETURN NEW;
+        END $$
+      `);
+      await pool.query(`
+        CREATE TRIGGER fail_approval_cancel_audit_for_test
+        BEFORE INSERT ON public.audit_event
+        FOR EACH ROW EXECUTE FUNCTION public.fail_approval_cancel_audit_for_test()
+      `);
+      try {
+        const failed = await request("POST", approvalsPath + "/" + approval.id + "/cancel", tokens.owner);
+        assert.equal(failed.status, 500);
+        const retained = await prisma.approvalRequest.findUnique({ where: { id: approval.id } });
+        assert.equal(retained?.status, "pending");
+        assert.equal(retained?.cancelledBy, null);
+        assert.equal(retained?.cancelledAt, null);
+        assert.equal(
+          await prisma.auditEvent.count({
+            where: { organizationId: organizationIds[0], action: "approval.cancelled", resourceId: approval.id },
+          }),
+          0,
+        );
+      } finally {
+        await pool.query("DROP TRIGGER IF EXISTS fail_approval_cancel_audit_for_test ON public.audit_event");
+        await pool.query("DROP FUNCTION IF EXISTS public.fail_approval_cancel_audit_for_test()");
+      }
+
+      const cancelled = await request("POST", approvalsPath + "/" + approval.id + "/cancel", tokens.owner);
+      assert.equal(cancelled.status, 200);
+    });
+
   } finally {
     if (app) await app.close();
     await pool.query(
