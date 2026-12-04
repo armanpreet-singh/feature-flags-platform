@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-04
-Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006, ADV-001 through ADV-006 and SEC-006/SEC-007 are merged on `main`. FLAG-007 is merged as PR #103; APPROVAL-UI-001 as PR #104; APPROVAL-UI-002 as PR #105; APPROVAL-API-001 as PR #106; APPROVAL-UI-003 as PR #107; and APPROVAL-API-002 expiry as PR #108 (`5c98fe4e4c7fa67f3d4a9754a9d4541063bc3fef`). APPROVAL-UI-004, the Expired inbox filter and expiry presentation, is in progress on `feat/approval-ui-004-expired-filter`, based on that verified `main` commit. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
+Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006, ADV-001 through ADV-006 and SEC-006/SEC-007 are merged on `main`. FLAG-007 is merged as PR #103; APPROVAL-UI-001 as PR #104; APPROVAL-UI-002 as PR #105; APPROVAL-API-001 as PR #106; APPROVAL-UI-003 as PR #107; APPROVAL-API-002 expiry as PR #108 (`5c98fe4e4c7fa67f3d4a9754a9d4541063bc3fef`); and APPROVAL-UI-004 expiry presentation as PR #109 (`a43ffbfc9bbad7a787558f98acb597b70439d9cc`). APPROVAL-API-003, the organization-configurable request expiry policy, is in progress on `feat/approval-api-003-configurable-expiry`, based on that verified `main` commit. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
 
 ## Delivery rules
 
@@ -628,9 +628,21 @@ Only after the core platform is stable:
 
 ## APPROVAL-UI-004 — expired approval inbox filter and expiry details
 
-- **Status:** In progress on `feat/approval-ui-004-expired-filter`, based directly on PR #108 merge `5c98fe4e4c7fa67f3d4a9754a9d4541063bc3fef`.
+- **Status:** Complete — PR #109 merged as `a43ffbfc9bbad7a787558f98acb597b70439d9cc`; post-merge CI [#47351346913](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47351346913) and Security [#47351346643](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47351346643) passed.
 - Add an explicit `Expired` status filter to the authenticated approval inbox using the existing API `status=expired` list capability. Preserve `All` as an unfiltered history view that includes every terminal status.
 - Show each approval request's seven-day expiry deadline, and show the actual expiry timestamp for expired requests. Keep timestamps display-only and do not expose actor IDs, votes' actor identities or targeting predicates.
 - Explain on expired cards that the proposed configuration was not applied and that votes/quorum history is retained. Do not expose approve, reject or cancel controls for expired requests.
 - Acceptance: the permanent web `test:approvals` suite verifies expired filter parsing with and without a cursor, rejects unsupported states, confirms expiry presentation labels and explanatory content, and retains default Pending / inclusive All semantics. Exact-head CI, strict TypeScript, build and Security must pass.
 - Boundaries: web-only. No API route/service, migration, scheduler, state-machine behavior, dependency, production DB write, provider resource, secret or deployment change.
+
+
+## APPROVAL-API-003 — organization-configurable approval request expiry
+
+- **Status:** In progress on `feat/approval-api-003-configurable-expiry`, based directly on PR #109 merge `a43ffbfc9bbad7a787558f98acb597b70439d9cc`.
+- Extend the existing owner-managed organization approval policy with `requestExpiryDays`, an integer from 1 through 30. The default remains seven days for organizations with no policy row and for newly created policy rows.
+- Reuse `PATCH /organizations/:organizationId/approval-requests/policy` and its existing `approval:policy` owner-only authorization. Keep quorum updates backward-compatible: callers may update only `requiredApprovals`, only `requestExpiryDays`, or both.
+- Enforce the 1–30 day bound in both API validation and a PostgreSQL check constraint. The request-insert trigger reads the policy for the request's organization and derives `expires_at` from the row's persisted `created_at` timestamp.
+- Policy changes affect newly created requests only. Existing pending requests keep their already-persisted expiry deadlines, votes, quorum snapshots and all lifecycle semantics.
+- Record both quorum and expiry-day values in the existing `approval.policy.updated` before/after audit event in the same serializable transaction. No-op updates create no duplicate policy audit event.
+- Acceptance: permanent API `test:approvals` covers default seven-day policy, owner-only and tenant scope, lower/upper/decimal validation, PostgreSQL constraint enforcement, audit snapshots, configured expiry on new requests and preservation of an existing pending deadline after policy changes. Full CI, typecheck/build and Security must pass on the exact final PR head.
+- Boundaries: API/database policy capability and typed response only. No dashboard expiry-policy control, retroactive deadline edits, configurable sweeper cadence, delegation, escalation, staged groups or conditional routing. Migrations run only in disposable PostgreSQL CI; no Neon/production DB write, provider resource, secret or deployment.
