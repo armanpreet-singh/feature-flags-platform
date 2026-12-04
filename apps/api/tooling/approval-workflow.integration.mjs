@@ -11,6 +11,7 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 
 import { AppModule } from "../dist/app.module.js";
 import { PrismaService } from "../dist/prisma/prisma.service.js";
+import { ApprovalExpiryScheduler } from "../dist/approvals/approval-expiry-scheduler.service.js";
 
 test("flag configuration approval supports configurable independent administrator quorums", async (t) => {
   const connectionString = process.env.DATABASE_URL;
@@ -179,6 +180,12 @@ test("flag configuration approval supports configurable independent administrato
       assert.equal(submitted.status, 202);
       const approval = await submitted.json();
       assert.equal(approval.status, "pending");
+      assert.equal(
+        Date.parse(approval.expiresAt) - Date.parse(approval.createdAt),
+        7 * 24 * 60 * 60 * 1000,
+        "new approval requests receive the fixed seven-day lifetime",
+      );
+      assert.equal(approval.expiredAt, null);
       assert.equal(approval.requestedBy, users.owner);
       assert.equal(approval.decidedBy, null);
       assert.deepEqual(approval.requestedState, {
@@ -640,6 +647,146 @@ test("flag configuration approval supports configurable independent administrato
 
       const cancelled = await request("POST", approvalsPath + "/" + approval.id + "/cancel", tokens.owner);
       assert.equal(cancelled.status, 200);
+    });
+
+    await t.test("due approval requests expire once, retain votes and release the pending target", async () => {
+      await request("PATCH", policyPath, tokens.owner, { requiredApprovals: 2 });
+      const before = await prisma.flagEnvironmentConfig.findUnique({
+        where: { flagId_environmentId: { flagId, environmentId } },
+      });
+      const submitted = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 48 });
+      assert.equal(submitted.status, 202);
+      const approval = await submitted.json();
+
+      const firstVote = await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.admin);
+      assert.equal(firstVote.status, 200);
+      assert.equal((await firstVote.json()).approvalRequest.approvalCount, 1);
+      await prisma.approvalRequest.update({
+        where: { id: approval.id },
+        data: { expiresAt: new Date(Date.now() - 1_000) },
+      });
+
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.secondAdmin)).status,
+        409,
+        "an approval vote after the expiry deadline must not be recorded",
+      );
+      assert.equal(
+        await prisma.approvalDecision.count({ where: { approvalRequestId: approval.id } }),
+        1,
+        "a post-expiry decision attempt must not create another vote",
+      );
+
+      const expiryScheduler = app.get(ApprovalExpiryScheduler);
+      const sweepResults = await Promise.all([
+        expiryScheduler.expireDueRequests(),
+        expiryScheduler.expireDueRequests(),
+      ]);
+      assert.equal(sweepResults.reduce((sum, value) => sum + value, 0), 1);
+      assert.equal(await expiryScheduler.expireDueRequests(), 0, "a repeated sweep must be idempotent");
+
+      const expired = await prisma.approvalRequest.findUnique({ where: { id: approval.id } });
+      assert.equal(expired?.status, "expired");
+      assert.ok(expired?.expiredAt);
+      assert.equal(expired?.decidedBy, null);
+      assert.equal(expired?.decidedAt, null);
+      assert.equal(expired?.cancelledBy, null);
+      assert.equal(expired?.cancelledAt, null);
+      assert.equal(
+        await prisma.approvalDecision.count({ where: { approvalRequestId: approval.id } }),
+        1,
+        "expiry retains prior approval votes",
+      );
+      assert.equal(
+        await prisma.auditEvent.count({
+          where: { organizationId: organizationIds[0], action: "approval.expired", resourceId: approval.id },
+        }),
+        1,
+        "one expiry audit event is recorded",
+      );
+      const expiryEvent = await prisma.auditEvent.findFirst({
+        where: { organizationId: organizationIds[0], action: "approval.expired", resourceId: approval.id },
+      });
+      assert.equal(expiryEvent?.actorType, "service");
+      assert.equal(expiryEvent?.actorId, "approval-expiry-sweeper");
+
+      const after = await prisma.flagEnvironmentConfig.findUnique({
+        where: { flagId_environmentId: { flagId, environmentId } },
+      });
+      assert.equal(after?.rolloutPercentage, before?.rolloutPercentage);
+      assert.equal(after?.enabled, before?.enabled);
+
+      const expiredPage = await request("GET", approvalsPath + "?status=expired", tokens.admin);
+      assert.equal(expiredPage.status, 200);
+      const expiredBody = await expiredPage.json();
+      const listed = expiredBody.requests.find((item) => item.id === approval.id);
+      assert.equal(listed?.status, "expired");
+      assert.ok(listed?.expiredAt);
+      assert.ok(listed?.expiresAt);
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/reject", tokens.admin)).status,
+        409,
+      );
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/cancel", tokens.owner)).status,
+        409,
+      );
+
+      const replacement = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 49 });
+      assert.equal(replacement.status, 202, "expiry releases the pending-target uniqueness slot");
+      const replacementApproval = await replacement.json();
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + replacementApproval.id + "/cancel", tokens.owner)).status,
+        200,
+      );
+      await request("PATCH", policyPath, tokens.owner, { requiredApprovals: 1 });
+    });
+
+    await t.test("a failed expiry audit insert rolls back the expired state", async () => {
+      const submitted = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 50 });
+      assert.equal(submitted.status, 202);
+      const approval = await submitted.json();
+      await prisma.approvalRequest.update({
+        where: { id: approval.id },
+        data: { expiresAt: new Date(Date.now() - 1_000) },
+      });
+
+      await pool.query(`
+        CREATE OR REPLACE FUNCTION public.fail_approval_expiry_audit_for_test()
+        RETURNS trigger LANGUAGE plpgsql AS $
+        BEGIN
+          IF NEW.action = 'approval.expired' THEN
+            RAISE EXCEPTION 'forced approval expiry audit failure';
+          END IF;
+          RETURN NEW;
+        END $
+      `);
+      await pool.query(`
+        CREATE TRIGGER fail_approval_expiry_audit_for_test
+        BEFORE INSERT ON public.audit_event
+        FOR EACH ROW EXECUTE FUNCTION public.fail_approval_expiry_audit_for_test()
+      `);
+      const expiryScheduler = app.get(ApprovalExpiryScheduler);
+      try {
+        await assert.rejects(expiryScheduler.expireDueRequests());
+        const retained = await prisma.approvalRequest.findUnique({ where: { id: approval.id } });
+        assert.equal(retained?.status, "pending");
+        assert.equal(retained?.expiredAt, null);
+        assert.equal(
+          await prisma.auditEvent.count({
+            where: { organizationId: organizationIds[0], action: "approval.expired", resourceId: approval.id },
+          }),
+          0,
+        );
+      } finally {
+        await pool.query("DROP TRIGGER IF EXISTS fail_approval_expiry_audit_for_test ON public.audit_event");
+        await pool.query("DROP FUNCTION IF EXISTS public.fail_approval_expiry_audit_for_test()");
+      }
+
+      assert.equal(await expiryScheduler.expireDueRequests(), 1);
+      const expired = await prisma.approvalRequest.findUnique({ where: { id: approval.id } });
+      assert.equal(expired?.status, "expired");
+      assert.ok(expired?.expiredAt);
     });
 
   } finally {
