@@ -1270,7 +1270,7 @@ test("flag configuration approval supports configurable independent administrato
     });
 
     await t.test("revocation blocks uncast delegated votes on pending requests without rewriting snapshots", async () => {
-      const submitted = await request("PATCH", configurationPath, tokens.admin, { rolloutPercentage: 62 });
+      const submitted = await request("PATCH", configurationPath, tokens.secondAdmin, { rolloutPercentage: 62 });
       assert.equal(submitted.status, 202);
       const approval = await submitted.json();
       const snapshotBefore = await prisma.approvalRequestApprover.findUnique({
@@ -1313,7 +1313,7 @@ test("flag configuration approval supports configurable independent administrato
         "a direct eligible voter can still decide the pending request",
       );
       assert.equal(
-        (await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.secondAdmin)).status,
+        (await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.owner)).status,
         200,
         "the immutable quorum is completed by a second direct voter",
       );
