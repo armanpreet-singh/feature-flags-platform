@@ -794,10 +794,11 @@ export class ApprovalService {
           RETURNING "cancelled_at" AS "cancelledAt"
         `,
       );
-      if (cancelledRows.length !== 1) {
+      const cancelledRow = cancelledRows[0];
+      if (!cancelledRow) {
         throw new ConflictException("Approval request is no longer pending or has expired.");
       }
-      const cancelledAt = cancelledRows[0].cancelledAt;
+      const cancelledAt = cancelledRow.cancelledAt;
 
       const approvalsReceived = await transaction.approvalDecision.count({
         where: { approvalRequestId: request.id, decision: "approved" },
