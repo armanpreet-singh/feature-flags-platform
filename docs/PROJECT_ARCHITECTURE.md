@@ -1,6 +1,6 @@
 # Project Architecture
 
-Last updated: 2026-12-03
+Last updated: 2026-12-04
 Status: This document records the platform's implemented architecture and accepted decisions. Per-chunk implementation status is maintained in `DEVELOPMENT_ROADMAP.md`; production release readiness remains BLOCKED with 12 open gates.
 
 ## 1. Architectural goals
@@ -889,3 +889,13 @@ The web and API are built as separate root-context Docker images so both can con
 The repository runs a separate `.github/workflows/security.yml` workflow on pull requests, pushes to `main` and a weekly schedule. It performs CodeQL JavaScript/TypeScript analysis with the `security-extended` query suite, audits the workspace lockfile using the pinned pnpm toolchain at a high-severity reporting threshold. The audit output is visible but temporarily non-blocking because the current baseline contains tracked pre-existing high/critical advisories (GAP-021). Dependabot checks GitHub Actions weekly. Pull-request Dependency Review is deferred because GitHub reports this repository's Dependency Graph is disabled; the unsupported action is not included in CI. Third-party Actions are SHA-pinned; the configuration is covered by a node:test regression contract invoked by the ordinary CI workflow.
 
 CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks high and critical advisories. This source/dependency automation does not replace DAST, secret scanning, independent penetration testing, infrastructure review or production release evidence.
+
+## 72. Web approval inbox and configuration proposal controls (APPROVAL-UI-001)
+
+- The web application exposes a dynamic, session-authenticated `/dashboard/approvals` page. The active organization is taken from the verified Better Auth session; organization scope and management JWT remain server-side in the existing API client.
+- The page reads the existing organization approval policy and tenant-scoped approval request list. It offers pending/all/approved/rejected filters and bounded cursor pagination using the API's maximum 50-row page size.
+- Proposal summaries expose only enabled state, rollout percentage and targeting rule/segment counts. Targeting predicates, attribute values, profile information and raw actor identifiers are not rendered. Requester identity is reduced to “You” or “Another organization member”.
+- The feature-flag dashboard exposes “Request enable” / “Request disable” forms for each active environment configuration. These submit an allowlisted Boolean proposal through the existing HTTP 202 API route; they never change active evaluator state directly.
+- Approve/reject forms use server actions and call the existing organization-scoped endpoints. The API independently enforces canonical membership, owner/admin decision permission, requester self-vote denial, one vote per actor, immutable quorum snapshots, stale-configuration fingerprint validation and transactional audit/application. The active configuration changes only when the required distinct approval quorum completes.
+- The web page does not expose approval policy editing, expiry, requester cancellation, delegation, escalation, staged approver groups or conditional routing. No API route/service, schema/migration, dependency, production resource, secret or deployment is introduced. See DEC-101 and GAP-018.
+

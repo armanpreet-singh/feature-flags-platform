@@ -7,6 +7,7 @@ import {
   FeatureFlagArchiveForm,
   FeatureFlagCreateForm,
   FeatureFlagEditForm,
+  FeatureFlagEnvironmentRequestForm,
   ProjectCreateForm,
 } from "@/components/dashboard-forms";
 import {
@@ -86,14 +87,23 @@ function FlagCard({
               >
                 {configuration.enabled ? "Enabled" : "Disabled"}
               </span>
+              <FeatureFlagEnvironmentRequestForm
+                projectId={projectId}
+                flagId={flag.id}
+                environmentId={configuration.environment.id}
+                flagKey={flag.key}
+                environmentName={configuration.environment.name}
+                enabled={configuration.enabled}
+              />
             </div>
           ))
         )}
       </div>
 
       <p className="dashboard-approval-note">
-        Environment configuration is read-only here; changes are routed through
-        the organization approval workflow.
+        Environment changes are proposals, not immediate toggles. The current
+        configuration stays active until the organization approval quorum is met.
+        <Link href="/dashboard/approvals">Review approval requests</Link>.
       </p>
 
       <div className="dashboard-flag-actions">
@@ -182,6 +192,7 @@ export default async function DashboardPage({
         </Link>
         <nav aria-label="Dashboard navigation">
           {isPlatformOperatorId(session.user.id) ? <Link href="/operations">Operations</Link> : null}
+          <Link href="/dashboard/approvals">Approvals</Link>
           <Link href="/organizations">Switch organization</Link>
           <Link href="/profile">Profile</Link>
         </nav>

@@ -4,10 +4,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import {
+  approveApprovalRequestForActiveOrganization,
   archiveFlagForProject,
   createFlagForProject,
   createProjectForActiveOrganization,
   FeatureApiError,
+  rejectApprovalRequestForActiveOrganization,
+  requestFlagConfigurationForEnvironment,
   updateFlagForProject,
 } from "@/lib/feature-api";
 import {
@@ -19,6 +22,10 @@ import {
   performArchiveFlagMutation,
   performUpdateFlagMutation,
 } from "@/lib/feature-dashboard-mutations.mjs";
+import {
+  isApprovalRequestId,
+  performFlagConfigurationProposal,
+} from "@/lib/approval-dashboard.mjs";
 
 export interface DashboardActionState {
   status: "idle" | "success" | "error";
@@ -125,3 +132,68 @@ export async function archiveFlagAction(
 
   return result;
 }
+
+export async function requestFlagEnvironmentConfigurationAction(
+  projectId: string,
+  flagId: string,
+  environmentId: string,
+  _previousState: DashboardActionState,
+  formData: FormData,
+): Promise<DashboardActionState> {
+  return performFlagConfigurationProposal({
+    projectId,
+    flagId,
+    environmentId,
+    formData,
+    requestConfiguration: requestFlagConfigurationForEnvironment,
+    FeatureApiError,
+    revalidate: revalidatePath,
+  });
+}
+
+function getApprovalActionErrorCode(error: unknown): string {
+  if (error instanceof FeatureApiError && error.status === 403) return "forbidden";
+  if (error instanceof FeatureApiError && error.status === 404) return "not-found";
+  if (error instanceof FeatureApiError && error.status === 409) return "conflict";
+  if (error instanceof FeatureApiError && [400, 422].includes(error.status)) return "invalid";
+  return "unavailable";
+}
+
+async function decideApprovalRequest(
+  formData: FormData,
+  decision: "approve" | "reject",
+): Promise<never> {
+  const approvalRequestId = formData.get("approvalRequestId");
+  if (typeof approvalRequestId !== "string" || !isApprovalRequestId(approvalRequestId)) {
+    redirect("/dashboard/approvals?error=invalid");
+  }
+
+  try {
+    if (decision === "approve") {
+      await approveApprovalRequestForActiveOrganization(approvalRequestId);
+    } else {
+      await rejectApprovalRequestForActiveOrganization(approvalRequestId);
+    }
+  } catch (error) {
+    const code = getApprovalActionErrorCode(error);
+    redirect("/dashboard/approvals?error=" + encodeURIComponent(code));
+  }
+
+  for (const path of ["/dashboard", "/dashboard/approvals"]) {
+    try {
+      revalidatePath(path);
+    } catch (error) {
+      console.error("Dashboard revalidation failed after an approval decision.", error);
+    }
+  }
+  redirect("/dashboard/approvals?status=all&notice=decision-recorded");
+}
+
+export async function approveApprovalRequestAction(formData: FormData): Promise<never> {
+  return decideApprovalRequest(formData, "approve");
+}
+
+export async function rejectApprovalRequestAction(formData: FormData): Promise<never> {
+  return decideApprovalRequest(formData, "reject");
+}
+

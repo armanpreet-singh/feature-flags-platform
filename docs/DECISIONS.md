@@ -1,6 +1,6 @@
 # Architecture and Engineering Decisions
 
-Last updated: 2026-11-24
+Last updated: 2026-12-04
 
 This log distinguishes repository facts, requirements from the project specification, provisional architecture proposals and decisions still needing approval. A target technology listed here is not evidence that it has been installed.
 
@@ -1082,3 +1082,15 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Authorization:** UI controls do not carry or trust role claims. The API remains authoritative and independently enforces canonical membership, tenant/project predicates and owner/admin permissions; a 403 is shown as an action error.
 - **Consequences:** No API/runtime behavior, schema/migration, dependency, production database, provider setting, secret or deployment is changed.
 - **References:** `apps/web/app/dashboard/page.tsx`; `apps/web/app/dashboard/actions.ts`; `apps/web/components/dashboard-forms.tsx`; `apps/web/lib/feature-api.ts`; `apps/web/lib/feature-dashboard-input.mjs`; `apps/web/lib/feature-dashboard-mutations.mjs`; `apps/web/tooling/feature-dashboard-input.test.mjs`.
+
+## DEC-101 — Surface the existing approval workflow in the web dashboard
+
+- **Status:** Accepted for APPROVAL-UI-001.
+- **Context:** AUDIT-004 and ADV-003 already provide organization-scoped configuration proposals, a snapshotted independent approval quorum, distinct durable votes, requester self-approval denial, audit events and atomic application. The API exposes policy, list, approve/reject and proposal endpoints, but the web dashboard had no approval inbox or proposal controls.
+- **Decision:** Add a dynamic, session-authenticated `/dashboard/approvals` server page and link it from the management dashboard. The page reads the active organization from the verified Better Auth session and uses the existing server-only management JWT client. It must not accept an organization selector or expose JWT material to browser code.
+- **Presentation:** Show a bounded page of pending/all/approved/rejected requests, quorum progress and safe configuration summaries. Do not display targeting predicates, user attributes, profile data or raw actor identifiers. The requester is labelled only as “You” or “Another organization member”.
+- **Mutations:** Dashboard controls submit an enable/disable proposal through the existing environment configuration PATCH route; they do not mutate active evaluator configuration directly. Separate approve/reject server actions call the existing approval endpoints. The API remains authoritative for tenant scope, canonical membership, owner/admin permissions, self-approval denial, duplicate votes, stale baseline checks, audit atomicity and quorum completion. Environment configuration applies only when the API confirms the required distinct approvals.
+- **Boundaries:** Approval policy editing, request expiry, requester cancellation, delegation, escalation, staged approver groups and conditional routing remain out of scope. No API/service behavior, schema/migration, dependency, provider resource, secret, production database write or deployment is changed.
+- **Verification:** Deterministic web tests cover filter/cursor parsing, safe summaries, identity masking, proposal validation/payload, API error mapping and post-mutation cache-refresh isolation. Permanent CI invokes the suite; API approval integration coverage remains unchanged.
+- **References:** `apps/web/app/dashboard/approvals/page.tsx`; `apps/web/app/dashboard/actions.ts`; `apps/web/components/dashboard-forms.tsx`; `apps/web/lib/approval-dashboard.mjs`; `apps/web/lib/feature-api.ts`; `apps/web/tooling/approval-dashboard.test.mjs`; GAP-018.
+

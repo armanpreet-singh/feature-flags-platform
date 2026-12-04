@@ -1,0 +1,186 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  getApprovalErrorNotice,
+  getApprovalNotice,
+  getApprovalRequesterLabel,
+  isApprovalRequestId,
+  mapApprovalDashboardError,
+  parseApprovalFilters,
+  performFlagConfigurationProposal,
+  summarizeApprovalConfiguration,
+} from "../lib/approval-dashboard.mjs";
+
+class TestFeatureApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const projectId = "11111111-1111-4111-8111-111111111111";
+const flagId = "22222222-2222-4222-8222-222222222222";
+const environmentId = "33333333-3333-4333-8333-333333333333";
+
+test("approval filters default to pending and enforce a bounded cursor", () => {
+  assert.deepEqual(parseApprovalFilters({}), {
+    success: true,
+    status: "pending",
+    filters: { status: "pending", limit: 50 },
+  });
+  assert.deepEqual(parseApprovalFilters({ status: "all" }), {
+    success: true,
+    status: "all",
+    filters: { limit: 50 },
+  });
+  assert.equal(parseApprovalFilters({ status: "approved" }).success, true);
+  assert.equal(parseApprovalFilters({ status: ["pending"] }).success, false);
+  assert.equal(parseApprovalFilters({ status: "waiting" }).success, false);
+  assert.equal(parseApprovalFilters({ cursor: "not-a-uuid" }).success, false);
+  assert.equal(
+    parseApprovalFilters({
+      cursor: "44444444-4444-4444-8444-444444444444",
+    }).success,
+    true,
+  );
+});
+
+test("approval summaries expose only state, rollout and targeting counts", () => {
+  const summary = summarizeApprovalConfiguration({
+    enabled: true,
+    rolloutPercentage: 35,
+    targeting: {
+      rules: [{ attribute: "country", operator: "eq", value: "private-value" }],
+      segments: [{ key: "internal-users", rules: [{ secret: "private-value" }] }],
+    },
+  });
+  assert.deepEqual(summary, {
+    enabledLabel: "Enabled",
+    rolloutLabel: "35% rollout",
+    targetingLabel: "1 targeting rules · 1 segments",
+  });
+  assert.equal(JSON.stringify(summary).includes("private-value"), false);
+});
+
+test("requester labels do not expose actor identifiers", () => {
+  assert.equal(getApprovalRequesterLabel("subject-123", "subject-123"), "You");
+  assert.equal(
+    getApprovalRequesterLabel("subject-private", "subject-current"),
+    "Another organization member",
+  );
+});
+
+test("approval request IDs require canonical UUID syntax", () => {
+  assert.equal(isApprovalRequestId("44444444-4444-4444-8444-444444444444"), true);
+  assert.equal(isApprovalRequestId("not-a-uuid"), false);
+  assert.equal(isApprovalRequestId(["44444444-4444-4444-8444-444444444444"]), false);
+});
+
+test("configuration proposal validates scope and boolean input before calling the API", async () => {
+  let calls = 0;
+  const formData = new FormData();
+  formData.set("enabled", "true");
+
+  const invalidScope = await performFlagConfigurationProposal({
+    projectId: "bad",
+    flagId,
+    environmentId,
+    formData,
+    requestConfiguration: async () => { calls += 1; return { id: "approval" }; },
+    FeatureApiError: TestFeatureApiError,
+    revalidate: () => {},
+  });
+  assert.equal(invalidScope.status, "error");
+
+  const invalidValue = await performFlagConfigurationProposal({
+    projectId,
+    flagId,
+    environmentId,
+    formData: new FormData(),
+    requestConfiguration: async () => { calls += 1; return { id: "approval" }; },
+    FeatureApiError: TestFeatureApiError,
+    revalidate: () => {},
+  });
+  assert.equal(invalidValue.status, "error");
+  assert.equal(calls, 0);
+});
+
+test("configuration proposal submits a change request and refreshes both dashboards", async () => {
+  const formData = new FormData();
+  formData.set("enabled", "false");
+  const calls = [];
+  const refreshed = [];
+  const result = await performFlagConfigurationProposal({
+    projectId,
+    flagId,
+    environmentId,
+    formData,
+    requestConfiguration: async (...args) => {
+      calls.push(args);
+      return { id: "55555555-5555-4555-8555-555555555555" };
+    },
+    FeatureApiError: TestFeatureApiError,
+    revalidate: (path) => refreshed.push(path),
+  });
+
+  assert.deepEqual(calls, [[
+    projectId,
+    flagId,
+    environmentId,
+    { enabled: false },
+  ]]);
+  assert.deepEqual(refreshed, ["/dashboard", "/dashboard/approvals"]);
+  assert.deepEqual(result, {
+    status: "success",
+    message: "Change request submitted. The current configuration stays active until approval is complete.",
+    resourceId: "55555555-5555-4555-8555-555555555555",
+  });
+});
+
+test("approval proposal errors map permission, conflict and unexpected failures safely", async () => {
+  assert.equal(
+    mapApprovalDashboardError(new TestFeatureApiError("Forbidden.", 403), TestFeatureApiError, "request"),
+    "Only organization owners and admins can request configuration changes.",
+  );
+  assert.equal(
+    mapApprovalDashboardError(new TestFeatureApiError("Already pending.", 409), TestFeatureApiError, "request"),
+    "Already pending.",
+  );
+  assert.equal(
+    mapApprovalDashboardError(new Error("private stack"), TestFeatureApiError, "request"),
+    "The configuration request could not be submitted. Try again.",
+  );
+  assert.equal(
+    getApprovalNotice("decision-recorded"),
+    "Your approval decision was recorded.",
+  );
+  assert.equal(
+    getApprovalErrorNotice("conflict"),
+    "The request is no longer pending or your vote was already recorded.",
+  );
+  assert.equal(getApprovalErrorNotice("unknown"), null);
+});
+
+test("cache revalidation failure does not turn a submitted proposal into an error", async () => {
+  const formData = new FormData();
+  formData.set("enabled", "true");
+  const logs = [];
+  const originalConsoleError = console.error;
+  console.error = (...args) => logs.push(args);
+  try {
+    const result = await performFlagConfigurationProposal({
+      projectId,
+      flagId,
+      environmentId,
+      formData,
+      requestConfiguration: async () => ({ id: "66666666-6666-4666-8666-666666666666" }),
+      FeatureApiError: TestFeatureApiError,
+      revalidate: () => { throw new Error("cache failure"); },
+    });
+    assert.equal(result.status, "success");
+    assert.equal(logs.length, 2);
+  } finally {
+    console.error = originalConsoleError;
+  }
+});
