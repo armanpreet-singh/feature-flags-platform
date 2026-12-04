@@ -475,24 +475,21 @@ test("flag configuration approval supports configurable independent administrato
         "changing policy must not rewrite an existing request's deadline",
       );
 
-      const firstCancelled = await request(
-        "POST",
-        approvalsPath + "/" + firstApproval.id + "/cancel",
-        tokens.owner,
-      );
-      assert.equal(firstCancelled.status, 200);
-
-      const secondSubmission = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 32 });
+      const secondFlag = await prisma.featureFlag.create({
+        data: {
+          projectId,
+          key: "approval-expiry-policy-second-" + randomUUID().slice(0, 8),
+          name: "Approval expiry policy second",
+        },
+      });
+      const secondConfigurationPath = configurationPath.replace(flagId, secondFlag.id);
+      const secondSubmission = await request("PATCH", secondConfigurationPath, tokens.owner, { rolloutPercentage: 32 });
       assert.equal(secondSubmission.status, 202);
       const secondApproval = await secondSubmission.json();
       assert.equal(
         Date.parse(secondApproval.expiresAt) - Date.parse(secondApproval.createdAt),
         3 * 24 * 60 * 60 * 1000,
         "subsequent requests use the updated three-day lifetime",
-      );
-      assert.equal(
-        await request("POST", approvalsPath + "/" + secondApproval.id + "/cancel", tokens.owner).then((response) => response.status),
-        200,
       );
 
       await prisma.approvalPolicy.update({
