@@ -45,7 +45,7 @@ export class ApprovalsController {
   }
 
   @Get()
-  @RequireOrganizationPermission("approval:read", APPROVAL_READ_RATE_LIMIT)
+  @RequireOrganizationPermission("flag:read", APPROVAL_READ_RATE_LIMIT)
   list(
     @Req() request: AuthenticatedRequest,
     @Param("organizationId") organizationId: string,
