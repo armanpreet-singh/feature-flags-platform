@@ -235,10 +235,13 @@ model ApprovalRequest {
   expiresAt             DateTime @default(dbgenerated("(CURRENT_TIMESTAMP + interval '7 days')")) @map("expires_at") @db.Timestamptz(6)
   expiredAt             DateTime? @map("expired_at") @db.Timestamptz(6)
   requiredApprovals     Int      @default(1) @map("required_approvals") @db.SmallInt
+  approverSnapshotCreatedAt DateTime? @map("approver_snapshot_created_at") @db.Timestamptz(6)
   decisions             ApprovalDecision[]
+  approvers             ApprovalRequestApprover[]
 
   @@index([organizationId, status, createdAt(sort: Desc), id(sort: Desc)], map: "approval_request_organization_status_created_idx")
   @@index([organizationId, projectId, createdAt(sort: Desc), id(sort: Desc)], map: "approval_request_project_created_idx")
+  @@unique([id, organizationId], map: "approval_request_id_organization_id_key")
   @@map("approval_request")
   @@schema("public")
 }
@@ -248,6 +251,7 @@ model ApprovalPolicy {
   organizationId    String   @id @map("organization_id") @db.Text
   requiredApprovals Int      @default(1) @map("required_approvals") @db.SmallInt
   requestExpiryDays Int      @default(7) @map("request_expiry_days") @db.SmallInt
+  approvalDelegationEnabled Boolean @default(false) @map("approval_delegation_enabled")
   updatedBy         String?  @map("updated_by") @db.VarChar(255)
   updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -261,12 +265,60 @@ model ApprovalDecision {
   approvalRequestId String          @map("approval_request_id") @db.Uuid
   actorId           String          @map("actor_id") @db.VarChar(255)
   decision          String          @db.VarChar(16)
+  delegationId      String?         @map("delegation_id") @db.Uuid
+  delegatorSubject  String?         @map("delegator_subject") @db.VarChar(255)
   createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   approvalRequest   ApprovalRequest @relation(fields: [approvalRequestId], references: [id], onDelete: Cascade)
+  delegation        ApprovalDelegation? @relation("ApprovalDecisionDelegation", fields: [delegationId], references: [id], onDelete: Restrict)
 
   @@unique([approvalRequestId, actorId], map: "approval_decision_request_actor_key")
   @@index([approvalRequestId, decision, createdAt(sort: Asc)], map: "approval_decision_request_decision_created_idx")
+  @@index([delegationId], map: "approval_decision_delegation_idx")
   @@map("approval_decision")
+  @@schema("public")
+}
+
+/// Explicit, organization-scoped approval authority granted to another active member.
+model ApprovalDelegation {
+  id              String   @id @default(uuid()) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Text
+  delegatorSubject String  @map("delegator_subject") @db.VarChar(255)
+  delegateSubject String   @map("delegate_subject") @db.VarChar(255)
+  status          String   @default("pending") @db.VarChar(16)
+  durationDays    Int      @default(30) @map("duration_days") @db.SmallInt
+  createdAt       DateTime @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  acceptedAt      DateTime? @map("accepted_at") @db.Timestamptz(6)
+  declinedAt      DateTime? @map("declined_at") @db.Timestamptz(6)
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedBy       String?  @map("revoked_by") @db.VarChar(255)
+  expiredAt       DateTime? @map("expired_at") @db.Timestamptz(6)
+  expiresAt       DateTime @default(dbgenerated("(CURRENT_TIMESTAMP + interval '30 days')")) @map("expires_at") @db.Timestamptz(6)
+  approvers       ApprovalRequestApprover[] @relation("ApprovalRequestApproverDelegation")
+  decisions       ApprovalDecision[] @relation("ApprovalDecisionDelegation")
+
+  @@unique([id, organizationId], map: "approval_delegation_id_organization_id_key")
+  @@index([organizationId, delegatorSubject, status], map: "approval_delegation_org_delegator_status_idx")
+  @@index([organizationId, delegateSubject, status], map: "approval_delegation_org_delegate_status_idx")
+  @@map("approval_delegation")
+  @@schema("public")
+}
+
+/// Immutable, request-time snapshot of each distinct subject permitted to vote.
+model ApprovalRequestApprover {
+  approvalRequestId String   @map("approval_request_id") @db.Uuid
+  organizationId    String   @map("organization_id") @db.Text
+  approverSubject   String   @map("approver_subject") @db.VarChar(255)
+  source             String   @db.VarChar(16)
+  delegationId       String?  @map("delegation_id") @db.Uuid
+  delegatorSubject   String?  @map("delegator_subject") @db.VarChar(255)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  approvalRequest    ApprovalRequest @relation(fields: [approvalRequestId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  delegation         ApprovalDelegation? @relation("ApprovalRequestApproverDelegation", fields: [delegationId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@id([approvalRequestId, approverSubject])
+  @@index([organizationId, approverSubject, approvalRequestId], map: "approval_request_approver_org_subject_idx")
+  @@index([delegationId], map: "approval_request_approver_delegation_idx")
+  @@map("approval_request_approver")
   @@schema("public")
 }
 
