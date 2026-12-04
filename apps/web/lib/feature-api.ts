@@ -411,9 +411,10 @@ export function cancelApprovalRequestForActiveOrganization(
   );
 }
 
-export function updateApprovalPolicyForActiveOrganization(input: {
-  requiredApprovals: number;
-}): Promise<ApprovalPolicy> {
+export function updateApprovalPolicyForActiveOrganization(input:
+  | { requiredApprovals: number; requestExpiryDays?: number }
+  | { requestExpiryDays: number; requiredApprovals?: number }
+): Promise<ApprovalPolicy> {
   return requestActiveOrganizationApi<ApprovalPolicy>(
     "/approval-requests/policy",
     "PATCH",
