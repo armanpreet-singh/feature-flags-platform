@@ -1,11 +1,11 @@
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-const APPROVAL_STATUSES = new Set(["pending", "approved", "rejected", "cancelled"]);
+const APPROVAL_STATUSES = new Set(["pending", "approved", "rejected", "cancelled", "expired"]);
 
 /**
- * @typedef {{ success: true; status: "pending" | "approved" | "rejected" | "cancelled" | "all";
- *   filters: { status?: "pending" | "approved" | "rejected" | "cancelled"; cursor?: string; limit: number } } |
+ * @typedef {{ success: true; status: "pending" | "approved" | "rejected" | "cancelled" | "expired" | "all";
+ *   filters: { status?: "pending" | "approved" | "rejected" | "cancelled" | "expired"; cursor?: string; limit: number } } |
  *   { success: false; message: string }} ApprovalFiltersResult
  */
 
