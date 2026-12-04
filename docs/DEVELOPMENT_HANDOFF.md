@@ -985,10 +985,10 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 
 ## Current chunk — APPROVAL-ARCH-001 organization-scoped approval delegation design
 
-- **Branch:** \`docs/approval-arch-001-delegation-design\`, created directly from verified \`main\` at PR #111 merge \`1c72fc0751db1f16528cc100d17244846c7975a2\`.
-- **Design:** \`docs/APPROVAL_DELEGATION_DESIGN.md\` proposes explicit, accepted, same-organization, time-bounded, single-hop delegation. The delegate casts a decision under their own verified identity; it is not impersonation or a role change.
+- **Branch:** `docs/approval-arch-001-delegation-design`, created directly from verified `main` at PR #111 merge `1c72fc0751db1f16528cc100d17244846c7975a2`.
+- **Design:** `docs/APPROVAL_DELEGATION_DESIGN.md` proposes explicit, accepted, same-organization, time-bounded, single-hop delegation. The delegate casts a decision under their own verified identity; it is not impersonation or a role change.
 - **Core invariants:** immutable request voter snapshots; distinct-human quorum counting; one-person-one-vote; requester self-approval denial; no retroactive grants; decision-time membership/grant/delegator checks; immediate revocation for uncast delegated votes; prior votes and audit history remain immutable; request quorum/expiry and existing serializable apply/audit guarantees remain intact.
-- **Security boundary:** do not add global \`approval:decide\` to the member role. Keep route-selected organization and membership checks; request-specific delegate eligibility belongs inside \`ApprovalService\`.
+- **Security boundary:** do not add global `approval:decide` to the member role. Keep route-selected organization and membership checks; request-specific delegate eligibility belongs inside `ApprovalService`.
 - **Open design questions:** maximum grant duration; who can revoke another person's grant; one-in/one-out active grant limits; immediate revocation effect; organization-level opt-in; whether to retain a reason field.
 - **Docs:** proposed DEC-109, architecture section 80, roadmap and GAP-018 are updated with this design. This chunk is design-only.
 - **Acceptance:** review the state machine, authorization model, data constraints, audit retention, operational assumptions and required PostgreSQL/HTTP integration tests before approving a separate API/data implementation chunk.
