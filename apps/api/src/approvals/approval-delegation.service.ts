@@ -114,8 +114,8 @@ export class ApprovalDelegationService {
         AND "status" IN ('pending', 'active')
         AND "expires_at" <= clock_timestamp()
         AND (
-          "delegator_subject" = ANY(${[...subjects]}::text[])
-          OR "delegate_subject" = ANY(${[...subjects]}::text[])
+          "delegator_subject" IN (${Prisma.join([...subjects])})
+          OR "delegate_subject" IN (${Prisma.join([...subjects])})
         )
       RETURNING
         "id",
