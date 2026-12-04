@@ -53,7 +53,6 @@ h1 {
   line-height: 1.6;
 }
 
-
 .home-auth-links {
   display: flex;
   flex-wrap: wrap;
@@ -210,7 +209,6 @@ h1 {
   margin-top: 0.9rem;
 }
 
-
 .profile-details {
   display: grid;
   gap: 0.85rem;
@@ -236,7 +234,6 @@ h1 {
   overflow-wrap: anywhere;
 }
 
-
 .invitation-actions {
   display: grid;
   gap: 0.75rem;
@@ -252,7 +249,6 @@ h1 {
   gap: 0.25rem;
   margin-top: 1.25rem;
 }
-
 
 .organization-panel {
   width: min(100%, 48rem);
@@ -380,7 +376,6 @@ h1 {
     flex-direction: column;
   }
 }
-
 
 /* FLAG-006 dashboard */
 .dashboard-page {
@@ -843,7 +838,6 @@ h1 {
   }
 }
 
-
 /* ADV-006 operator-only, read-only operations dashboard */
 .operations-grid {
   display: grid;
@@ -924,7 +918,6 @@ h1 {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-
 
 /* FLAG-007 flag metadata and archive controls */
 .dashboard-approval-note {
