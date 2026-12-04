@@ -70,27 +70,57 @@ export function FeatureFlagArchiveFormView({
   flagKey,
   formAction,
   presentation,
-  confirmArchive,
+  confirming,
+  onRequestConfirmation,
+  onCancelConfirmation,
 }) {
+  if (!confirming) {
+    return h(
+      "div",
+      { className: "dashboard-archive-form" },
+      h(
+        "button",
+        {
+          className: "dashboard-danger-submit",
+          disabled: presentation.buttonDisabled,
+          onClick: onRequestConfirmation,
+          type: "button",
+        },
+        "Archive flag",
+      ),
+      feedbackElement(presentation.feedback),
+    );
+  }
+
   return h(
     "form",
     {
       action: formAction,
-      className: "dashboard-archive-form",
-      onSubmit: (event) => {
-        if (!confirmArchive(getFlagArchiveConfirmationMessage(flagKey))) {
-          event.preventDefault();
-        }
-      },
+      className: "dashboard-archive-form dashboard-archive-confirmation",
     },
+    h("p", { className: "dashboard-help" }, getFlagArchiveConfirmationMessage(flagKey)),
     h(
-      "button",
-      {
-        className: "dashboard-danger-submit",
-        disabled: presentation.buttonDisabled,
-        type: "submit",
-      },
-      presentation.buttonLabel,
+      "div",
+      { className: "dashboard-archive-confirm-actions" },
+      h(
+        "button",
+        {
+          className: "dashboard-danger-submit",
+          disabled: presentation.buttonDisabled,
+          type: "submit",
+        },
+        presentation.buttonLabel === "Archive flag" ? "Confirm archive" : presentation.buttonLabel,
+      ),
+      h(
+        "button",
+        {
+          className: "dashboard-secondary-submit",
+          disabled: presentation.buttonDisabled,
+          onClick: onCancelConfirmation,
+          type: "button",
+        },
+        "Cancel",
+      ),
     ),
     feedbackElement(presentation.feedback),
   );
