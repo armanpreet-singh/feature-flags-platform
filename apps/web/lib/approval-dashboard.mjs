@@ -175,7 +175,10 @@ export async function performFlagConfigurationProposal({
   };
 }
 
-/** @param {unknown} value @returns {value is string} */
+/**
+ * @param {unknown} value
+ * @returns {value is string}
+ */
 export function isApprovalRequestId(value) {
   return typeof value === "string" && UUID_PATTERN.test(value);
 }
