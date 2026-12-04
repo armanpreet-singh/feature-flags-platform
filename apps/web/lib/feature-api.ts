@@ -339,16 +339,18 @@ export interface ApprovalPolicy {
   organizationId: string;
   requiredApprovals: number;
   requestExpiryDays: number;
+  approvalDelegationEnabled: boolean;
   updatedBy: string | null;
   updatedAt: string | null;
 }
 
 function normalizeApprovalPolicy(policy: ApprovalPolicy): ApprovalPolicy {
   // The web and API can be deployed independently. Treat an older API response
-  // that predates requestExpiryDays as the original seven-day default.
+  // that predates requestExpiryDays and approvalDelegationEnabled.
   return {
     ...policy,
     requestExpiryDays: policy.requestExpiryDays ?? 7,
+    approvalDelegationEnabled: policy.approvalDelegationEnabled ?? false,
   };
 }
 
@@ -422,8 +424,9 @@ export function cancelApprovalRequestForActiveOrganization(
 }
 
 export function updateApprovalPolicyForActiveOrganization(input:
-  | { requiredApprovals: number; requestExpiryDays?: number }
-  | { requestExpiryDays: number; requiredApprovals?: number }
+  | { requiredApprovals: number; requestExpiryDays?: number; approvalDelegationEnabled?: boolean }
+  | { requestExpiryDays: number; requiredApprovals?: number; approvalDelegationEnabled?: boolean }
+  | { approvalDelegationEnabled: boolean; requiredApprovals?: number; requestExpiryDays?: number }
 ): Promise<ApprovalPolicy> {
   return requestActiveOrganizationApi<ApprovalPolicy>(
     "/approval-requests/policy",
