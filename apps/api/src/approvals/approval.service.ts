@@ -40,6 +40,10 @@ const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(pageMax).default(50),
 }).strict();
 
+// Keep aligned with the seven-day SQL default and trigger fallback in migration
+// 20261204150000_add_approval_request_expiry_policy.
+const DEFAULT_REQUEST_EXPIRY_DAYS = 7;
+
 const approvalPolicySchema = z.object({
   requiredApprovals: z.number().int().min(1).max(5).optional(),
   requestExpiryDays: z.number().int().min(1).max(30).optional(),
@@ -225,7 +229,7 @@ export class ApprovalService {
     return {
       organizationId: membership.organizationId,
       requiredApprovals: policy?.requiredApprovals ?? 1,
-      requestExpiryDays: policy?.requestExpiryDays ?? 7,
+      requestExpiryDays: policy?.requestExpiryDays ?? DEFAULT_REQUEST_EXPIRY_DAYS,
       updatedBy: policy?.updatedBy ?? null,
       updatedAt: policy?.updatedAt.toISOString() ?? null,
     };
@@ -249,7 +253,7 @@ export class ApprovalService {
         where: { organizationId: membership.organizationId },
       });
       const previousRequiredApprovals = existing?.requiredApprovals ?? 1;
-      const previousRequestExpiryDays = existing?.requestExpiryDays ?? 7;
+      const previousRequestExpiryDays = existing?.requestExpiryDays ?? DEFAULT_REQUEST_EXPIRY_DAYS;
       const nextRequiredApprovals = parsed.requiredApprovals ?? previousRequiredApprovals;
       const nextRequestExpiryDays = parsed.requestExpiryDays ?? previousRequestExpiryDays;
 
