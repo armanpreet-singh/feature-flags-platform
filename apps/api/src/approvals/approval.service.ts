@@ -737,6 +737,8 @@ export class ApprovalService {
       principal, organizationId, "flag:update",
     );
     const id = parseInput(uuidSchema, approvalRequestId, "Approval request ID is invalid.");
+    // The shared helper retries Prisma P2034 serialization conflicts with bounded exponential backoff.
+    // See ../prisma/serializable-transaction.ts for retry and exhaustion semantics.
     return retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
       const request = await transaction.approvalRequest.findFirst({
         where: { id, organizationId: membership.organizationId },
@@ -778,9 +780,15 @@ export class ApprovalService {
         action: "approval.cancelled",
         resourceType: "approval_request",
         resourceId: request.id,
-        beforeState: { status: "pending" },
+        beforeState: {
+          status: "pending",
+          requestedBy: request.requestedBy,
+          projectId: request.projectId,
+          requiredApprovals: request.requiredApprovals,
+          approvalsReceived,
+        },
         afterState: {
-          operation: "flag_environment_config.update",
+          originalOperation: "flag_environment_config.update",
           status: "cancelled",
           requestedBy: request.requestedBy,
           cancelledBy: membership.subject,
