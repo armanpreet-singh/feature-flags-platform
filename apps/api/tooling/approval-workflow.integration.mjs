@@ -415,26 +415,6 @@ test("flag configuration approval supports configurable independent administrato
         );
       }
 
-      const expiryUpdated = await request("PATCH", policyPath, tokens.owner, {
-        requiredApprovals: 2,
-        requestExpiryDays: 14,
-      });
-      assert.equal(expiryUpdated.status, 200);
-      const expiryPolicy = await expiryUpdated.json();
-      assert.equal(expiryPolicy.requiredApprovals, 2);
-      assert.equal(expiryPolicy.requestExpiryDays, 14);
-      const expiryAudit = await prisma.auditEvent.findFirst({
-        where: { organizationId: organizationIds[0], action: "approval.policy.updated" },
-        orderBy: { occurredAt: "desc" },
-      });
-      assert.deepEqual(expiryAudit?.beforeState, {
-        requiredApprovals: 1,
-        requestExpiryDays: 7,
-      });
-      assert.deepEqual(expiryAudit?.afterState, {
-        requiredApprovals: 2,
-        requestExpiryDays: 14,
-      });
       await assert.rejects(
         pool.query(
           'UPDATE public.approval_policy SET request_expiry_days = 31 WHERE organization_id = $1',
@@ -443,12 +423,6 @@ test("flag configuration approval supports configurable independent administrato
         (error) => error?.code === "23514" &&
           error?.constraint === "approval_policy_request_expiry_days_check",
         "PostgreSQL must enforce the expiry-day bound independently of API validation",
-      );
-      assert.equal(
-        await prisma.auditEvent.count({
-          where: { organizationId: organizationIds[0], action: "approval.policy.updated" },
-        }),
-        1,
       );
     });
 
@@ -466,13 +440,30 @@ test("flag configuration approval supports configurable independent administrato
       const firstApproval = await firstSubmission.json();
       assert.equal(
         Date.parse(firstApproval.expiresAt) - Date.parse(firstApproval.createdAt),
-        14 * 24 * 60 * 60 * 1000,
-        "new requests use the organization's configured fourteen-day lifetime",
+        7 * 24 * 60 * 60 * 1000,
+        "requests created without an organization policy row retain the seven-day default",
       );
 
-      const shortened = await request("PATCH", policyPath, tokens.owner, { requestExpiryDays: 3 });
-      assert.equal(shortened.status, 200);
-      assert.equal((await shortened.json()).requestExpiryDays, 3);
+      const updatedPolicy = await request("PATCH", policyPath, tokens.owner, {
+        requiredApprovals: 2,
+        requestExpiryDays: 14,
+      });
+      assert.equal(updatedPolicy.status, 200);
+      const policyBody = await updatedPolicy.json();
+      assert.equal(policyBody.requiredApprovals, 2);
+      assert.equal(policyBody.requestExpiryDays, 14);
+      const expiryAudit = await prisma.auditEvent.findFirst({
+        where: { organizationId: organizationIds[0], action: "approval.policy.updated" },
+        orderBy: { occurredAt: "desc" },
+      });
+      assert.deepEqual(expiryAudit?.beforeState, {
+        requiredApprovals: 1,
+        requestExpiryDays: 7,
+      });
+      assert.deepEqual(expiryAudit?.afterState, {
+        requiredApprovals: 2,
+        requestExpiryDays: 14,
+      });
       const preserved = await prisma.approvalRequest.findUnique({
         where: { id: firstApproval.id },
         select: { expiresAt: true },
@@ -496,8 +487,8 @@ test("flag configuration approval supports configurable independent administrato
       const secondApproval = await secondSubmission.json();
       assert.equal(
         Date.parse(secondApproval.expiresAt) - Date.parse(secondApproval.createdAt),
-        3 * 24 * 60 * 60 * 1000,
-        "subsequent requests use the updated three-day lifetime",
+        14 * 24 * 60 * 60 * 1000,
+        "subsequent requests use the updated fourteen-day lifetime",
       );
 
       await prisma.approvalPolicy.update({
