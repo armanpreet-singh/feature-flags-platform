@@ -1,0 +1,198 @@
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const APPROVAL_STATUSES = new Set(["pending", "approved", "rejected"]);
+
+/**
+ * @typedef {{ success: true; status: "pending" | "approved" | "rejected" | "all";
+ *   filters: { status?: "pending" | "approved" | "rejected"; cursor?: string; limit: number } } |
+ *   { success: false; message: string }} ApprovalFiltersResult
+ */
+
+/**
+ * Parse the approval inbox query. A page is deliberately bounded to 50 rows.
+ * @param {{status?: unknown; cursor?: unknown}} value
+ * @returns {ApprovalFiltersResult}
+ */
+export function parseApprovalFilters(value) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return { success: false, message: "Choose a valid approval filter." };
+  }
+
+  const status = value.status === undefined ? "pending" : value.status;
+  if (
+    typeof status !== "string" ||
+    (status !== "all" && !APPROVAL_STATUSES.has(status))
+  ) {
+    return { success: false, message: "Choose a valid approval status." };
+  }
+
+  const cursor = value.cursor;
+  if (cursor !== undefined && (typeof cursor !== "string" || !UUID_PATTERN.test(cursor))) {
+    return { success: false, message: "The approval page cursor is invalid." };
+  }
+
+  return {
+    success: true,
+    status,
+    filters: {
+      ...(status === "all" ? {} : { status }),
+      ...(cursor === undefined ? {} : { cursor }),
+      limit: 50,
+    },
+  };
+}
+
+/**
+ * Return only safe, display-oriented fields from an approval configuration.
+ * Never return targeting predicates, attribute values or segment definitions.
+ * @param {unknown} value
+ */
+export function summarizeApprovalConfiguration(value) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return {
+      enabledLabel: "Configuration unavailable",
+      rolloutLabel: "Rollout unavailable",
+      targetingLabel: "Targeting configuration unavailable",
+    };
+  }
+
+  const record = /** @type {Record<string, unknown>} */ (value);
+  const targeting =
+    typeof record.targeting === "object" &&
+    record.targeting !== null &&
+    !Array.isArray(record.targeting)
+      ? /** @type {Record<string, unknown>} */ (record.targeting)
+      : {};
+  const ruleCount = Array.isArray(targeting.rules) ? targeting.rules.length : 0;
+  const segmentCount = Array.isArray(targeting.segments) ? targeting.segments.length : 0;
+
+  return {
+    enabledLabel:
+      typeof record.enabled === "boolean"
+        ? record.enabled ? "Enabled" : "Disabled"
+        : "Enabled state unavailable",
+    rolloutLabel:
+      typeof record.rolloutPercentage === "number" &&
+      Number.isInteger(record.rolloutPercentage) &&
+      record.rolloutPercentage >= 0 &&
+      record.rolloutPercentage <= 100
+        ? record.rolloutPercentage + "% rollout"
+        : "Rollout unavailable",
+    targetingLabel: ruleCount + " targeting rules · " + segmentCount + " segments",
+  };
+}
+
+/** @param {string} requestedBy @param {string} currentSubject */
+export function getApprovalRequesterLabel(requestedBy, currentSubject) {
+  return requestedBy === currentSubject ? "You" : "Another organization member";
+}
+
+/**
+ * @param {unknown} error
+ * @param {new (...args: any[]) => Error & {status?: number}} FeatureApiError
+ * @param {"request" | "decision"} operation
+ */
+export function mapApprovalDashboardError(error, FeatureApiError, operation) {
+  if (error instanceof FeatureApiError && error.status === 403) {
+    return operation === "request"
+      ? "Only organization owners and admins can request configuration changes."
+      : "Only organization owners and admins can decide approval requests.";
+  }
+
+  if (
+    error instanceof FeatureApiError &&
+    [400, 404, 409, 422].includes(error.status)
+  ) {
+    return error.message;
+  }
+
+  return operation === "request"
+    ? "The configuration request could not be submitted. Try again."
+    : "The approval decision could not be recorded. Try again.";
+}
+
+/**
+ * Submit an approval proposal for one environment setting. This never writes
+ * configuration directly; the API records a pending request for an independent vote.
+ * @param {{
+ *   projectId: string;
+ *   flagId: string;
+ *   environmentId: string;
+ *   formData: FormData;
+ *   requestConfiguration: (projectId: string, flagId: string, environmentId: string, input: {enabled: boolean}) => Promise<{id: string}>;
+ *   FeatureApiError: new (...args: any[]) => Error & {status?: number};
+ *   revalidate: (path: string) => void;
+ * }} dependencies
+ * @returns {Promise<{status: "error"; message: string} | {status: "success"; message: string; resourceId: string}>}
+ */
+export async function performFlagConfigurationProposal({
+  projectId,
+  flagId,
+  environmentId,
+  formData,
+  requestConfiguration,
+  FeatureApiError,
+  revalidate,
+}) {
+  if (
+    !UUID_PATTERN.test(projectId) ||
+    !UUID_PATTERN.test(flagId) ||
+    !UUID_PATTERN.test(environmentId)
+  ) {
+    return { status: "error", message: "The selected project, flag or environment is invalid." };
+  }
+
+  const enabledValue = formData.get("enabled");
+  if (enabledValue !== "true" && enabledValue !== "false") {
+    return { status: "error", message: "Choose whether the flag should be enabled or disabled." };
+  }
+
+  let request;
+  try {
+    request = await requestConfiguration(projectId, flagId, environmentId, {
+      enabled: enabledValue === "true",
+    });
+  } catch (error) {
+    return {
+      status: "error",
+      message: mapApprovalDashboardError(error, FeatureApiError, "request"),
+    };
+  }
+
+  for (const path of ["/dashboard", "/dashboard/approvals"]) {
+    try {
+      revalidate(path);
+    } catch (error) {
+      console.error("Dashboard cache revalidation failed after an approval proposal.", error);
+    }
+  }
+
+  return {
+    status: "success",
+    message: "Change request submitted. The current configuration stays active until approval is complete.",
+    resourceId: request.id,
+  };
+}
+
+/** @param {unknown} value */
+export function isApprovalRequestId(value) {
+  return typeof value === "string" && UUID_PATTERN.test(value);
+}
+
+/** @param {unknown} value */
+export function getApprovalNotice(value) {
+  if (value === "requested") return "Configuration change request submitted.";
+  if (value === "decision-recorded") return "Your approval decision was recorded.";
+  return null;
+}
+
+/** @param {unknown} value */
+export function getApprovalErrorNotice(value) {
+  if (value === "forbidden") return "Your organization role cannot perform that approval action.";
+  if (value === "not-found") return "The approval request is no longer available.";
+  if (value === "conflict") return "The request is no longer pending or your vote was already recorded.";
+  if (value === "invalid") return "The approval request identifier is invalid.";
+  if (value === "unavailable") return "The approval service is unavailable. Try again.";
+  return null;
+}
