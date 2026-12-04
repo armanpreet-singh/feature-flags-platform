@@ -313,7 +313,7 @@ model ApprovalRequestApprover {
   delegatorSubject   String?  @map("delegator_subject") @db.VarChar(255)
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   approvalRequest    ApprovalRequest @relation(fields: [approvalRequestId, organizationId], references: [id, organizationId], onDelete: Cascade)
-  delegation         ApprovalDelegation? @relation("ApprovalRequestApproverDelegation", fields: [delegationId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  delegation         ApprovalDelegation? @relation("ApprovalRequestApproverDelegation", fields: [delegationId], references: [id], onDelete: Restrict)
 
   @@id([approvalRequestId, approverSubject])
   @@index([organizationId, approverSubject, approvalRequestId], map: "approval_request_approver_org_subject_idx")
