@@ -1149,3 +1149,15 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Authorization/safety:** Do not add mutation controls for expired requests. Continue to rely on API tenant authorization; display no actor identifiers or targeting predicate data.
 - **Boundaries:** Dashboard-only. No API/service behavior, migration, scheduler, dependency, production database, provider resource, secret or deployment change.
 - **References:** `apps/web/app/dashboard/approvals/page.tsx`; `apps/web/lib/approval-dashboard.mjs`; `apps/web/tooling/approval-dashboard.test.mjs`; APPROVAL-API-002; GAP-018.
+
+
+## DEC-107 — Organization-configurable approval request lifetime
+
+- **Status:** Accepted for APPROVAL-API-003.
+- **Context:** APPROVAL-API-002 established a fixed seven-day request lifetime. Organizations need a bounded way to choose a review window without weakening the cutoff checks, bounded sweeper, immutable request history or quorum snapshot.
+- **Decision:** Add `requestExpiryDays` to the existing organization approval policy, bounded to integer values 1 through 30. The default remains seven days when no policy row exists and on newly created policy rows.
+- **Authorization and API:** Reuse the owner-only `approval:policy` permission and existing `PATCH /organizations/:organizationId/approval-requests/policy` endpoint. Preserve compatibility with quorum-only updates; accept either policy field independently or both together. Return the effective expiry value from the policy read/write endpoints.
+- **Deadline semantics:** The PostgreSQL insert trigger reads the organization's current policy and anchors each new deadline to that row's actual `created_at`. Existing requests retain their persisted `expires_at`; changing the policy is forward-only.
+- **Audit:** Extend the existing serializable `approval.policy.updated` event to contain both previous and new quorum/expiry values. No-op updates do not create duplicate audit records. Policy mutation and its audit remain atomic.
+- **Boundaries:** This is an API/database policy increment. The dashboard control is separate. No retroactive expiry rewrite, scheduler cadence setting, delegation, escalation, staged approver groups or conditional routing. Migration verification uses disposable PostgreSQL CI only; no Neon/production migration, provider write or deployment is authorized.
+- **References:** `apps/api/src/approvals/approval.service.ts`; `apps/api/prisma/schema.prisma`; `apps/api/prisma/migrations/20261204150000_add_approval_request_expiry_policy/migration.sql`; `apps/api/tooling/approval-workflow.integration.mjs`; GAP-018.
