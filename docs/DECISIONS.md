@@ -1161,3 +1161,14 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Audit:** Extend the existing serializable `approval.policy.updated` event to contain both previous and new quorum/expiry values. No-op updates do not create duplicate audit records. Policy mutation and its audit remain atomic.
 - **Boundaries:** This is an API/database policy increment. The dashboard control is separate. No retroactive expiry rewrite, scheduler cadence setting, delegation, escalation, staged approver groups or conditional routing. Migration verification uses disposable PostgreSQL CI only; no Neon/production migration, provider write or deployment is authorized.
 - **References:** `apps/api/src/approvals/approval.service.ts`; `apps/api/prisma/schema.prisma`; `apps/api/prisma/migrations/20261204150000_add_approval_request_expiry_policy/migration.sql`; `apps/api/tooling/approval-workflow.integration.mjs`; GAP-018.
+
+
+## DEC-108 — Expose organization request expiry policy in the dashboard
+
+- **Status:** Accepted for APPROVAL-UI-005.
+- **Context:** APPROVAL-API-003 makes the approval request lifetime owner-configurable from one to thirty days while keeping already-submitted requests immutable. The API is ready, but owners currently have to update the policy outside the dashboard.
+- **Decision:** Extend the existing Approval policy form with a numeric `requestExpiryDays` input (integer 1–30) alongside the existing required-approvals selector (integer 1–5). Prefill both values from the active organization's effective policy and submit both together through the existing owner-authorized server action and API endpoint.
+- **Presentation/semantics:** Show the effective quorum and expiry window in the policy panel. Explain that new requests use the updated settings while pending requests retain their captured quorum and expiry deadline. A success message must distinguish future requests from existing ones.
+- **Validation/security:** Validate both fields in the server-action helper before the API call. Keep the API's `approval:policy` owner-only check as the authorization boundary; no client-supplied role or organization ID is trusted.
+- **Boundaries:** Dashboard-only consumption of APPROVAL-API-003. No new API endpoint, authorization rule, database migration, retroactive deadline rewrite, delegation, escalation or conditional routing. No production database, provider or deployment changes.
+- **References:** `apps/web/components/dashboard-forms.tsx`; `apps/web/app/dashboard/approvals/page.tsx`; `apps/web/app/dashboard/actions.ts`; `apps/web/lib/approval-dashboard.mjs`; `apps/web/tooling/approval-dashboard.test.mjs`; APPROVAL-API-003; GAP-018.
