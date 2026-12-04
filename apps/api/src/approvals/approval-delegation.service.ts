@@ -88,7 +88,14 @@ export class ApprovalDelegationService {
       // Advisory locks serialize the one-outgoing / one-incoming invariant
       // even when there is no existing row to lock.
       await transaction.$queryRaw(
-        Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${organizationId + ":" + subject}, 0))`,
+        Prisma.sql`
+          SELECT 1 AS "locked"
+          FROM (
+            SELECT pg_advisory_xact_lock(
+              hashtextextended(${organizationId + ":" + subject}, 0)
+            )
+          ) AS lock_acquired
+        `,
       );
     }
   }
