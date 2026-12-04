@@ -110,7 +110,7 @@ function ApprovalCard({
     <article className="dashboard-approval-card">
       <div className="dashboard-approval-card-heading">
         <div>
-          <p className="eyebrow">Environment configuration</p>
+          <p className="eyebrow">Proposed configuration</p>
           <h2>{summary.enabledLabel} · {summary.rolloutLabel}</h2>
           <p className="dashboard-muted">
             {summary.targetingLabel}
@@ -157,6 +157,12 @@ function ApprovalCard({
           </div>
         ) : null}
       </dl>
+
+      <p className="dashboard-approval-note">
+        <Link href={`/dashboard?projectId=${encodeURIComponent(request.projectId)}`}>
+          Open project flag and environment details
+        </Link>
+      </p>
 
       {request.status === "pending" && isOwnRequest ? (
         <p className="dashboard-approval-note">
