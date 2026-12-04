@@ -1142,6 +1142,11 @@ test("flag configuration approval supports configurable independent administrato
         200,
         "a direct eligible voter can still decide the pending request",
       );
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.secondAdmin)).status,
+        200,
+        "the immutable quorum is completed by a second direct voter",
+      );
     });
 
     await t.test("member role does not gain global approval decision permission or retroactive votes", async () => {
@@ -1163,8 +1168,33 @@ test("flag configuration approval supports configurable independent administrato
       const oldRequest = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 64 });
       assert.equal(oldRequest.status, 202);
       const oldApproval = await oldRequest.json();
+      assert.equal(
+        await prisma.approvalRequestApprover.count({
+          where: { approvalRequestId: oldApproval.id, approverSubject: users.member },
+        }),
+        0,
+      );
+
+      const newGrantResponse = await request("POST", delegationsPath, tokens.owner, {
+        delegateSubject: users.member,
+        durationDays: 7,
+      });
+      assert.equal(newGrantResponse.status, 201);
+      const newGrant = await newGrantResponse.json();
+      assert.equal(
+        (await request("POST", delegationsPath + "/" + newGrant.id + "/accept", tokens.member)).status,
+        200,
+      );
       const noRetroactive = await request("POST", approvalsPath + "/" + oldApproval.id + "/approve", tokens.member);
-      assert.equal(noRetroactive.status, 403);
+      assert.equal(noRetroactive.status, 403, "a grant accepted after submission does not amend the request snapshot");
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + oldApproval.id + "/reject", tokens.admin)).status,
+        200,
+      );
+      assert.equal(
+        (await request("POST", delegationsPath + "/" + newGrant.id + "/revoke", tokens.owner)).status,
+        200,
+      );
     });
 
   } finally {
