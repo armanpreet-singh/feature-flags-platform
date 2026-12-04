@@ -151,7 +151,6 @@ export function parseFeatureFlagInput(value) {
   };
 }
 
-
 /**
  * @typedef {{ success: true; data: { name?: string; description?: string | null } } |
  *   { success: false; message: string }} FeatureFlagUpdateInputResult
