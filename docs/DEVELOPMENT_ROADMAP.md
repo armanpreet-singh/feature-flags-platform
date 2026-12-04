@@ -630,7 +630,7 @@ Only after the core platform is stable:
 
 - **Status:** Complete — PR #109 merged as `a43ffbfc9bbad7a787558f98acb597b70439d9cc`; post-merge CI [#47351346913](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47351346913) and Security [#47351346643](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47351346643) passed.
 - Add an explicit `Expired` status filter to the authenticated approval inbox using the existing API `status=expired` list capability. Preserve `All` as an unfiltered history view that includes every terminal status.
-- Show each approval request's seven-day expiry deadline, and show the actual expiry timestamp for expired requests. Keep timestamps display-only and do not expose actor IDs, votes' actor identities or targeting predicates.
+- Show each approval request's persisted expiry deadline, and show the actual expiry timestamp for expired requests. Keep timestamps display-only and do not expose actor IDs, votes' actor identities or targeting predicates.
 - Explain on expired cards that the proposed configuration was not applied and that votes/quorum history is retained. Do not expose approve, reject or cancel controls for expired requests.
 - Acceptance: the permanent web `test:approvals` suite verifies expired filter parsing with and without a cursor, rejects unsupported states, confirms expiry presentation labels and explanatory content, and retains default Pending / inclusive All semantics. Exact-head CI, strict TypeScript, build and Security must pass.
 - Boundaries: web-only. No API route/service, migration, scheduler, state-machine behavior, dependency, production DB write, provider resource, secret or deployment change.
