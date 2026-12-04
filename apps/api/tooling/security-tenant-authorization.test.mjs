@@ -19,6 +19,7 @@ import {
   ANALYTICS_STATS_READ_RATE_LIMIT,
   APPROVAL_CANCELLATION_RATE_LIMIT,
   APPROVAL_DECISION_RATE_LIMIT,
+  APPROVAL_DELEGATION_WRITE_RATE_LIMIT,
   APPROVAL_POLICY_WRITE_RATE_LIMIT,
   APPROVAL_READ_RATE_LIMIT,
   AUDIT_EVENTS_READ_RATE_LIMIT,
@@ -37,6 +38,7 @@ import { FeatureFlagsController } from "../dist/flags/feature-flags.controller.j
 import { EvaluationCredentialsController } from "../dist/evaluation/evaluation-credentials.controller.js";
 import { AuditEventsController } from "../dist/audit/audit-events.controller.js";
 import { ApprovalsController } from "../dist/approvals/approvals.controller.js";
+import { ApprovalDelegationsController } from "../dist/approvals/approval-delegations.controller.js";
 import { AnalyticsStatsController } from "../dist/analytics/analytics-stats.controller.js";
 import { ExperimentReportingController } from "../dist/analytics/experiment-reporting.controller.js";
 
@@ -90,10 +92,20 @@ const organizationRoutes = [
     routes: {
       getPolicy: { permission: "approval:read", rateLimit: APPROVAL_READ_RATE_LIMIT },
       updatePolicy: { permission: "approval:policy", rateLimit: APPROVAL_POLICY_WRITE_RATE_LIMIT },
-      list: { permission: "approval:read", rateLimit: APPROVAL_READ_RATE_LIMIT },
-      approve: { permission: "approval:decide", rateLimit: APPROVAL_DECISION_RATE_LIMIT },
-      reject: { permission: "approval:decide", rateLimit: APPROVAL_DECISION_RATE_LIMIT },
+      list: { permission: "flag:read", rateLimit: APPROVAL_READ_RATE_LIMIT },
+      approve: { permission: "flag:read", rateLimit: APPROVAL_DECISION_RATE_LIMIT },
+      reject: { permission: "flag:read", rateLimit: APPROVAL_DECISION_RATE_LIMIT },
       cancel: { permission: "flag:update", rateLimit: APPROVAL_CANCELLATION_RATE_LIMIT },
+    },
+  },
+  {
+    controller: ApprovalDelegationsController,
+    routes: {
+      list: { permission: "flag:read", rateLimit: APPROVAL_READ_RATE_LIMIT },
+      create: { permission: "approval:delegate", rateLimit: APPROVAL_DELEGATION_WRITE_RATE_LIMIT },
+      accept: { permission: "flag:read", rateLimit: APPROVAL_DELEGATION_WRITE_RATE_LIMIT },
+      decline: { permission: "flag:read", rateLimit: APPROVAL_DELEGATION_WRITE_RATE_LIMIT },
+      revoke: { permission: "flag:read", rateLimit: APPROVAL_DELEGATION_WRITE_RATE_LIMIT },
     },
   },
   {
