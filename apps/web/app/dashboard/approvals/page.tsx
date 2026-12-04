@@ -16,6 +16,7 @@ import {
   type ApprovalRequest,
 } from "@/lib/feature-api";
 import {
+  canRequesterCancelApprovalRequest,
   getApprovalErrorNotice,
   getApprovalNotice,
   getApprovalRequesterLabel,
@@ -104,7 +105,7 @@ function ApprovalCard({
   const summary = summarizeApprovalConfiguration(request.requestedState);
   const isOwnRequest = request.requestedBy === currentSubject;
   const canDecide = request.status === "pending" && !isOwnRequest;
-  const canCancel = request.status === "pending" && isOwnRequest;
+  const canCancel = canRequesterCancelApprovalRequest(request, currentSubject);
   const statusLabel =
     request.status.charAt(0).toUpperCase() + request.status.slice(1);
 
