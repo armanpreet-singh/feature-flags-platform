@@ -1188,7 +1188,7 @@ test("flag configuration approval supports configurable independent administrato
         "the requester's delegate cannot stand in for the requester",
       );
       assert.equal(
-        (await request("POST", approvalsPath + "/" + approval.id + "/reject", tokens.admin)).status,
+        (await request("POST", approvalsPath + "/" + approval.id + "/reject", tokens.secondAdmin)).status,
         200,
       );
     });
