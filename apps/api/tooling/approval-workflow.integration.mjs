@@ -38,6 +38,7 @@ test("flag configuration approval supports configurable independent administrato
   const organizationIds = [randomUUID(), randomUUID()];
   const users = {
     owner: randomUUID(),
+    secondOwner: randomUUID(),
     admin: randomUUID(),
     secondAdmin: randomUUID(),
     member: randomUUID(),
@@ -80,6 +81,7 @@ test("flag configuration approval supports configurable independent administrato
     }
     const memberships = [
       [users.owner, organizationIds[0], "owner"],
+      [users.secondOwner, organizationIds[0], "owner"],
       [users.admin, organizationIds[0], "admin"],
       [users.secondAdmin, organizationIds[0], "admin"],
       [users.member, organizationIds[0], "member"],
@@ -132,6 +134,7 @@ test("flag configuration approval supports configurable independent administrato
     }
     const tokens = {
       owner: await token(users.owner),
+      secondOwner: await token(users.secondOwner),
       admin: await token(users.admin),
       secondAdmin: await token(users.secondAdmin),
       member: await token(users.member),
@@ -926,7 +929,7 @@ test("flag configuration approval supports configurable independent administrato
         "delegation is disabled until the owner opts in",
       );
 
-      const enabled = await request("PATCH", policyPath, tokens.owner, { approvalDelegationEnabled: true });
+      const enabled = await request("PATCH", policyPath, tokens.secondOwner, { approvalDelegationEnabled: true });
       assert.equal(enabled.status, 200);
       assert.equal((await enabled.json()).approvalDelegationEnabled, true);
 
@@ -1194,7 +1197,7 @@ test("flag configuration approval supports configurable independent administrato
     });
 
     await t.test("delegated votes use the delegate's identity, snapshot quorum and preserve one-person-one-vote", async () => {
-      const policy = await request("PATCH", policyPath, tokens.owner, {
+      const policy = await request("PATCH", policyPath, tokens.secondOwner, {
         requiredApprovals: 2,
         approvalDelegationEnabled: true,
       });
@@ -1372,7 +1375,7 @@ test("flag configuration approval supports configurable independent administrato
       });
       assert.equal(delegatedSnapshot?.source, "delegated");
 
-      const disabled = await request("PATCH", policyPath, tokens.owner, {
+      const disabled = await request("PATCH", policyPath, tokens.secondOwner, {
         approvalDelegationEnabled: false,
       });
       assert.equal(disabled.status, 200);
