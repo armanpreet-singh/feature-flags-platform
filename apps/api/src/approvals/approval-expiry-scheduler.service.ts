@@ -82,26 +82,26 @@ export class ApprovalExpiryScheduler implements OnModuleInit, OnModuleDestroy {
         );
         if (dueRequests.length === 0) return 0;
 
-        const [clock] = await transaction.$queryRaw<Array<{ now: Date }>>(
-          Prisma.sql`SELECT clock_timestamp() AS "now"`,
-        );
-        const expiredAt = clock.now;
         let expiredCount = 0;
 
         for (const request of dueRequests) {
-          const updated = await transaction.approvalRequest.updateMany({
-            where: {
-              id: request.id,
-              organizationId: request.organizationId,
-              status: "pending",
-              expiresAt: { lte: expiredAt },
-            },
-            data: {
-              status: "expired",
-              expiredAt,
-            },
-          });
-          if (updated.count !== 1) continue;
+          // Use PostgreSQL's full TIMESTAMPTZ precision for both the cutoff and
+          // stored terminal timestamp; do not round through JavaScript Date.
+          const updated = await transaction.$queryRaw<Array<{ expiredAt: Date }>>(
+            Prisma.sql`
+              UPDATE "public"."approval_request"
+              SET
+                "status" = 'expired',
+                "expired_at" = GREATEST(clock_timestamp(), "expires_at")
+              WHERE "id" = ${request.id}::uuid
+                AND "organization_id" = ${request.organizationId}
+                AND "status" = 'pending'
+                AND "expires_at" <= clock_timestamp()
+              RETURNING "expired_at" AS "expiredAt"
+            `,
+          );
+          if (updated.length !== 1) continue;
+          const expiredAt = updated[0].expiredAt;
 
           const approvalsReceived = await transaction.approvalDecision.count({
             where: {
