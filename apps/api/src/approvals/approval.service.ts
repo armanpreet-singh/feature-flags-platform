@@ -673,11 +673,17 @@ export class ApprovalService {
     input: unknown,
   ) {
     const membership = await this.membershipAuthorization.requirePermission(
-      principal, organizationId, "approval:read",
+      principal, organizationId, "flag:read",
     );
     const parsed = parseInput(listQuerySchema, input, "Approval request query is invalid.");
+    const canReviewOrganizationInbox = membership.roles.some(
+      (role) => role === "owner" || role === "admin",
+    );
     const where = {
       organizationId: membership.organizationId,
+      ...(!canReviewOrganizationInbox ? {
+        approvers: { some: { approverSubject: membership.subject } },
+      } : {}),
       ...(parsed.status === undefined ? {} : { status: parsed.status }),
       ...(parsed.projectId === undefined ? {} : { projectId: parsed.projectId }),
     };
