@@ -383,6 +383,7 @@ export function ApprovalPolicyForm({
           max={30}
           min={1}
           name="requestExpiryDays"
+          required
           onChange={(event) => setSelectedExpiryDays(event.currentTarget.value)}
           step={1}
           type="number"
