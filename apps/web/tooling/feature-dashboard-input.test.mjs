@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
@@ -138,4 +139,25 @@ test("feature flag update rejects empty, immutable and ownership fields", () => 
     false,
   );
   assert.equal(parseFeatureFlagUpdateInput({ description: 42 }).success, false);
+});
+
+
+test("dashboard wires metadata edits and archive to server-side validated actions", async () => {
+  const actions = await readFile(new URL("../app/dashboard/actions.ts", import.meta.url), "utf8");
+  const api = await readFile(new URL("../lib/feature-api.ts", import.meta.url), "utf8");
+  const forms = await readFile(new URL("../components/dashboard-forms.tsx", import.meta.url), "utf8");
+  const page = await readFile(new URL("../app/dashboard/page.tsx", import.meta.url), "utf8");
+
+  assert.match(actions, /parseFeatureFlagUpdateInput/);
+  assert.match(actions, /updateFlagForProject/);
+  assert.match(actions, /archiveFlagForProject/);
+  assert.match(actions, /revalidatePath\("\\/dashboard"\)/);
+  assert.match(api, /"PATCH"/);
+  assert.match(api, /"DELETE"/);
+  assert.match(forms, /FeatureFlagEditForm/);
+  assert.match(forms, /FeatureFlagArchiveForm/);
+  assert.match(forms, /window\\.confirm/);
+  assert.match(page, /FeatureFlagEditForm/);
+  assert.match(page, /FeatureFlagArchiveForm/);
+  assert.match(page, /Environment configuration is read-only here/);
 });
