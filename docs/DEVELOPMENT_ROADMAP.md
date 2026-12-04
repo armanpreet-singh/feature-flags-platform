@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-04
-Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006, ADV-001 through ADV-006 and SEC-006/SEC-007 are merged on `main`. FLAG-007 is merged as PR #103; APPROVAL-UI-001 as PR #104; APPROVAL-UI-002 as PR #105; APPROVAL-API-001 as PR #106; APPROVAL-UI-003 as PR #107; APPROVAL-API-002 expiry as PR #108 (`5c98fe4e4c7fa67f3d4a9754a9d4541063bc3fef`); and APPROVAL-UI-004 expiry presentation as PR #109 (`a43ffbfc9bbad7a787558f98acb597b70439d9cc`). APPROVAL-API-003, the organization-configurable request expiry policy, is in progress on `feat/approval-api-003-configurable-expiry`, based on that verified `main` commit. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
+Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006, ADV-001 through ADV-006 and SEC-006/SEC-007 are merged on `main`. FLAG-007 is merged as PR #103; APPROVAL-UI-001 as PR #104; APPROVAL-UI-002 as PR #105; APPROVAL-API-001 as PR #106; APPROVAL-UI-003 as PR #107; APPROVAL-API-002 expiry as PR #108 (`5c98fe4e4c7fa67f3d4a9754a9d4541063bc3fef`); APPROVAL-UI-004 expiry presentation as PR #109 (`a43ffbfc9bbad7a787558f98acb597b70439d9cc`); and APPROVAL-API-003 organization-configurable expiry as PR #110 (`3bc524e41a546fd6de59b9586940b3f8916320cd`). APPROVAL-UI-005, the owner-managed dashboard control for the organization expiry window, is in progress on `feat/approval-ui-005-expiry-policy-control`, based directly on that verified `main` head. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
 
 ## Delivery rules
 
@@ -638,7 +638,7 @@ Only after the core platform is stable:
 
 ## APPROVAL-API-003 — organization-configurable approval request expiry
 
-- **Status:** In progress on `feat/approval-api-003-configurable-expiry`, based directly on PR #109 merge `a43ffbfc9bbad7a787558f98acb597b70439d9cc`.
+- **Status:** Complete — PR #110 merged as `3bc524e41a546fd6de59b9586940b3f8916320cd`; exact PR-head CI [#47358914953](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47358914953) passed all 60 steps and Security [#47358914932](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47358914932) passed CodeQL and workspace dependency audit.
 - Extend the existing owner-managed organization approval policy with `requestExpiryDays`, an integer from 1 through 30. The default remains seven days for organizations with no policy row and for newly created policy rows.
 - Reuse `PATCH /organizations/:organizationId/approval-requests/policy` and its existing `approval:policy` owner-only authorization. Keep quorum updates backward-compatible: callers may update only `requiredApprovals`, only `requestExpiryDays`, or both.
 - Enforce the 1–30 day bound in both API validation and a PostgreSQL check constraint. The request-insert trigger reads the policy for the request's organization and derives `expires_at` from the row's persisted `created_at` timestamp.
@@ -646,3 +646,14 @@ Only after the core platform is stable:
 - Record both quorum and expiry-day values in the existing `approval.policy.updated` before/after audit event in the same serializable transaction. No-op updates create no duplicate policy audit event.
 - Acceptance: permanent API `test:approvals` covers default seven-day policy, owner-only and tenant scope, lower/upper/decimal validation, PostgreSQL constraint enforcement, audit snapshots, configured expiry on new requests and preservation of an existing pending deadline after policy changes. Full CI, typecheck/build and Security must pass on the exact final PR head.
 - Boundaries: API/database policy capability and typed response only. No dashboard expiry-policy control, retroactive deadline edits, configurable sweeper cadence, delegation, escalation, staged groups or conditional routing. Migrations run only in disposable PostgreSQL CI; no Neon/production DB write, provider resource, secret or deployment.
+
+
+## APPROVAL-UI-005 — dashboard control for configurable approval expiry
+
+- **Status:** In progress on `feat/approval-ui-005-expiry-policy-control`, based directly on PR #110 merge `3bc524e41a546fd6de59b9586940b3f8916320cd`.
+- Extend the existing Approval policy form with the organization's `requestExpiryDays` value. Keep the existing quorum control and submit both values together through the existing `PATCH /approval-requests/policy` server action/client method.
+- Render the current quorum and expiry window in the approval dashboard. Explain that only new requests use the updated policy; pending requests retain their persisted quorum and expiry deadline.
+- Validate `requiredApprovals` as an integer from 1 through 5 and `requestExpiryDays` as an integer from 1 through 30 at the server-action boundary before calling the API. Preserve API-side owner authorization; the browser is not an authorization boundary.
+- Success feedback must state the effective settings and the forward-only effect. Errors must not expose API internals. Revalidate only the approval dashboard after a successful save; revalidation failure must not misreport a successful policy mutation.
+- Acceptance: permanent web `test:approvals` covers both field bounds, rejects empty/fractional/out-of-range values without an API call, verifies the combined payload, owner/validation error mapping, successful revalidation, and safe behavior when revalidation fails. Full CI and Security must pass on the exact final PR head.
+- Boundaries: web dashboard form, page summary, server action/helper, styling, tests and documentation only. No new API endpoint, authorization rule, schema/migration, production DB write, provider resource, secret or deployment.
