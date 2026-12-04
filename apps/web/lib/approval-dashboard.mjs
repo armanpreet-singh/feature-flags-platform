@@ -44,6 +44,22 @@ export function parseApprovalFilters(value) {
 }
 
 /**
+ * Describe expiry metadata without exposing request actors or proposal contents.
+ * @param {unknown} status
+ */
+export function getApprovalExpiryPresentation(status) {
+  const pending = status === "pending";
+  const expired = status === "expired";
+  return {
+    deadlineLabel: pending ? "Expires" : "Expiry deadline",
+    expiredLabel: expired ? "Expired" : null,
+    expiredNotice: expired
+      ? "This request expired before a decision. Its proposed configuration was not applied; recorded votes and the original quorum remain in its history."
+      : null,
+  };
+}
+
+/**
  * Return only safe, display-oriented fields from an approval configuration.
  * Never return targeting predicates, attribute values or segment definitions.
  * @param {unknown} value
