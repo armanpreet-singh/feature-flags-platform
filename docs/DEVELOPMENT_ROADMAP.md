@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-04
-Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006, ADV-001 through ADV-006 and SEC-006/SEC-007 are merged on `main`. FLAG-007 is merged as PR #103; APPROVAL-UI-001 as PR #104; APPROVAL-UI-002 as PR #105; APPROVAL-API-001 as PR #106; and APPROVAL-UI-003 as PR #107. The next lifecycle increment, APPROVAL-API-002 request expiry, is in progress on `feat/approval-api-002-request-expiry`, based on `main` at `3d7312aa97ec982eb902d760096c8b66fe7c802a`. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
+Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006, ADV-001 through ADV-006 and SEC-006/SEC-007 are merged on `main`. FLAG-007 is merged as PR #103; APPROVAL-UI-001 as PR #104; APPROVAL-UI-002 as PR #105; APPROVAL-API-001 as PR #106; APPROVAL-UI-003 as PR #107; and APPROVAL-API-002 expiry as PR #108 (`5c98fe4e4c7fa67f3d4a9754a9d4541063bc3fef`). APPROVAL-UI-004, the Expired inbox filter and expiry presentation, is in progress on `feat/approval-ui-004-expired-filter`, based on that verified `main` commit. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
 
 ## Delivery rules
 
@@ -617,10 +617,20 @@ Only after the core platform is stable:
 
 ## APPROVAL-API-002 — expiry of pending approval requests
 
-- **Status:** In progress on `feat/approval-api-002-request-expiry`, based directly on PR #107 merge `3d7312aa97ec982eb902d760096c8b66fe7c802a`.
+- **Status:** Complete — PR #108 merged as `5c98fe4e4c7fa67f3d4a9754a9d4541063bc3fef`; post-merge CI [#47348263206](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47348263206) and Security [#47348263047](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47348263047) passed.
 - Give each request a fixed seven-day lifetime. Backfill existing rows from `created_at`; set the database default for new requests; expose `expiresAt` and `expiredAt` in the typed approval response.
 - Add `expired` as a terminal state distinct from `rejected` and `cancelled`. Preserve the captured quorum and all prior votes. Expired requests cannot be approved, rejected or cancelled and must never apply or mutate feature-flag configuration.
 - Register a lifecycle-managed API scheduler that sweeps at most 100 due pending requests every 60 seconds. Use PostgreSQL row locks with `SKIP LOCKED`, database-clock comparisons and conditional transitions so multiple API instances cannot process the same request.
 - Record one `approval.expired` audit event with a stable service actor in the same serializable transaction as the state transition. Audit failure rolls back the entire batch; retries are safe. The transition releases the pending-target uniqueness slot.
 - Acceptance: permanent API `test:approvals` verifies the exact seven-day creation-time deadline, cutoff enforcement on decisions/cancellation, concurrent/idempotent sweeps, retained votes, unchanged configuration, expired listing, replacement submission and rollback on audit failure. Full CI, strict typecheck/build and Security must pass on the exact final PR head.
 - Boundaries: no user-configurable expiry policy, scheduling UI, delegation, escalation, staged groups or conditional routing. Migrations remain CI-only on disposable PostgreSQL; no Neon/production DB write, provider resource, secret or deployment.
+
+
+## APPROVAL-UI-004 — expired approval inbox filter and expiry details
+
+- **Status:** In progress on `feat/approval-ui-004-expired-filter`, based directly on PR #108 merge `5c98fe4e4c7fa67f3d4a9754a9d4541063bc3fef`.
+- Add an explicit `Expired` status filter to the authenticated approval inbox using the existing API `status=expired` list capability. Preserve `All` as an unfiltered history view that includes every terminal status.
+- Show each approval request's seven-day expiry deadline, and show the actual expiry timestamp for expired requests. Keep timestamps display-only and do not expose actor IDs, votes' actor identities or targeting predicates.
+- Explain on expired cards that the proposed configuration was not applied and that votes/quorum history is retained. Do not expose approve, reject or cancel controls for expired requests.
+- Acceptance: the permanent web `test:approvals` suite verifies expired filter parsing with and without a cursor, rejects unsupported states, confirms expiry presentation labels and explanatory content, and retains default Pending / inclusive All semantics. Exact-head CI, strict TypeScript, build and Security must pass.
+- Boundaries: web-only. No API route/service, migration, scheduler, state-machine behavior, dependency, production DB write, provider resource, secret or deployment change.
