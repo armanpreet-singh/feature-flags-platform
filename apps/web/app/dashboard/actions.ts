@@ -101,7 +101,7 @@ export async function updateFlagAction(
     updateFlag: updateFlagForProject,
     FeatureApiError,
     revalidate: revalidatePath,
-  });
+  }) as Promise<DashboardActionState>;
 }
 
 export async function archiveFlagAction(
@@ -116,5 +116,5 @@ export async function archiveFlagAction(
     archiveFlag: archiveFlagForProject,
     FeatureApiError,
     revalidate: revalidatePath,
-  });
+  }) as Promise<DashboardActionState>;
 }
