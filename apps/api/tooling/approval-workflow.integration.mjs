@@ -1359,7 +1359,7 @@ test("flag configuration approval supports configurable independent administrato
         200,
       );
 
-      const beforeDisable = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 65 });
+      const beforeDisable = await request("PATCH", configurationPath, tokens.admin, { rolloutPercentage: 65 });
       assert.equal(beforeDisable.status, 202);
       const beforeDisableApproval = await beforeDisable.json();
       const delegatedSnapshot = await prisma.approvalRequestApprover.findUnique({
@@ -1393,7 +1393,7 @@ test("flag configuration approval supports configurable independent administrato
         "a snapshot created before opt-out remains valid while its grant is active",
       );
       assert.equal(
-        (await request("POST", approvalsPath + "/" + beforeDisableApproval.id + "/approve", tokens.admin)).status,
+        (await request("POST", approvalsPath + "/" + beforeDisableApproval.id + "/approve", tokens.owner)).status,
         200,
       );
 
