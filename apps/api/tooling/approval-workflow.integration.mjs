@@ -371,7 +371,9 @@ test("flag configuration approval supports configurable independent administrato
     await t.test("approval policy is owner-managed, bounded and requires enough independent approvers", async () => {
       const current = await request("GET", policyPath, tokens.owner);
       assert.equal(current.status, 200);
-      assert.equal((await current.json()).requiredApprovals, 1);
+      const currentPolicy = await current.json();
+      assert.equal(currentPolicy.requiredApprovals, 1);
+      assert.equal(currentPolicy.requestExpiryDays, 7);
       assert.equal((await request("GET", policyPath, tokens.admin)).status, 200);
       assert.equal((await request("GET", policyPath, tokens.member)).status, 403);
       assert.equal(
@@ -384,25 +386,118 @@ test("flag configuration approval supports configurable independent administrato
         403,
         "a user who owns another organization cannot change this organization's policy",
       );
+      assert.equal((await request("PATCH", policyPath, tokens.owner, {})).status, 400);
       assert.equal(
-        (await request("PATCH", policyPath, tokens.owner, { requiredApprovals: 0 })).status,
+        (await request("PATCH", policyPath, tokens.owner, {
+          requiredApprovals: 0,
+          requestExpiryDays: 31,
+        })).status,
         400,
-        "quorum must be bounded from one through five",
+        "quorum and expiry bounds must reject invalid lower/upper values",
+      );
+      assert.equal(
+        (await request("PATCH", policyPath, tokens.owner, { requestExpiryDays: 1.5 })).status,
+        400,
+        "request expiry must be a whole number of days",
       );
       assert.equal(
         (await request("PATCH", policyPath, tokens.owner, { requiredApprovals: 5 })).status,
         409,
         "policy must not demand more approvers than the organization can supply",
       );
-      const updated = await request("PATCH", policyPath, tokens.owner, { requiredApprovals: 2 });
-      assert.equal(updated.status, 200);
-      assert.equal((await updated.json()).requiredApprovals, 2);
-      assert.equal(
-        await prisma.auditEvent.count({
-          where: { organizationId: organizationIds[0], action: "approval.policy.updated" },
-        }),
-        1,
+
+      await prisma.approvalPolicy.upsert({
+        where: { organizationId: organizationIds[0] },
+        create: { organizationId: organizationIds[0] },
+        update: {},
+      });
+      await assert.rejects(
+        pool.query(
+          'UPDATE public.approval_policy SET request_expiry_days = 31 WHERE organization_id = $1',
+          [organizationIds[0]],
+        ),
+        (error) => error?.code === "23514" &&
+          error?.constraint === "approval_policy_request_expiry_days_check",
+        "PostgreSQL must enforce the expiry-day bound independently of API validation",
       );
+    });
+
+    await t.test("organization expiry policy is captured by new requests and never rewrites pending deadlines", async () => {
+      const firstFlag = await prisma.featureFlag.create({
+        data: {
+          projectId,
+          key: "approval-expiry-policy-first-" + randomUUID().slice(0, 8),
+          name: "Approval expiry policy first",
+        },
+      });
+      const firstConfigurationPath = configurationPath.replace(flagId, firstFlag.id);
+      const firstSubmission = await request("PATCH", firstConfigurationPath, tokens.owner, { rolloutPercentage: 31 });
+      assert.equal(firstSubmission.status, 202);
+      const firstApproval = await firstSubmission.json();
+      assert.equal(
+        Date.parse(firstApproval.expiresAt) - Date.parse(firstApproval.createdAt),
+        7 * 24 * 60 * 60 * 1000,
+        "requests created without an organization policy row retain the seven-day default",
+      );
+
+      try {
+        const updatedPolicy = await request("PATCH", policyPath, tokens.owner, {
+          requiredApprovals: 2,
+          requestExpiryDays: 14,
+        });
+        assert.equal(updatedPolicy.status, 200);
+        const policyBody = await updatedPolicy.json();
+        assert.equal(policyBody.requiredApprovals, 2);
+        assert.equal(policyBody.requestExpiryDays, 14);
+        const expiryAudit = await prisma.auditEvent.findFirst({
+          where: { organizationId: organizationIds[0], action: "approval.policy.updated" },
+          orderBy: { occurredAt: "desc" },
+        });
+        assert.deepEqual(expiryAudit?.beforeState, {
+          requiredApprovals: 1,
+          requestExpiryDays: 7,
+        });
+        assert.deepEqual(expiryAudit?.afterState, {
+          requiredApprovals: 2,
+          requestExpiryDays: 14,
+        });
+        const preserved = await prisma.approvalRequest.findUnique({
+          where: { id: firstApproval.id },
+          select: { expiresAt: true },
+        });
+        assert.equal(
+          preserved?.expiresAt.toISOString(),
+          firstApproval.expiresAt,
+          "changing policy must not rewrite an existing request's deadline",
+        );
+
+        const secondFlag = await prisma.featureFlag.create({
+          data: {
+            projectId,
+            key: "approval-expiry-policy-second-" + randomUUID().slice(0, 8),
+            name: "Approval expiry policy second",
+          },
+        });
+        const secondConfigurationPath = configurationPath.replace(flagId, secondFlag.id);
+        const secondSubmission = await request("PATCH", secondConfigurationPath, tokens.owner, { rolloutPercentage: 32 });
+        assert.equal(secondSubmission.status, 202);
+        const secondApproval = await secondSubmission.json();
+        assert.equal(
+          Date.parse(secondApproval.expiresAt) - Date.parse(secondApproval.createdAt),
+          14 * 24 * 60 * 60 * 1000,
+          "subsequent requests use the updated fourteen-day lifetime",
+        );
+      } finally {
+        // Restore shared approval policy state even when an assertion above fails.
+        await prisma.approvalPolicy.update({
+          where: { organizationId: organizationIds[0] },
+          data: { requestExpiryDays: 7 },
+        });
+      }
+      const restored = await prisma.approvalPolicy.findUnique({
+        where: { organizationId: organizationIds[0] },
+      });
+      assert.equal(restored?.requestExpiryDays, 7);
     });
 
     await t.test("quorum is snapshotted, records distinct votes and applies only at threshold", async () => {
@@ -650,7 +745,10 @@ test("flag configuration approval supports configurable independent administrato
     });
 
     await t.test("due approval requests expire once, retain votes and release the pending target", async () => {
-      await request("PATCH", policyPath, tokens.owner, { requiredApprovals: 2 });
+      await prisma.approvalPolicy.update({
+        where: { organizationId: organizationIds[0] },
+        data: { requiredApprovals: 2 },
+      });
       const before = await prisma.flagEnvironmentConfig.findUnique({
         where: { flagId_environmentId: { flagId, environmentId } },
       });

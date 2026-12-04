@@ -40,9 +40,17 @@ const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(pageMax).default(50),
 }).strict();
 
+// Keep aligned with the seven-day SQL default and trigger fallback in migration
+// 20261204150000_add_approval_request_expiry_policy.
+const DEFAULT_REQUEST_EXPIRY_DAYS = 7;
+
 const approvalPolicySchema = z.object({
-  requiredApprovals: z.number().int().min(1).max(5),
-}).strict();
+  requiredApprovals: z.number().int().min(1).max(5).optional(),
+  requestExpiryDays: z.number().int().min(1).max(30).optional(),
+}).strict().refine((value) =>
+  value.requiredApprovals !== undefined ||
+  value.requestExpiryDays !== undefined,
+);
 
 async function countEligibleApprovers(
   transaction: Prisma.TransactionClient,
@@ -221,6 +229,7 @@ export class ApprovalService {
     return {
       organizationId: membership.organizationId,
       requiredApprovals: policy?.requiredApprovals ?? 1,
+      requestExpiryDays: policy?.requestExpiryDays ?? DEFAULT_REQUEST_EXPIRY_DAYS,
       updatedBy: policy?.updatedBy ?? null,
       updatedAt: policy?.updatedAt.toISOString() ?? null,
     };
@@ -240,36 +249,50 @@ export class ApprovalService {
       "Approval policy input is invalid.",
     );
     return retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
-      const eligibleApprovers = await countEligibleApprovers(
-        transaction,
-        membership.organizationId,
-      );
-      if (eligibleApprovers - 1n < BigInt(parsed.requiredApprovals)) {
-        throw new ConflictException(
-          "The organization does not have enough distinct owner/admin accounts for this approval quorum.",
-        );
-      }
       const existing = await transaction.approvalPolicy.findUnique({
         where: { organizationId: membership.organizationId },
       });
       const previousRequiredApprovals = existing?.requiredApprovals ?? 1;
-      if (previousRequiredApprovals === parsed.requiredApprovals) {
+      const previousRequestExpiryDays = existing?.requestExpiryDays ?? DEFAULT_REQUEST_EXPIRY_DAYS;
+      const nextRequiredApprovals = parsed.requiredApprovals ?? previousRequiredApprovals;
+      const nextRequestExpiryDays = parsed.requestExpiryDays ?? previousRequestExpiryDays;
+
+      if (parsed.requiredApprovals !== undefined) {
+        const eligibleApprovers = await countEligibleApprovers(
+          transaction,
+          membership.organizationId,
+        );
+        if (eligibleApprovers - 1n < BigInt(nextRequiredApprovals)) {
+          throw new ConflictException(
+            "The organization does not have enough distinct owner/admin accounts for this approval quorum.",
+          );
+        }
+      }
+
+      if (
+        previousRequiredApprovals === nextRequiredApprovals &&
+        previousRequestExpiryDays === nextRequestExpiryDays
+      ) {
         return {
           organizationId: membership.organizationId,
           requiredApprovals: previousRequiredApprovals,
+          requestExpiryDays: previousRequestExpiryDays,
           updatedBy: existing?.updatedBy ?? null,
           updatedAt: existing?.updatedAt.toISOString() ?? null,
         };
       }
+
       const updated = await transaction.approvalPolicy.upsert({
         where: { organizationId: membership.organizationId },
         create: {
           organizationId: membership.organizationId,
-          requiredApprovals: parsed.requiredApprovals,
+          requiredApprovals: nextRequiredApprovals,
+          requestExpiryDays: nextRequestExpiryDays,
           updatedBy: membership.subject,
         },
         update: {
-          requiredApprovals: parsed.requiredApprovals,
+          requiredApprovals: nextRequiredApprovals,
+          requestExpiryDays: nextRequestExpiryDays,
           updatedBy: membership.subject,
         },
       });
@@ -279,12 +302,19 @@ export class ApprovalService {
         action: "approval.policy.updated",
         resourceType: "approval_policy",
         resourceId: membership.organizationId,
-        beforeState: { requiredApprovals: previousRequiredApprovals },
-        afterState: { requiredApprovals: updated.requiredApprovals },
+        beforeState: {
+          requiredApprovals: previousRequiredApprovals,
+          requestExpiryDays: previousRequestExpiryDays,
+        },
+        afterState: {
+          requiredApprovals: updated.requiredApprovals,
+          requestExpiryDays: updated.requestExpiryDays,
+        },
       });
       return {
         organizationId: membership.organizationId,
         requiredApprovals: updated.requiredApprovals,
+        requestExpiryDays: updated.requestExpiryDays,
         updatedBy: updated.updatedBy,
         updatedAt: updated.updatedAt.toISOString(),
       };

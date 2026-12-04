@@ -338,8 +338,18 @@ export interface ApprovalRequestPage {
 export interface ApprovalPolicy {
   organizationId: string;
   requiredApprovals: number;
+  requestExpiryDays: number;
   updatedBy: string | null;
   updatedAt: string | null;
+}
+
+function normalizeApprovalPolicy(policy: ApprovalPolicy): ApprovalPolicy {
+  // The web and API can be deployed independently. Treat an older API response
+  // that predates requestExpiryDays as the original seven-day default.
+  return {
+    ...policy,
+    requestExpiryDays: policy.requestExpiryDays ?? 7,
+  };
 }
 
 export interface ApprovalDecisionResponse {
@@ -366,7 +376,8 @@ export function requestFlagConfigurationForEnvironment(
 }
 
 export function getApprovalPolicyForActiveOrganization(): Promise<ApprovalPolicy> {
-  return requestActiveOrganizationApi<ApprovalPolicy>("/approval-requests/policy", "GET");
+  return requestActiveOrganizationApi<ApprovalPolicy>("/approval-requests/policy", "GET")
+    .then(normalizeApprovalPolicy);
 }
 
 export function listApprovalRequestsForActiveOrganization(filters: {
@@ -410,13 +421,14 @@ export function cancelApprovalRequestForActiveOrganization(
   );
 }
 
-export function updateApprovalPolicyForActiveOrganization(input: {
-  requiredApprovals: number;
-}): Promise<ApprovalPolicy> {
+export function updateApprovalPolicyForActiveOrganization(input:
+  | { requiredApprovals: number; requestExpiryDays?: number }
+  | { requestExpiryDays: number; requiredApprovals?: number }
+): Promise<ApprovalPolicy> {
   return requestActiveOrganizationApi<ApprovalPolicy>(
     "/approval-requests/policy",
     "PATCH",
     input,
-  );
+  ).then(normalizeApprovalPolicy);
 }
 

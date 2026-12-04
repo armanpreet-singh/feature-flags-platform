@@ -927,7 +927,7 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 
 ## 76. Approval request expiry and bounded cleanup (APPROVAL-API-002)
 
-- Every approval request has a database-assigned `expires_at` exactly seven days after creation. The migration backfills existing requests from `created_at`; a `BEFORE INSERT` trigger derives each new deadline from the row's actual `created_at`. The lifetime is currently fixed, not organization-configurable. API responses expose `expiresAt` and `expiredAt`.
+- APPROVAL-API-002 originally established a seven-day lifetime and backfilled existing requests from `created_at`. APPROVAL-API-003 retains seven days as the default but lets organization owners configure a 1–30-day lifetime for future requests. The insert trigger derives the deadline from the row's actual `created_at`; policy changes do not rewrite any existing request deadline. API responses expose `expiresAt` and `expiredAt`.
 - `expired` is a terminal state distinct from `approved`, `rejected` and requester-driven `cancelled`. It has a dedicated `expired_at` timestamp and leaves decision/cancellation metadata null. Earlier approver votes and the request's captured quorum remain unchanged.
 - Approve/reject requests check the deadline against PostgreSQL `clock_timestamp()` while locking the request row. Cancellation applies the same deadline predicate within its conditional state update. Therefore, the API rejects a late action even before the background sweep reaches the row.
 - `ApprovalExpiryScheduler` runs immediately at API startup and then every 60 seconds. Each pass locks at most 100 due pending rows, ordered by deadline, using `FOR UPDATE SKIP LOCKED`. This bounds work and permits multiple API replicas to share the queue without selecting the same locked row.
@@ -942,3 +942,13 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 - Approval cards show their persisted `expiresAt` deadline. Expired cards also show the `expiredAt` transition timestamp and a fixed explanation that expiry did not apply the proposed configuration and retained earlier votes and the original quorum.
 - Expiry details are display-only. The page exposes no approve, reject or requester-cancel action on expired rows. Actor identifiers and targeting predicates remain undisplayed.
 - This is a web-only increment that consumes APPROVAL-API-002. No API behavior, migration, scheduler, dependency, production database write, provider resource, secret or deployment changes.
+
+
+## 78. Organization-configurable approval request expiry (APPROVAL-API-003)
+
+- The existing organization `ApprovalPolicy` now includes `requestExpiryDays`, a bounded integer from 1 to 30. If no policy row exists, the effective value remains seven days; newly created policy rows also default to seven.
+- The owner-only policy endpoint remains `PATCH /organizations/:organizationId/approval-requests/policy`. Existing quorum-only callers remain valid; the endpoint supports expiry-only, quorum-only or combined updates. Policy reads expose the effective expiry value.
+- PostgreSQL validates the 1–30 bound. The `approval_request` insert trigger reads `request_expiry_days` for `NEW.organization_id` and sets `expires_at = NEW.created_at + configured interval`, preserving database-time anchoring.
+- The policy applies only to newly inserted approval requests. Updates never rewrite pending or terminal rows' `expires_at`, votes, quorum snapshots or lifecycle status.
+- The existing serializable `approval.policy.updated` transaction records before/after values for both quorum and expiry window. Audit failure rolls the policy update back; no-op updates do not emit a duplicate audit event.
+- This increment adds API/database capability and a typed web response field only. Dashboard editing is a separate UI chunk. No production migration, provider resource, secret or deployment change.
