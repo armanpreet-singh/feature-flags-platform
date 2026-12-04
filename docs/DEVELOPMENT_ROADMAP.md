@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-04
-Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006, ADV-001 through ADV-006 and SEC-006/SEC-007 are merged on `main`. FLAG-007 is merged as PR #103; APPROVAL-UI-001 as PR #104; and APPROVAL-UI-002 as PR #105. APPROVAL-API-001 requester cancellation is in progress on `feat/approval-api-001-requester-cancellation`. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
+Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006, ADV-001 through ADV-006 and SEC-006/SEC-007 are merged on `main`. FLAG-007 is merged as PR #103; APPROVAL-UI-001 as PR #104; APPROVAL-UI-002 as PR #105; and APPROVAL-API-001 as PR #106. APPROVAL-UI-003 requester cancellation controls are in progress on `feat/approval-ui-003-requester-cancellation`. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
 
 ## Delivery rules
 
@@ -594,7 +594,7 @@ Only after the core platform is stable:
 
 ## APPROVAL-API-001 — requester cancellation of pending approval requests
 
-- **Status:** In progress on `feat/approval-api-001-requester-cancellation`, based directly on PR #105 merge `14728f84e46f69165d12ca5a4be3e5064d40557f`.
+- **Status:** Complete — PR #106 merged as `4cbfcfcc780294d23d2ab8f40d5bc22211e62168`.
 - Add `POST /organizations/:organizationId/approval-requests/:approvalRequestId/cancel` for the authenticated requester who originally submitted the pending request.
 - Require the existing tenant-scoped `flag:update` permission and independently compare the verified principal subject with `requested_by`; other owners/admins cannot cancel another person's request. A non-pending request cannot be cancelled.
 - Represent cancellation as a distinct terminal `cancelled` state with `cancelled_by` and `cancelled_at`; keep `decided_by` and `decided_at` exclusively for approved/rejected outcomes. Preserve the captured quorum and any earlier approval votes.
@@ -603,3 +603,14 @@ Only after the core platform is stable:
 - Extend permanent API `test:approvals` integration coverage for requester ownership, unauthorized actors, retained votes, no configuration mutation, terminal-state enforcement, list filtering, replacement submission and audit rollback.
 - Add the forward-only Prisma migration and update the typed web API response contract. No dashboard cancellation control, expiry scheduler, delegation, escalation or conditional routing is included.
 - CI uses disposable PostgreSQL only. Do not apply migrations to Neon or production; no provider resource, secret or deployment changes.
+
+
+## APPROVAL-UI-003 — requester cancellation controls in the approval dashboard
+
+- **Status:** In progress on `feat/approval-ui-003-requester-cancellation`, based directly on PR #106 merge `4cbfcfcc780294d23d2ab8f40d5bc22211e62168`.
+- Add a two-step confirmation control only to the original requester's own `pending` approval cards. The dashboard must not present cancellation to another owner/admin or to any terminal request.
+- Submit cancellation through the server-only active-organization API client to the existing `POST /organizations/:organizationId/approval-requests/:approvalRequestId/cancel` endpoint. Do not accept tenant IDs, roles or tokens from browser input; the API remains authoritative.
+- Add a `Cancelled` inbox filter using the existing API `status=cancelled` query. Keep `All` inclusive of cancelled history. Show cancellation timestamp when available without exposing actor IDs or targeting predicates.
+- Provide safe feedback for requester/permission denial, missing requests, stale/terminal requests and API unavailability. Revalidate the feature dashboard and approval inbox only after successful cancellation; a cache-revalidation failure must not reverse or misreport the committed API mutation.
+- Acceptance: deterministic tests cover cancelled filter parsing, requester/pending visibility, UUID validation, API invocation, status-specific safe errors, success revalidation and cache-refresh isolation. Permanent `test:approvals`, strict TypeScript, full CI and Security must pass on the exact final PR head.
+- No API route/service, schema/migration, dependencies, expiry scheduler, delegation, escalation, provider resource, secret, production DB write or deployment.
