@@ -219,7 +219,7 @@ export function createFlagForProject(
 export function updateFlagForProject(
   projectId: string,
   flagId: string,
-  input: { name: string; description: string | null },
+  input: { name?: string; description?: string | null },
 ): Promise<FeatureFlagSummary> {
   return requestActiveOrganizationApi<FeatureFlagSummary>(
     `/projects/${encodeURIComponent(projectId)}/flags/${encodeURIComponent(flagId)}`,
