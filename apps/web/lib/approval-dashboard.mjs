@@ -225,6 +225,10 @@ export function mapApprovalCancellationError(error, FeatureApiError) {
  *   FeatureApiError: new (...args: any[]) => Error & {status?: number};
  *   revalidate: (path: string) => void;
  * }} dependencies
+ * @returns {Promise<
+ *   {status: "error"; code: "invalid" | "not-requester" | "not-found" | "conflict" | "unavailable"; message: string} |
+ *   {status: "success"; message: string}
+ * >}
  */
 export async function performApprovalRequestCancellation({
   approvalRequestId,
@@ -239,6 +243,7 @@ export async function performApprovalRequestCancellation({
   try {
     await cancelRequest(approvalRequestId);
   } catch (error) {
+    /** @type {"not-requester" | "not-found" | "conflict" | "unavailable"} */
     const code =
       error instanceof FeatureApiError && error.status === 403 ? "not-requester" :
       error instanceof FeatureApiError && error.status === 404 ? "not-found" :
