@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-04
-Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006, ADV-001 through ADV-006 and SEC-006/SEC-007 are merged on `main`. FLAG-007 dashboard flag-management controls are in progress. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
+Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006, ADV-001 through ADV-006 and SEC-006/SEC-007 are merged on `main`. FLAG-007 is merged as PR #103. APPROVAL-UI-001 dashboard approvals and configuration proposal controls are in progress on `feat/approval-ui-001-dashboard`. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
 
 ## Delivery rules
 
@@ -69,7 +69,7 @@ Exit evidence: in addition to the existing tenant/management/invitation coverage
 - FLAG-005: **Complete and merged** — adds owner/admin-only `flag:archive` and idempotent soft archival through DELETE. Archived flags are hidden from reads, writes/configuration return 404, keys remain reserved and config rows remain retained; child archival is supported after parent project archive. PR #27 merged by regular two-parent commit `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`; three original PR commits are preserved. Final PR CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed. No migration or dependency was added.
 - Neon development schema bootstrap: **Complete 2026-11-21** — Render API deploy applied Better Auth migrations and organization constraints followed by all three Prisma product migrations to development branch `main`; schema check and Prisma Client generation passed. Production was not migrated.
 - FLAG-006: **Complete and merged** — adds signed-in `/dashboard` scoped to the active Better Auth organization, project list/create, per-project flag list/create and read-only state for active environments. Next.js obtains a Better Auth JWT server-side and calls the existing NestJS API; the browser never receives the bearer token, and the API remains authoritative for membership, permissions and tenant scope. PR #31 squash-merged as `7860101ee79d5aa4a3d54f0ab6b3a13bee076451`; final PR-head CI [#44871476362](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44871476362) passed. Render web still needs server-only `FEATURE_FLAGS_API_URL=https://feature-flags-api-dev-qskg.onrender.com` followed by a redeploy. Flag editing/archive controls and environment toggles are not part of this slice.
-- FLAG-007: **In progress** — authenticated dashboard actions edit flag name/description and soft-archive through existing tenant-scoped owner/admin API routes. Keys stay immutable; archive requires confirmation; environment configuration remains approval-only.
+- FLAG-007: **Complete — PR #103 merged** as `abe0826f8b77138354678ad6fb3372ff304647a5`. Authenticated dashboard actions edit flag name/description and soft-archive through existing tenant-scoped owner/admin API routes. Keys stay immutable; archive requires confirmation; environment configuration remains approval-only.
 
 **FLAG-007 acceptance criteria:** Validate server-action metadata updates, owner/admin API authorization, immutable keys, archive confirmation, revalidation and retained archive history. Unit-test update/archive success, validation and API errors plus form feedback/confirmation. Keep environment configuration read-only because its API PATCH submits an approval request. No schema, dependency, production DB, provider, secret or deployment change.
 
@@ -569,3 +569,15 @@ Only after the core platform is stable:
 - Aggregate request totals, 5xx count/share, active requests and a bounded histogram p95 bucket; never render raw exposition, route/tenant labels, request IDs or secrets. Missing metrics are not represented as zero.
 - Explain that counters are per-process since boot, the p95 is a bucket estimate, provider metrics/alerts remain external, and the dashboard is not a production-readiness signal.
 - Acceptance: deterministic tests cover fail-closed allowlist parsing and aggregate metric parsing/limits; CI runs them and full web typecheck/build. No API behavior, schema, migration, dependency, production resource, provider setting, secret, production DB write or deployment is changed.
+
+## APPROVAL-UI-001 — dashboard approval inbox and configuration proposal controls
+
+- **Status:** In progress on `feat/approval-ui-001-dashboard`, based on PR #103 merge `abe0826f8b77138354678ad6fb3372ff304647a5`.
+- Add authenticated, server-rendered `/dashboard/approvals` with pending/all/approved/rejected filters, bounded keyset pagination and the current organization quorum policy.
+- Display only safe proposal summaries (enabled state, rollout and targeting counts); do not render targeting predicates, attribute values, profile data or raw actor identifiers.
+- Add approve/reject server actions for pending requests. Keep the API authoritative for tenant scope, owner/admin permission, requester self-vote prohibition, duplicate votes, stale configuration checks and transactional audit/application.
+- Add project flag/environment request enable/disable controls that submit a proposal through the existing HTTP 202 PATCH route. The active configuration must remain unchanged until the configured independent approval quorum is reached.
+- Keep approval policy editing, cancellation, expiry, delegation, escalation and conditional routing out of this increment.
+- Add deterministic tests for query parsing, safe summaries, requester identity masking, proposal payloads, error mapping and revalidation isolation; run the test in permanent PR/main CI.
+- No API route/service, schema/migration, dependency, production database, provider resource, secret or deployment change.
+
