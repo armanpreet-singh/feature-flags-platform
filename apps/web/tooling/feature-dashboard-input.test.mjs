@@ -358,48 +358,93 @@ test("edit form view renders success and error feedback with accessible roles", 
   assert.match(errorMarkup, /Not allowed\./);
 });
 
-test("archive form view renders disabled pending state and retains the confirmation handler", () => {
-  let confirmedMessage = "";
-  const tree = FeatureFlagArchiveFormView({
+
+test("archive view requires a separate confirmation step before attaching the server action", () => {
+  let requested = 0;
+  const firstStep = FeatureFlagArchiveFormView({
     flagKey: "checkout-v2",
-    formAction: "/dashboard",
+    formAction: async () => assert.fail("server action must not be attached before confirmation"),
     presentation: getDashboardActionPresentation(
       { status: "idle", message: "" },
-      true,
+      false,
       { pending: "Archiving…", ready: "Archive flag" },
     ),
-    confirmArchive: (message) => {
-      confirmedMessage = message;
-      return false;
-    },
+    confirming: false,
+    onRequestConfirmation: () => { requested += 1; },
+    onCancelConfirmation: () => assert.fail("cancel is not shown yet"),
   });
-  const markup = renderToStaticMarkup(tree);
-  assert.match(markup, /<button[^>]*disabled=""/);
-  assert.match(markup, /Archiving…/);
 
-  let prevented = false;
-  tree.props.onSubmit({ preventDefault: () => { prevented = true; } });
-  assert.equal(prevented, true);
-  assert.match(confirmedMessage, /checkout-v2/);
-  assert.match(confirmedMessage, /configuration history is retained/);
+  assert.equal(firstStep.type, "div");
+  assert.equal(firstStep.props.action, undefined);
+  const firstButton = firstStep.props.children[0];
+  assert.equal(firstButton.props.type, "button");
+  assert.equal(firstButton.props.children, "Archive flag");
+  firstButton.props.onClick();
+  assert.equal(requested, 1);
 });
 
-test("archive form view submits only after explicit confirmation", () => {
-  const tree = FeatureFlagArchiveFormView({
+test("archive confirmation stage warns about retained history and exposes the server action only after the second step", () => {
+  const formAction = async () => {};
+  let canceled = 0;
+  const secondStep = FeatureFlagArchiveFormView({
     flagKey: "checkout-v2",
-    formAction: "/dashboard",
+    formAction,
     presentation: getDashboardActionPresentation(
       { status: "error", message: "Forbidden." },
       false,
       { pending: "Archiving…", ready: "Archive flag" },
     ),
-    confirmArchive: () => true,
+    confirming: true,
+    onRequestConfirmation: () => assert.fail("confirmation is already open"),
+    onCancelConfirmation: () => { canceled += 1; },
   });
-  const markup = renderToStaticMarkup(tree);
+
+  assert.equal(secondStep.type, "form");
+  assert.equal(secondStep.props.action, formAction);
+  const markup = renderToStaticMarkup(secondStep);
+  assert.match(markup, /checkout-v2/);
+  assert.match(markup, /key remains reserved/);
+  assert.match(markup, /configuration history is retained/);
   assert.match(markup, /role="alert"/);
   assert.match(markup, /Forbidden\./);
 
-  let prevented = false;
-  tree.props.onSubmit({ preventDefault: () => { prevented = true; } });
-  assert.equal(prevented, false);
+  const buttons = secondStep.props.children[1].props.children;
+  assert.equal(buttons[0].props.type, "submit");
+  assert.equal(buttons[0].props.children, "Confirm archive");
+  assert.equal(buttons[1].props.type, "button");
+  buttons[1].props.onClick();
+  assert.equal(canceled, 1);
+});
+
+test("successful API mutations are not misreported when revalidation fails", async () => {
+  let apiCalls = 0;
+  await assert.rejects(
+    performUpdateFlagMutation({
+      projectId: "project-1",
+      flagId: "flag-1",
+      formData: createFormData({ description: "Only the description changed." }),
+      updateFlag: async () => { apiCalls += 1; },
+      FeatureApiError: TestFeatureApiError,
+      revalidate: () => { throw new Error("cache refresh failed"); },
+    }),
+    /cache refresh failed/,
+  );
+  assert.equal(apiCalls, 1);
+
+  await assert.rejects(
+    performArchiveFlagMutation({
+      projectId: "project-1",
+      flagId: "flag-1",
+      archiveFlag: async () => { apiCalls += 1; },
+      FeatureApiError: TestFeatureApiError,
+      revalidate: () => { throw new Error("cache refresh failed"); },
+    }),
+    /cache refresh failed/,
+  );
+  assert.equal(apiCalls, 2);
+});
+
+test("description validation rejects control characters while allowing multiline text", () => {
+  assert.equal(parseFeatureFlagUpdateInput({ description: "contains\\u0000null" }).success, false);
+  assert.equal(parseFeatureFlagUpdateInput({ description: "first line\\nsecond line\\tindented" }).success, true);
 });
