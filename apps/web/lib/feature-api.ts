@@ -314,12 +314,14 @@ export interface ApprovalRequest {
   operation: "flag_environment_config.update";
   requestedBy: string;
   decidedBy: string | null;
-  status: "pending" | "approved" | "rejected";
+  status: "pending" | "approved" | "rejected" | "cancelled";
   requestedState: ApprovalConfigurationState;
   requiredApprovals: number;
   approvalCount: number;
   createdAt: string;
   decidedAt: string | null;
+  cancelledBy: string | null;
+  cancelledAt: string | null;
 }
 
 export interface ApprovalRequestPage {

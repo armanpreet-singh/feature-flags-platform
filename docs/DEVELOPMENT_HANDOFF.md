@@ -1,4 +1,3 @@
-# Development Handoff
 
 > **Source of truth:** this document plus the actual repository state on GitHub. Read this file first when resuming work.
 
@@ -12,7 +11,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at PR #104 APPROVAL-UI-001 merge `32651cf0763729c034047c6fc7051c4fd4d78f5b`. Current feature branch `feat/approval-ui-002-quorum-policy` is based directly on this commit. |
+| Branch inspected | `main` at PR #105 APPROVAL-UI-002 merge `14728f84e46f69165d12ca5a4be3e5064d40557f`. Current feature branch `feat/approval-api-001-requester-cancellation` is based directly on this commit. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +24,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Core audit/approval backend and web approval workflow are complete through APPROVAL-UI-001. APPROVAL-UI-002 adds owner-managed quorum settings using the existing audited API. Production release readiness remains BLOCKED with 12 open gates; no production provisioning or release is authorized. |
+| Current phase | Core audit/approval backend, authenticated approval inbox and owner-managed approval quorum are complete through APPROVAL-UI-002. APPROVAL-API-001 adds requester-only pending-request cancellation. Production release readiness remains BLOCKED with 12 open gates; no production provisioning or release is authorized. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +53,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | APPROVAL-UI-001 — authenticated approval inbox and proposal controls, PR #104 merged as `32651cf0763729c034047c6fc7051c4fd4d78f5b`. Final PR-head CI [#47328610623](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47328610623) and security [#47328610356](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47328610356) passed. Post-merge security [#47330098945](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330098945) passed; post-merge main CI [#47330098962](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330098962) is running. |
-| Current chunk | APPROVAL-UI-002 — owner-managed approval quorum settings on `feat/approval-ui-002-quorum-policy`, based on PR #104 merge `32651cf0763729c034047c6fc7051c4fd4d78f5b`. Final PR-head CI/security pending. |
-| Main head | `32651cf0763729c034047c6fc7051c4fd4d78f5b` (PR #104 APPROVAL-UI-001 merge). Post-merge security passed; main CI is still running at handoff update. |
+| Last completed development chunk | APPROVAL-UI-002 — owner-managed approval quorum settings, PR #105 merged as `14728f84e46f69165d12ca5a4be3e5064d40557f`. Final PR-head CI [#47330918794](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330918794) and security [#47330918790](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330918790) passed. Post-merge main CI [#47332738693](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47332738693) and security [#47332738661](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47332738661) passed. |
+| Current chunk | APPROVAL-API-001 — requester-only cancellation of pending approval requests; PR [#106](https://github.com/armanpreet-singh/feature-flags-platform/pull/106) is open on `feat/approval-api-001-requester-cancellation`, based directly on PR #105 merge `14728f84e46f69165d12ca5a4be3e5064d40557f`. Do not merge until owner review. |
+| Main head | `14728f84e46f69165d12ca5a4be3e5064d40557f` (PR #105 APPROVAL-UI-002 merge). Post-merge main CI [#47332738693](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47332738693) and security [#47332738661](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47332738661) both passed. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | DEPLOY-001 through DEPLOY-006, ADV-001–ADV-006 and SEC-006/SEC-007 are merged. APPROVAL-UI-001 is merged and APPROVAL-UI-002 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | DEPLOY-001 through DEPLOY-006, ADV-001–ADV-006 and SEC-006/SEC-007 are merged. APPROVAL-UI-001 and APPROVAL-UI-002 are merged; APPROVAL-API-001 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -898,7 +897,7 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - Post-merge security [#47330098945](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330098945) passed; post-merge main CI [#47330098962](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330098962) was still running at this handoff update.
 - No API/service, schema/migration, dependency, production database, provider, secret or deployment change.
 
-## Current chunk — APPROVAL-UI-002 owner-managed approval quorum settings
+## APPROVAL-UI-002 implementation details — merged
 
 - **Baseline:** `main` at PR #104 merge `32651cf0763729c034047c6fc7051c4fd4d78f5b`.
 - **Branch:** `feat/approval-ui-002-quorum-policy`.
@@ -910,3 +909,24 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Docs:** DEC-102, architecture section 73, roadmap, GAP-018 and this handoff.
 - **Out of scope:** expiry, requester cancellation, delegation, escalation, staged groups, conditional routing, API/service changes, schema/migration, dependencies, production writes, provider resources, secrets and deployment.
 - **Merge policy:** open PR and stop for review; do not merge without explicit approval.
+
+
+## APPROVAL-UI-002 completion — PR #105 merged
+
+- Merge commit: `14728f84e46f69165d12ca5a4be3e5064d40557f`.
+- Final PR-head CI [#47330918794](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330918794) and security [#47330918790](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330918790) passed.
+- Post-merge main CI [#47332738693](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47332738693) and security [#47332738661](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47332738661) passed.
+- Owner-managed quorum settings from one through five now use the existing owner-only audited policy endpoint; pending requests retain their captured quorum.
+- Robin AI Review [#47330919515](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330919515) completed with a separate workflow failure; CI and security workflows passed. No review findings or threads were present in the last PR review inspection.
+- No production database write/migration, provider change, secret update or deployment.
+
+## Current chunk — APPROVAL-API-001 requester cancellation
+
+- **Baseline:** `main` at PR #105 merge `14728f84e46f69165d12ca5a4be3e5064d40557f`.
+- **Branch:** `feat/approval-api-001-requester-cancellation`, created directly from that merge commit.
+- **Scope:** add requester-only `POST /organizations/:organizationId/approval-requests/:approvalRequestId/cancel` for pending requests. The route uses the existing tenant-scoped `flag:update` permission and the service independently verifies the request's original requester.
+- **State and audit:** introduce `cancelled`, `cancelled_by` and `cancelled_at`; preserve `decided_by` / `decided_at` for approvals/rejections. Keep prior votes and quorum snapshot. The same serializable transaction updates cancellation metadata and records `approval.cancelled`; failed audit insertion must roll back the transition. Cancellation never mutates active flag configuration.
+- **Read and safety behavior:** list filtering includes `status=cancelled`; the terminal status releases the existing pending-target uniqueness slot. A dedicated cancellation rate limit is applied.
+- **Tests:** extend API `test:approvals` integration coverage for ownership/RBAC, retained votes, unchanged configuration, terminal-state behavior, cancelled listing, replacement submissions, SQL state constraints and audit-failure rollback. Forward-only Prisma migration is run only by disposable PostgreSQL CI.
+- **Out of scope:** dashboard cancellation control, automatic expiry, background jobs, delegation, escalation, staged approver groups and conditional routing.
+- **Verification:** full CI and security must pass on the exact PR head before this chunk is presented as ready. No Neon/production migration, provider resource, secret or deployment.

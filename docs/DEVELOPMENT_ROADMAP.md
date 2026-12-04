@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-04
-Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006, ADV-001 through ADV-006 and SEC-006/SEC-007 are merged on `main`. FLAG-007 is merged as PR #103 and APPROVAL-UI-001 as PR #104. APPROVAL-UI-002 owner-managed approval quorum settings are in progress on `feat/approval-ui-002-quorum-policy`. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
+Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006, ADV-001 through ADV-006 and SEC-006/SEC-007 are merged on `main`. FLAG-007 is merged as PR #103; APPROVAL-UI-001 as PR #104; and APPROVAL-UI-002 as PR #105. APPROVAL-API-001 requester cancellation is in progress on `feat/approval-api-001-requester-cancellation`. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
 
 ## Delivery rules
 
@@ -582,7 +582,7 @@ Only after the core platform is stable:
 
 ## APPROVAL-UI-002 — owner-managed approval quorum settings
 
-- **Status:** In progress on `feat/approval-ui-002-quorum-policy`, based on PR #104 merge `32651cf0763729c034047c6fc7051c4fd4d78f5b`.
+- **Status:** Complete — PR #105 merged as `14728f84e46f69165d12ca5a4be3e5064d40557f`.
 - Add a settings form to `/dashboard/approvals` that lets an organization owner set the required independent approval quorum from one through five.
 - Call the existing `PATCH /organizations/:organizationId/approval-requests/policy` endpoint through the server-only active-organization API client. Do not accept organization IDs, role claims or API tokens from browser input.
 - Keep the API authoritative: `approval:policy` is owner-only, stored input is bounded to an integer from one through five, and the transaction rejects a quorum that exceeds the number of other eligible owner/admin accounts.
@@ -590,3 +590,16 @@ Only after the core platform is stable:
 - Show distinct messages for owner-only authorization failures, insufficient eligible approvers, invalid quorum values and unexpected API errors. Revalidate the approval inbox after a successful save.
 - Add deterministic tests for form parsing, successful update payload/revalidation, permission/eligibility errors, unexpected failure redaction and cache-refresh isolation. The existing `test:approvals` command remains the permanent CI entry point.
 - No API/service behavior, schema/migration, dependency, production database, provider resource, secret or deployment change.
+
+
+## APPROVAL-API-001 — requester cancellation of pending approval requests
+
+- **Status:** In progress on `feat/approval-api-001-requester-cancellation`, based directly on PR #105 merge `14728f84e46f69165d12ca5a4be3e5064d40557f`.
+- Add `POST /organizations/:organizationId/approval-requests/:approvalRequestId/cancel` for the authenticated requester who originally submitted the pending request.
+- Require the existing tenant-scoped `flag:update` permission and independently compare the verified principal subject with `requested_by`; other owners/admins cannot cancel another person's request. A non-pending request cannot be cancelled.
+- Represent cancellation as a distinct terminal `cancelled` state with `cancelled_by` and `cancelled_at`; keep `decided_by` and `decided_at` exclusively for approved/rejected outcomes. Preserve the captured quorum and any earlier approval votes.
+- Change only the request lifecycle. Never apply or rewrite active flag configuration during cancellation. The existing pending-target uniqueness slot is released when the status changes.
+- Record `approval.cancelled` and the state transition in the same serializable transaction as cancellation. An audit failure must roll back the status update.
+- Extend permanent API `test:approvals` integration coverage for requester ownership, unauthorized actors, retained votes, no configuration mutation, terminal-state enforcement, list filtering, replacement submission and audit rollback.
+- Add the forward-only Prisma migration and update the typed web API response contract. No dashboard cancellation control, expiry scheduler, delegation, escalation or conditional routing is included.
+- CI uses disposable PostgreSQL only. Do not apply migrations to Neon or production; no provider resource, secret or deployment changes.

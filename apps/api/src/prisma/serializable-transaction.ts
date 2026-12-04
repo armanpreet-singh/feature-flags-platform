@@ -18,8 +18,8 @@ function wait(milliseconds: number): Promise<void> {
 
 /**
  * Retry the entire database transaction only for Prisma's serializable
- * transaction-conflict/deadlock code. The callback must contain database work
- * only: callers publish streams, send notifications or return one-time
+ * transaction-conflict/deadlock code, using bounded exponential backoff. The
+ * callback must contain database work only: callers publish streams, send notifications or return one-time
  * secrets only after this promise resolves.
  *
  * Retrying the callback (rather than a failed statement inside a transaction)
@@ -43,7 +43,7 @@ export async function retrySerializableTransaction<T>(
           "The operation conflicted with a concurrent update. Please retry.",
         );
       }
-      await wait(RETRY_BACKOFF_STEP_MS * attempt);
+      await wait(RETRY_BACKOFF_STEP_MS * 2 ** (attempt - 1));
     }
   }
 

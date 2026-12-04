@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -33,7 +34,7 @@ const storedConfigurationSchema = z.object({
   targeting: z.unknown(),
 }).strict();
 const listQuerySchema = z.object({
-  status: z.enum(["pending", "approved", "rejected"]).optional(),
+  status: z.enum(["pending", "approved", "rejected", "cancelled"]).optional(),
   projectId: uuidSchema.optional(),
   cursor: uuidSchema.optional(),
   limit: z.coerce.number().int().min(1).max(pageMax).default(50),
@@ -152,6 +153,8 @@ function publicApproval(request: {
   requestedState: Prisma.JsonValue;
   createdAt: Date;
   decidedAt: Date | null;
+  cancelledBy?: string | null;
+  cancelledAt?: Date | null;
   requiredApprovals?: number;
   approvalCount?: number;
 }) {
@@ -170,6 +173,8 @@ function publicApproval(request: {
     approvalCount: request.approvalCount ?? 0,
     createdAt: request.createdAt.toISOString(),
     decidedAt: request.decidedAt?.toISOString() ?? null,
+    cancelledBy: request.cancelledBy ?? null,
+    cancelledAt: request.cancelledAt?.toISOString() ?? null,
   };
 }
 
@@ -722,4 +727,84 @@ export class ApprovalService {
       throw error;
     });
   }
+
+  async cancel(
+    principal: ApplicationPrincipal,
+    organizationId: string,
+    approvalRequestId: string,
+  ) {
+    const membership = await this.membershipAuthorization.requirePermission(
+      principal, organizationId, "flag:update",
+    );
+    const id = parseInput(uuidSchema, approvalRequestId, "Approval request ID is invalid.");
+    // The shared helper retries Prisma P2034 serialization conflicts with bounded exponential backoff.
+    // See ../prisma/serializable-transaction.ts for retry and exhaustion semantics.
+    return retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
+      const request = await transaction.approvalRequest.findFirst({
+        where: { id, organizationId: membership.organizationId },
+      });
+      if (!request) throw new NotFoundException("Approval request not found.");
+      if (request.requestedBy !== membership.subject) {
+        throw new ForbiddenException("Only the requester can cancel this approval request.");
+      }
+      if (request.status !== "pending") {
+        throw new ConflictException("Only a pending approval request can be cancelled.");
+      }
+
+      const cancelledAt = new Date();
+      const updatedCount = await transaction.approvalRequest.updateMany({
+        where: {
+          id: request.id,
+          organizationId: membership.organizationId,
+          requestedBy: membership.subject,
+          status: "pending",
+        },
+        data: {
+          status: "cancelled",
+          cancelledBy: membership.subject,
+          cancelledAt,
+        },
+      });
+      if (updatedCount.count !== 1) {
+        throw new ConflictException("Approval request is no longer pending.");
+      }
+
+      const approvalsReceived = await transaction.approvalDecision.count({
+        where: { approvalRequestId: request.id, decision: "approved" },
+      });
+      await this.audit.record(transaction, {
+        organizationId: membership.organizationId,
+        projectId: request.projectId,
+        environmentId: request.environmentId,
+        actor: userAuditActor(principal),
+        action: "approval.cancelled",
+        resourceType: "approval_request",
+        resourceId: request.id,
+        beforeState: {
+          status: "pending",
+          requestedBy: request.requestedBy,
+          projectId: request.projectId,
+          requiredApprovals: request.requiredApprovals,
+          approvalsReceived,
+        },
+        afterState: {
+          originalOperation: "flag_environment_config.update",
+          status: "cancelled",
+          requestedBy: request.requestedBy,
+          cancelledBy: membership.subject,
+          approvalsReceived,
+          approvalsRequired: request.requiredApprovals,
+        },
+      });
+
+      const updated = await transaction.approvalRequest.findFirstOrThrow({
+        where: { id: request.id, organizationId: membership.organizationId },
+      });
+      return publicApproval({
+        ...updated,
+        approvalCount: approvalsReceived,
+      });
+    }, { isolationLevel: "Serializable" }));
+  }
+
 }
