@@ -42,3 +42,22 @@ ALTER TABLE "public"."approval_request"
         AND "cancelled_at" IS NOT NULL
       )
     );
+
+-- The original requester is immutable; cancellation must always identify that actor.
+CREATE OR REPLACE FUNCTION public.reject_approval_requester_reassignment()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF NEW."requested_by" IS DISTINCT FROM OLD."requested_by" THEN
+    RAISE EXCEPTION 'Approval request requester is immutable'
+      USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER "approval_request_requested_by_immutable"
+BEFORE UPDATE OF "requested_by" ON "public"."approval_request"
+FOR EACH ROW
+EXECUTE FUNCTION public.reject_approval_requester_reassignment();
