@@ -1071,3 +1071,14 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Limitations:** The registry audit is a point-in-time snapshot, not a guarantee against future disclosures. It does not enable GitHub Dependency Review because the repository Dependency Graph remains disabled; it also does not replace DAST, secret scanning, license governance, infrastructure review or penetration testing.
 - **Consequences:** No application runtime code, schema or migration, production database, provider resource, secret or deployment is changed. Existing 12 production release gates remain open.
 - **References:** `pnpm-workspace.yaml`; `pnpm-lock.yaml`; `.github/workflows/security.yml`; `tooling/security-workflow.test.mjs`; GAP-021.
+
+
+## DEC-100 — Surface existing flag metadata and archive operations in the dashboard
+
+- **Status:** Accepted for FLAG-007.
+- **Context:** FLAG-006 provides project/flag create and read surfaces, but owners/admins still have to use the API directly to rename flags or archive them. The API already exposes tenant-scoped metadata PATCH and soft-archive DELETE routes with independent owner/admin checks and audit records.
+- **Decision:** Add server-action-backed dashboard forms for flag display-name/description updates and soft archival. Use the existing server-only Better Auth JWT/API client; validate exact mutation fields on the web server; do not accept key, project or organization ownership changes. Keep the flag key immutable. Require an explicit browser confirmation before archive and revalidate the dashboard after a successful action.
+- **Approval boundary:** Environment state is not directly editable in FLAG-007. Its API PATCH route now submits a configuration approval request; the dashboard continues to display environment state as read-only until a separately scoped approval-request workflow is implemented.
+- **Authorization:** UI controls do not carry or trust role claims. The API remains authoritative and independently enforces canonical membership, tenant/project predicates and owner/admin permissions; a 403 is shown as an action error.
+- **Consequences:** No API/runtime behavior, schema/migration, dependency, production database, provider setting, secret or deployment is changed.
+- **References:** `apps/web/app/dashboard/page.tsx`; `apps/web/app/dashboard/actions.ts`; `apps/web/components/dashboard-forms.tsx`; `apps/web/lib/feature-api.ts`; `apps/web/lib/feature-dashboard-input.mjs`; `apps/web/tooling/feature-dashboard-input.test.mjs`.
