@@ -413,3 +413,4 @@ export async function performApprovalPolicyUpdate({
       " days; existing requests keep their original quorum and expiry deadline.",
     resourceId: String(policy.requiredApprovals) + ":" + String(policy.requestExpiryDays),
   };
+}
