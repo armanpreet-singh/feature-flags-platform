@@ -1172,3 +1172,15 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Validation/security:** Validate both fields in the server-action helper before the API call. Keep the API's `approval:policy` owner-only check as the authorization boundary; no client-supplied role or organization ID is trusted.
 - **Boundaries:** Dashboard-only consumption of APPROVAL-API-003. No new API endpoint, authorization rule, database migration, retroactive deadline rewrite, delegation, escalation or conditional routing. No production database, provider or deployment changes.
 - **References:** `apps/web/components/dashboard-forms.tsx`; `apps/web/app/dashboard/approvals/page.tsx`; `apps/web/app/dashboard/actions.ts`; `apps/web/lib/approval-dashboard.mjs`; `apps/web/tooling/approval-dashboard.test.mjs`; APPROVAL-API-003; GAP-018.
+
+
+## DEC-109 — Scope time-bounded approval delegation
+
+- **Status:** Proposed in APPROVAL-ARCH-001; implementation is not authorized until this design is reviewed.
+- **Context:** The existing workflow limits approval decisions to owners/admins and stores one decision per actual actor. GAP-018 identifies delegation as missing but requires a separately reviewed state-machine, authorization, audit-retention and operational design.
+- **Decision proposal:** Introduce same-organization, time-limited, single-hop delegation for future approval requests only. The delegate's own verified identity casts the vote; delegation is not impersonation and does not grant organization-wide `approval:decide` to members. A grant must be explicitly accepted; one active outgoing and one active incoming grant are allowed per subject; revocation immediately invalidates uncast delegated votes; request snapshots remain immutable; quorum counts distinct actual people; the requester cannot approve their own request; and existing expiry/transaction guarantees remain intact.
+- **Authorization proposal:** Keep the member role without global `approval:decide`. The route retains verified identity and organization-membership checks; `ApprovalService` validates per-request snapshot eligibility and the current delegate grant/role state. Grant creation, acceptance, decline and revocation use active membership, route-selected organization scope and strict service-side checks.
+- **Audit/retention:** Record create/accept/decline/revoke and delegated decision events with the actual actor plus grant context. Never delete or rewrite prior votes, grant history or request snapshots.
+- **Unresolved review items:** Maximum grant lifetime, who may revoke another person's grant, active-grant cardinality, immediate revocation semantics, whether separate organization opt-in is needed, and reason/audit metadata.
+- **Boundaries:** Design-only. No endpoints, permissions, Prisma models, migration, scheduler, UI, dependency or provider work. Escalation, staged groups and conditional routing remain independently deferred.
+- **References:** `docs/APPROVAL_DELEGATION_DESIGN.md`; GAP-018; `ApprovalService`; `ApprovalDecision`.

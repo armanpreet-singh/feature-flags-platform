@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-04
-Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006, ADV-001 through ADV-006 and SEC-006/SEC-007 are merged on `main`. FLAG-007 is merged as PR #103; APPROVAL-UI-001 as PR #104; APPROVAL-UI-002 as PR #105; APPROVAL-API-001 as PR #106; APPROVAL-UI-003 as PR #107; APPROVAL-API-002 expiry as PR #108 (`5c98fe4e4c7fa67f3d4a9754a9d4541063bc3fef`); APPROVAL-UI-004 expiry presentation as PR #109 (`a43ffbfc9bbad7a787558f98acb597b70439d9cc`); and APPROVAL-API-003 organization-configurable expiry as PR #110 (`3bc524e41a546fd6de59b9586940b3f8916320cd`). APPROVAL-UI-005, the owner-managed dashboard control for the organization expiry window, is in progress as PR #111 on `feat/approval-ui-005-expiry-policy-control`, based directly on that verified `main` head. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
+Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006, ADV-001 through ADV-006 and SEC-006/SEC-007 are merged on `main`. FLAG-007 is merged as PR #103; APPROVAL-UI-001 as PR #104; APPROVAL-UI-002 as PR #105; APPROVAL-API-001 as PR #106; APPROVAL-UI-003 as PR #107; APPROVAL-API-002 expiry as PR #108 (`5c98fe4e4c7fa67f3d4a9754a9d4541063bc3fef`); APPROVAL-UI-004 expiry presentation as PR #109 (`a43ffbfc9bbad7a787558f98acb597b70439d9cc`); APPROVAL-API-003 organization-configurable expiry as PR #110 (`3bc524e41a546fd6de59b9586940b3f8916320cd`); and APPROVAL-UI-005 dashboard expiry control as PR #111 (`1c72fc0751db1f16528cc100d17244846c7975a2`). Post-merge main CI [#47366064351](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47366064351) and Security [#47366064338](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47366064338) passed. APPROVAL-ARCH-001, the design-only proposal for scoped approval delegation, is in progress on `docs/approval-arch-001-delegation-design` from that verified main head. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
 
 ## Delivery rules
 
@@ -650,10 +650,19 @@ Only after the core platform is stable:
 
 ## APPROVAL-UI-005 — dashboard control for configurable approval expiry
 
-- **Status:** In progress on `feat/approval-ui-005-expiry-policy-control`, based directly on PR #110 merge `3bc524e41a546fd6de59b9586940b3f8916320cd`.
-- Extend the existing Approval policy form with the organization's `requestExpiryDays` value. Keep the existing quorum control and submit both values together through the existing `PATCH /approval-requests/policy` server action/client method.
-- Render the current quorum and expiry window in the approval dashboard. Explain that only new requests use the updated policy; pending requests retain their persisted quorum and expiry deadline.
-- Validate `requiredApprovals` as an integer from 1 through 5 and `requestExpiryDays` as an integer from 1 through 30 at the server-action boundary before calling the API. Preserve API-side owner authorization; the browser is not an authorization boundary.
-- Success feedback must state the effective settings and the forward-only effect. Errors must not expose API internals. Revalidate only the approval dashboard after a successful save; revalidation failure must not misreport a successful policy mutation.
-- Acceptance: permanent web `test:approvals` covers both field bounds, rejects empty/fractional/out-of-range values without an API call, verifies the combined payload, owner/validation error mapping, successful revalidation, and safe behavior when revalidation fails. Full CI and Security must pass on the exact final PR head.
-- Boundaries: web dashboard form, page summary, server action/helper, styling, tests and documentation only. No new API endpoint, authorization rule, schema/migration, production DB write, provider resource, secret or deployment.
+- **Status:** Complete — PR #111 merged as `1c72fc0751db1f16528cc100d17244846c7975a2`; post-merge main CI [#47366064351](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47366064351) and Security [#47366064338](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47366064338) passed on the exact main merge SHA.
+- Extended the existing Approval policy form with the organization's `requestExpiryDays` value, retaining the required-approvals control and submitting both settings through the existing policy server action/API method.
+- The dashboard shows current quorum and expiry window. It explains that only new requests use updated settings; existing requests retain their persisted quorum and expiry deadline.
+- Server-action validation enforces required approvals 1–5 and expiry days 1–30 before calling the API. API-side owner authorization remains authoritative.
+- Success feedback states the effective settings and forward-only semantics. Revalidation is limited to the approval dashboard and a cache-refresh failure does not misreport a successful mutation.
+- Permanent web `test:approvals` covers both bounds, invalid-input rejection, combined payload, owner/validation error mapping, successful revalidation and revalidation-failure isolation.
+- **Boundaries:** Web dashboard form/page/server action/helper/style/tests/docs only. No new API endpoint, authorization rule, schema/migration, production DB write, provider resource, secret or deployment.
+
+## APPROVAL-ARCH-001 — organization-scoped approval delegation design
+
+- **Status:** In progress on `docs/approval-arch-001-delegation-design`, based directly on `main` at PR #111 merge `1c72fc0751db1f16528cc100d17244846c7975a2`.
+- Publish a design-only proposal for explicit, accepted, same-organization and time-bounded delegation. A delegate votes as their own verified identity; do not add global `approval:decide` to the member role.
+- Define immutable per-request eligible-voter snapshots, distinct-human quorum counting, requester self-approval denial, decision-time grant/membership revalidation, revocation semantics, grant lifecycle, audit/retention and failure handling.
+- Include conceptual persistence shapes, proposed route boundaries, threat/alternative analysis, PostgreSQL/HTTP acceptance tests and explicit unresolved choices before implementation.
+- **Acceptance:** Review the complete state machine and grant cardinality/duration rules; verify organization scoping and membership authority; preserve actual actor attribution, one-person-one-vote, immutable quorum/expiry/request snapshots, transactional audit/application and current terminal-state behavior; resolve the open policy questions listed in `docs/APPROVAL_DELEGATION_DESIGN.md`.
+- **Boundaries:** Design only. No endpoints, permission changes, Prisma models, migrations, scheduler, dashboard, notifications, dependencies, production database/provider/secret changes or deployment. Escalation, staged approver groups and conditional routing remain separate deferred designs. Implementation requires explicit design approval.

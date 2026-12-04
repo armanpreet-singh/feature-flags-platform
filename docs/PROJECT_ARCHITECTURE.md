@@ -960,3 +960,14 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 - The form submits both `requiredApprovals` and `requestExpiryDays` through the existing dashboard server action and owner-authorized API method. The helper validates strict integer strings before making the API call; the API remains the authoritative authorization and validation boundary.
 - Successful feedback states the new-request policy and explicitly says that existing pending requests keep their original quorum and expiry deadline. Only the approval dashboard is revalidated after a successful mutation.
 - This is a dashboard-only change. It does not introduce an endpoint, change API authorization, modify the database schema, rewrite request deadlines, or add delegation/routing behavior. See DEC-108 and GAP-018.
+
+
+## 80. Proposed organization-scoped approval delegation (APPROVAL-ARCH-001)
+
+- The proposed model is an explicit, same-organization, time-bounded grant that an intended active member must accept. It is not impersonation, membership creation or a role change. The delegate casts a vote under their own verified subject.
+- A request snapshots the distinct eligible voter subjects at creation, including accepted delegates then eligible. Later grants do not alter existing requests. The quorum and expiry deadline remain immutable. Actual human subjects are de-duplicated so one person cannot contribute multiple votes.
+- Before a delegated vote, the API rechecks the route-selected organization membership, requester self-approval prohibition, pending status and PostgreSQL deadline, request-snapshot eligibility, live grant acceptance/expiry/revocation and the delegator's current owner/admin status. Revocation blocks future delegated votes but never rewrites a decision already committed.
+- Do not add `approval:decide` to the global member role. Existing bearer and organization membership guards remain; request-specific delegated eligibility belongs in the approval service. Audit records identify the actual delegate as actor and retain delegator/grant context.
+- The conceptual `ApprovalDelegation` and `ApprovalRequestApprover` records, state machine, constraints, endpoint shapes and integration-test matrix are proposed in [APPROVAL_DELEGATION_DESIGN.md](APPROVAL_DELEGATION_DESIGN.md). They are not a finalized schema or API contract.
+- **Status:** Design-only proposal for review. No route, permission, Prisma model, migration, scheduler, dependency, UI, provider operation, database write, secret or deployment is added by APPROVAL-ARCH-001. Escalation, staged approver groups and conditional routing remain separate deferred designs.
+- **References:** DEC-109; GAP-018; APPROVAL-ARCH-001.
