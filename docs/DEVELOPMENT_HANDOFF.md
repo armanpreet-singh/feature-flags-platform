@@ -11,7 +11,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at PR #109 APPROVAL-UI-004 merge `a43ffbfc9bbad7a787558f98acb597b70439d9cc`. Current feature branch `feat/approval-api-003-configurable-expiry` is based directly on this commit. |
+| Branch inspected | `main` at PR #110 APPROVAL-API-003 merge `3bc524e41a546fd6de59b9586940b3f8916320cd`. Current feature branch `feat/approval-ui-005-expiry-policy-control` is based directly on this commit. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -24,7 +24,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Approval inbox, owner-managed quorum, requester cancellation, seven-day-default auditable expiry and Expired inbox presentation are merged through APPROVAL-UI-004. APPROVAL-API-003 adds organization-configurable expiry days for future requests. Production release readiness remains BLOCKED with 12 open gates; no production provisioning or release is authorized. |
+| Current phase | Approval inbox, owner-managed quorum, requester cancellation, expired history and organization-configurable 1–30 day request lifetime are merged through APPROVAL-API-003. APPROVAL-UI-005 adds the dashboard editor for the existing policy. Production release readiness remains BLOCKED with 12 open gates; no production provisioning or release is authorized. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -53,13 +53,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | APPROVAL-UI-004 — expired approval inbox filter and expiry details, PR #109 merged as `a43ffbfc9bbad7a787558f98acb597b70439d9cc`. Post-merge main CI [#47351346913](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47351346913) and Security [#47351346643](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47351346643) both passed. |
-| Current chunk | APPROVAL-API-003 — organization-configurable request expiry policy; branch `feat/approval-api-003-configurable-expiry`, based directly on `main` at `a43ffbfc9bbad7a787558f98acb597b70439d9cc`. Adds owner-managed `requestExpiryDays` (1–30, default 7), a policy-aware PostgreSQL insertion trigger and before/after audit fields. Existing request deadlines remain unchanged. Exact-head PR/CI/Security verification is pending. |
-| Main head | `a43ffbfc9bbad7a787558f98acb597b70439d9cc` (PR #109 APPROVAL-UI-004 merge). Post-merge main CI [#47351346913](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47351346913) and Security [#47351346643](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47351346643) both passed. |
+| Last completed development chunk | APPROVAL-API-003 — organization-configurable approval expiry, PR #110 merged as `3bc524e41a546fd6de59b9586940b3f8916320cd`. Exact PR-head CI [#47358914953](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47358914953) passed all 60 steps; Security [#47358914932](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47358914932) passed CodeQL and dependency audit. |
+| Current chunk | APPROVAL-UI-005 — dashboard control for organization-configurable request expiry, PR #111 open; branch `feat/approval-ui-005-expiry-policy-control`, based directly on `main` at `3bc524e41a546fd6de59b9586940b3f8916320cd`. Adds a 1–30 day expiry input to the existing owner-managed approval policy form and submits quorum+expiry together through the existing API. Existing request deadlines remain unchanged. Exact-head PR/CI/Security verification is pending. |
+| Main head | `3bc524e41a546fd6de59b9586940b3f8916320cd` (PR #110 APPROVAL-API-003 merge). Post-merge main CI [#47360079625](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47360079625) passed all 60 steps; post-merge Security [#47360079694](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47360079694) passed CodeQL and dependency audit. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | DEPLOY-001 through DEPLOY-006, ADV-001–ADV-006, SEC-006/SEC-007, APPROVAL-UI-001/002/003/004, APPROVAL-API-001 and APPROVAL-API-002 are merged. APPROVAL-API-003 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | DEPLOY-001 through DEPLOY-006, ADV-001–ADV-006, SEC-006/SEC-007, APPROVAL-UI-001/002/003/004/005, APPROVAL-API-001/002/003 are merged through PR #110, with APPROVAL-UI-005 in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -960,15 +960,23 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - The approval inbox now has a dedicated Expired filter. All remains inclusive of all statuses; cards show expiry deadlines and actual expiry timestamps and explain that expiry did not apply the proposal and retained votes/quorum history.
 - No production/Neon migration, provider change, secret update or deployment.
 
-## Current chunk — APPROVAL-API-003 organization-configurable request expiry
+## APPROVAL-API-003 completion — PR #110 merged
 
-- **Baseline:** `main` at PR #109 merge `a43ffbfc9bbad7a787558f98acb597b70439d9cc`; post-merge CI/Security both passed.
-- **Branch:** `feat/approval-api-003-configurable-expiry`, created directly from the verified main merge commit.
-- **Policy:** Extend `ApprovalPolicy` with `requestExpiryDays`, integer 1–30. The effective default remains seven days for organizations without a policy row and for new policy rows.
-- **Authorization/API:** Reuse the existing owner-only `approval:policy` permission and `PATCH /organizations/:organizationId/approval-requests/policy`. Keep existing quorum-only callers compatible; allow expiry-only, quorum-only or combined updates. Policy GET/PATCH responses include the effective expiry window.
-- **Database behavior:** New migration adds the column/check and updates the request insert trigger to read the organization's current policy. The trigger anchors `expires_at` to the inserted row's `created_at`. Existing request rows and deadlines are not rewritten.
-- **Audit:** Extend `approval.policy.updated` before/after snapshots to include both quorum and expiry days, within the existing serializable transaction. No-op updates emit no event.
-- **Tests:** permanent API `test:approvals` covers the seven-day default, owner/tenant authorization, invalid bounds and PostgreSQL check enforcement, combined quorum+14-day policy updates and audit snapshots, 14-day new requests, preservation of an already-pending deadline, and restoration to seven days in `finally` cleanup. Exact-head CI [#47357997938](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47357997938) passed all 60 steps; Security [#47357997937](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47357997937) passed CodeQL and workspace dependency audit.
-- **Docs:** DEC-107, architecture section 78, roadmap, GAP-018 and this handoff.
-- **Boundaries:** API/database capability and typed response only; dashboard editing will be a separate UI increment. No retroactive deadline rewrite, configurable sweep cadence, delegation, escalation, staged groups or conditional routing. Migration CI uses disposable PostgreSQL only; no Neon/production write, provider resource, secret or deployment.
+- Merge commit: `3bc524e41a546fd6de59b9586940b3f8916320cd`; this is the verified main head.
+- Final PR head `42c0ee75abe3bd317873375b9eb9b9ae4e4b66b6) passed all 60 CI steps [#47358914953](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47358914953) and Security [#47358914932](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47358914932).
+- Adds an owner-managed request expiry window from 1–30 days (default seven), policy-aware PostgreSQL insert trigger, before/after audit fields and a typed web response. Existing requests keep their persisted deadlines and quorum snapshots.
+- The API is the authorization boundary; only organization owners may update the policy. The dashboard control was intentionally left to the following UI increment.
+- No production/Neon migration, provider write, secret change or deployment.
+
+## Current chunk — APPROVAL-UI-005 dashboard control for configurable approval expiry (PR #111 open)
+
+- **PR:** https://github.com/armanpreet-singh/feature-flags-platform/pull/111 (open, unmerged).
+- **Baseline:** `main` at PR #110 merge `3bc524e41a546fd6de59b9586940b3f8916320cd`. PR-head CI and Security passed; post-merge main CI and Security both passed.
+- **Branch:** `feat/approval-ui-005-expiry-policy-control`, created directly from the PR #110 merge commit.
+- **UI:** Extend the existing `ApprovalPolicyForm` with a numeric expiry-days input constrained to whole numbers 1–30. Keep the existing 1–5 quorum select. Show the effective quorum and expiry window in the approval policy panel.
+- **Mutation path:** Reuse the existing `updateApprovalPolicyAction`, `performApprovalPolicyUpdate` helper and `updateApprovalPolicyForActiveOrganization` API client. Validate both fields at the server-action boundary, then submit both settings together. API ownership/tenant authorization remains authoritative.
+- **Semantics:** Successful feedback explains that the settings apply to new requests and existing requests retain their captured quorum and deadline. Revalidate the approval dashboard only after a successful API mutation; cache revalidation failures do not turn a saved policy into an error.
+- **Tests:** web `test:approvals` now covers both field bounds, rejects blank/fractional/out-of-range values without an API call, verifies the combined policy payload and success message, owner/quorum/validation error mapping and safe revalidation behavior.
+- **Docs:** DEC-108, architecture section 79, roadmap, GAP-018 and this handoff.
+- **Boundaries:** web-only form/page/server-action/helper/style/test/docs. No API endpoint, auth rule, schema/migration, production DB write, provider resource, secret or deployment.
 - **Merge policy:** open PR and stop for owner review; do not merge without explicit approval.

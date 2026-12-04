@@ -1256,7 +1256,8 @@ h1 {
   gap: 0.75rem;
 }
 
-.dashboard-approval-policy-form .dashboard-field select {
+.dashboard-approval-policy-form .dashboard-field select,
+.dashboard-approval-policy-form .dashboard-field input[type="number"] {
   width: 100%;
   min-height: 2.65rem;
   padding: 0.6rem 0.75rem;
@@ -1267,7 +1268,8 @@ h1 {
   font: inherit;
 }
 
-.dashboard-approval-policy-form .dashboard-field select:focus {
+.dashboard-approval-policy-form .dashboard-field select:focus,
+.dashboard-approval-policy-form .dashboard-field input[type="number"]:focus {
   border-color: #355b91;
   outline: 3px solid rgb(53 91 145 / 15%);
 }

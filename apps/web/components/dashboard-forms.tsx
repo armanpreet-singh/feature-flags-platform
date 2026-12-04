@@ -334,11 +334,16 @@ export function ApprovalCancellationForm({
 
 export function ApprovalPolicyForm({
   requiredApprovals,
+  requestExpiryDays,
 }: {
   requiredApprovals: number;
+  requestExpiryDays: number;
 }) {
   const [selectedApprovals, setSelectedApprovals] = useState(
     String(requiredApprovals),
+  );
+  const [selectedExpiryDays, setSelectedExpiryDays] = useState(
+    String(requestExpiryDays),
   );
   const [state, formAction, pending] = useActionState(
     updateApprovalPolicyAction,
@@ -347,7 +352,8 @@ export function ApprovalPolicyForm({
 
   useEffect(() => {
     setSelectedApprovals(String(requiredApprovals));
-  }, [requiredApprovals]);
+    setSelectedExpiryDays(String(requestExpiryDays));
+  }, [requiredApprovals, requestExpiryDays]);
 
   return (
     <form action={formAction} className="dashboard-approval-policy-form">
@@ -370,6 +376,25 @@ export function ApprovalPolicyForm({
         </small>
       </label>
 
+      <label className="dashboard-field">
+        <span>New request expiry window (days)</span>
+        <input
+          inputMode="numeric"
+          max={30}
+          min={1}
+          name="requestExpiryDays"
+          required
+          onChange={(event) => setSelectedExpiryDays(event.currentTarget.value)}
+          step={1}
+          type="number"
+          value={selectedExpiryDays}
+        />
+        <small>
+          Enter a whole number from 1 to 30. The saved window applies only to
+          new requests; pending requests keep their existing deadline.
+        </small>
+      </label>
+
       {state.status !== "idle" ? (
         <p
           className={state.status === "error" ? "auth-error" : "auth-notice"}
@@ -381,7 +406,7 @@ export function ApprovalPolicyForm({
 
       <p className="dashboard-help">
         Only an organization owner can change this policy. New requests capture
-        the saved quorum; existing requests keep their original requirement.
+        both values; existing requests keep their original quorum and expiry deadline.
       </p>
 
       <button className="dashboard-secondary-submit" disabled={pending} type="submit">
@@ -390,4 +415,3 @@ export function ApprovalPolicyForm({
     </form>
   );
 }
-

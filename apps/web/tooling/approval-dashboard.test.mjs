@@ -365,71 +365,97 @@ test("cancellation revalidation failure does not reverse a successful API mutati
   }
 });
 
-test("approval policy input accepts only a single quorum value from one through five", () => {
-  for (const value of ["1", "2", "3", "4", "5"]) {
-    assert.deepEqual(parseApprovalPolicyInput(value), {
-      success: true,
-      requiredApprovals: Number(value),
-    });
+test("approval policy input accepts quorum 1-5 and request expiry 1-30 days", () => {
+  for (const quorum of ["1", "2", "3", "4", "5"]) {
+    for (const expiryDays of ["1", "7", "14", "29", "30"]) {
+      assert.deepEqual(parseApprovalPolicyInput(quorum, expiryDays), {
+        success: true,
+        requiredApprovals: Number(quorum),
+        requestExpiryDays: Number(expiryDays),
+      });
+    }
   }
 
   for (const value of [undefined, null, "", "0", "6", "1.5", "02", " 2", "2 ", 2, ["2"]]) {
-    assert.equal(parseApprovalPolicyInput(value).success, false);
+    assert.equal(parseApprovalPolicyInput(value, "7").success, false);
+  }
+  for (const value of [undefined, null, "", "0", "31", "1.5", "01", "1e1", " 7", "7 ", 7, ["7"]]) {
+    assert.equal(parseApprovalPolicyInput("2", value).success, false);
   }
 });
 
-test("approval policy update validates the quorum before calling the API", async () => {
+test("approval policy update validates both fields before calling the API", async () => {
   let calls = 0;
-  const formData = new FormData();
-  formData.set("requiredApprovals", "6");
-  const result = await performApprovalPolicyUpdate({
-    formData,
-    updatePolicy: async () => {
-      calls += 1;
-      return { requiredApprovals: 6 };
-    },
+  const updatePolicy = async () => {
+    calls += 1;
+    return { requiredApprovals: 2, requestExpiryDays: 14 };
+  };
+  const invalidQuorum = new FormData();
+  invalidQuorum.set("requiredApprovals", "6");
+  invalidQuorum.set("requestExpiryDays", "14");
+  const quorumResult = await performApprovalPolicyUpdate({
+    formData: invalidQuorum,
+    updatePolicy,
     FeatureApiError: TestFeatureApiError,
     revalidate: () => {},
   });
-
-  assert.deepEqual(result, {
+  assert.deepEqual(quorumResult, {
     status: "error",
     message: "Choose between one and five required approvals.",
+  });
+
+  const invalidExpiry = new FormData();
+  invalidExpiry.set("requiredApprovals", "2");
+  invalidExpiry.set("requestExpiryDays", "31");
+  const expiryResult = await performApprovalPolicyUpdate({
+    formData: invalidExpiry,
+    updatePolicy,
+    FeatureApiError: TestFeatureApiError,
+    revalidate: () => {},
+  });
+  assert.deepEqual(expiryResult, {
+    status: "error",
+    message: "Choose an expiry window from one through thirty days.",
   });
   assert.equal(calls, 0);
 });
 
-test("approval policy update saves through the API and revalidates the inbox", async () => {
+test("approval policy update submits quorum and expiry together and revalidates the inbox", async () => {
   const formData = new FormData();
   formData.set("requiredApprovals", "3");
+  formData.set("requestExpiryDays", "14");
   const calls = [];
   const refreshed = [];
   const result = await performApprovalPolicyUpdate({
     formData,
     updatePolicy: async (...args) => {
       calls.push(args);
-      return { requiredApprovals: 3 };
+      return { requiredApprovals: 3, requestExpiryDays: 14 };
     },
     FeatureApiError: TestFeatureApiError,
     revalidate: (path) => refreshed.push(path),
   });
 
-  assert.deepEqual(calls, [[{ requiredApprovals: 3 }]]);
+  assert.deepEqual(calls, [[{
+    requiredApprovals: 3,
+    requestExpiryDays: 14,
+  }]]);
   assert.deepEqual(refreshed, ["/dashboard/approvals"]);
   assert.deepEqual(result, {
     status: "success",
-    message: "Approval quorum saved. New requests will use 3 required approval(s); existing requests keep their original quorum.",
-    resourceId: "3",
+    message: "Approval policy saved. New requests require 3 independent approval(s) and expire after 14 days; existing requests keep their original quorum and expiry deadline.",
+    resourceId: "3:14",
   });
 });
 
 test("approval policy update explains owner permission and insufficient approver errors", async () => {
   const formData = new FormData();
   formData.set("requiredApprovals", "2");
+  formData.set("requestExpiryDays", "14");
   const expected = [
-    [403, "Only organization owners can change the approval quorum."],
+    [403, "Only organization owners can change the approval policy."],
     [409, "There are not enough other eligible organization owners or admins for that quorum."],
-    [400, "Choose a quorum from one through five."],
+    [400, "Choose a quorum from one through five and an expiry window from one through thirty days."],
   ];
 
   for (const [status, message] of expected) {
@@ -448,6 +474,7 @@ test("approval policy update explains owner permission and insufficient approver
 test("unexpected approval policy update failures do not leak internal details", async () => {
   const formData = new FormData();
   formData.set("requiredApprovals", "2");
+  formData.set("requestExpiryDays", "14");
   const result = await performApprovalPolicyUpdate({
     formData,
     updatePolicy: async () => {
@@ -465,13 +492,14 @@ test("unexpected approval policy update failures do not leak internal details", 
 test("policy cache revalidation failure does not turn a saved quorum into an error", async () => {
   const formData = new FormData();
   formData.set("requiredApprovals", "4");
+  formData.set("requestExpiryDays", "21");
   const logs = [];
   const originalConsoleError = console.error;
   console.error = (...args) => logs.push(args);
   try {
     const result = await performApprovalPolicyUpdate({
       formData,
-      updatePolicy: async () => ({ requiredApprovals: 4 }),
+      updatePolicy: async () => ({ requiredApprovals: 4, requestExpiryDays: 21 }),
       FeatureApiError: TestFeatureApiError,
       revalidate: () => { throw new Error("cache failure"); },
     });
