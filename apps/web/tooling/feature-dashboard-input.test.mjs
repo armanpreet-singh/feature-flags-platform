@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
@@ -8,6 +7,27 @@ import {
   parseProjectInput,
   slugifyProjectName,
 } from "../lib/feature-dashboard-input.mjs";
+import {
+  getDashboardActionPresentation,
+  getFlagArchiveConfirmationMessage,
+  performArchiveFlagMutation,
+  performUpdateFlagMutation,
+} from "../lib/feature-dashboard-mutations.mjs";
+
+class TestFeatureApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function createFormData(values) {
+  const formData = new FormData();
+  for (const [key, value] of Object.entries(values)) {
+    if (value !== undefined) formData.set(key, value);
+  }
+  return formData;
+}
 
 test("project slug suggestion normalizes accents and punctuation", () => {
   assert.equal(slugifyProjectName("Café & Checkout V2"), "cafe-checkout-v2");
@@ -142,22 +162,142 @@ test("feature flag update rejects empty, immutable and ownership fields", () => 
 });
 
 
-test("dashboard wires metadata edits and archive to server-side validated actions", async () => {
-  const actions = await readFile(new URL("../app/dashboard/actions.ts", import.meta.url), "utf8");
-  const api = await readFile(new URL("../lib/feature-api.ts", import.meta.url), "utf8");
-  const forms = await readFile(new URL("../components/dashboard-forms.tsx", import.meta.url), "utf8");
-  const page = await readFile(new URL("../app/dashboard/page.tsx", import.meta.url), "utf8");
 
-  assert.match(actions, /parseFeatureFlagUpdateInput/);
-  assert.match(actions, /updateFlagForProject/);
-  assert.match(actions, /archiveFlagForProject/);
-  assert.match(actions, /revalidatePath\("\/dashboard"\)/);
-  assert.match(api, /"PATCH"/);
-  assert.match(api, /"DELETE"/);
-  assert.match(forms, /FeatureFlagEditForm/);
-  assert.match(forms, /FeatureFlagArchiveForm/);
-  assert.match(forms, /window\.confirm/);
-  assert.match(page, /FeatureFlagEditForm/);
-  assert.match(page, /FeatureFlagArchiveForm/);
-  assert.match(page, /Environment configuration is read-only here/);
+test("update mutation validates metadata, updates the existing flag and revalidates dashboard", async () => {
+  const calls = [];
+  const revalidated = [];
+  const result = await performUpdateFlagMutation({
+    projectId: "project-1",
+    flagId: "flag-1",
+    formData: createFormData({ name: "  Checkout   V2 ", description: " Details " }),
+    updateFlag: async (...args) => calls.push(args),
+    FeatureApiError: TestFeatureApiError,
+    revalidate: (path) => revalidated.push(path),
+  });
+
+  assert.deepEqual(result, {
+    status: "success",
+    message: "Feature flag details updated.",
+    resourceId: "flag-1",
+  });
+  assert.deepEqual(calls, [["project-1", "flag-1", { name: "Checkout V2", description: "Details" }]]);
+  assert.deepEqual(revalidated, ["/dashboard"]);
+});
+
+test("invalid update form input does not call the API or revalidate", async () => {
+  let called = false;
+  const revalidated = [];
+  const result = await performUpdateFlagMutation({
+    projectId: "project-1",
+    flagId: "flag-1",
+    formData: createFormData({ name: " " }),
+    updateFlag: async () => { called = true; },
+    FeatureApiError: TestFeatureApiError,
+    revalidate: (path) => revalidated.push(path),
+  });
+
+  assert.equal(result.status, "error");
+  assert.equal(called, false);
+  assert.deepEqual(revalidated, []);
+});
+
+test("update mutation maps authorization, API and unexpected errors", async () => {
+  const cases = [
+    [new TestFeatureApiError("Forbidden", 403), "Only organization owners and admins can update feature flag details."],
+    [new TestFeatureApiError("Flag not found.", 404), "Flag not found."],
+    [new Error("internal detail"), "The feature flag details could not be updated. Try again."],
+  ];
+
+  for (const [error, expectedMessage] of cases) {
+    const result = await performUpdateFlagMutation({
+      projectId: "project-1",
+      flagId: "flag-1",
+      formData: createFormData({ name: "Checkout" }),
+      updateFlag: async () => { throw error; },
+      FeatureApiError: TestFeatureApiError,
+      revalidate: () => assert.fail("failed updates must not revalidate"),
+    });
+    assert.deepEqual(result, { status: "error", message: expectedMessage });
+  }
+});
+
+test("archive mutation archives through the API and revalidates dashboard", async () => {
+  const calls = [];
+  const revalidated = [];
+  const result = await performArchiveFlagMutation({
+    projectId: "project-1",
+    flagId: "flag-1",
+    archiveFlag: async (...args) => calls.push(args),
+    FeatureApiError: TestFeatureApiError,
+    revalidate: (path) => revalidated.push(path),
+  });
+
+  assert.deepEqual(result, {
+    status: "success",
+    message: "Feature flag archived.",
+    resourceId: "flag-1",
+  });
+  assert.deepEqual(calls, [["project-1", "flag-1"]]);
+  assert.deepEqual(revalidated, ["/dashboard"]);
+});
+
+test("archive mutation maps authorization, API and unexpected errors", async () => {
+  const cases = [
+    [new TestFeatureApiError("Forbidden", 403), "Only organization owners and admins can archive feature flags."],
+    [new TestFeatureApiError("Flag not found.", 404), "Flag not found."],
+    [new Error("internal detail"), "The feature flag could not be archived. Try again."],
+  ];
+
+  for (const [error, expectedMessage] of cases) {
+    const result = await performArchiveFlagMutation({
+      projectId: "project-1",
+      flagId: "flag-1",
+      archiveFlag: async () => { throw error; },
+      FeatureApiError: TestFeatureApiError,
+      revalidate: () => assert.fail("failed archives must not revalidate"),
+    });
+    assert.deepEqual(result, { status: "error", message: expectedMessage });
+  }
+});
+
+test("flag management form presentation covers pending, success and error states", () => {
+  const pending = getDashboardActionPresentation(
+    { status: "idle", message: "" },
+    true,
+    { pending: "Saving…", ready: "Save" },
+  );
+  assert.deepEqual(pending, {
+    buttonDisabled: true,
+    buttonLabel: "Saving…",
+    feedback: null,
+  });
+
+  const success = getDashboardActionPresentation(
+    { status: "success", message: "Saved." },
+    false,
+    { pending: "Saving…", ready: "Save" },
+  );
+  assert.deepEqual(success, {
+    buttonDisabled: false,
+    buttonLabel: "Save",
+    feedback: { message: "Saved.", role: "status", className: "auth-notice" },
+  });
+
+  const failure = getDashboardActionPresentation(
+    { status: "error", message: "Not allowed." },
+    false,
+    { pending: "Saving…", ready: "Save" },
+  );
+  assert.deepEqual(failure.feedback, {
+    message: "Not allowed.",
+    role: "alert",
+    className: "auth-error",
+  });
+});
+
+test("archive confirmation names the flag and explains retained history", () => {
+  const message = getFlagArchiveConfirmationMessage("checkout-v2");
+  assert.match(message, /checkout-v2/);
+  assert.match(message, /key remains reserved/);
+  assert.match(message, /configuration history is retained/);
 });
