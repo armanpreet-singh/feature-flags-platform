@@ -83,6 +83,22 @@ export function summarizeApprovalConfiguration(value) {
   };
 }
 
+/**
+ * Cancellation is presented only to the original requester while the request is pending.
+ * The API independently enforces the same rule and the tenant permission.
+ * @param {{status?: unknown; requestedBy?: unknown}} request
+ * @param {string} currentSubject
+ */
+export function canRequesterCancelApprovalRequest(request, currentSubject) {
+  return (
+    typeof request === "object" &&
+    request !== null &&
+    request.status === "pending" &&
+    typeof request.requestedBy === "string" &&
+    request.requestedBy === currentSubject
+  );
+}
+
 /** @param {string} requestedBy @param {string} currentSubject */
 export function getApprovalRequesterLabel(requestedBy, currentSubject) {
   return requestedBy === currentSubject ? "You" : "Another organization member";
