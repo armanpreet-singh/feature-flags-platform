@@ -99,10 +99,7 @@ export async function updateFlagAction(
   if (!parsed.success) return initialFailure(parsed.message);
 
   try {
-    await updateFlagForProject(projectId, flagId, {
-      name: parsed.data.name ?? "",
-      description: parsed.data.description ?? null,
-    });
+    await updateFlagForProject(projectId, flagId, parsed.data);
     revalidatePath("/dashboard");
     return {
       status: "success",
