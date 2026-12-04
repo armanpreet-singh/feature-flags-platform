@@ -11,6 +11,7 @@ import {
 import {
   getDashboardActionPresentation,
   getFlagArchiveConfirmationMessage,
+  getFlagArchiveRedirectUrl,
   performArchiveFlagMutation,
   performUpdateFlagMutation,
 } from "../lib/feature-dashboard-mutations.mjs";
@@ -207,6 +208,7 @@ test("update mutation maps authorization, API and unexpected errors", async () =
   const cases = [
     [new TestFeatureApiError("Forbidden", 403), "Only organization owners and admins can update feature flag details."],
     [new TestFeatureApiError("Flag not found.", 404), "Flag not found."],
+    [new TestFeatureApiError("Database connection string secret", 500), "The feature flag details could not be updated. Try again."],
     [new Error("internal detail"), "The feature flag details could not be updated. Try again."],
   ];
 
@@ -247,6 +249,7 @@ test("archive mutation maps authorization, API and unexpected errors", async () 
   const cases = [
     [new TestFeatureApiError("Forbidden", 403), "Only organization owners and admins can archive feature flags."],
     [new TestFeatureApiError("Flag not found.", 404), "Flag not found."],
+    [new TestFeatureApiError("Database connection string secret", 500), "The feature flag could not be archived. Try again."],
     [new Error("internal detail"), "The feature flag could not be archived. Try again."],
   ];
 
@@ -404,41 +407,64 @@ test("archive confirmation stage warns about retained history and exposes the se
   assert.match(markup, /Forbidden\./);
 
   const buttons = secondStep.props.children[1].props.children;
+  assert.equal(secondStep.props["aria-describedby"], buttons.length ? "flag-archive-confirmation-checkout-v2" : undefined);
+  assert.equal(secondStep.props.children[0].props.id, "flag-archive-confirmation-checkout-v2");
   assert.equal(buttons[0].props.type, "submit");
+  assert.equal(buttons[0].props.autoFocus, true);
   assert.equal(buttons[0].props.children, "Confirm archive");
   assert.equal(buttons[1].props.type, "button");
   buttons[1].props.onClick();
   assert.equal(canceled, 1);
 });
 
-test("successful API mutations are not misreported when revalidation fails", async () => {
+test("successful API mutations keep success state when revalidation fails", async () => {
   let apiCalls = 0;
   const submitted = [];
-  await assert.rejects(
-    performUpdateFlagMutation({
+  const logged = [];
+  const originalConsoleError = console.error;
+  console.error = (...args) => logged.push(args);
+
+  try {
+    const updateResult = await performUpdateFlagMutation({
       projectId: "project-1",
       flagId: "flag-1",
       formData: createFormData({ description: "Only the description changed." }),
       updateFlag: async (...args) => { apiCalls += 1; submitted.push(args); },
       FeatureApiError: TestFeatureApiError,
       revalidate: () => { throw new Error("cache refresh failed"); },
-    }),
-    /cache refresh failed/,
-  );
-  assert.equal(apiCalls, 1);
-  assert.deepEqual(submitted, [["project-1", "flag-1", { description: "Only the description changed." }]]);
+    });
+    assert.deepEqual(updateResult, {
+      status: "success",
+      message: "Feature flag details updated.",
+      resourceId: "flag-1",
+    });
+    assert.equal(apiCalls, 1);
+    assert.deepEqual(submitted, [["project-1", "flag-1", { description: "Only the description changed." }]]);
 
-  await assert.rejects(
-    performArchiveFlagMutation({
+    const archiveResult = await performArchiveFlagMutation({
       projectId: "project-1",
       flagId: "flag-1",
       archiveFlag: async () => { apiCalls += 1; },
       FeatureApiError: TestFeatureApiError,
       revalidate: () => { throw new Error("cache refresh failed"); },
-    }),
-    /cache refresh failed/,
+    });
+    assert.deepEqual(archiveResult, {
+      status: "success",
+      message: "Feature flag archived.",
+      resourceId: "flag-1",
+    });
+    assert.equal(apiCalls, 2);
+    assert.equal(logged.length, 2);
+  } finally {
+    console.error = originalConsoleError;
+  }
+});
+
+test("archive redirect keeps the selected project and a dashboard success notice", () => {
+  assert.equal(
+    getFlagArchiveRedirectUrl("project id/alpha"),
+    "/dashboard?projectId=project%20id%2Falpha&notice=flag-archived",
   );
-  assert.equal(apiCalls, 2);
 });
 
 test("description validation rejects control characters while allowing multiline text", () => {
