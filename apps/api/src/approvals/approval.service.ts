@@ -146,13 +146,6 @@ async function approvalRequestExpired(
   return rows[0]?.expired ?? true;
 }
 
-async function databaseClock(transaction: Prisma.TransactionClient): Promise<Date> {
-  const rows = await transaction.$queryRaw<Array<{ now: Date }>>(
-    Prisma.sql`SELECT clock_timestamp() AS "now"`,
-  );
-  return rows[0].now;
-}
-
 function validateStoredConfiguration(value: Prisma.JsonValue): ConfigurationState {
   const parsed = storedConfigurationSchema.safeParse(value);
   if (!parsed.success) throw new Error("Stored approval configuration is invalid.");
