@@ -151,12 +151,12 @@ test("dashboard wires metadata edits and archive to server-side validated action
   assert.match(actions, /parseFeatureFlagUpdateInput/);
   assert.match(actions, /updateFlagForProject/);
   assert.match(actions, /archiveFlagForProject/);
-  assert.match(actions, /revalidatePath\("\\/dashboard"\)/);
+  assert.match(actions, /revalidatePath\("\/dashboard"\)/);
   assert.match(api, /"PATCH"/);
   assert.match(api, /"DELETE"/);
   assert.match(forms, /FeatureFlagEditForm/);
   assert.match(forms, /FeatureFlagArchiveForm/);
-  assert.match(forms, /window\\.confirm/);
+  assert.match(forms, /window\.confirm/);
   assert.match(page, /FeatureFlagEditForm/);
   assert.match(page, /FeatureFlagArchiveForm/);
   assert.match(page, /Environment configuration is read-only here/);
