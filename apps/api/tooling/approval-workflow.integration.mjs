@@ -500,6 +500,15 @@ test("flag configuration approval supports configurable independent administrato
       assert.equal(submitted.status, 202);
       const approval = await submitted.json();
 
+      await assert.rejects(
+        pool.query(
+          'UPDATE public.approval_request SET status = \'cancelled\' WHERE id = $1',
+          [approval.id],
+        ),
+        (error) => error?.constraint === "approval_request_decision_state_check",
+        "the database must reject cancellation without explicit requester and timestamp metadata",
+      );
+
       assert.equal(
         (await request("POST", approvalsPath + "/" + approval.id + "/cancel", tokens.secondAdmin)).status,
         403,
