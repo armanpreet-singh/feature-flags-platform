@@ -243,7 +243,7 @@ model ApprovalRequest {
   @@schema("public")
 }
 
-/// Organization-wide quorum used for new flag-configuration approval requests.
+/// Organization-wide quorum and expiry defaults for new flag-configuration approval requests.
 model ApprovalPolicy {
   organizationId    String   @id @map("organization_id") @db.Text
   requiredApprovals Int      @default(1) @map("required_approvals") @db.SmallInt
