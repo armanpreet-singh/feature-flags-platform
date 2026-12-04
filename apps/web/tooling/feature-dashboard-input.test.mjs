@@ -126,7 +126,6 @@ test("feature flag input rejects malformed keys, names and overlong descriptions
   );
 });
 
-
 test("feature flag update trims metadata and clears an empty description", () => {
   assert.deepEqual(
     parseFeatureFlagUpdateInput({
@@ -165,8 +164,6 @@ test("feature flag update rejects empty, immutable and ownership fields", () => 
   );
   assert.equal(parseFeatureFlagUpdateInput({ description: 42 }).success, false);
 });
-
-
 
 test("update mutation validates metadata, updates the existing flag and revalidates dashboard", async () => {
   const calls = [];
@@ -307,7 +304,6 @@ test("archive confirmation names the flag and explains retained history", () => 
   assert.match(message, /configuration history is retained/);
 });
 
-
 test("edit form view renders immutable-key guidance, values and disabled pending feedback", () => {
   const markup = renderToStaticMarkup(
     FeatureFlagEditFormView({
@@ -357,7 +353,6 @@ test("edit form view renders success and error feedback with accessible roles", 
   assert.match(errorMarkup, /role="alert"/);
   assert.match(errorMarkup, /Not allowed\./);
 });
-
 
 test("archive view requires a separate confirmation step before attaching the server action", () => {
   let requested = 0;
