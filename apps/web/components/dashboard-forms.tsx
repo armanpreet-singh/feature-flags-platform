@@ -167,7 +167,6 @@ export function FeatureFlagCreateForm({
   );
 }
 
-
 export function FeatureFlagEditForm({
   projectId,
   flag,
