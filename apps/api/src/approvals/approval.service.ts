@@ -84,6 +84,7 @@ async function countEligibleApprovers(
       WHERE ${delegationEnabled}::boolean = TRUE
         AND delegation."organization_id" = ${organizationId}
         AND delegation."delegate_subject" <> ${excludedSubject}
+        AND delegation."delegator_subject" <> ${excludedSubject}
         AND delegation."status" = 'active'
         AND delegation."expires_at" > clock_timestamp()
         AND EXISTS (
@@ -651,6 +652,7 @@ export class ApprovalService {
              AND delegator_member."userId" = delegated."delegator_subject"
             WHERE delegated."organization_id" = ${membership.organizationId}
               AND delegated."delegate_subject" <> ${membership.subject}
+              AND delegated."delegator_subject" <> ${membership.subject}
               AND delegated."status" = 'active'
               AND delegated."expires_at" > clock_timestamp()
               AND EXISTS (
