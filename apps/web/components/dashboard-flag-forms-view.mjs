@@ -98,7 +98,11 @@ export function FeatureFlagArchiveFormView({
       action: formAction,
       className: "dashboard-archive-form dashboard-archive-confirmation",
     },
-    h("p", { className: "dashboard-help" }, getFlagArchiveConfirmationMessage(flagKey)),
+    h(
+      "p",
+      { className: "dashboard-help" },
+      getFlagArchiveConfirmationMessage(flagKey),
+    ),
     h(
       "div",
       { className: "dashboard-archive-confirm-actions" },
@@ -109,7 +113,7 @@ export function FeatureFlagArchiveFormView({
           disabled: presentation.buttonDisabled,
           type: "submit",
         },
-        presentation.buttonLabel === "Archive flag" ? "Confirm archive" : presentation.buttonLabel,
+        presentation.buttonDisabled ? presentation.buttonLabel : "Confirm archive",
       ),
       h(
         "button",
