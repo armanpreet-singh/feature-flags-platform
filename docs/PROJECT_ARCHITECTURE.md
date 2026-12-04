@@ -122,7 +122,7 @@ The Neon development project `feature-flags-platform-dev` (ID `hidden-rice-94345
 
 ### Web — apps/web
 
-Next.js 16.4.6 App Router with React/React DOM 19.3.1. The app contains Better Auth email/password pages, cookie-session-protected `/profile` and `/accept-invitation`. The invitation page preserves a sanitized same-origin sign-in/sign-up callback, requires the invited recipient and verified email before acceptance, and offers a verification-email action when needed. The profile/sign-out lifecycle remains. The active-organization dashboard supports project/flag creation, flag metadata edits and soft archival; environment configuration changes use the approval workflow. Organization administration UI remains absent.
+Next.js 16.4.6 App Router with React/React DOM 19.3.1. The app contains Better Auth email/password pages, cookie-session-protected `/profile` and `/accept-invitation`. The invitation page preserves a sanitized same-origin sign-in/sign-up callback, requires the invited recipient and verified email before acceptance, and offers a verification-email action when needed. The profile/sign-out lifecycle remains. No organization administration dashboard or feature-flag product UI exists.
 
 ### API — apps/api
 
