@@ -8,6 +8,8 @@ import {
   isApprovalRequestId,
   mapApprovalDashboardError,
   parseApprovalFilters,
+  parseApprovalPolicyInput,
+  performApprovalPolicyUpdate,
   performFlagConfigurationProposal,
   summarizeApprovalConfiguration,
 } from "../lib/approval-dashboard.mjs";
@@ -184,3 +186,121 @@ test("cache revalidation failure does not turn a submitted proposal into an erro
     console.error = originalConsoleError;
   }
 });
+
+test("approval policy input accepts only a single quorum value from one through five", () => {
+  for (const value of ["1", "2", "3", "4", "5"]) {
+    assert.deepEqual(parseApprovalPolicyInput(value), {
+      success: true,
+      requiredApprovals: Number(value),
+    });
+  }
+
+  for (const value of [undefined, null, "", "0", "6", "1.5", "02", " 2", "2 ", 2, ["2"]]) {
+    assert.equal(parseApprovalPolicyInput(value).success, false);
+  }
+});
+
+test("approval policy update validates the quorum before calling the API", async () => {
+  let calls = 0;
+  const formData = new FormData();
+  formData.set("requiredApprovals", "6");
+  const result = await performApprovalPolicyUpdate({
+    formData,
+    updatePolicy: async () => {
+      calls += 1;
+      return { requiredApprovals: 6 };
+    },
+    FeatureApiError: TestFeatureApiError,
+    revalidate: () => {},
+  });
+
+  assert.deepEqual(result, {
+    status: "error",
+    message: "Choose between one and five required approvals.",
+  });
+  assert.equal(calls, 0);
+});
+
+test("approval policy update saves through the API and revalidates the inbox", async () => {
+  const formData = new FormData();
+  formData.set("requiredApprovals", "3");
+  const calls = [];
+  const refreshed = [];
+  const result = await performApprovalPolicyUpdate({
+    formData,
+    updatePolicy: async (...args) => {
+      calls.push(args);
+      return { requiredApprovals: 3 };
+    },
+    FeatureApiError: TestFeatureApiError,
+    revalidate: (path) => refreshed.push(path),
+  });
+
+  assert.deepEqual(calls, [[{ requiredApprovals: 3 }]]);
+  assert.deepEqual(refreshed, ["/dashboard/approvals"]);
+  assert.deepEqual(result, {
+    status: "success",
+    message: "Approval quorum saved. New requests will use 3 required approval(s); existing requests keep their original quorum.",
+    resourceId: "3",
+  });
+});
+
+test("approval policy update explains owner permission and insufficient approver errors", async () => {
+  const formData = new FormData();
+  formData.set("requiredApprovals", "2");
+  const expected = [
+    [403, "Only organization owners can change the approval quorum."],
+    [409, "There are not enough other eligible organization owners or admins for that quorum."],
+    [400, "Choose a quorum from one through five."],
+  ];
+
+  for (const [status, message] of expected) {
+    const result = await performApprovalPolicyUpdate({
+      formData,
+      updatePolicy: async () => {
+        throw new TestFeatureApiError("private API detail", status);
+      },
+      FeatureApiError: TestFeatureApiError,
+      revalidate: () => {},
+    });
+    assert.deepEqual(result, { status: "error", message });
+  }
+});
+
+test("unexpected approval policy update failures do not leak internal details", async () => {
+  const formData = new FormData();
+  formData.set("requiredApprovals", "2");
+  const result = await performApprovalPolicyUpdate({
+    formData,
+    updatePolicy: async () => {
+      throw new Error("private stack trace");
+    },
+    FeatureApiError: TestFeatureApiError,
+    revalidate: () => {},
+  });
+  assert.deepEqual(result, {
+    status: "error",
+    message: "The approval policy could not be updated. Try again.",
+  });
+});
+
+test("policy cache revalidation failure does not turn a saved quorum into an error", async () => {
+  const formData = new FormData();
+  formData.set("requiredApprovals", "4");
+  const logs = [];
+  const originalConsoleError = console.error;
+  console.error = (...args) => logs.push(args);
+  try {
+    const result = await performApprovalPolicyUpdate({
+      formData,
+      updatePolicy: async () => ({ requiredApprovals: 4 }),
+      FeatureApiError: TestFeatureApiError,
+      revalidate: () => { throw new Error("cache failure"); },
+    });
+    assert.equal(result.status, "success");
+    assert.equal(logs.length, 1);
+  } finally {
+    console.error = originalConsoleError;
+  }
+});
+
