@@ -11,6 +11,7 @@ import {
   FeatureApiError,
   rejectApprovalRequestForActiveOrganization,
   requestFlagConfigurationForEnvironment,
+  updateApprovalPolicyForActiveOrganization,
   updateFlagForProject,
 } from "@/lib/feature-api";
 import {
@@ -24,6 +25,7 @@ import {
 } from "@/lib/feature-dashboard-mutations.mjs";
 import {
   isApprovalRequestId,
+  performApprovalPolicyUpdate,
   performFlagConfigurationProposal,
 } from "@/lib/approval-dashboard.mjs";
 
@@ -195,5 +197,17 @@ export async function approveApprovalRequestAction(formData: FormData): Promise<
 
 export async function rejectApprovalRequestAction(formData: FormData): Promise<never> {
   return decideApprovalRequest(formData, "reject");
+}
+
+export async function updateApprovalPolicyAction(
+  _previousState: DashboardActionState,
+  formData: FormData,
+): Promise<DashboardActionState> {
+  return performApprovalPolicyUpdate({
+    formData,
+    updatePolicy: updateApprovalPolicyForActiveOrganization,
+    FeatureApiError,
+    revalidate: revalidatePath,
+  });
 }
 
