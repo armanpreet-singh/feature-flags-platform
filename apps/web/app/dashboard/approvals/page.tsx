@@ -18,6 +18,7 @@ import {
 import {
   canRequesterCancelApprovalRequest,
   getApprovalErrorNotice,
+  getApprovalExpiryPresentation,
   getApprovalNotice,
   getApprovalRequesterLabel,
   parseApprovalFilters,
@@ -103,6 +104,7 @@ function ApprovalCard({
   currentSubject: string;
 }) {
   const summary = summarizeApprovalConfiguration(request.requestedState);
+  const expiry = getApprovalExpiryPresentation(request.status);
   const isOwnRequest = request.requestedBy === currentSubject;
   const canDecide = request.status === "pending" && !isOwnRequest;
   const canCancel = canRequesterCancelApprovalRequest(request, currentSubject);
@@ -166,12 +168,12 @@ function ApprovalCard({
           </div>
         ) : null}
         <div>
-          <dt>{request.status === "pending" ? "Expires" : "Expiry deadline"}</dt>
+          <dt>{expiry.deadlineLabel}</dt>
           <dd>{formatDate(request.expiresAt)}</dd>
         </div>
         {request.expiredAt ? (
           <div>
-            <dt>Expired</dt>
+            <dt>{expiry.expiredLabel}</dt>
             <dd>{formatDate(request.expiredAt)}</dd>
           </div>
         ) : null}
@@ -189,11 +191,8 @@ function ApprovalCard({
           must decide it, or you can cancel it while it is still pending.
         </p>
       ) : null}
-      {request.status === "expired" ? (
-        <p className="dashboard-approval-note">
-          This request expired before a decision. Its proposed configuration was not
-          applied; recorded votes and the original quorum remain in its history.
-        </p>
+      {expiry.expiredNotice ? (
+        <p className="dashboard-approval-note">{expiry.expiredNotice}</p>
       ) : null}
 
       {canDecide ? (
