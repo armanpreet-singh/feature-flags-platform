@@ -1132,7 +1132,7 @@ test("flag configuration approval supports configurable independent administrato
       assert.equal(first.status, 201);
       const firstGrant = await first.json();
       await pool.query(
-        'UPDATE public.approval_delegation SET "expires_at" = "created_at" + INTERVAL \\'1 millisecond\\' WHERE "id" = $1',
+        `UPDATE public.approval_delegation SET "expires_at" = "created_at" + INTERVAL '1 millisecond' WHERE "id" = $1`,
         [firstGrant.id],
       );
       await new Promise((resolve) => setTimeout(resolve, 10));
