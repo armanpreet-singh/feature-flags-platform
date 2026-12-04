@@ -413,35 +413,3 @@ export async function performApprovalPolicyUpdate({
       " days; existing requests keep their original quorum and expiry deadline.",
     resourceId: String(policy.requiredApprovals) + ":" + String(policy.requestExpiryDays),
   };
-}) {
-  const parsed = parseApprovalPolicyInput(formData.get("requiredApprovals"));
-  if (!parsed.success) {
-    return { status: "error", message: parsed.message };
-  }
-
-  let policy;
-  try {
-    policy = await updatePolicy({ requiredApprovals: parsed.requiredApprovals });
-  } catch (error) {
-    return {
-      status: "error",
-      message: mapApprovalPolicyError(error, FeatureApiError),
-    };
-  }
-
-  try {
-    revalidate("/dashboard/approvals");
-  } catch (error) {
-    console.error("Approval dashboard revalidation failed after a policy update.", error);
-  }
-
-  return {
-    status: "success",
-    message:
-      "Approval quorum saved. New requests will use " +
-      policy.requiredApprovals +
-      " required approval(s); existing requests keep their original quorum.",
-    resourceId: String(policy.requiredApprovals),
-  };
-}
-
