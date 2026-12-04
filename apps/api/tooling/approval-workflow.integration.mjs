@@ -1171,6 +1171,28 @@ test("flag configuration approval supports configurable independent administrato
       );
     });
 
+    await t.test("requester cannot use their own outgoing delegation to vote on their request", async () => {
+      const submitted = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 60 });
+      assert.equal(submitted.status, 202);
+      const approval = await submitted.json();
+      assert.equal(
+        await prisma.approvalRequestApprover.count({
+          where: { approvalRequestId: approval.id, approverSubject: users.member },
+        }),
+        0,
+        "a delegated approver whose grantor is the requester must not be snapshotted",
+      );
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.member)).status,
+        403,
+        "the requester's delegate cannot stand in for the requester",
+      );
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/reject", tokens.admin)).status,
+        200,
+      );
+    });
+
     await t.test("delegated votes use the delegate's identity, snapshot quorum and preserve one-person-one-vote", async () => {
       const policy = await request("PATCH", policyPath, tokens.owner, {
         requiredApprovals: 2,
@@ -1178,7 +1200,7 @@ test("flag configuration approval supports configurable independent administrato
       });
       assert.equal(policy.status, 200);
 
-      const submitted = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 61 });
+      const submitted = await request("PATCH", configurationPath, tokens.admin, { rolloutPercentage: 61 });
       assert.equal(submitted.status, 202);
       const approval = await submitted.json();
       assert.equal(approval.requiredApprovals, 2);
@@ -1188,7 +1210,7 @@ test("flag configuration approval supports configurable independent administrato
         orderBy: { approverSubject: "asc" },
       });
       assert.ok(snapshot.some((row) =>
-        row.approverSubject === users.admin && row.source === "direct",
+        row.approverSubject === users.owner && row.source === "direct",
       ));
       assert.ok(snapshot.some((row) =>
         row.approverSubject === users.secondAdmin && row.source === "direct",
@@ -1226,7 +1248,7 @@ test("flag configuration approval supports configurable independent administrato
         "the same human cannot contribute a second vote",
       );
 
-      const directVote = await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.admin);
+      const directVote = await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.owner);
       assert.equal(directVote.status, 200);
       const completed = await directVote.json();
       assert.equal(completed.approvalRequest.status, "approved");
