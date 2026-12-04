@@ -672,6 +672,16 @@ test("flag configuration approval supports configurable independent administrato
         "an approval vote after the expiry deadline must not be recorded",
       );
       assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/reject", tokens.secondAdmin)).status,
+        409,
+        "an approver cannot reject a request after the expiry deadline",
+      );
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/cancel", tokens.owner)).status,
+        409,
+        "the requester cannot cancel after the expiry deadline, even before the sweep",
+      );
+      assert.equal(
         await prisma.approvalDecision.count({ where: { approvalRequestId: approval.id } }),
         1,
         "a post-expiry decision attempt must not create another vote",
