@@ -1129,7 +1129,7 @@ This log distinguishes repository facts, requirements from the project specifica
 
 ## DEC-105 — Expire approval requests after a fixed review window
 
-- **Status:** Accepted for APPROVAL-API-002.
+- **Status:** Accepted for APPROVAL-API-002; the fixed lifetime is superseded for future requests by DEC-107, which keeps seven days as the default and permits a bounded organization override.
 - **Context:** Approval requests are durable proposals with a snapshotted quorum and immutable individual votes. Requester cancellation is available, but a proposal that is abandoned without a decision or cancellation would otherwise occupy its flag/environment pending-target slot indefinitely.
 - **Decision:** Give each new request a fixed seven-day lifetime. Persist `expires_at` and nullable `expired_at`; backfill existing rows to `created_at + 7 days`. A database default supplies the initial value and a `BEFORE INSERT` trigger derives the final deadline from that row's actual `created_at`, avoiding app-clock and transaction-start drift. The lifetime is not organization-configurable in this increment.
 - **State model:** Add terminal `expired`, separate from `rejected` and `cancelled`. An expired row has only `expired_at` populated among decision/cancellation/expiry terminal metadata; approver and requester identities remain unchanged. Preserve the quorum snapshot and existing `approval_decision` rows. The partial unique pending-target index releases the flag/environment slot when the state changes.
