@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import {
   parseFeatureFlagInput,
@@ -13,6 +14,10 @@ import {
   performArchiveFlagMutation,
   performUpdateFlagMutation,
 } from "../lib/feature-dashboard-mutations.mjs";
+import {
+  FeatureFlagArchiveFormView,
+  FeatureFlagEditFormView,
+} from "../components/dashboard-flag-forms-view.mjs";
 
 class TestFeatureApiError extends Error {
   constructor(message, status) {
@@ -300,4 +305,101 @@ test("archive confirmation names the flag and explains retained history", () => 
   assert.match(message, /checkout-v2/);
   assert.match(message, /key remains reserved/);
   assert.match(message, /configuration history is retained/);
+});
+
+
+test("edit form view renders immutable-key guidance, values and disabled pending feedback", () => {
+  const markup = renderToStaticMarkup(
+    FeatureFlagEditFormView({
+      flag: { id: "flag-1", name: "Checkout", description: "Existing details" },
+      formAction: "/dashboard",
+      presentation: getDashboardActionPresentation(
+        { status: "idle", message: "" },
+        true,
+        { pending: "Saving details…", ready: "Save details" },
+      ),
+    }),
+  );
+
+  assert.match(markup, /value="Checkout"/);
+  assert.match(markup, /Existing details/);
+  assert.match(markup, /flag key is immutable/i);
+  assert.match(markup, /<button[^>]*disabled=""/);
+  assert.match(markup, /Saving details…/);
+});
+
+test("edit form view renders success and error feedback with accessible roles", () => {
+  const successMarkup = renderToStaticMarkup(
+    FeatureFlagEditFormView({
+      flag: { id: "flag-1", name: "Checkout", description: null },
+      formAction: "/dashboard",
+      presentation: getDashboardActionPresentation(
+        { status: "success", message: "Saved." },
+        false,
+        { pending: "Saving…", ready: "Save details" },
+      ),
+    }),
+  );
+  assert.match(successMarkup, /role="status"/);
+  assert.match(successMarkup, /Saved\./);
+
+  const errorMarkup = renderToStaticMarkup(
+    FeatureFlagEditFormView({
+      flag: { id: "flag-1", name: "Checkout", description: null },
+      formAction: "/dashboard",
+      presentation: getDashboardActionPresentation(
+        { status: "error", message: "Not allowed." },
+        false,
+        { pending: "Saving…", ready: "Save details" },
+      ),
+    }),
+  );
+  assert.match(errorMarkup, /role="alert"/);
+  assert.match(errorMarkup, /Not allowed\./);
+});
+
+test("archive form view renders disabled pending state and retains the confirmation handler", () => {
+  let confirmedMessage = "";
+  const tree = FeatureFlagArchiveFormView({
+    flagKey: "checkout-v2",
+    formAction: "/dashboard",
+    presentation: getDashboardActionPresentation(
+      { status: "idle", message: "" },
+      true,
+      { pending: "Archiving…", ready: "Archive flag" },
+    ),
+    confirmArchive: (message) => {
+      confirmedMessage = message;
+      return false;
+    },
+  });
+  const markup = renderToStaticMarkup(tree);
+  assert.match(markup, /<button[^>]*disabled=""/);
+  assert.match(markup, /Archiving…/);
+
+  let prevented = false;
+  tree.props.onSubmit({ preventDefault: () => { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.match(confirmedMessage, /checkout-v2/);
+  assert.match(confirmedMessage, /configuration history is retained/);
+});
+
+test("archive form view submits only after explicit confirmation", () => {
+  const tree = FeatureFlagArchiveFormView({
+    flagKey: "checkout-v2",
+    formAction: "/dashboard",
+    presentation: getDashboardActionPresentation(
+      { status: "error", message: "Forbidden." },
+      false,
+      { pending: "Archiving…", ready: "Archive flag" },
+    ),
+    confirmArchive: () => true,
+  });
+  const markup = renderToStaticMarkup(tree);
+  assert.match(markup, /role="alert"/);
+  assert.match(markup, /Forbidden\./);
+
+  let prevented = false;
+  tree.props.onSubmit({ preventDefault: () => { prevented = true; } });
+  assert.equal(prevented, false);
 });
