@@ -56,7 +56,7 @@ export class ApprovalsController {
 
   @Post(":approvalRequestId/approve")
   @HttpCode(HttpStatus.OK)
-  @RequireOrganizationPermission("approval:decide", APPROVAL_DECISION_RATE_LIMIT)
+  @RequireOrganizationPermission("flag:read", APPROVAL_DECISION_RATE_LIMIT)
   approve(
     @Req() request: AuthenticatedRequest,
     @Param("organizationId") organizationId: string,
