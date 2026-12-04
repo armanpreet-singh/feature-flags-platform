@@ -384,7 +384,7 @@ test("archive view requires a separate confirmation step before attaching the se
 });
 
 test("archive confirmation stage warns about retained history and exposes the server action only after the second step", () => {
-  const formAction = async () => {};
+  const formAction = "/dashboard";
   let canceled = 0;
   const secondStep = FeatureFlagArchiveFormView({
     flagKey: "checkout-v2",
@@ -418,18 +418,20 @@ test("archive confirmation stage warns about retained history and exposes the se
 
 test("successful API mutations are not misreported when revalidation fails", async () => {
   let apiCalls = 0;
+  const submitted = [];
   await assert.rejects(
     performUpdateFlagMutation({
       projectId: "project-1",
       flagId: "flag-1",
       formData: createFormData({ description: "Only the description changed." }),
-      updateFlag: async () => { apiCalls += 1; },
+      updateFlag: async (...args) => { apiCalls += 1; submitted.push(args); },
       FeatureApiError: TestFeatureApiError,
       revalidate: () => { throw new Error("cache refresh failed"); },
     }),
     /cache refresh failed/,
   );
   assert.equal(apiCalls, 1);
+  assert.deepEqual(submitted, [["project-1", "flag-1", { description: "Only the description changed." }]]);
 
   await assert.rejects(
     performArchiveFlagMutation({
