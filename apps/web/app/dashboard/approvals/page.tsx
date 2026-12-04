@@ -319,11 +319,16 @@ export default async function ApprovalDashboardPage({
             </span>
           </div>
           <p className="dashboard-approval-note">
-            New configuration requests require {policy.requiredApprovals} independent
-            approval{policy.requiredApprovals === 1 ? "" : "s"}. The requester cannot
-            count toward that quorum.
+            New requests require {policy.requiredApprovals} independent
+            approval{policy.requiredApprovals === 1 ? "" : "s"} and expire after
+            { " " }{policy.requestExpiryDays} days. The requester cannot count toward
+            the quorum. Policy changes apply only to new requests; existing requests
+            keep their saved quorum and expiry deadline.
           </p>
-          <ApprovalPolicyForm requiredApprovals={policy.requiredApprovals} />
+          <ApprovalPolicyForm
+            requestExpiryDays={policy.requestExpiryDays}
+            requiredApprovals={policy.requiredApprovals}
+          />
         </section>
       ) : null}
 
@@ -343,8 +348,9 @@ export default async function ApprovalDashboardPage({
         {policy ? (
           <p className="dashboard-approval-note">
             Current policy: {policy.requiredApprovals} independent approval
-            {policy.requiredApprovals === 1 ? "" : "s"} required. Each request keeps
-            the quorum that was active when it was submitted.
+            {policy.requiredApprovals === 1 ? "" : "s"} and a {policy.requestExpiryDays}-day
+            review window. Each request keeps the quorum and expiry deadline that
+            were active when it was submitted.
           </p>
         ) : null}
 
