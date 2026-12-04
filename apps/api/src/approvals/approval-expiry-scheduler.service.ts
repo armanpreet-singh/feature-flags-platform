@@ -100,8 +100,9 @@ export class ApprovalExpiryScheduler implements OnModuleInit, OnModuleDestroy {
               RETURNING "expired_at" AS "expiredAt"
             `,
           );
-          if (updated.length !== 1) continue;
-          const expiredAt = updated[0].expiredAt;
+          const updatedRequest = updated[0];
+          if (!updatedRequest) continue;
+          const expiredAt = updatedRequest.expiredAt;
 
           const approvalsReceived = await transaction.approvalDecision.count({
             where: {
