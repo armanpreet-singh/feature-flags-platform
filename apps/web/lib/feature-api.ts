@@ -396,3 +396,14 @@ export function rejectApprovalRequestForActiveOrganization(
     "POST",
   );
 }
+
+export function updateApprovalPolicyForActiveOrganization(input: {
+  requiredApprovals: number;
+}): Promise<ApprovalPolicy> {
+  return requestActiveOrganizationApi<ApprovalPolicy>(
+    "/approval-requests/policy",
+    "PATCH",
+    input,
+  );
+}
+
