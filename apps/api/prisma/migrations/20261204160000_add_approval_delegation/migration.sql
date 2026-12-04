@@ -129,8 +129,8 @@ CREATE TABLE "public"."approval_request_approver" (
     REFERENCES "public"."approval_request"("id", "organization_id")
     ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT "approval_request_approver_delegation_fkey"
-    FOREIGN KEY ("delegation_id", "organization_id")
-    REFERENCES "public"."approval_delegation"("id", "organization_id")
+    FOREIGN KEY ("delegation_id")
+    REFERENCES "public"."approval_delegation"("id")
     ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT "approval_request_approver_source_check"
     CHECK (
@@ -139,6 +139,36 @@ CREATE TABLE "public"."approval_request_approver" (
       ("source" = 'delegated' AND "delegation_id" IS NOT NULL AND "delegator_subject" IS NOT NULL)
     )
 );
+
+CREATE FUNCTION "public"."check_approval_request_approver_delegation_scope"()
+RETURNS trigger
+LANGUAGE plpgsql
+AS 'DECLARE
+  grant_organization_id TEXT;
+  grant_delegate_subject VARCHAR(255);
+  grant_delegator_subject VARCHAR(255);
+BEGIN
+  IF NEW."delegation_id" IS NULL THEN
+    RETURN NEW;
+  END IF;
+  SELECT "organization_id", "delegate_subject", "delegator_subject"
+    INTO grant_organization_id, grant_delegate_subject, grant_delegator_subject
+    FROM "public"."approval_delegation"
+    WHERE "id" = NEW."delegation_id";
+  IF grant_organization_id IS DISTINCT FROM NEW."organization_id"
+     OR grant_delegate_subject IS DISTINCT FROM NEW."approver_subject"
+     OR grant_delegator_subject IS DISTINCT FROM NEW."delegator_subject" THEN
+    RAISE EXCEPTION ''approval request approver delegation context is invalid''
+      USING ERRCODE = ''23514'';
+  END IF;
+  RETURN NEW;
+END;'
+SET search_path = public, pg_temp;
+
+CREATE TRIGGER "approval_request_approver_delegation_scope"
+BEFORE INSERT OR UPDATE ON "public"."approval_request_approver"
+FOR EACH ROW
+EXECUTE FUNCTION "public"."check_approval_request_approver_delegation_scope"();
 
 CREATE INDEX "approval_request_approver_org_subject_idx"
   ON "public"."approval_request_approver" ("organization_id", "approver_subject", "approval_request_id");
@@ -160,3 +190,48 @@ ALTER TABLE "public"."approval_decision"
 
 CREATE INDEX "approval_decision_delegation_idx"
   ON "public"."approval_decision" ("delegation_id");
+
+CREATE FUNCTION "public"."check_approval_decision_delegation_scope"()
+RETURNS trigger
+LANGUAGE plpgsql
+AS 'DECLARE
+  request_organization_id TEXT;
+  grant_organization_id TEXT;
+  grant_delegate_subject VARCHAR(255);
+  grant_delegator_subject VARCHAR(255);
+BEGIN
+  IF NEW."delegation_id" IS NULL THEN
+    RETURN NEW;
+  END IF;
+  SELECT "organization_id"
+    INTO request_organization_id
+    FROM "public"."approval_request"
+    WHERE "id" = NEW."approval_request_id";
+  SELECT "organization_id", "delegate_subject", "delegator_subject"
+    INTO grant_organization_id, grant_delegate_subject, grant_delegator_subject
+    FROM "public"."approval_delegation"
+    WHERE "id" = NEW."delegation_id";
+  IF request_organization_id IS NULL
+     OR grant_organization_id IS DISTINCT FROM request_organization_id
+     OR grant_delegate_subject IS DISTINCT FROM NEW."actor_id"
+     OR grant_delegator_subject IS DISTINCT FROM NEW."delegator_subject"
+     OR NOT EXISTS (
+       SELECT 1
+       FROM "public"."approval_request_approver" AS approver
+       WHERE approver."approval_request_id" = NEW."approval_request_id"
+         AND approver."approver_subject" = NEW."actor_id"
+         AND approver."delegation_id" = NEW."delegation_id"
+         AND approver."delegator_subject" = NEW."delegator_subject"
+     ) THEN
+    RAISE EXCEPTION ''approval decision delegation context is invalid''
+      USING ERRCODE = ''23514'';
+  END IF;
+  RETURN NEW;
+END;'
+SET search_path = public, pg_temp;
+
+CREATE TRIGGER "approval_decision_delegation_scope"
+BEFORE INSERT OR UPDATE ON "public"."approval_decision"
+FOR EACH ROW
+EXECUTE FUNCTION "public"."check_approval_decision_delegation_scope"();
+
