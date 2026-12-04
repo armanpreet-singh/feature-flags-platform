@@ -26,7 +26,12 @@ export function mapFeatureFlagMutationError(error, FeatureApiError, operation) {
       : "Only organization owners and admins can update feature flag details.";
   }
 
-  if (error instanceof FeatureApiError) return error.message;
+  if (
+    error instanceof FeatureApiError &&
+    [404, 409, 422].includes(error.status)
+  ) {
+    return error.message;
+  }
 
   return operation === "archive"
     ? "The feature flag could not be archived. Try again."
@@ -66,9 +71,13 @@ export async function performUpdateFlagMutation({
     return failure(mapFeatureFlagMutationError(error, FeatureApiError, "update"));
   }
 
-  // Revalidation is deliberately outside the mutation error boundary. If the API
-  // succeeded, a refresh failure must not be reported as a failed PATCH.
-  revalidate(dashboardPath);
+  // A cache refresh is best-effort after the API write; it must not turn a
+  // completed mutation into an error state that invites the user to retry.
+  try {
+    revalidate(dashboardPath);
+  } catch (error) {
+    console.error("Dashboard revalidation failed after a successful flag update.", error);
+  }
   return {
     status: "success",
     message: "Feature flag details updated.",
@@ -100,12 +109,21 @@ export async function performArchiveFlagMutation({
   }
 
   // Do not convert a successful DELETE into a mutation error if refresh fails.
-  revalidate(dashboardPath);
+  try {
+    revalidate(dashboardPath);
+  } catch (error) {
+    console.error("Dashboard revalidation failed after a successful flag archive.", error);
+  }
   return {
     status: "success",
     message: "Feature flag archived.",
     resourceId: flagId,
   };
+}
+
+/** @param {string} projectId */
+export function getFlagArchiveRedirectUrl(projectId) {
+  return `/dashboard?projectId=${encodeURIComponent(projectId)}&notice=flag-archived`;
 }
 
 /** @param {string} flagKey */
