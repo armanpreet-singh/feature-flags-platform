@@ -371,7 +371,9 @@ test("flag configuration approval supports configurable independent administrato
     await t.test("approval policy is owner-managed, bounded and requires enough independent approvers", async () => {
       const current = await request("GET", policyPath, tokens.owner);
       assert.equal(current.status, 200);
-      assert.equal((await current.json()).requiredApprovals, 1);
+      const currentPolicy = await current.json();
+      assert.equal(currentPolicy.requiredApprovals, 1);
+      assert.equal(currentPolicy.requestExpiryDays, 7);
       assert.equal((await request("GET", policyPath, tokens.admin)).status, 200);
       assert.equal((await request("GET", policyPath, tokens.member)).status, 403);
       assert.equal(
@@ -380,10 +382,21 @@ test("flag configuration approval supports configurable independent administrato
         "admins may decide approvals but only owners may change the organization policy",
       );
       assert.equal(
+        (await request("PATCH", policyPath, tokens.admin, { requestExpiryDays: 14 })).status,
+        403,
+        "admins cannot change the request expiry policy",
+      );
+      assert.equal(
         (await request("PATCH", policyPath, tokens.secondOrganizationOwner, { requiredApprovals: 2 })).status,
         403,
         "a user who owns another organization cannot change this organization's policy",
       );
+      assert.equal(
+        (await request("PATCH", policyPath, tokens.secondOrganizationOwner, { requestExpiryDays: 14 })).status,
+        403,
+        "a user who owns another organization cannot change this organization's expiry policy",
+      );
+      assert.equal((await request("PATCH", policyPath, tokens.owner, {})).status, 400);
       assert.equal(
         (await request("PATCH", policyPath, tokens.owner, { requiredApprovals: 0 })).status,
         400,
@@ -394,15 +407,100 @@ test("flag configuration approval supports configurable independent administrato
         409,
         "policy must not demand more approvers than the organization can supply",
       );
+      for (const invalidDays of [0, 31, 1.5]) {
+        assert.equal(
+          (await request("PATCH", policyPath, tokens.owner, { requestExpiryDays: invalidDays })).status,
+          400,
+          "request expiry must be a whole number of days from one through thirty",
+        );
+      }
+
+      const expiryUpdated = await request("PATCH", policyPath, tokens.owner, { requestExpiryDays: 14 });
+      assert.equal(expiryUpdated.status, 200);
+      const expiryPolicy = await expiryUpdated.json();
+      assert.equal(expiryPolicy.requiredApprovals, 1);
+      assert.equal(expiryPolicy.requestExpiryDays, 14);
+      const expiryAudit = await prisma.auditEvent.findFirst({
+        where: { organizationId: organizationIds[0], action: "approval.policy.updated" },
+        orderBy: { occurredAt: "desc" },
+      });
+      assert.deepEqual(expiryAudit?.beforeState, {
+        requiredApprovals: 1,
+        requestExpiryDays: 7,
+      });
+      assert.deepEqual(expiryAudit?.afterState, {
+        requiredApprovals: 1,
+        requestExpiryDays: 14,
+      });
+      await assert.rejects(
+        pool.query(
+          'UPDATE public.approval_policy SET request_expiry_days = 31 WHERE organization_id = $1',
+          [organizationIds[0]],
+        ),
+        (error) => error?.code === "23514" &&
+          error?.constraint === "approval_policy_request_expiry_days_check",
+        "PostgreSQL must enforce the expiry-day bound independently of API validation",
+      );
+
       const updated = await request("PATCH", policyPath, tokens.owner, { requiredApprovals: 2 });
       assert.equal(updated.status, 200);
-      assert.equal((await updated.json()).requiredApprovals, 2);
+      const updatedPolicy = await updated.json();
+      assert.equal(updatedPolicy.requiredApprovals, 2);
+      assert.equal(updatedPolicy.requestExpiryDays, 14);
       assert.equal(
         await prisma.auditEvent.count({
           where: { organizationId: organizationIds[0], action: "approval.policy.updated" },
         }),
-        1,
+        2,
       );
+    });
+
+    await t.test("organization expiry policy is captured by new requests and never rewrites pending deadlines", async () => {
+      const firstSubmission = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 31 });
+      assert.equal(firstSubmission.status, 202);
+      const firstApproval = await firstSubmission.json();
+      assert.equal(
+        Date.parse(firstApproval.expiresAt) - Date.parse(firstApproval.createdAt),
+        14 * 24 * 60 * 60 * 1000,
+        "new requests use the organization's configured fourteen-day lifetime",
+      );
+
+      const shortened = await request("PATCH", policyPath, tokens.owner, { requestExpiryDays: 3 });
+      assert.equal(shortened.status, 200);
+      assert.equal((await shortened.json()).requestExpiryDays, 3);
+      const preserved = await prisma.approvalRequest.findUnique({
+        where: { id: firstApproval.id },
+        select: { expiresAt: true },
+      });
+      assert.equal(
+        preserved?.expiresAt.toISOString(),
+        firstApproval.expiresAt,
+        "changing policy must not rewrite an existing request's deadline",
+      );
+
+      const firstCancelled = await request(
+        "POST",
+        approvalsPath + "/" + firstApproval.id + "/cancel",
+        tokens.owner,
+      );
+      assert.equal(firstCancelled.status, 200);
+
+      const secondSubmission = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 32 });
+      assert.equal(secondSubmission.status, 202);
+      const secondApproval = await secondSubmission.json();
+      assert.equal(
+        Date.parse(secondApproval.expiresAt) - Date.parse(secondApproval.createdAt),
+        3 * 24 * 60 * 60 * 1000,
+        "subsequent requests use the updated three-day lifetime",
+      );
+      assert.equal(
+        await request("POST", approvalsPath + "/" + secondApproval.id + "/cancel", tokens.owner).then((response) => response.status),
+        200,
+      );
+
+      const restored = await request("PATCH", policyPath, tokens.owner, { requestExpiryDays: 7 });
+      assert.equal(restored.status, 200);
+      assert.equal((await restored.json()).requestExpiryDays, 7);
     });
 
     await t.test("quorum is snapshotted, records distinct votes and applies only at threshold", async () => {
