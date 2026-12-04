@@ -447,6 +447,6 @@ test("successful API mutations are not misreported when revalidation fails", asy
 });
 
 test("description validation rejects control characters while allowing multiline text", () => {
-  assert.equal(parseFeatureFlagUpdateInput({ description: "contains\\u0000null" }).success, false);
-  assert.equal(parseFeatureFlagUpdateInput({ description: "first line\\nsecond line\\tindented" }).success, true);
+  assert.equal(parseFeatureFlagUpdateInput({ description: "contains\u0000null" }).success, false);
+  assert.equal(parseFeatureFlagUpdateInput({ description: "first line\nsecond line\tindented" }).success, true);
 });
