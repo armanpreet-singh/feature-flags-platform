@@ -164,7 +164,7 @@ async function decideApprovalRequest(
   decision: "approve" | "reject",
 ): Promise<never> {
   const approvalRequestId = formData.get("approvalRequestId");
-  if (!isApprovalRequestId(approvalRequestId)) {
+  if (typeof approvalRequestId !== "string" || !isApprovalRequestId(approvalRequestId)) {
     redirect("/dashboard/approvals?error=invalid");
   }
 
