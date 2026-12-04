@@ -320,8 +320,8 @@ export default async function ApprovalDashboardPage({
           </div>
           <p className="dashboard-approval-note">
             New requests require {policy.requiredApprovals} independent
-            approval{policy.requiredApprovals === 1 ? "" : "s"} and expire after
-            { " " }{policy.requestExpiryDays} days. The requester cannot count toward
+            approval{policy.requiredApprovals === 1 ? "" : "s"} and expire after{" "}
+            {policy.requestExpiryDays} days. The requester cannot count toward
             the quorum. Policy changes apply only to new requests; existing requests
             keep their saved quorum and expiry deadline.
           </p>
