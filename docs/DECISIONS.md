@@ -1,6 +1,6 @@
 # Architecture and Engineering Decisions
 
-Last updated: 2026-11-24
+Last updated: 2026-12-04
 
 This log distinguishes repository facts, requirements from the project specification, provisional architecture proposals and decisions still needing approval. A target technology listed here is not evidence that it has been installed.
 
