@@ -11,9 +11,12 @@ import {
 } from "@/lib/feature-api";
 import {
   parseFeatureFlagInput,
-  parseFeatureFlagUpdateInput,
   parseProjectInput,
 } from "@/lib/feature-dashboard-input.mjs";
+import {
+  performArchiveFlagMutation,
+  performUpdateFlagMutation,
+} from "@/lib/feature-dashboard-mutations.mjs";
 
 export interface DashboardActionState {
   status: "idle" | "success" | "error";
@@ -91,30 +94,14 @@ export async function updateFlagAction(
   _previousState: DashboardActionState,
   formData: FormData,
 ): Promise<DashboardActionState> {
-  const parsed = parseFeatureFlagUpdateInput({
-    name: formData.get("name"),
-    description: formData.get("description"),
+  return performUpdateFlagMutation({
+    projectId,
+    flagId,
+    formData,
+    updateFlag: updateFlagForProject,
+    FeatureApiError,
+    revalidate: revalidatePath,
   });
-
-  if (!parsed.success) return initialFailure(parsed.message);
-
-  try {
-    await updateFlagForProject(projectId, flagId, parsed.data);
-    revalidatePath("/dashboard");
-    return {
-      status: "success",
-      message: "Feature flag details updated.",
-      resourceId: flagId,
-    };
-  } catch (error) {
-    return initialFailure(
-      error instanceof FeatureApiError && error.status === 403
-        ? "Only organization owners and admins can update feature flag details."
-        : error instanceof FeatureApiError
-          ? error.message
-          : "The feature flag details could not be updated. Try again.",
-    );
-  }
 }
 
 export async function archiveFlagAction(
@@ -123,21 +110,11 @@ export async function archiveFlagAction(
   _previousState: DashboardActionState,
   _formData: FormData,
 ): Promise<DashboardActionState> {
-  try {
-    await archiveFlagForProject(projectId, flagId);
-    revalidatePath("/dashboard");
-    return {
-      status: "success",
-      message: "Feature flag archived.",
-      resourceId: flagId,
-    };
-  } catch (error) {
-    return initialFailure(
-      error instanceof FeatureApiError && error.status === 403
-        ? "Only organization owners and admins can archive feature flags."
-        : error instanceof FeatureApiError
-          ? error.message
-          : "The feature flag could not be archived. Try again.",
-    );
-  }
+  return performArchiveFlagMutation({
+    projectId,
+    flagId,
+    archiveFlag: archiveFlagForProject,
+    FeatureApiError,
+    revalidate: revalidatePath,
+  });
 }
