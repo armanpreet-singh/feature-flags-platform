@@ -199,3 +199,89 @@ export function getApprovalErrorNotice(value) {
   if (value === "unavailable") return "The approval service is unavailable. Try again.";
   return null;
 }
+
+/**
+ * Parse the single allowed approval-policy field from a dashboard form.
+ * @param {unknown} value
+ * @returns {{success: true; requiredApprovals: number} | {success: false; message: string}}
+ */
+export function parseApprovalPolicyInput(value) {
+  if (
+    typeof value !== "string" ||
+    !/^[1-5]$/.test(value)
+  ) {
+    return {
+      success: false,
+      message: "Choose between one and five required approvals.",
+    };
+  }
+
+  return { success: true, requiredApprovals: Number(value) };
+}
+
+/**
+ * Map policy API failures without exposing transport or internal details.
+ * @param {unknown} error
+ * @param {new (...args: any[]) => Error & {status?: number}} FeatureApiError
+ */
+export function mapApprovalPolicyError(error, FeatureApiError) {
+  if (error instanceof FeatureApiError && error.status === 403) {
+    return "Only organization owners can change the approval quorum.";
+  }
+  if (error instanceof FeatureApiError && error.status === 409) {
+    return "There are not enough other eligible organization owners or admins for that quorum.";
+  }
+  if (error instanceof FeatureApiError && [400, 422].includes(error.status)) {
+    return "Choose a quorum from one through five.";
+  }
+  return "The approval policy could not be updated. Try again.";
+}
+
+/**
+ * Update the organization quorum through the existing owner-authorized API.
+ * The API audits the policy change and keeps already-submitted request snapshots.
+ * @param {{
+ *   formData: FormData;
+ *   updatePolicy: (input: {requiredApprovals: number}) => Promise<{requiredApprovals: number}>;
+ *   FeatureApiError: new (...args: any[]) => Error & {status?: number};
+ *   revalidate: (path: string) => void;
+ * }} dependencies
+ * @returns {Promise<{status: "error"; message: string} | {status: "success"; message: string; resourceId: string}>}
+ */
+export async function performApprovalPolicyUpdate({
+  formData,
+  updatePolicy,
+  FeatureApiError,
+  revalidate,
+}) {
+  const parsed = parseApprovalPolicyInput(formData.get("requiredApprovals"));
+  if (!parsed.success) {
+    return { status: "error", message: parsed.message };
+  }
+
+  let policy;
+  try {
+    policy = await updatePolicy({ requiredApprovals: parsed.requiredApprovals });
+  } catch (error) {
+    return {
+      status: "error",
+      message: mapApprovalPolicyError(error, FeatureApiError),
+    };
+  }
+
+  try {
+    revalidate("/dashboard/approvals");
+  } catch (error) {
+    console.error("Approval dashboard revalidation failed after a policy update.", error);
+  }
+
+  return {
+    status: "success",
+    message:
+      "Approval quorum saved. New requests will use " +
+      policy.requiredApprovals +
+      " required approval(s); existing requests keep their original quorum.",
+    resourceId: String(policy.requiredApprovals),
+  };
+}
+
