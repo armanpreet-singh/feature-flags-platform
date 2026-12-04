@@ -54,7 +54,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
 | Last completed development chunk | APPROVAL-API-003 — organization-configurable approval expiry, PR #110 merged as `3bc524e41a546fd6de59b9586940b3f8916320cd`. Exact PR-head CI [#47358914953](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47358914953) passed all 60 steps; Security [#47358914932](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47358914932) passed CodeQL and dependency audit. |
-| Current chunk | APPROVAL-UI-005 — dashboard control for organization-configurable request expiry; branch `feat/approval-ui-005-expiry-policy-control`, based directly on `main` at `3bc524e41a546fd6de59b9586940b3f8916320cd`. Adds a 1–30 day expiry input to the existing owner-managed approval policy form and submits quorum+expiry together through the existing API. Existing request deadlines remain unchanged. Exact-head PR/CI/Security verification is pending. |
+| Current chunk | APPROVAL-UI-005 — dashboard control for organization-configurable request expiry, PR #111 open; branch `feat/approval-ui-005-expiry-policy-control`, based directly on `main` at `3bc524e41a546fd6de59b9586940b3f8916320cd`. Adds a 1–30 day expiry input to the existing owner-managed approval policy form and submits quorum+expiry together through the existing API. Existing request deadlines remain unchanged. Exact-head PR/CI/Security verification is pending. |
 | Main head | `3bc524e41a546fd6de59b9586940b3f8916320cd` (PR #110 APPROVAL-API-003 merge). Post-merge main CI [#47360079625](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47360079625) passed all 60 steps; post-merge Security [#47360079694](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47360079694) passed CodeQL and dependency audit. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
@@ -968,8 +968,9 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - The API is the authorization boundary; only organization owners may update the policy. The dashboard control was intentionally left to the following UI increment.
 - No production/Neon migration, provider write, secret change or deployment.
 
-## Current chunk — APPROVAL-UI-005 dashboard control for configurable approval expiry
+## Current chunk — APPROVAL-UI-005 dashboard control for configurable approval expiry (PR #111 open)
 
+- **PR:** https://github.com/armanpreet-singh/feature-flags-platform/pull/111 (open, unmerged).
 - **Baseline:** `main` at PR #110 merge `3bc524e41a546fd6de59b9586940b3f8916320cd`. PR-head CI and Security passed; post-merge main CI and Security both passed.
 - **Branch:** `feat/approval-ui-005-expiry-policy-control`, created directly from the PR #110 merge commit.
 - **UI:** Extend the existing `ApprovalPolicyForm` with a numeric expiry-days input constrained to whole numbers 1–30. Keep the existing 1–5 quorum select. Show the effective quorum and expiry window in the approval policy panel.
