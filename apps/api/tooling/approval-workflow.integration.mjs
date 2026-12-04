@@ -1387,6 +1387,20 @@ test("flag configuration approval supports configurable independent administrato
       });
       assert.equal(retainedSnapshot?.delegationId, delegatedSnapshot?.delegationId,
         "turning the organization opt-in off does not rewrite existing request snapshots");
+      await pool.query(
+        'UPDATE auth.member SET "role" = $1 WHERE "organizationId" = $2 AND "userId" = $3',
+        ["member", organizationIds[0], users.owner],
+      );
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + beforeDisableApproval.id + "/approve", tokens.member)).status,
+        403,
+        "a delegate cannot vote after the grantor loses owner/admin role",
+      );
+      await pool.query(
+        'UPDATE auth.member SET "role" = $1 WHERE "organizationId" = $2 AND "userId" = $3',
+        ["owner", organizationIds[0], users.owner],
+      );
+
       assert.equal(
         (await request("POST", approvalsPath + "/" + beforeDisableApproval.id + "/approve", tokens.member)).status,
         200,
