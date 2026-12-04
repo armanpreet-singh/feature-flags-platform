@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
 import {
   archiveFlagForProject,
@@ -110,11 +111,17 @@ export async function archiveFlagAction(
   _previousState: DashboardActionState,
   _formData: FormData,
 ): Promise<DashboardActionState> {
-  return performArchiveFlagMutation({
+  const result = await performArchiveFlagMutation({
     projectId,
     flagId,
     archiveFlag: archiveFlagForProject,
     FeatureApiError,
     revalidate: revalidatePath,
-  }) as Promise<DashboardActionState>;
+  }) as DashboardActionState;
+
+  if (result.status === "success") {
+    redirect(`/dashboard?projectId=${encodeURIComponent(projectId)}&notice=flag-archived`);
+  }
+
+  return result;
 }
