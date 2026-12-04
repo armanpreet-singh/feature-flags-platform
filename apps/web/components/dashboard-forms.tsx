@@ -174,7 +174,10 @@ export function FeatureFlagEditForm({
   projectId: string;
   flag: { id: string; name: string; description: string | null };
 }) {
-  const action = updateFlagAction.bind(null, projectId, flag.id);
+  const action = (
+    previousState: DashboardActionState,
+    formData: FormData,
+  ) => updateFlagAction(projectId, flag.id, previousState, formData);
   const [state, formAction, pending] = useActionState(
     action,
     initialActionState,
@@ -202,7 +205,10 @@ export function FeatureFlagArchiveForm({
   flagId: string;
   flagKey: string;
 }) {
-  const action = archiveFlagAction.bind(null, projectId, flagId);
+  const action = (
+    previousState: DashboardActionState,
+    formData: FormData,
+  ) => archiveFlagAction(projectId, flagId, previousState, formData);
   const [state, formAction, pending] = useActionState(
     action,
     initialActionState,
