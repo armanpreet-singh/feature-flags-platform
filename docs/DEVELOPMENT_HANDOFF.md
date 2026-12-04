@@ -985,22 +985,22 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 
 ## APPROVAL-ARCH-001 completion — organization-scoped approval delegation design (PR #112 merged)
 
-- **Merge commit:** \`1bed792be1f896c1601f81d5c7545ae724c9dbce\`; verified as the \`main\` head.
+- **Merge commit:** `1bed792be1f896c1601f81d5c7545ae724c9dbce`; verified as the `main` head.
 - **Post-merge evidence:** CI [#47369099214](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47369099214) and Security [#47369099027](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47369099027) passed on the exact merge SHA.
-- Added \`docs/APPROVAL_DELEGATION_DESIGN.md\`, proposed DEC-109 and architecture section 80. The approved model is same-organization, explicit acceptance, one-hop and 1–30 day (default 30) delegation.
+- Added `docs/APPROVAL_DELEGATION_DESIGN.md`, proposed DEC-109 and architecture section 80. The approved model is same-organization, explicit acceptance, one-hop and 1–30 day (default 30) delegation.
 - Accepted choices: grantor or organization-owner revocation, one active/pending incoming and outgoing grant per subject, immediate invalidation of uncast delegated votes, owner-controlled opt-in default false, no free-form reason.
-- The delegate votes as their own verified identity; do not add global \`approval:decide\` to the member role. Requester self-approval denial, distinct-human quorum, immutable voter/request snapshots, request expiry, transactional audit/application and prior decision retention remain mandatory.
+- The delegate votes as their own verified identity; do not add global `approval:decide` to the member role. Requester self-approval denial, distinct-human quorum, immutable voter/request snapshots, request expiry, transactional audit/application and prior decision retention remain mandatory.
 - Escalation, staged approver groups, conditional routing, dashboard grant management and notifications remain separately deferred.
 - No production/Neon migration, provider write, secret change or deployment.
 
 ## Current chunk — APPROVAL-API-004 API and persistence for scoped approval delegation
 
-- **Baseline:** \`main\` at PR #112 merge \`1bed792be1f896c1601f81d5c7545ae724c9dbce\`. Post-merge main CI [#47369099214](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47369099214) and Security [#47369099027](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47369099027) passed.
-- **Branch:** \`feat/approval-api-004-delegation\`, created directly from that main head.
-- **Persistence:** adds \`ApprovalDelegation\`, \`ApprovalRequestApprover\`, optional delegation context on \`ApprovalDecision\`, request snapshot marker, and owner-controlled \`approvalDelegationEnabled\` policy field. Migration is \`20261204160000_add_approval_delegation\`.
+- **Baseline:** `main` at PR #112 merge `1bed792be1f896c1601f81d5c7545ae724c9dbce`. Post-merge main CI [#47369099214](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47369099214) and Security [#47369099027](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47369099027) passed.
+- **Branch:** `feat/approval-api-004-delegation`, created directly from that main head.
+- **Persistence:** adds `ApprovalDelegation`, `ApprovalRequestApprover`, optional delegation context on `ApprovalDecision`, request snapshot marker, and owner-controlled `approvalDelegationEnabled` policy field. Migration is `20261204160000_add_approval_delegation`.
 - **Grant service/API:** owner/admin create a pending grant to another active member in the same organization; the intended delegate accepts/declines; grantor or organization owner revokes. Duration is 1–30 days (default 30), with one pending/active incoming/outgoing slot per subject, database-clock expiry, transactional audit and retained history.
-- **Decision authorization:** member global role is unchanged. Approve/reject endpoints use \`flag:read\` only as the authenticated membership gate; \`ApprovalService\` then checks the immutable per-request voter snapshot and current membership/grant/delegator role. Legacy no-snapshot requests retain direct owner/admin-only behavior.
-- **Snapshot semantics:** direct owner/admin voters are inserted first; accepted active delegates are added only when their subject is not already represented. Later grants never amend pending snapshots. Requester remains excluded. The actual delegate subject is stored as \`ApprovalDecision.actorId\`, with grant/delegator audit context.
-- **Tests:** extends API \`test:approvals\` with grant opt-in, role/tenant checks, accept/revoke/owner override, slot limits, distinct voters, actual actor attribution, revocation and non-retroactivity. Full disposable-PostgreSQL migration/HTTP suite, strict typecheck/build and Security must pass on the exact PR head.
+- **Decision authorization:** member global role is unchanged. Approve/reject endpoints use `flag:read` only as the authenticated membership gate; `ApprovalService` then checks the immutable per-request voter snapshot and current membership/grant/delegator role. Legacy no-snapshot requests retain direct owner/admin-only behavior.
+- **Snapshot semantics:** direct owner/admin voters are inserted first; accepted active delegates are added only when their subject is not already represented. Later grants never amend pending snapshots. Requester remains excluded. The actual delegate subject is stored as `ApprovalDecision.actorId`, with grant/delegator audit context.
+- **Tests:** extends API `test:approvals` with grant opt-in, role/tenant checks, accept/revoke/owner override, slot limits, distinct voters, actual actor attribution, revocation and non-retroactivity. Full disposable-PostgreSQL migration/HTTP suite, strict typecheck/build and Security must pass on the exact PR head.
 - **Boundaries:** API/data only. No dashboard grant UI, notifications, production/Neon migration or write, provider change, secret or deployment. Escalation, staged groups and conditional routing remain separate.
 - **Merge policy:** open PR and stop for owner review; do not merge without explicit approval.
