@@ -129,6 +129,23 @@ function changedFields(
   return changed;
 }
 
+async function approvalRequestExpired(
+  transaction: Prisma.TransactionClient,
+  approvalRequestId: string,
+  organizationId: string,
+): Promise<boolean> {
+  const rows = await transaction.$queryRaw<Array<{ expired: boolean }>>(
+    Prisma.sql`
+      SELECT "expires_at" <= clock_timestamp() AS "expired"
+      FROM "public"."approval_request"
+      WHERE "id" = ${approvalRequestId}::uuid
+        AND "organization_id" = ${organizationId}
+      FOR UPDATE
+    `,
+  );
+  return rows[0]?.expired ?? true;
+}
+
 async function databaseClock(transaction: Prisma.TransactionClient): Promise<Date> {
   const rows = await transaction.$queryRaw<Array<{ now: Date }>>(
     Prisma.sql`SELECT clock_timestamp() AS "now"`,
@@ -477,7 +494,7 @@ export class ApprovalService {
         throw new ConflictException("The requester cannot approve their own change.");
       }
       if (request.status !== "pending") throw new ConflictException("Approval request is no longer pending.");
-      if (request.expiresAt <= await databaseClock(transaction)) {
+      if (await approvalRequestExpired(transaction, request.id, membership.organizationId)) {
         throw new ConflictException("Approval request has expired.");
       }
       const priorVote = await transaction.approvalDecision.findUnique({
@@ -681,7 +698,7 @@ export class ApprovalService {
         throw new ConflictException("The requester cannot reject their own change.");
       }
       if (request.status !== "pending") throw new ConflictException("Approval request is no longer pending.");
-      if (request.expiresAt <= await databaseClock(transaction)) {
+      if (await approvalRequestExpired(transaction, request.id, membership.organizationId)) {
         throw new ConflictException("Approval request has expired.");
       }
       const priorVote = await transaction.approvalDecision.findUnique({
@@ -767,27 +784,27 @@ export class ApprovalService {
       if (request.status !== "pending") {
         throw new ConflictException("Only a pending approval request can be cancelled.");
       }
-      if (request.expiresAt <= await databaseClock(transaction)) {
-        throw new ConflictException("An expired approval request cannot be cancelled.");
+      // Enforce the deadline in the same SQL statement as the terminal transition.
+      // This avoids JavaScript millisecond precision and a check/update race.
+      const cancelledRows = await transaction.$queryRaw<Array<{ cancelledAt: Date }>>(
+        Prisma.sql`
+          UPDATE "public"."approval_request"
+          SET
+            "status" = 'cancelled',
+            "cancelled_by" = ${membership.subject},
+            "cancelled_at" = clock_timestamp()
+          WHERE "id" = ${request.id}::uuid
+            AND "organization_id" = ${membership.organizationId}
+            AND "requested_by" = ${membership.subject}
+            AND "status" = 'pending'
+            AND "expires_at" > clock_timestamp()
+          RETURNING "cancelled_at" AS "cancelledAt"
+        `,
+      );
+      if (cancelledRows.length !== 1) {
+        throw new ConflictException("Approval request is no longer pending or has expired.");
       }
-
-      const cancelledAt = await databaseClock(transaction);
-      const updatedCount = await transaction.approvalRequest.updateMany({
-        where: {
-          id: request.id,
-          organizationId: membership.organizationId,
-          requestedBy: membership.subject,
-          status: "pending",
-        },
-        data: {
-          status: "cancelled",
-          cancelledBy: membership.subject,
-          cancelledAt,
-        },
-      });
-      if (updatedCount.count !== 1) {
-        throw new ConflictException("Approval request is no longer pending.");
-      }
+      const cancelledAt = cancelledRows[0].cancelledAt;
 
       const approvalsReceived = await transaction.approvalDecision.count({
         where: { approvalRequestId: request.id, decision: "approved" },
