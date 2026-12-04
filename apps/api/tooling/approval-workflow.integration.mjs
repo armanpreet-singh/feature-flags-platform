@@ -742,7 +742,10 @@ test("flag configuration approval supports configurable independent administrato
     });
 
     await t.test("due approval requests expire once, retain votes and release the pending target", async () => {
-      await request("PATCH", policyPath, tokens.owner, { requiredApprovals: 2 });
+      await prisma.approvalPolicy.update({
+        where: { organizationId: organizationIds[0] },
+        data: { requiredApprovals: 2 },
+      });
       const before = await prisma.flagEnvironmentConfig.findUnique({
         where: { flagId_environmentId: { flagId, environmentId } },
       });
