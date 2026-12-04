@@ -952,3 +952,11 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 - The policy applies only to newly inserted approval requests. Updates never rewrite pending or terminal rows' `expires_at`, votes, quorum snapshots or lifecycle status.
 - The existing serializable `approval.policy.updated` transaction records before/after values for both quorum and expiry window. Audit failure rolls the policy update back; no-op updates do not emit a duplicate audit event.
 - This increment adds API/database capability and a typed web response field only. Dashboard editing is a separate UI chunk. No production migration, provider resource, secret or deployment change.
+
+
+## 79. Dashboard control for organization-configurable approval expiry (APPROVAL-UI-005)
+
+- The existing Approval policy panel exposes the effective organization quorum (1–5) and request expiry window (1–30 days). Values are loaded from the existing tenant-scoped policy GET response.
+- The form submits both `requiredApprovals` and `requestExpiryDays` through the existing dashboard server action and owner-authorized API method. The helper validates strict integer strings before making the API call; the API remains the authoritative authorization and validation boundary.
+- Successful feedback states the new-request policy and explicitly says that existing pending requests keep their original quorum and expiry deadline. Only the approval dashboard is revalidated after a successful mutation.
+- This is a dashboard-only change. It does not introduce an endpoint, change API authorization, modify the database schema, rewrite request deadlines, or add delegation/routing behavior. See DEC-108 and GAP-018.
