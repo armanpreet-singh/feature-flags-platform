@@ -399,7 +399,7 @@ export class ApprovalService {
         );
         if (eligibleApprovers < BigInt(nextRequiredApprovals)) {
           throw new ConflictException(
-            "The organization does not have enough distinct owner/admin accounts for this approval quorum.",
+            "The organization does not have enough distinct eligible approvers for this approval quorum.",
           );
         }
       }
