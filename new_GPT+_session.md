@@ -2,6 +2,15 @@
 
 Repository: https://github.com/armanpreet-singh/feature-flags-platform
 
+## Current authoritative state (2026-12-04)
+
+- PR #111 / APPROVAL-UI-005 is merged as \`1c72fc0751db1f16528cc100d17244846c7975a2\`; post-merge main CI [#47366064351](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47366064351) and Security [#47366064338](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47366064338) passed on that exact SHA.
+- Current branch: \`docs/approval-arch-001-delegation-design\`, based directly on that verified main head.
+- Current chunk: APPROVAL-ARCH-001 — design-only proposal for organization-scoped, accepted, time-bounded approval delegation. The design is in \`docs/APPROVAL_DELEGATION_DESIGN.md\`; no routes, permissions, schema or behavior have been implemented.
+- Read \`docs/DEVELOPMENT_HANDOFF.md\`, \`docs/DEVELOPMENT_ROADMAP.md\`, \`docs/KNOWN_ISSUES.md\`, \`docs/DECISIONS.md\` and \`docs/PROJECT_ARCHITECTURE.md\` for authoritative current state. Do not implement delegation until the owner explicitly approves the design and resolves its open questions. Keep escalation, staged groups and conditional routing separate.
+- Continue the established workflow: one bounded chunk, exact-head CI and Security, documentation/handoff, open PR and stop for owner review. Never merge without explicit instruction. No production/Neon writes or migrations, production provider changes, secrets or deployments.
+
+
 ## Read before changing anything
 
 1. docs/DEVELOPMENT_HANDOFF.md — authoritative current state, evidence and exact next task.
