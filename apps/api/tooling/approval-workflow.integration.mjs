@@ -1267,7 +1267,7 @@ test("flag configuration approval supports configurable independent administrato
     });
 
     await t.test("revocation blocks uncast delegated votes on pending requests without rewriting snapshots", async () => {
-      const submitted = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 62 });
+      const submitted = await request("PATCH", configurationPath, tokens.admin, { rolloutPercentage: 62 });
       assert.equal(submitted.status, 202);
       const approval = await submitted.json();
       const snapshotBefore = await prisma.approvalRequestApprover.findUnique({
