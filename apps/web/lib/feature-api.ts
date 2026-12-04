@@ -338,6 +338,7 @@ export interface ApprovalRequestPage {
 export interface ApprovalPolicy {
   organizationId: string;
   requiredApprovals: number;
+  requestExpiryDays: number;
   updatedBy: string | null;
   updatedAt: string | null;
 }
