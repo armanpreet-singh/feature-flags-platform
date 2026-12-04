@@ -91,6 +91,8 @@ function FlagCard({
                 projectId={projectId}
                 flagId={flag.id}
                 environmentId={configuration.environment.id}
+                flagKey={flag.key}
+                environmentName={configuration.environment.name}
                 enabled={configuration.enabled}
               />
             </div>
