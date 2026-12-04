@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-04
-Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006, ADV-001 through ADV-006 and SEC-006/SEC-007 are merged on `main`. FLAG-007 is merged as PR #103. APPROVAL-UI-001 dashboard approvals and configuration proposal controls are in progress on `feat/approval-ui-001-dashboard`. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
+Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006, ADV-001 through ADV-006 and SEC-006/SEC-007 are merged on `main`. FLAG-007 is merged as PR #103 and APPROVAL-UI-001 as PR #104. APPROVAL-UI-002 owner-managed approval quorum settings are in progress on `feat/approval-ui-002-quorum-policy`. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
 
 ## Delivery rules
 
@@ -572,12 +572,21 @@ Only after the core platform is stable:
 
 ## APPROVAL-UI-001 — dashboard approval inbox and configuration proposal controls
 
-- **Status:** In progress on `feat/approval-ui-001-dashboard`, based on PR #103 merge `abe0826f8b77138354678ad6fb3372ff304647a5`.
+- **Status:** Complete — PR #104 merged as `32651cf0763729c034047c6fc7051c4fd4d78f5b`.
 - Add authenticated, server-rendered `/dashboard/approvals` with pending/all/approved/rejected filters, bounded keyset pagination and the current organization quorum policy.
 - Display only safe proposal summaries (enabled state, rollout and targeting counts); do not render targeting predicates, attribute values, profile data or raw actor identifiers.
 - Add approve/reject server actions for pending requests. Keep the API authoritative for tenant scope, owner/admin permission, requester self-vote prohibition, duplicate votes, stale configuration checks and transactional audit/application.
 - Add project flag/environment request enable/disable controls that submit a proposal through the existing HTTP 202 PATCH route. The active configuration must remain unchanged until the configured independent approval quorum is reached.
-- Keep approval policy editing, cancellation, expiry, delegation, escalation and conditional routing out of this increment.
-- Add deterministic tests for query parsing, safe summaries, requester identity masking, proposal payloads, error mapping and revalidation isolation; run the test in permanent PR/main CI.
+- Add deterministic tests for query parsing, safe summaries, requester identity masking, proposal payloads, error mapping and revalidation isolation; the test is part of permanent PR/main CI.
 - No API route/service, schema/migration, dependency, production database, provider resource, secret or deployment change.
 
+## APPROVAL-UI-002 — owner-managed approval quorum settings
+
+- **Status:** In progress on `feat/approval-ui-002-quorum-policy`, based on PR #104 merge `32651cf0763729c034047c6fc7051c4fd4d78f5b`.
+- Add a settings form to `/dashboard/approvals` that lets an organization owner set the required independent approval quorum from one through five.
+- Call the existing `PATCH /organizations/:organizationId/approval-requests/policy` endpoint through the server-only active-organization API client. Do not accept organization IDs, role claims or API tokens from browser input.
+- Keep the API authoritative: `approval:policy` is owner-only, stored input is bounded to an integer from one through five, and the transaction rejects a quorum that exceeds the number of other eligible owner/admin accounts.
+- Explain that the requester cannot vote on their own change and that pending requests retain the quorum snapshot captured at submission time.
+- Show distinct messages for owner-only authorization failures, insufficient eligible approvers, invalid quorum values and unexpected API errors. Revalidate the approval inbox after a successful save.
+- Add deterministic tests for form parsing, successful update payload/revalidation, permission/eligibility errors, unexpected failure redaction and cache-refresh isolation. The existing `test:approvals` command remains the permanent CI entry point.
+- No API/service behavior, schema/migration, dependency, production database, provider resource, secret or deployment change.
