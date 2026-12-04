@@ -14,7 +14,10 @@ function feedbackElement(feedback) {
 export function FeatureFlagEditFormView({ flag, formAction, presentation }) {
   return h(
     "details",
-    { className: "dashboard-flag-edit" },
+    {
+      className: "dashboard-flag-edit",
+      key: `${flag.name}|${flag.description ?? ""}`,
+    },
     h("summary", null, "Edit details"),
     h(
       "form",
@@ -96,11 +99,15 @@ export function FeatureFlagArchiveFormView({
     "form",
     {
       action: formAction,
+      "aria-describedby": `flag-archive-confirmation-${flagKey}`,
       className: "dashboard-archive-form dashboard-archive-confirmation",
     },
     h(
       "p",
-      { className: "dashboard-help" },
+      {
+        className: "dashboard-help",
+        id: `flag-archive-confirmation-${flagKey}`,
+      },
       getFlagArchiveConfirmationMessage(flagKey),
     ),
     h(
@@ -109,6 +116,7 @@ export function FeatureFlagArchiveFormView({
       h(
         "button",
         {
+          autoFocus: true,
           className: "dashboard-danger-submit",
           disabled: presentation.buttonDisabled,
           type: "submit",
