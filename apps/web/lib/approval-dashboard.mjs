@@ -306,9 +306,10 @@ export function getApprovalErrorNotice(value) {
 }
 
 /**
- * Parse the single allowed approval-policy field from a dashboard form.
- * @param {unknown} value
- * @returns {{success: true; requiredApprovals: number} | {success: false; message: string}}
+ * Parse both bounded approval-policy settings from a dashboard form.
+ * @param {unknown} requiredApprovalsValue
+ * @param {unknown} requestExpiryDaysValue
+ * @returns {{success: true; requiredApprovals: number; requestExpiryDays: number} | {success: false; message: string}}
  */
 export function parseApprovalPolicyInput(requiredApprovalsValue, requestExpiryDaysValue) {
   if (
