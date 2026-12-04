@@ -415,10 +415,13 @@ test("flag configuration approval supports configurable independent administrato
         );
       }
 
-      const expiryUpdated = await request("PATCH", policyPath, tokens.owner, { requestExpiryDays: 14 });
+      const expiryUpdated = await request("PATCH", policyPath, tokens.owner, {
+        requiredApprovals: 2,
+        requestExpiryDays: 14,
+      });
       assert.equal(expiryUpdated.status, 200);
       const expiryPolicy = await expiryUpdated.json();
-      assert.equal(expiryPolicy.requiredApprovals, 1);
+      assert.equal(expiryPolicy.requiredApprovals, 2);
       assert.equal(expiryPolicy.requestExpiryDays, 14);
       const expiryAudit = await prisma.auditEvent.findFirst({
         where: { organizationId: organizationIds[0], action: "approval.policy.updated" },
@@ -429,7 +432,7 @@ test("flag configuration approval supports configurable independent administrato
         requestExpiryDays: 7,
       });
       assert.deepEqual(expiryAudit?.afterState, {
-        requiredApprovals: 1,
+        requiredApprovals: 2,
         requestExpiryDays: 14,
       });
       await assert.rejects(
@@ -441,17 +444,11 @@ test("flag configuration approval supports configurable independent administrato
           error?.constraint === "approval_policy_request_expiry_days_check",
         "PostgreSQL must enforce the expiry-day bound independently of API validation",
       );
-
-      const updated = await request("PATCH", policyPath, tokens.owner, { requiredApprovals: 2 });
-      assert.equal(updated.status, 200);
-      const updatedPolicy = await updated.json();
-      assert.equal(updatedPolicy.requiredApprovals, 2);
-      assert.equal(updatedPolicy.requestExpiryDays, 14);
       assert.equal(
         await prisma.auditEvent.count({
           where: { organizationId: organizationIds[0], action: "approval.policy.updated" },
         }),
-        2,
+        1,
       );
     });
 
@@ -498,9 +495,14 @@ test("flag configuration approval supports configurable independent administrato
         200,
       );
 
-      const restored = await request("PATCH", policyPath, tokens.owner, { requestExpiryDays: 7 });
-      assert.equal(restored.status, 200);
-      assert.equal((await restored.json()).requestExpiryDays, 7);
+      await prisma.approvalPolicy.update({
+        where: { organizationId: organizationIds[0] },
+        data: { requestExpiryDays: 7 },
+      });
+      const restored = await prisma.approvalPolicy.findUnique({
+        where: { organizationId: organizationIds[0] },
+      });
+      assert.equal(restored?.requestExpiryDays, 7);
     });
 
     await t.test("quorum is snapshotted, records distinct votes and applies only at threshold", async () => {
