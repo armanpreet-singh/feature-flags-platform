@@ -11,10 +11,11 @@ import {
   type DashboardActionState,
 } from "@/app/dashboard/actions";
 import { slugifyProjectName } from "@/lib/feature-dashboard-input.mjs";
+import { getDashboardActionPresentation } from "@/lib/feature-dashboard-mutations.mjs";
 import {
-  getDashboardActionPresentation,
-  getFlagArchiveConfirmationMessage,
-} from "@/lib/feature-dashboard-mutations.mjs";
+  FeatureFlagArchiveFormView,
+  FeatureFlagEditFormView,
+} from "@/components/dashboard-flag-forms-view.mjs";
 
 const initialActionState: DashboardActionState = {
   status: "idle",
@@ -185,49 +186,11 @@ export function FeatureFlagEditForm({
   });
 
   return (
-    <details className="dashboard-flag-edit">
-      <summary>Edit details</summary>
-      <form action={formAction} className="dashboard-form">
-        <label className="dashboard-field">
-          <span>Display name</span>
-          <input
-            autoComplete="off"
-            defaultValue={flag.name}
-            maxLength={120}
-            name="name"
-            required
-          />
-        </label>
-
-        <label className="dashboard-field">
-          <span>Description <span className="dashboard-optional">(optional)</span></span>
-          <textarea
-            defaultValue={flag.description ?? ""}
-            maxLength={2_000}
-            name="description"
-            rows={3}
-          />
-        </label>
-
-        <small className="dashboard-help">
-          The flag key is immutable after creation.
-        </small>
-
-        {presentation.feedback ? (
-          <p className={presentation.feedback.className} role={presentation.feedback.role}>
-            {presentation.feedback.message}
-          </p>
-        ) : null}
-
-        <button
-          className="dashboard-submit"
-          disabled={presentation.buttonDisabled}
-          type="submit"
-        >
-          {presentation.buttonLabel}
-        </button>
-      </form>
-    </details>
+    <FeatureFlagEditFormView
+      flag={flag}
+      formAction={formAction}
+      presentation={presentation}
+    />
   );
 }
 
@@ -251,31 +214,11 @@ export function FeatureFlagArchiveForm({
   });
 
   return (
-    <form
-      action={formAction}
-      className="dashboard-archive-form"
-      onSubmit={(event) => {
-        if (
-          !window.confirm(
-            getFlagArchiveConfirmationMessage(flagKey),
-          )
-        ) {
-          event.preventDefault();
-        }
-      }}
-    >
-      <button
-        className="dashboard-danger-submit"
-        disabled={presentation.buttonDisabled}
-        type="submit"
-      >
-        {presentation.buttonLabel}
-      </button>
-      {presentation.feedback ? (
-        <p className={presentation.feedback.className} role={presentation.feedback.role}>
-          {presentation.feedback.message}
-        </p>
-      ) : null}
-    </form>
+    <FeatureFlagArchiveFormView
+      confirmArchive={(message) => window.confirm(message)}
+      flagKey={flagKey}
+      formAction={formAction}
+      presentation={presentation}
+    />
   );
 }
