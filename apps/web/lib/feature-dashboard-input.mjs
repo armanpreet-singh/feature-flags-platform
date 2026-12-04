@@ -190,11 +190,11 @@ export function parseFeatureFlagUpdateInput(value) {
     if (typeof record.name !== "string") {
       return { success: false, message: "Flag name must be text." };
     }
-    const name = record.name.trim().replace(/\\s+/g, " ");
+    const name = record.name.trim().replace(/\s+/g, " ");
     if (
       name.length < 1 ||
       name.length > 120 ||
-      /[\\u0000-\\u001f\\u007f]/.test(name)
+      /[\u0000-\u001f\u007f]/.test(name)
     ) {
       return {
         success: false,
