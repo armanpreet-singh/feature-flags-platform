@@ -41,6 +41,7 @@ test("flag configuration approval supports configurable independent administrato
     admin: randomUUID(),
     secondAdmin: randomUUID(),
     member: randomUUID(),
+    secondMember: randomUUID(),
     secondOrganizationOwner: randomUUID(),
     outsider: randomUUID(),
   };
@@ -82,6 +83,7 @@ test("flag configuration approval supports configurable independent administrato
       [users.admin, organizationIds[0], "admin"],
       [users.secondAdmin, organizationIds[0], "admin"],
       [users.member, organizationIds[0], "member"],
+      [users.secondMember, organizationIds[0], "member"],
       [users.owner, organizationIds[1], "member"],
       [users.secondOrganizationOwner, organizationIds[1], "owner"],
     ];
@@ -133,6 +135,7 @@ test("flag configuration approval supports configurable independent administrato
       admin: await token(users.admin),
       secondAdmin: await token(users.secondAdmin),
       member: await token(users.member),
+      secondMember: await token(users.secondMember),
       secondOrganizationOwner: await token(users.secondOrganizationOwner),
       outsider: await token(users.outsider),
     };
@@ -156,6 +159,7 @@ test("flag configuration approval supports configurable independent administrato
     const approvalsPath = "/organizations/" + organizationIds[0] + "/approval-requests";
     const otherTenantApprovalsPath = "/organizations/" + organizationIds[1] + "/approval-requests";
     const policyPath = approvalsPath + "/policy";
+    const delegationsPath = "/organizations/" + organizationIds[0] + "/approval-delegations";
 
     let initialApprovalId;
     await t.test("submission is pending and does not mutate evaluation configuration", async () => {
@@ -456,10 +460,12 @@ test("flag configuration approval supports configurable independent administrato
         assert.deepEqual(expiryAudit?.beforeState, {
           requiredApprovals: 1,
           requestExpiryDays: 7,
+          approvalDelegationEnabled: false,
         });
         assert.deepEqual(expiryAudit?.afterState, {
           requiredApprovals: 2,
           requestExpiryDays: 14,
+          approvalDelegationEnabled: false,
         });
         const preserved = await prisma.approvalRequest.findUnique({
           where: { id: firstApproval.id },
@@ -895,10 +901,280 @@ test("flag configuration approval supports configurable independent administrato
       assert.ok(expired?.expiredAt);
     });
 
+
+    await t.test("approval delegation is owner-managed, opt-in, tenant-scoped and explicitly accepted", async () => {
+      const current = await request("GET", policyPath, tokens.owner);
+      assert.equal(current.status, 200);
+      assert.equal((await current.json()).approvalDelegationEnabled, false);
+
+      assert.equal(
+        (await request("PATCH", policyPath, tokens.admin, { approvalDelegationEnabled: true })).status,
+        403,
+        "only organization owners can enable delegation",
+      );
+      assert.equal(
+        (await request("POST", delegationsPath, tokens.member, { delegateSubject: users.secondMember })).status,
+        403,
+        "members cannot create grants",
+      );
+      assert.equal(
+        (await request("POST", delegationsPath, tokens.owner, { delegateSubject: users.member })).status,
+        409,
+        "delegation is disabled until the owner opts in",
+      );
+
+      const enabled = await request("PATCH", policyPath, tokens.owner, { approvalDelegationEnabled: true });
+      assert.equal(enabled.status, 200);
+      assert.equal((await enabled.json()).approvalDelegationEnabled, true);
+
+      assert.equal(
+        (await request("POST", delegationsPath, tokens.owner, { delegateSubject: users.owner })).status,
+        400,
+        "self-delegation is rejected",
+      );
+      assert.equal(
+        (await request("POST", delegationsPath, tokens.owner, {
+          delegateSubject: users.member,
+          durationDays: 31,
+        })).status,
+        400,
+        "grant duration is capped at 30 days",
+      );
+      assert.equal(
+        (await request("POST", delegationsPath, tokens.owner, {
+          delegateSubject: users.member,
+          durationDays: 1.5,
+        })).status,
+        400,
+        "grant duration must be an integer",
+      );
+      assert.equal(
+        (await request("POST", delegationsPath, tokens.owner, {
+          delegateSubject: users.secondOrganizationOwner,
+        })).status,
+        404,
+        "a member of another organization is not an eligible delegate",
+      );
+      assert.equal(
+        (await request("POST", delegationsPath, tokens.owner, {
+          delegateSubject: users.outsider,
+        })).status,
+        404,
+        "a non-member cannot be a delegate",
+      );
+
+      const created = await request("POST", delegationsPath, tokens.owner, {
+        delegateSubject: users.member,
+      });
+      assert.equal(created.status, 201);
+      const grant = await created.json();
+      assert.equal(grant.status, "pending");
+      assert.equal(grant.delegatorSubject, users.owner);
+      assert.equal(grant.delegateSubject, users.member);
+      assert.equal(grant.durationDays, 30);
+      assert.equal(Date.parse(grant.expiresAt) - Date.parse(grant.createdAt), 30 * 24 * 60 * 60 * 1000);
+
+      assert.equal(
+        (await request("POST", delegationsPath + "/" + grant.id + "/accept", tokens.owner)).status,
+        403,
+        "only the intended delegate can accept",
+      );
+      assert.equal(
+        (await request("POST", delegationsPath + "/" + grant.id + "/accept", tokens.secondAdmin)).status,
+        403,
+        "another organization admin cannot accept",
+      );
+      assert.equal(
+        (await request("POST", delegationsPath + "/" + grant.id + "/revoke", tokens.admin)).status,
+        403,
+        "an admin cannot revoke another person's grant",
+      );
+
+      const accepted = await request("POST", delegationsPath + "/" + grant.id + "/accept", tokens.member);
+      assert.equal(accepted.status, 200);
+      assert.equal((await accepted.json()).status, "active");
+      assert.equal(
+        (await request("POST", delegationsPath + "/" + grant.id + "/accept", tokens.member)).status,
+        409,
+        "grant acceptance is one-shot",
+      );
+      assert.equal(
+        (await request("POST", delegationsPath, tokens.admin, { delegateSubject: users.member })).status,
+        409,
+        "an active incoming grant reserves the delegate's incoming slot",
+      );
+      assert.equal(
+        (await request("POST", delegationsPath, tokens.owner, { delegateSubject: users.secondMember })).status,
+        409,
+        "an active outgoing grant reserves the delegator's outgoing slot",
+      );
+
+      const ownGrantList = await request("GET", delegationsPath, tokens.member);
+      assert.equal(ownGrantList.status, 200);
+      const ownGrants = await ownGrantList.json();
+      assert.ok(ownGrants.delegations.some((item) => item.id === grant.id));
+      assert.equal(
+        (await request("GET", "/organizations/" + organizationIds[1] + "/approval-delegations", tokens.secondOrganizationOwner)).status,
+        200,
+        "organization membership is scoped to the route organization",
+      );
+
+      const adminGrant = await request("POST", delegationsPath, tokens.admin, {
+        delegateSubject: users.secondMember,
+        durationDays: 3,
+      });
+      assert.equal(adminGrant.status, 201);
+      const secondGrant = await adminGrant.json();
+      assert.equal(secondGrant.durationDays, 3);
+      const ownerRevocation = await request("POST", delegationsPath + "/" + secondGrant.id + "/revoke", tokens.owner);
+      assert.equal(ownerRevocation.status, 200, "an organization owner may revoke an admin grant");
+      assert.equal((await ownerRevocation.json()).status, "revoked");
+    });
+
+    await t.test("delegated votes use the delegate's identity, snapshot quorum and preserve one-person-one-vote", async () => {
+      const policy = await request("PATCH", policyPath, tokens.owner, {
+        requiredApprovals: 2,
+        approvalDelegationEnabled: true,
+      });
+      assert.equal(policy.status, 200);
+
+      const submitted = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 61 });
+      assert.equal(submitted.status, 202);
+      const approval = await submitted.json();
+      assert.equal(approval.requiredApprovals, 2);
+
+      const snapshot = await prisma.approvalRequestApprover.findMany({
+        where: { approvalRequestId: approval.id },
+        orderBy: { approverSubject: "asc" },
+      });
+      assert.ok(snapshot.some((row) =>
+        row.approverSubject === users.admin && row.source === "direct",
+      ));
+      assert.ok(snapshot.some((row) =>
+        row.approverSubject === users.secondAdmin && row.source === "direct",
+      ));
+      const delegatedSnapshot = snapshot.find((row) => row.approverSubject === users.member);
+      assert.equal(delegatedSnapshot?.source, "delegated");
+      assert.equal(delegatedSnapshot?.delegatorSubject, users.owner);
+      assert.equal(delegatedSnapshot?.delegationId !== null, true);
+      assert.equal(approval.approverSnapshotCreatedAt, undefined, "internal snapshot metadata is not part of the public response");
+
+      const delegatedVote = await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.member);
+      assert.equal(delegatedVote.status, 200);
+      const delegatedBody = await delegatedVote.json();
+      assert.equal(delegatedBody.approvalRequest.approvalCount, 1);
+      assert.equal(delegatedBody.progress.complete, false);
+      const recorded = await prisma.approvalDecision.findUnique({
+        where: {
+          approvalRequestId_actorId: {
+            approvalRequestId: approval.id,
+            actorId: users.member,
+          },
+        },
+      });
+      assert.equal(recorded?.actorId, users.member, "the delegate is recorded as the actual human actor");
+      assert.equal(recorded?.delegationId, delegatedSnapshot?.delegationId);
+      assert.equal(recorded?.delegatorSubject, users.owner);
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.member)).status,
+        409,
+        "the same human cannot contribute a second vote",
+      );
+
+      const directVote = await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.admin);
+      assert.equal(directVote.status, 200);
+      const completed = await directVote.json();
+      assert.equal(completed.approvalRequest.status, "approved");
+      assert.equal(completed.approvalRequest.approvalCount, 2);
+      assert.equal(completed.approvalRequest.requiredApprovals, 2);
+      const delegatedVoteEvent = await prisma.auditEvent.findFirst({
+        where: {
+          organizationId: organizationIds[0],
+          action: "approval.vote_recorded",
+          resourceId: approval.id,
+          actorId: users.member,
+        },
+      });
+      assert.equal(delegatedVoteEvent?.metadata?.decisionSource, "delegated");
+      assert.equal(delegatedVoteEvent?.metadata?.delegatorSubject, users.owner);
+    });
+
+    await t.test("revocation blocks uncast delegated votes on pending requests without rewriting snapshots", async () => {
+      const submitted = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 62 });
+      assert.equal(submitted.status, 202);
+      const approval = await submitted.json();
+      const snapshotBefore = await prisma.approvalRequestApprover.findUnique({
+        where: {
+          approvalRequestId_approverSubject: {
+            approvalRequestId: approval.id,
+            approverSubject: users.member,
+          },
+        },
+      });
+      assert.ok(snapshotBefore?.delegationId);
+
+      const revoked = await request("POST", delegationsPath + "/" + snapshotBefore.delegationId + "/revoke", tokens.owner);
+      assert.equal(revoked.status, 200);
+      assert.equal((await revoked.json()).status, "revoked");
+
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.member)).status,
+        403,
+        "a revoked delegation cannot authorize an uncast vote",
+      );
+      assert.equal(
+        await prisma.approvalDecision.count({ where: { approvalRequestId: approval.id } }),
+        0,
+      );
+      const snapshotAfter = await prisma.approvalRequestApprover.findUnique({
+        where: {
+          approvalRequestId_approverSubject: {
+            approvalRequestId: approval.id,
+            approverSubject: users.member,
+          },
+        },
+      });
+      assert.equal(snapshotAfter?.delegationId, snapshotBefore?.delegationId);
+      assert.equal(snapshotAfter?.delegatorSubject, users.owner);
+
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.admin)).status,
+        200,
+        "a direct eligible voter can still decide the pending request",
+      );
+    });
+
+    await t.test("member role does not gain global approval decision permission or retroactive votes", async () => {
+      const submitted = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 63 });
+      assert.equal(submitted.status, 202);
+      const approval = await submitted.json();
+      const memberRows = await prisma.approvalRequestApprover.findMany({
+        where: { approvalRequestId: approval.id },
+      });
+      assert.equal(memberRows.some((row) => row.approverSubject === users.member), false,
+        "a revoked delegate is not snapshotted on a newly created request");
+      assert.equal(
+        (await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.member)).status,
+        403,
+        "the member route is only a transport gate; service-level snapshot authorization still denies the vote",
+      );
+      await request("POST", approvalsPath + "/" + approval.id + "/reject", tokens.admin);
+
+      const oldRequest = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 64 });
+      assert.equal(oldRequest.status, 202);
+      const oldApproval = await oldRequest.json();
+      const noRetroactive = await request("POST", approvalsPath + "/" + oldApproval.id + "/approve", tokens.member);
+      assert.equal(noRetroactive.status, 403);
+    });
+
   } finally {
     if (app) await app.close();
     await pool.query(
       'DELETE FROM public.approval_request WHERE "organization_id" = ANY($1::text[])',
+      [organizationIds],
+    );
+    await pool.query(
+      'DELETE FROM public.approval_delegation WHERE "organization_id" = ANY($1::text[])',
       [organizationIds],
     );
     await pool.query(
