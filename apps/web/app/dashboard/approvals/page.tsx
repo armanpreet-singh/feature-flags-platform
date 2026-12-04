@@ -73,7 +73,7 @@ function StatusLink({
   current,
   label,
 }: {
-  status: "pending" | "approved" | "rejected" | "cancelled" | "all";
+  status: "pending" | "approved" | "rejected" | "cancelled" | "expired" | "all";
   current: string;
   label: string;
 }) {
@@ -165,6 +165,16 @@ function ApprovalCard({
             <dd>{formatDate(request.cancelledAt)}</dd>
           </div>
         ) : null}
+        <div>
+          <dt>{request.status === "pending" ? "Expires" : "Expiry deadline"}</dt>
+          <dd>{formatDate(request.expiresAt)}</dd>
+        </div>
+        {request.expiredAt ? (
+          <div>
+            <dt>Expired</dt>
+            <dd>{formatDate(request.expiredAt)}</dd>
+          </div>
+        ) : null}
       </dl>
 
       <p className="dashboard-approval-note">
@@ -177,6 +187,12 @@ function ApprovalCard({
         <p className="dashboard-approval-note">
           You submitted this request. Another eligible organization owner or admin
           must decide it, or you can cancel it while it is still pending.
+        </p>
+      ) : null}
+      {request.status === "expired" ? (
+        <p className="dashboard-approval-note">
+          This request expired before a decision. Its proposed configuration was not
+          applied; recorded votes and the original quorum remain in its history.
         </p>
       ) : null}
 
@@ -339,6 +355,7 @@ export default async function ApprovalDashboardPage({
           <StatusLink status="approved" current={currentStatus} label="Approved" />
           <StatusLink status="rejected" current={currentStatus} label="Rejected" />
           <StatusLink status="cancelled" current={currentStatus} label="Cancelled" />
+          <StatusLink status="expired" current={currentStatus} label="Expired" />
         </div>
 
         {!filters.success ? (
