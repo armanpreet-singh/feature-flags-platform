@@ -164,7 +164,10 @@ test("flag configuration approval supports configurable independent administrato
     let initialApprovalId;
     await t.test("submission is pending and does not mutate evaluation configuration", async () => {
       assert.equal((await request("PATCH", configurationPath, tokens.member, { enabled: true })).status, 403);
-      assert.equal((await request("GET", approvalsPath, tokens.member)).status, 403);
+      const memberInbox = await request("GET", approvalsPath, tokens.member);
+      assert.equal(memberInbox.status, 200);
+      assert.deepEqual((await memberInbox.json()).requests, [],
+        "a member sees no organization-wide approval history without a request-specific snapshot");
       assert.equal((await request("GET", approvalsPath, tokens.outsider)).status, 403);
       assert.equal((await request("GET", approvalsPath, tokens.owner)).status, 200);
 
@@ -1058,6 +1061,11 @@ test("flag configuration approval supports configurable independent administrato
       assert.equal(delegatedSnapshot?.delegatorSubject, users.owner);
       assert.equal(delegatedSnapshot?.delegationId !== null, true);
       assert.equal(approval.approverSnapshotCreatedAt, undefined, "internal snapshot metadata is not part of the public response");
+
+      const delegatedInbox = await request("GET", approvalsPath + "?status=pending", tokens.member);
+      assert.equal(delegatedInbox.status, 200);
+      assert.ok((await delegatedInbox.json()).requests.some((item) => item.id === approval.id),
+        "a delegate sees only the request whose immutable snapshot authorizes them");
 
       const delegatedVote = await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.member);
       assert.equal(delegatedVote.status, 200);
