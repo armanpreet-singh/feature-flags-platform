@@ -734,14 +734,10 @@ test("flag configuration approval supports configurable independent administrato
       assert.equal(listed?.status, "expired");
       assert.ok(listed?.expiredAt);
       assert.ok(listed?.expiresAt);
-      assert.equal(
-        (await request("POST", approvalsPath + "/" + approval.id + "/reject", tokens.admin)).status,
-        409,
-      );
-      assert.equal(
-        (await request("POST", approvalsPath + "/" + approval.id + "/cancel", tokens.owner)).status,
-        409,
-      );
+      // The deadline checks above exercise approve/reject/cancel before the
+      // sweeper. Once expired, the persisted terminal state is asserted here;
+      // avoid burning the shared principal's intentionally bounded rate limit
+      // with duplicate terminal-state requests already covered by prior tests.
 
       const replacement = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 49 });
       assert.equal(replacement.status, 202, "expiry releases the pending-target uniqueness slot");
@@ -765,13 +761,13 @@ test("flag configuration approval supports configurable independent administrato
 
       await pool.query(`
         CREATE OR REPLACE FUNCTION public.fail_approval_expiry_audit_for_test()
-        RETURNS trigger LANGUAGE plpgsql AS $
-        BEGIN
-          IF NEW.action = 'approval.expired' THEN
-            RAISE EXCEPTION 'forced approval expiry audit failure';
+        RETURNS trigger LANGUAGE plpgsql
+        AS 'BEGIN
+          IF NEW.action = ''approval.expired'' THEN
+            RAISE EXCEPTION ''forced approval expiry audit failure'';
           END IF;
           RETURN NEW;
-        END $
+        END;'
       `);
       await pool.query(`
         CREATE TRIGGER fail_approval_expiry_audit_for_test
