@@ -58,6 +58,23 @@ ALTER TABLE "public"."approval_request"
       )
     );
 
+-- Derive the new deadline from the row's actual creation timestamp, not
+-- the transaction start or the application clock.
+CREATE FUNCTION "public"."set_approval_request_expiry"()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $
+BEGIN
+  NEW."expires_at" := NEW."created_at" + INTERVAL '7 days';
+  RETURN NEW;
+END;
+$;
+
+CREATE TRIGGER "approval_request_set_expiry"
+BEFORE INSERT ON "public"."approval_request"
+FOR EACH ROW
+EXECUTE FUNCTION "public"."set_approval_request_expiry"();
+
 -- Expiry processing reads only due pending requests in stable deadline order.
 CREATE INDEX "approval_request_pending_expiry_idx"
   ON "public"."approval_request" ("expires_at" ASC, "id" ASC)
