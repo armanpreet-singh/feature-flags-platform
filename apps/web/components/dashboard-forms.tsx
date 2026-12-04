@@ -11,6 +11,10 @@ import {
   type DashboardActionState,
 } from "@/app/dashboard/actions";
 import { slugifyProjectName } from "@/lib/feature-dashboard-input.mjs";
+import {
+  getDashboardActionPresentation,
+  getFlagArchiveConfirmationMessage,
+} from "@/lib/feature-dashboard-mutations.mjs";
 
 const initialActionState: DashboardActionState = {
   status: "idle",
@@ -175,6 +179,10 @@ export function FeatureFlagEditForm({
     action,
     initialActionState,
   );
+  const presentation = getDashboardActionPresentation(state, pending, {
+    pending: "Saving details…",
+    ready: "Save details",
+  });
 
   return (
     <details className="dashboard-flag-edit">
@@ -205,17 +213,18 @@ export function FeatureFlagEditForm({
           The flag key is immutable after creation.
         </small>
 
-        {state.status !== "idle" ? (
-          <p
-            className={state.status === "error" ? "auth-error" : "auth-notice"}
-            role={state.status === "error" ? "alert" : "status"}
-          >
-            {state.message}
+        {presentation.feedback ? (
+          <p className={presentation.feedback.className} role={presentation.feedback.role}>
+            {presentation.feedback.message}
           </p>
         ) : null}
 
-        <button className="dashboard-submit" disabled={pending} type="submit">
-          {pending ? "Saving details…" : "Save details"}
+        <button
+          className="dashboard-submit"
+          disabled={presentation.buttonDisabled}
+          type="submit"
+        >
+          {presentation.buttonLabel}
         </button>
       </form>
     </details>
@@ -236,6 +245,10 @@ export function FeatureFlagArchiveForm({
     action,
     initialActionState,
   );
+  const presentation = getDashboardActionPresentation(state, pending, {
+    pending: "Archiving…",
+    ready: "Archive flag",
+  });
 
   return (
     <form
@@ -244,7 +257,7 @@ export function FeatureFlagArchiveForm({
       onSubmit={(event) => {
         if (
           !window.confirm(
-            `Archive "${flagKey}"? The flag will stop appearing in active lists. Its key remains reserved and its configuration history is retained.`,
+            getFlagArchiveConfirmationMessage(flagKey),
           )
         ) {
           event.preventDefault();
@@ -253,17 +266,14 @@ export function FeatureFlagArchiveForm({
     >
       <button
         className="dashboard-danger-submit"
-        disabled={pending}
+        disabled={presentation.buttonDisabled}
         type="submit"
       >
-        {pending ? "Archiving…" : "Archive flag"}
+        {presentation.buttonLabel}
       </button>
-      {state.status !== "idle" ? (
-        <p
-          className={state.status === "error" ? "auth-error" : "auth-notice"}
-          role={state.status === "error" ? "alert" : "status"}
-        >
-          {state.message}
+      {presentation.feedback ? (
+        <p className={presentation.feedback.className} role={presentation.feedback.role}>
+          {presentation.feedback.message}
         </p>
       ) : null}
     </form>
