@@ -559,11 +559,11 @@ test("flag configuration approval supports configurable independent administrato
         "cancellation retains prior votes as an immutable audit trail",
       );
       assert.equal(
-        (await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.admin)).status,
+        (await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.secondAdmin)).status,
         409,
       );
       assert.equal(
-        (await request("POST", approvalsPath + "/" + approval.id + "/reject", tokens.admin)).status,
+        (await request("POST", approvalsPath + "/" + approval.id + "/reject", tokens.secondAdmin)).status,
         409,
       );
       assert.equal(
