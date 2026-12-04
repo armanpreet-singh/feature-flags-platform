@@ -38,7 +38,7 @@ export function mapFeatureFlagMutationError(error, FeatureApiError, operation) {
  *   projectId: string;
  *   flagId: string;
  *   formData: FormData;
- *   updateFlag: (projectId: string, flagId: string, input: {name?: unknown; description?: unknown}) => Promise<unknown>;
+ *   updateFlag: (projectId: string, flagId: string, input: {name?: string; description?: string | null}) => Promise<unknown>;
  *   FeatureApiError: FeatureApiErrorConstructor;
  *   revalidate: (path: string) => void;
  * }} dependencies
