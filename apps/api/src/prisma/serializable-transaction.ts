@@ -18,8 +18,8 @@ function wait(milliseconds: number): Promise<void> {
 
 /**
  * Retry the entire database transaction only for Prisma's serializable
- * transaction-conflict/deadlock code, using bounded exponential backoff. The callback must contain database work
- * only: callers publish streams, send notifications or return one-time
+ * transaction-conflict/deadlock code, using bounded exponential backoff. The
+ * callback must contain database work only: callers publish streams, send notifications or return one-time
  * secrets only after this promise resolves.
  *
  * Retrying the callback (rather than a failed statement inside a transaction)
