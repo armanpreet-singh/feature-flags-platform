@@ -883,16 +883,12 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 
 ## SEC-007 completion — PR #102 merged
 
-- Merge commit: `944a28cafe3d5e1ac2c254d834d6b3c0b860443d`.
-- Final PR-head full CI [#47071586500](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47071586500) passed **59/59 steps**. Blocking security audit and CodeQL [#47071586366](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47071586366) both passed; the audit reported no known vulnerabilities. Robin review found no issues and no unresolved threads remained.
-- Post-merge `main` CI [#47072750565](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47072750565) and security scan [#47072750491](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47072750491) passed.
-- Scoped pnpm workspace overrides remediate `cross-spawn`, `effect` and `minimatch`; the high-severity audit is now a blocking security gate. No application runtime source, production database, provider resource, secret or deployment changed.
+- Merge: `944a28cafe3d5e1ac2c254d834d6b3c0b860443d`. Final PR CI [#47071586500](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47071586500) passed 59/59 steps; blocking audit and CodeQL [#47071586366](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47071586366) passed. Post-merge main CI/security [#47072750565](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47072750565) and [#47072750491](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47072750491) passed.
+- Scoped pnpm overrides fixed the five baseline advisories; the high-severity audit is now blocking. No production changes.
 
 ## Current chunk — FLAG-007 dashboard flag management
 
-- Baseline: `main` at SEC-007 PR #102 merge `944a28cafe3d5e1ac2c254d834d6b3c0b860443d`; branch: `feat/flag-007-dashboard-flag-management`.
-- Add server-action-backed dashboard editing for flag display name and description plus owner/admin-authorized soft archival. Reuse the existing organization-scoped API PATCH/DELETE routes; keep keys immutable and ownership out of browser-supplied mutation fields.
-- Require explicit confirmation before archive; retain the API's soft-archive behavior, reserved key and configuration history. Revalidate the dashboard after successful mutations.
-- Keep environment configuration read-only in this chunk. The environment PATCH API creates an approval request and must not be exposed as a direct toggle.
-- Add strict update-input parser tests; run the pinned frozen install, full 59-step PR CI and security scan on the final PR head.
-- No schema/migration, runtime dependency, production database write, provider setting, secret or deployment.
+- Base: SEC-007 merge `944a28cafe3d5e1ac2c254d834d6b3c0b860443d`; branch `feat/flag-007-dashboard-flag-management`.
+- Add authenticated dashboard actions to edit flag name/description and soft-archive through existing tenant-scoped owner/admin API routes. Keys stay immutable; forms cannot change ownership.
+- Confirm archive, revalidate after mutations and preserve archived keys/configuration history. Environment changes remain read-only because the API submits them for approval.
+- Verify parser and UI wiring tests plus full frozen-lockfile CI/security. No schema, dependency, production DB, provider, secret or deployment changes.
