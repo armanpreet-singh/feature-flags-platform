@@ -2,10 +2,23 @@ import { parseFeatureFlagUpdateInput } from "./feature-dashboard-input.mjs";
 
 const dashboardPath = "/dashboard";
 
+/**
+ * @typedef {{status: "error"; message: string} |
+ *   {status: "success"; message: string; resourceId: string}} FlagMutationResult
+ * @typedef {new (...args: any[]) => Error & {status?: number}} FeatureApiErrorConstructor
+ */
+
+/** @param {string} message */
 function failure(message) {
   return { status: "error", message };
 }
 
+/**
+ * @param {unknown} error
+ * @param {FeatureApiErrorConstructor} FeatureApiError
+ * @param {"update" | "archive"} operation
+ * @returns {string}
+ */
 export function mapFeatureFlagMutationError(error, FeatureApiError, operation) {
   if (error instanceof FeatureApiError && error.status === 403) {
     return operation === "archive"
@@ -20,6 +33,17 @@ export function mapFeatureFlagMutationError(error, FeatureApiError, operation) {
     : "The feature flag details could not be updated. Try again.";
 }
 
+/**
+ * @param {{
+ *   projectId: string;
+ *   flagId: string;
+ *   formData: FormData;
+ *   updateFlag: (projectId: string, flagId: string, input: {name?: unknown; description?: unknown}) => Promise<unknown>;
+ *   FeatureApiError: FeatureApiErrorConstructor;
+ *   revalidate: (path: string) => void;
+ * }} dependencies
+ * @returns {Promise<FlagMutationResult>}
+ */
 export async function performUpdateFlagMutation({
   projectId,
   flagId,
@@ -28,26 +52,40 @@ export async function performUpdateFlagMutation({
   FeatureApiError,
   revalidate,
 }) {
-  const parsed = parseFeatureFlagUpdateInput({
-    name: formData.get("name"),
-    description: formData.get("description"),
-  });
+  /** @type {Record<string, unknown>} */
+  const input = {};
+  if (formData.has("name")) input.name = formData.get("name");
+  if (formData.has("description")) input.description = formData.get("description");
 
+  const parsed = parseFeatureFlagUpdateInput(input);
   if (!parsed.success) return failure(parsed.message);
 
   try {
     await updateFlag(projectId, flagId, parsed.data);
-    revalidate(dashboardPath);
-    return {
-      status: "success",
-      message: "Feature flag details updated.",
-      resourceId: flagId,
-    };
   } catch (error) {
     return failure(mapFeatureFlagMutationError(error, FeatureApiError, "update"));
   }
+
+  // Revalidation is deliberately outside the mutation error boundary. If the API
+  // succeeded, a refresh failure must not be reported as a failed PATCH.
+  revalidate(dashboardPath);
+  return {
+    status: "success",
+    message: "Feature flag details updated.",
+    resourceId: flagId,
+  };
 }
 
+/**
+ * @param {{
+ *   projectId: string;
+ *   flagId: string;
+ *   archiveFlag: (projectId: string, flagId: string) => Promise<unknown>;
+ *   FeatureApiError: FeatureApiErrorConstructor;
+ *   revalidate: (path: string) => void;
+ * }} dependencies
+ * @returns {Promise<FlagMutationResult>}
+ */
 export async function performArchiveFlagMutation({
   projectId,
   flagId,
@@ -57,21 +95,29 @@ export async function performArchiveFlagMutation({
 }) {
   try {
     await archiveFlag(projectId, flagId);
-    revalidate(dashboardPath);
-    return {
-      status: "success",
-      message: "Feature flag archived.",
-      resourceId: flagId,
-    };
   } catch (error) {
     return failure(mapFeatureFlagMutationError(error, FeatureApiError, "archive"));
   }
+
+  // Do not convert a successful DELETE into a mutation error if refresh fails.
+  revalidate(dashboardPath);
+  return {
+    status: "success",
+    message: "Feature flag archived.",
+    resourceId: flagId,
+  };
 }
 
+/** @param {string} flagKey */
 export function getFlagArchiveConfirmationMessage(flagKey) {
-  return `Archive "${flagKey}"? The flag will stop appearing in active lists. Its key remains reserved and its configuration history is retained.`;
+  return `Archive "${flagKey}"? It will disappear from active lists. The key remains reserved and its configuration history is retained.`;
 }
 
+/**
+ * @param {{status: "idle" | "success" | "error"; message: string}} state
+ * @param {boolean} pending
+ * @param {{pending: string; ready: string}} labels
+ */
 export function getDashboardActionPresentation(state, pending, labels) {
   return {
     buttonDisabled: pending,
