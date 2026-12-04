@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 
 import {
+  archiveFlagAction,
   createFlagAction,
   createProjectAction,
+  updateFlagAction,
   type DashboardActionState,
 } from "@/app/dashboard/actions";
 import { slugifyProjectName } from "@/lib/feature-dashboard-input.mjs";
@@ -157,5 +159,113 @@ export function FeatureFlagCreateForm({
         </button>
       </form>
     </section>
+  );
+}
+
+
+export function FeatureFlagEditForm({
+  projectId,
+  flag,
+}: {
+  projectId: string;
+  flag: { id: string; name: string; description: string | null };
+}) {
+  const action = updateFlagAction.bind(null, projectId, flag.id);
+  const [state, formAction, pending] = useActionState(
+    action,
+    initialActionState,
+  );
+
+  return (
+    <details className="dashboard-flag-edit">
+      <summary>Edit details</summary>
+      <form action={formAction} className="dashboard-form">
+        <label className="dashboard-field">
+          <span>Display name</span>
+          <input
+            autoComplete="off"
+            defaultValue={flag.name}
+            maxLength={120}
+            name="name"
+            required
+          />
+        </label>
+
+        <label className="dashboard-field">
+          <span>Description <span className="dashboard-optional">(optional)</span></span>
+          <textarea
+            defaultValue={flag.description ?? ""}
+            maxLength={2_000}
+            name="description"
+            rows={3}
+          />
+        </label>
+
+        <small className="dashboard-help">
+          The flag key is immutable after creation.
+        </small>
+
+        {state.status !== "idle" ? (
+          <p
+            className={state.status === "error" ? "auth-error" : "auth-notice"}
+            role={state.status === "error" ? "alert" : "status"}
+          >
+            {state.message}
+          </p>
+        ) : null}
+
+        <button className="dashboard-submit" disabled={pending} type="submit">
+          {pending ? "Saving details…" : "Save details"}
+        </button>
+      </form>
+    </details>
+  );
+}
+
+export function FeatureFlagArchiveForm({
+  projectId,
+  flagId,
+  flagKey,
+}: {
+  projectId: string;
+  flagId: string;
+  flagKey: string;
+}) {
+  const action = archiveFlagAction.bind(null, projectId, flagId);
+  const [state, formAction, pending] = useActionState(
+    action,
+    initialActionState,
+  );
+
+  return (
+    <form
+      action={formAction}
+      className="dashboard-archive-form"
+      onSubmit={(event) => {
+        if (
+          !window.confirm(
+            `Archive "${flagKey}"? The flag will stop appearing in active lists. Its key remains reserved and its configuration history is retained.`,
+          )
+        ) {
+          event.preventDefault();
+        }
+      }}
+    >
+      <button
+        className="dashboard-danger-submit"
+        disabled={pending}
+        type="submit"
+      >
+        {pending ? "Archiving…" : "Archive flag"}
+      </button>
+      {state.status !== "idle" ? (
+        <p
+          className={state.status === "error" ? "auth-error" : "auth-notice"}
+          role={state.status === "error" ? "alert" : "status"}
+        >
+          {state.message}
+        </p>
+      ) : null}
+    </form>
   );
 }
