@@ -122,7 +122,7 @@ The Neon development project `feature-flags-platform-dev` (ID `hidden-rice-94345
 
 ### Web — apps/web
 
-Next.js 16.4.6 App Router with React/React DOM 19.3.1. The app contains Better Auth email/password pages, cookie-session-protected `/profile` and `/accept-invitation`, and the organization-scoped `/dashboard`. The invitation page preserves a sanitized same-origin sign-in/sign-up callback, requires the invited recipient and verified email before acceptance, and offers a verification-email action when needed. The dashboard supports project and flag creation, flag listing, metadata editing and soft archival; environment configuration is displayed read-only and must use the organization approval workflow. No organization administration dashboard exists.
+Next.js 16.4.6 App Router with React/React DOM 19.3.1. The app contains Better Auth email/password pages, cookie-session-protected `/profile` and `/accept-invitation`. The invitation page preserves a sanitized same-origin sign-in/sign-up callback, requires the invited recipient and verified email before acceptance, and offers a verification-email action when needed. The profile/sign-out lifecycle remains. The active-organization dashboard supports project/flag creation, flag metadata edits and soft archival; environment configuration changes use the approval workflow. Organization administration UI remains absent.
 
 ### API — apps/api
 
@@ -889,13 +889,3 @@ The web and API are built as separate root-context Docker images so both can con
 The repository runs a separate `.github/workflows/security.yml` workflow on pull requests, pushes to `main` and a weekly schedule. It performs CodeQL JavaScript/TypeScript analysis with the `security-extended` query suite, audits the workspace lockfile using the pinned pnpm toolchain at a high-severity reporting threshold. The audit output is visible but temporarily non-blocking because the current baseline contains tracked pre-existing high/critical advisories (GAP-021). Dependabot checks GitHub Actions weekly. Pull-request Dependency Review is deferred because GitHub reports this repository's Dependency Graph is disabled; the unsupported action is not included in CI. Third-party Actions are SHA-pinned; the configuration is covered by a node:test regression contract invoked by the ordinary CI workflow.
 
 CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks high and critical advisories. This source/dependency automation does not replace DAST, secret scanning, independent penetration testing, infrastructure review or production release evidence.
-
-
-## 72. Dashboard flag management controls (FLAG-007)
-
-- The authenticated `/dashboard` selects a project only from the active Better Auth organization and uses the server-only feature API client. Bearer credentials are obtained and applied on the server; client forms submit only mutation fields and route resource IDs bound by the server action.
-- Owners/admins can edit a flag's display name and optional description and soft-archive it. The flag key is immutable. The web server strictly validates submitted metadata before calling the existing tenant-scoped `PATCH /organizations/:organizationId/projects/:projectId/flags/:flagId` or `DELETE` route.
-- Archive requires browser confirmation. It remains a soft archive: active list entries disappear, the project-scoped key remains reserved and existing environment configuration history is retained.
-- The API remains the authorization boundary. It repeats canonical `auth.member` membership/permission checks and project/organization-scoped predicates, records audit events and returns 403 for members. UI controls never trust a client-supplied role.
-- Environment state is intentionally read-only in the dashboard. The existing environment PATCH route creates an approval request, which requires a separate eligible owner/admin decision before applying configuration; FLAG-007 does not bypass this two-person workflow.
-- No API/runtime source, schema/migration, new dependency, provider resource, secret, production DB write or deployment is added.
