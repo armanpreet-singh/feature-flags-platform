@@ -969,7 +969,7 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 - Before a delegated vote, the API rechecks the route-selected organization membership, requester self-approval prohibition, pending status and PostgreSQL deadline, request-snapshot eligibility, live grant acceptance/expiry/revocation and the delegator's current owner/admin status. Revocation blocks future delegated votes but never rewrites a decision already committed.
 - Do not add `approval:decide` to the global member role. Existing bearer and organization membership guards remain; request-specific delegated eligibility belongs in the approval service. Audit records identify the actual delegate as actor and retain delegator/grant context.
 - The conceptual `ApprovalDelegation` and `ApprovalRequestApprover` records, state machine, constraints, endpoint shapes and integration-test matrix are proposed in [APPROVAL_DELEGATION_DESIGN.md](APPROVAL_DELEGATION_DESIGN.md). They are not a finalized schema or API contract.
-- **Status:** Design-only proposal for review. No route, permission, Prisma model, migration, scheduler, dependency, UI, provider operation, database write, secret or deployment is added by APPROVAL-ARCH-001. Escalation, staged approver groups and conditional routing remain separate deferred designs.
+- **Status:** Accepted with DEC-109 in APPROVAL-ARCH-001 / PR #112. APPROVAL-API-004 implements the approved API/data foundation; the dashboard grant-management UI and notification delivery remain separate chunks. Escalation, staged approver groups and conditional routing remain separate deferred designs.
 - **References:** DEC-109; GAP-018; APPROVAL-ARCH-001.
 
 ## 81. Organization-scoped approval delegation API (APPROVAL-API-004)
