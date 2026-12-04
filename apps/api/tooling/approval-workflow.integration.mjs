@@ -971,13 +971,13 @@ test("flag configuration approval supports configurable independent administrato
 
       await pool.query(`
         CREATE OR REPLACE FUNCTION public.fail_approval_delegation_create_audit_for_test()
-        RETURNS trigger LANGUAGE plpgsql AS $
+        RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
           IF NEW.action = 'approval.delegation.created' THEN
             RAISE EXCEPTION 'forced approval delegation create audit failure';
           END IF;
           RETURN NEW;
-        END $
+        END $$
       `);
       await pool.query(`
         CREATE TRIGGER fail_approval_delegation_create_audit_for_test
@@ -1030,13 +1030,13 @@ test("flag configuration approval supports configurable independent administrato
 
       await pool.query(`
         CREATE OR REPLACE FUNCTION public.fail_approval_delegation_accept_audit_for_test()
-        RETURNS trigger LANGUAGE plpgsql AS $
+        RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
           IF NEW.action = 'approval.delegation.accepted' THEN
             RAISE EXCEPTION 'forced approval delegation accept audit failure';
           END IF;
           RETURN NEW;
-        END $
+        END $$
       `);
       await pool.query(`
         CREATE TRIGGER fail_approval_delegation_accept_audit_for_test
@@ -1098,13 +1098,13 @@ test("flag configuration approval supports configurable independent administrato
       assert.equal(secondGrant.durationDays, 3);
       await pool.query(`
         CREATE OR REPLACE FUNCTION public.fail_approval_delegation_revoke_audit_for_test()
-        RETURNS trigger LANGUAGE plpgsql AS $
+        RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
           IF NEW.action = 'approval.delegation.revoked' THEN
             RAISE EXCEPTION 'forced approval delegation revoke audit failure';
           END IF;
           RETURN NEW;
-        END $
+        END $$
       `);
       await pool.query(`
         CREATE TRIGGER fail_approval_delegation_revoke_audit_for_test
