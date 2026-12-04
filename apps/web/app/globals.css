@@ -1213,3 +1213,40 @@ h1 {
   }
 }
 
+/* APPROVAL-UI-002 owner-managed approval quorum settings */
+.dashboard-approval-policy {
+  display: grid;
+  gap: 0.9rem;
+  margin-bottom: 1rem;
+}
+
+.dashboard-approval-policy .dashboard-panel-heading {
+  margin-bottom: 0;
+}
+
+.dashboard-approval-policy-form {
+  display: grid;
+  max-width: 34rem;
+  gap: 0.75rem;
+}
+
+.dashboard-approval-policy-form .dashboard-field select {
+  width: 100%;
+  min-height: 2.65rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: #172033;
+  font: inherit;
+}
+
+.dashboard-approval-policy-form .dashboard-field select:focus {
+  border-color: #355b91;
+  outline: 3px solid rgb(53 91 145 / 15%);
+}
+
+.dashboard-approval-policy-form .dashboard-help {
+  margin: 0;
+}
+
