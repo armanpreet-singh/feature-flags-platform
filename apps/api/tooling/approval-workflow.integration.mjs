@@ -966,7 +966,7 @@ test("flag configuration approval supports configurable independent administrato
         "a non-member cannot be a delegate",
       );
 
-      await pool.query(\`
+      await pool.query(`
         CREATE OR REPLACE FUNCTION public.fail_approval_delegation_create_audit_for_test()
         RETURNS trigger LANGUAGE plpgsql AS $
         BEGIN
@@ -975,12 +975,12 @@ test("flag configuration approval supports configurable independent administrato
           END IF;
           RETURN NEW;
         END $
-      \`);
-      await pool.query(\`
+      `);
+      await pool.query(`
         CREATE TRIGGER fail_approval_delegation_create_audit_for_test
         BEFORE INSERT ON public.audit_event
         FOR EACH ROW EXECUTE FUNCTION public.fail_approval_delegation_create_audit_for_test()
-      \`);
+      `);
       try {
         const failedCreate = await request("POST", delegationsPath, tokens.owner, {
           delegateSubject: users.member,
@@ -1025,7 +1025,7 @@ test("flag configuration approval supports configurable independent administrato
         "an admin cannot revoke another person's grant",
       );
 
-      await pool.query(\`
+      await pool.query(`
         CREATE OR REPLACE FUNCTION public.fail_approval_delegation_accept_audit_for_test()
         RETURNS trigger LANGUAGE plpgsql AS $
         BEGIN
@@ -1034,12 +1034,12 @@ test("flag configuration approval supports configurable independent administrato
           END IF;
           RETURN NEW;
         END $
-      \`);
-      await pool.query(\`
+      `);
+      await pool.query(`
         CREATE TRIGGER fail_approval_delegation_accept_audit_for_test
         BEFORE INSERT ON public.audit_event
         FOR EACH ROW EXECUTE FUNCTION public.fail_approval_delegation_accept_audit_for_test()
-      \`);
+      `);
       try {
         const failedAccept = await request("POST", delegationsPath + "/" + grant.id + "/accept", tokens.member);
         assert.equal(failedAccept.status, 500);
@@ -1093,7 +1093,7 @@ test("flag configuration approval supports configurable independent administrato
       assert.equal(adminGrant.status, 201);
       const secondGrant = await adminGrant.json();
       assert.equal(secondGrant.durationDays, 3);
-      await pool.query(\`
+      await pool.query(`
         CREATE OR REPLACE FUNCTION public.fail_approval_delegation_revoke_audit_for_test()
         RETURNS trigger LANGUAGE plpgsql AS $
         BEGIN
@@ -1102,12 +1102,12 @@ test("flag configuration approval supports configurable independent administrato
           END IF;
           RETURN NEW;
         END $
-      \`);
-      await pool.query(\`
+      `);
+      await pool.query(`
         CREATE TRIGGER fail_approval_delegation_revoke_audit_for_test
         BEFORE INSERT ON public.audit_event
         FOR EACH ROW EXECUTE FUNCTION public.fail_approval_delegation_revoke_audit_for_test()
-      \`);
+      `);
       try {
         const failedRevoke = await request("POST", delegationsPath + "/" + secondGrant.id + "/revoke", tokens.owner);
         assert.equal(failedRevoke.status, 500);
