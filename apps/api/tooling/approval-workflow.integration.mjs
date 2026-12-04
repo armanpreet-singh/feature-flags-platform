@@ -966,6 +966,38 @@ test("flag configuration approval supports configurable independent administrato
         "a non-member cannot be a delegate",
       );
 
+      await pool.query(\`
+        CREATE OR REPLACE FUNCTION public.fail_approval_delegation_create_audit_for_test()
+        RETURNS trigger LANGUAGE plpgsql AS $
+        BEGIN
+          IF NEW.action = 'approval.delegation.created' THEN
+            RAISE EXCEPTION 'forced approval delegation create audit failure';
+          END IF;
+          RETURN NEW;
+        END $
+      \`);
+      await pool.query(\`
+        CREATE TRIGGER fail_approval_delegation_create_audit_for_test
+        BEFORE INSERT ON public.audit_event
+        FOR EACH ROW EXECUTE FUNCTION public.fail_approval_delegation_create_audit_for_test()
+      \`);
+      try {
+        const failedCreate = await request("POST", delegationsPath, tokens.owner, {
+          delegateSubject: users.member,
+        });
+        assert.equal(failedCreate.status, 500);
+        assert.equal(
+          await prisma.approvalDelegation.count({
+            where: { organizationId: organizationIds[0], delegatorSubject: users.owner, delegateSubject: users.member },
+          }),
+          0,
+          "a failed grant audit rolls the inserted grant back",
+        );
+      } finally {
+        await pool.query("DROP TRIGGER IF EXISTS fail_approval_delegation_create_audit_for_test ON public.audit_event");
+        await pool.query("DROP FUNCTION IF EXISTS public.fail_approval_delegation_create_audit_for_test()");
+      }
+
       const created = await request("POST", delegationsPath, tokens.owner, {
         delegateSubject: users.member,
       });
@@ -992,6 +1024,38 @@ test("flag configuration approval supports configurable independent administrato
         403,
         "an admin cannot revoke another person's grant",
       );
+
+      await pool.query(\`
+        CREATE OR REPLACE FUNCTION public.fail_approval_delegation_accept_audit_for_test()
+        RETURNS trigger LANGUAGE plpgsql AS $
+        BEGIN
+          IF NEW.action = 'approval.delegation.accepted' THEN
+            RAISE EXCEPTION 'forced approval delegation accept audit failure';
+          END IF;
+          RETURN NEW;
+        END $
+      \`);
+      await pool.query(\`
+        CREATE TRIGGER fail_approval_delegation_accept_audit_for_test
+        BEFORE INSERT ON public.audit_event
+        FOR EACH ROW EXECUTE FUNCTION public.fail_approval_delegation_accept_audit_for_test()
+      \`);
+      try {
+        const failedAccept = await request("POST", delegationsPath + "/" + grant.id + "/accept", tokens.member);
+        assert.equal(failedAccept.status, 500);
+        const retainedGrant = await prisma.approvalDelegation.findUnique({ where: { id: grant.id } });
+        assert.equal(retainedGrant?.status, "pending");
+        assert.equal(retainedGrant?.acceptedAt, null);
+        assert.equal(
+          await prisma.auditEvent.count({
+            where: { organizationId: organizationIds[0], action: "approval.delegation.accepted", resourceId: grant.id },
+          }),
+          0,
+        );
+      } finally {
+        await pool.query("DROP TRIGGER IF EXISTS fail_approval_delegation_accept_audit_for_test ON public.audit_event");
+        await pool.query("DROP FUNCTION IF EXISTS public.fail_approval_delegation_accept_audit_for_test()");
+      }
 
       const accepted = await request("POST", delegationsPath + "/" + grant.id + "/accept", tokens.member);
       assert.equal(accepted.status, 200);
@@ -1029,9 +1093,82 @@ test("flag configuration approval supports configurable independent administrato
       assert.equal(adminGrant.status, 201);
       const secondGrant = await adminGrant.json();
       assert.equal(secondGrant.durationDays, 3);
+      await pool.query(\`
+        CREATE OR REPLACE FUNCTION public.fail_approval_delegation_revoke_audit_for_test()
+        RETURNS trigger LANGUAGE plpgsql AS $
+        BEGIN
+          IF NEW.action = 'approval.delegation.revoked' THEN
+            RAISE EXCEPTION 'forced approval delegation revoke audit failure';
+          END IF;
+          RETURN NEW;
+        END $
+      \`);
+      await pool.query(\`
+        CREATE TRIGGER fail_approval_delegation_revoke_audit_for_test
+        BEFORE INSERT ON public.audit_event
+        FOR EACH ROW EXECUTE FUNCTION public.fail_approval_delegation_revoke_audit_for_test()
+      \`);
+      try {
+        const failedRevoke = await request("POST", delegationsPath + "/" + secondGrant.id + "/revoke", tokens.owner);
+        assert.equal(failedRevoke.status, 500);
+        const retainedGrant = await prisma.approvalDelegation.findUnique({ where: { id: secondGrant.id } });
+        assert.equal(retainedGrant?.status, "pending");
+        assert.equal(retainedGrant?.revokedAt, null);
+      } finally {
+        await pool.query("DROP TRIGGER IF EXISTS fail_approval_delegation_revoke_audit_for_test ON public.audit_event");
+        await pool.query("DROP FUNCTION IF EXISTS public.fail_approval_delegation_revoke_audit_for_test()");
+      }
+
       const ownerRevocation = await request("POST", delegationsPath + "/" + secondGrant.id + "/revoke", tokens.owner);
       assert.equal(ownerRevocation.status, 200, "an organization owner may revoke an admin grant");
       assert.equal((await ownerRevocation.json()).status, "revoked");
+    });
+
+    await t.test("expired grants are audited lazily and release incoming/outgoing slots", async () => {
+      const first = await request("POST", delegationsPath, tokens.admin, {
+        delegateSubject: users.secondMember,
+        durationDays: 1,
+      });
+      assert.equal(first.status, 201);
+      const firstGrant = await first.json();
+      await pool.query(
+        'UPDATE public.approval_delegation SET "expires_at" = "created_at" + INTERVAL \\'1 millisecond\\' WHERE "id" = $1',
+        [firstGrant.id],
+      );
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      const replacement = await request("POST", delegationsPath, tokens.admin, {
+        delegateSubject: users.secondMember,
+        durationDays: 2,
+      });
+      assert.equal(replacement.status, 201, "an expired grant no longer occupies either slot");
+      const replacementGrant = await replacement.json();
+      const expired = await prisma.approvalDelegation.findUnique({ where: { id: firstGrant.id } });
+      assert.equal(expired?.status, "expired");
+      assert.ok(expired?.expiredAt);
+      assert.equal(
+        await prisma.auditEvent.count({
+          where: {
+            organizationId: organizationIds[0],
+            action: "approval.delegation.expired",
+            resourceId: firstGrant.id,
+          },
+        }),
+        1,
+      );
+      const expiryEvent = await prisma.auditEvent.findFirst({
+        where: {
+          organizationId: organizationIds[0],
+          action: "approval.delegation.expired",
+          resourceId: firstGrant.id,
+        },
+      });
+      assert.equal(expiryEvent?.actorType, "service");
+      assert.equal(expiryEvent?.actorId, "approval-delegation-expiry");
+      assert.equal(
+        (await request("POST", delegationsPath + "/" + replacementGrant.id + "/revoke", tokens.admin)).status,
+        200,
+      );
     });
 
     await t.test("delegated votes use the delegate's identity, snapshot quorum and preserve one-person-one-vote", async () => {
