@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Feature-flag product UX follow-on (FLAG-007). OBS-001–005, DEPLOY-001–006, ADV-001–ADV-006 and SEC-006/SEC-007 are merged. Production release readiness remains BLOCKED with 12 open gates; no production provisioning or release is authorized. |
+| Current phase | Feature-flag dashboard UX follow-on (FLAG-007). OBS-001–005, DEPLOY-001–006, ADV-001–ADV-006 and SEC-006/SEC-007 are merged. Production release readiness remains BLOCKED with 12 open gates; no production provisioning or release is authorized. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,8 +54,8 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | SEC-007 — workspace dependency advisory remediation, PR #102 merged as `944a28cafe3d5e1ac2c254d834d6b3c0b860443d`; final PR CI [#47071586500](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47071586500) passed 59/59 steps; post-merge main CI/security [#47072750565](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47072750565) / [#47072750491](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47072750491) passed. |
-| Current chunk | FLAG-007 — dashboard metadata editing and soft-archive controls on `feat/flag-007-dashboard-flag-management`, based on SEC-007 merge `944a28cafe3d5e1ac2c254d834d6b3c0b860443d`. |
+| Last completed development chunk | SEC-007 — dependency advisory remediation, PR #102 merged as `944a28cafe3d5e1ac2c254d834d6b3c0b860443d`; PR CI [#47071586500](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47071586500) passed 59/59 and post-merge main CI/security [#47072750565](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47072750565) / [#47072750491](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47072750491) passed. |
+| Current chunk | FLAG-007 — dashboard flag metadata editing and soft archive on `feat/flag-007-dashboard-flag-management`, based on SEC-007 merge `944a28cafe3d5e1ac2c254d834d6b3c0b860443d`. |
 | Main head | `944a28cafe3d5e1ac2c254d834d6b3c0b860443d` (PR #102 SEC-007 merge). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
@@ -881,14 +881,18 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - CodeQL JavaScript/TypeScript `security-extended` and weekly Dependabot updates are active. Pull-request Dependency Review remains deferred because GitHub Dependency Graph is disabled.
 - No production database change, secret update, provider change or deployment.
 
-## SEC-007 completion — PR #102 merged
+## Current chunk — SEC-007 workspace dependency advisory remediation
 
-- Merge: `944a28cafe3d5e1ac2c254d834d6b3c0b860443d`. Final PR CI [#47071586500](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47071586500) passed 59/59 steps; blocking audit and CodeQL [#47071586366](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47071586366) passed. Post-merge main CI/security [#47072750565](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47072750565) and [#47072750491](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47072750491) passed.
-- Scoped pnpm overrides fixed the five baseline advisories; the high-severity audit is now blocking. No production changes.
+- Baseline: `main` at SEC-006 merge `fedff6c79d9ecb2f430b6833a1fffcafb4127b65`; branch: `sec/sec-007-remediate-dependency-advisories`.
+- GAP-021 originally tracked five findings (one critical, two high, two moderate) in transitive `cross-spawn`, `effect` and `minimatch` versions.
+- Added supported, path-specific workspace overrides: `foreground-child>cross-spawn` 7.1.0; `@prisma/config>effect` 3.22.1; `@nestjs/cli>minimatch` 11.0.8. Regenerated `pnpm-lock.yaml` with Node.js 26.13.1 and pnpm 12.21.0. A full-severity audit and the high-severity audit both reported “No known vulnerabilities found” in helper run [#47070979374](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47070979374).
+- The permanent security workflow removes `continue-on-error`; the high-severity audit becomes blocking. Configuration tests now assert blocking behavior, override values and patched lockfile versions.
+- Removed the temporary lockfile-regeneration helper workflow; it is not part of the proposed product change.
+- Final PR validation and review are pending. Do not merge until the exact PR head passes the full CI and security workflows.
+- No application runtime source, database schema/migration, production DB, provider resource, secret or deployment change.
 
 ## Current chunk — FLAG-007 dashboard flag management
 
-- Base: SEC-007 merge `944a28cafe3d5e1ac2c254d834d6b3c0b860443d`; branch `feat/flag-007-dashboard-flag-management`.
-- Add authenticated dashboard actions to edit flag name/description and soft-archive through existing tenant-scoped owner/admin API routes. Keys stay immutable; forms cannot change ownership.
-- Gate DELETE behind a separate Confirm archive step; show archive success at dashboard level after redirect. Preserve archived keys/configuration history. Environment changes remain read-only because the API submits them for approval.
-- Unit-test update/archive execution, API authorization/error mapping, form pending/error feedback and archive confirmation; run full frozen-lockfile CI/security. No schema, dependency, production DB, provider, secret or deployment changes.
+- Add dashboard editing for flag name/description and soft archival through existing tenant-scoped owner/admin API routes. Keys remain immutable; environment changes continue through approval.
+- Archive uses a separate confirmation step, then redirects to a dashboard-level success notice. Revalidation runs outside the API mutation error boundary.
+- Unit tests cover partial updates, invalid descriptions, mutation errors, the confirmation gate and retained success feedback. No schema, dependency, production DB, provider or deployment change.
