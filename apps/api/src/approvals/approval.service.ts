@@ -567,14 +567,10 @@ export class ApprovalService {
           requestedState: requestedState as unknown as Prisma.InputJsonValue,
         },
       });
-      const snapshotRows = await transaction.$queryRaw<Array<{ approverSubject: string }>>(Prisma.sql`
+      const directSnapshotRows = await transaction.$queryRaw<Array<{ approverSubject: string }>>(Prisma.sql`
         INSERT INTO "public"."approval_request_approver" (
-          "approval_request_id",
-          "organization_id",
-          "approver_subject",
-          "source",
-          "delegation_id",
-          "delegator_subject"
+          "approval_request_id", "organization_id", "approver_subject",
+          "source", "delegation_id", "delegator_subject"
         )
         SELECT
           ${approval.id}::uuid,
@@ -591,51 +587,49 @@ export class ApprovalService {
             FROM unnest(string_to_array(direct_member."role", ',')) AS roles(role_value)
             WHERE btrim(role_value) IN ('owner', 'admin')
           )
-          AND NOT EXISTS (
-            SELECT 1
+        RETURNING "approver_subject" AS "approverSubject"
+      `);
+      const delegatedSnapshotRows = delegationEnabled
+        ? await transaction.$queryRaw<Array<{ approverSubject: string }>>(Prisma.sql`
+            INSERT INTO "public"."approval_request_approver" (
+              "approval_request_id", "organization_id", "approver_subject",
+              "source", "delegation_id", "delegator_subject"
+            )
+            SELECT
+              ${approval.id}::uuid,
+              ${membership.organizationId},
+              delegated."delegate_subject",
+              'delegated',
+              delegated."id",
+              delegated."delegator_subject"
             FROM "public"."approval_delegation" AS delegated
-            JOIN auth."member" AS delegated_grantor
-              ON delegated_grantor."organizationId" = delegated."organization_id"
-             AND delegated_grantor."userId" = delegated."delegator_subject"
-            WHERE ${delegationEnabled}::boolean = TRUE
-              AND delegated."organization_id" = ${membership.organizationId}
-              AND delegated."delegate_subject" = direct_member."userId"
+            JOIN auth."member" AS delegate_member
+              ON delegate_member."organizationId" = delegated."organization_id"
+             AND delegate_member."userId" = delegated."delegate_subject"
+            JOIN auth."member" AS delegator_member
+              ON delegator_member."organizationId" = delegated."organization_id"
+             AND delegator_member."userId" = delegated."delegator_subject"
+            WHERE delegated."organization_id" = ${membership.organizationId}
+              AND delegated."delegate_subject" <> ${membership.subject}
               AND delegated."status" = 'active'
               AND delegated."expires_at" > clock_timestamp()
               AND EXISTS (
                 SELECT 1
-                FROM unnest(string_to_array(delegated_grantor."role", ',')) AS grantor_roles(role_value)
+                FROM unnest(string_to_array(delegator_member."role", ',')) AS roles(role_value)
                 WHERE btrim(role_value) IN ('owner', 'admin')
               )
-          )
-        UNION ALL
-        SELECT
-          ${approval.id}::uuid,
-          ${membership.organizationId},
-          delegated."delegate_subject",
-          'delegated',
-          delegated."id",
-          delegated."delegator_subject"
-        FROM "public"."approval_delegation" AS delegated
-        JOIN auth."member" AS delegate_member
-          ON delegate_member."organizationId" = delegated."organization_id"
-         AND delegate_member."userId" = delegated."delegate_subject"
-        JOIN auth."member" AS delegator_member
-          ON delegator_member."organizationId" = delegated."organization_id"
-         AND delegator_member."userId" = delegated."delegator_subject"
-        WHERE ${delegationEnabled}::boolean = TRUE
-          AND delegated."organization_id" = ${membership.organizationId}
-          AND delegated."delegate_subject" <> ${membership.subject}
-          AND delegated."status" = 'active'
-          AND delegated."expires_at" > clock_timestamp()
-          AND EXISTS (
-            SELECT 1
-            FROM unnest(string_to_array(delegator_member."role", ',')) AS roles(role_value)
-            WHERE btrim(role_value) IN ('owner', 'admin')
-          )
-        RETURNING "approver_subject" AS "approverSubject"
-      `);
-      if (snapshotRows.length < requiredApprovals) {
+              AND NOT EXISTS (
+                SELECT 1
+                FROM "public"."approval_request_approver" AS existing
+                WHERE existing."approval_request_id" = ${approval.id}::uuid
+                  AND existing."approver_subject" = delegated."delegate_subject"
+              )
+            ON CONFLICT ("approval_request_id", "approver_subject") DO NOTHING
+            RETURNING "approver_subject" AS "approverSubject"
+          `)
+        : [];
+      const snapshotCount = directSnapshotRows.length + delegatedSnapshotRows.length;
+      if (snapshotCount < requiredApprovals) {
         throw new ConflictException("The organization no longer has enough distinct eligible approvers for this request.");
       }
       await transaction.$executeRaw(Prisma.sql`
