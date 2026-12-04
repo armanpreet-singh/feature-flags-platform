@@ -63,12 +63,10 @@ ALTER TABLE "public"."approval_request"
 CREATE FUNCTION "public"."set_approval_request_expiry"()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $
-BEGIN
-  NEW."expires_at" := NEW."created_at" + INTERVAL '7 days';
+AS 'BEGIN
+  NEW."expires_at" := NEW."created_at" + INTERVAL ''7 days'';
   RETURN NEW;
-END;
-$;
+END;';
 
 CREATE TRIGGER "approval_request_set_expiry"
 BEFORE INSERT ON "public"."approval_request"
