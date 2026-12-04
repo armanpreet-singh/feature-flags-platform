@@ -298,3 +298,101 @@ export function getDailyStatsForEnvironment(
     "GET",
   );
 }
+
+export interface ApprovalConfigurationState {
+  enabled: boolean;
+  rolloutPercentage: number;
+  targeting: unknown;
+}
+
+export interface ApprovalRequest {
+  id: string;
+  organizationId: string;
+  projectId: string;
+  flagId: string;
+  environmentId: string;
+  operation: "flag_environment_config.update";
+  requestedBy: string;
+  decidedBy: string | null;
+  status: "pending" | "approved" | "rejected";
+  requestedState: ApprovalConfigurationState;
+  requiredApprovals: number;
+  approvalCount: number;
+  createdAt: string;
+  decidedAt: string | null;
+}
+
+export interface ApprovalRequestPage {
+  requests: ApprovalRequest[];
+  page: {
+    limit: number;
+    hasMore: boolean;
+    nextCursor: string | null;
+  };
+}
+
+export interface ApprovalPolicy {
+  organizationId: string;
+  requiredApprovals: number;
+  updatedBy: string | null;
+  updatedAt: string | null;
+}
+
+export interface ApprovalDecisionResponse {
+  approvalRequest: ApprovalRequest;
+  progress: {
+    approvalsReceived: number;
+    approvalsRequired: number;
+    complete: boolean;
+  };
+  configuration: unknown | null;
+}
+
+export function requestFlagConfigurationForEnvironment(
+  projectId: string,
+  flagId: string,
+  environmentId: string,
+  input: { enabled: boolean },
+): Promise<ApprovalRequest> {
+  return requestActiveOrganizationApi<ApprovalRequest>(
+    `/projects/${encodeURIComponent(projectId)}/flags/${encodeURIComponent(flagId)}/environments/${encodeURIComponent(environmentId)}`,
+    "PATCH",
+    input,
+  );
+}
+
+export function getApprovalPolicyForActiveOrganization(): Promise<ApprovalPolicy> {
+  return requestActiveOrganizationApi<ApprovalPolicy>("/approval-requests/policy", "GET");
+}
+
+export function listApprovalRequestsForActiveOrganization(filters: {
+  status?: "pending" | "approved" | "rejected";
+  cursor?: string;
+  limit?: number;
+}): Promise<ApprovalRequestPage> {
+  const query = new URLSearchParams({ limit: String(filters.limit ?? 50) });
+  if (filters.status !== undefined) query.set("status", filters.status);
+  if (filters.cursor !== undefined) query.set("cursor", filters.cursor);
+  return requestActiveOrganizationApi<ApprovalRequestPage>(
+    `/approval-requests?${query.toString()}`,
+    "GET",
+  );
+}
+
+export function approveApprovalRequestForActiveOrganization(
+  approvalRequestId: string,
+): Promise<ApprovalDecisionResponse> {
+  return requestActiveOrganizationApi<ApprovalDecisionResponse>(
+    `/approval-requests/${encodeURIComponent(approvalRequestId)}/approve`,
+    "POST",
+  );
+}
+
+export function rejectApprovalRequestForActiveOrganization(
+  approvalRequestId: string,
+): Promise<ApprovalRequest> {
+  return requestActiveOrganizationApi<ApprovalRequest>(
+    `/approval-requests/${encodeURIComponent(approvalRequestId)}/reject`,
+    "POST",
+  );
+}
