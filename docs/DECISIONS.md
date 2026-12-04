@@ -1138,3 +1138,14 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Audit/atomicity:** Each transition writes `approval.expired` with the stable service actor `approval-expiry-sweeper` in the same serializable transaction as the state update. Audit insertion failure rolls back the affected batch. Expiry never applies or modifies flag configuration, deletes votes or lowers the quorum.
 - **Boundaries:** No configurable retention/expiry policy, user-facing expiry control, dedicated worker deployment, delegation, escalation, staged approver groups or conditional routing. The Prisma migration is exercised only in disposable PostgreSQL CI; no Neon/production migration, provider write or deployment is authorized.
 - **References:** `apps/api/src/approvals/approval-expiry-scheduler.service.ts`; `apps/api/src/approvals/approval.service.ts`; `apps/api/prisma/migrations/20261204140000_add_approval_request_expiry/migration.sql`; `apps/api/tooling/approval-workflow.integration.mjs`; GAP-018.
+
+
+## DEC-106 — Expose expired approval history in the dashboard
+
+- **Status:** Accepted for APPROVAL-UI-004.
+- **Context:** APPROVAL-API-002 makes expiry a durable terminal state and exposes the original deadline and actual expiry timestamp. The API can list expired requests, but the inbox previously surfaced them only through All.
+- **Decision:** Add a dedicated `Expired` filter backed by the existing `status=expired` list query. Keep `All` unfiltered so every current and future terminal state remains available in history.
+- **Presentation:** Show the stored expiry deadline on each request card and the actual `expired_at` timestamp when the row is expired. Explain that expiry occurs without applying the proposed configuration and preserves earlier votes and the request's quorum snapshot.
+- **Authorization/safety:** Do not add mutation controls for expired requests. Continue to rely on API tenant authorization; display no actor identifiers or targeting predicate data.
+- **Boundaries:** Dashboard-only. No API/service behavior, migration, scheduler, dependency, production database, provider resource, secret or deployment change.
+- **References:** `apps/web/app/dashboard/approvals/page.tsx`; `apps/web/lib/approval-dashboard.mjs`; `apps/web/tooling/approval-dashboard.test.mjs`; APPROVAL-API-002; GAP-018.
