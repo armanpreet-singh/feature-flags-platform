@@ -22,7 +22,7 @@ export class ApprovalDelegationsController {
   constructor(private readonly delegations: ApprovalDelegationService) {}
 
   @Get()
-  @RequireOrganizationPermission("approval:read", APPROVAL_READ_RATE_LIMIT)
+  @RequireOrganizationPermission("flag:read", APPROVAL_READ_RATE_LIMIT)
   list(
     @Req() request: AuthenticatedRequest,
     @Param("organizationId") organizationId: string,
@@ -43,7 +43,7 @@ export class ApprovalDelegationsController {
 
   @Post(":delegationId/accept")
   @HttpCode(HttpStatus.OK)
-  @RequireOrganizationPermission("approval:read", APPROVAL_DELEGATION_WRITE_RATE_LIMIT)
+  @RequireOrganizationPermission("flag:read", APPROVAL_DELEGATION_WRITE_RATE_LIMIT)
   accept(
     @Req() request: AuthenticatedRequest,
     @Param("organizationId") organizationId: string,
@@ -54,7 +54,7 @@ export class ApprovalDelegationsController {
 
   @Post(":delegationId/decline")
   @HttpCode(HttpStatus.OK)
-  @RequireOrganizationPermission("approval:read", APPROVAL_DELEGATION_WRITE_RATE_LIMIT)
+  @RequireOrganizationPermission("flag:read", APPROVAL_DELEGATION_WRITE_RATE_LIMIT)
   decline(
     @Req() request: AuthenticatedRequest,
     @Param("organizationId") organizationId: string,
@@ -65,7 +65,7 @@ export class ApprovalDelegationsController {
 
   @Post(":delegationId/revoke")
   @HttpCode(HttpStatus.OK)
-  @RequireOrganizationPermission("approval:read", APPROVAL_DELEGATION_WRITE_RATE_LIMIT)
+  @RequireOrganizationPermission("flag:read", APPROVAL_DELEGATION_WRITE_RATE_LIMIT)
   revoke(
     @Req() request: AuthenticatedRequest,
     @Param("organizationId") organizationId: string,
