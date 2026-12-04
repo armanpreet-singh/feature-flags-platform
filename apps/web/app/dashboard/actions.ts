@@ -88,7 +88,6 @@ export async function createFlagAction(
   }
 }
 
-
 export async function updateFlagAction(
   projectId: string,
   flagId: string,
