@@ -4,11 +4,18 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 
 import {
+  archiveFlagAction,
   createFlagAction,
   createProjectAction,
+  updateFlagAction,
   type DashboardActionState,
 } from "@/app/dashboard/actions";
 import { slugifyProjectName } from "@/lib/feature-dashboard-input.mjs";
+import { getDashboardActionPresentation } from "@/lib/feature-dashboard-mutations.mjs";
+import {
+  FeatureFlagArchiveFormView,
+  FeatureFlagEditFormView,
+} from "@/components/dashboard-flag-forms-view.mjs";
 
 const initialActionState: DashboardActionState = {
   status: "idle",
@@ -157,5 +164,69 @@ export function FeatureFlagCreateForm({
         </button>
       </form>
     </section>
+  );
+}
+
+export function FeatureFlagEditForm({
+  projectId,
+  flag,
+}: {
+  projectId: string;
+  flag: { id: string; name: string; description: string | null };
+}) {
+  const action = (
+    previousState: DashboardActionState,
+    formData: FormData,
+  ) => updateFlagAction(projectId, flag.id, previousState, formData);
+  const [state, formAction, pending] = useActionState(
+    action,
+    initialActionState,
+  );
+  const presentation = getDashboardActionPresentation(state, pending, {
+    pending: "Saving details…",
+    ready: "Save details",
+  });
+
+  return (
+    <FeatureFlagEditFormView
+      flag={flag}
+      formAction={formAction}
+      presentation={presentation}
+    />
+  );
+}
+
+export function FeatureFlagArchiveForm({
+  projectId,
+  flagId,
+  flagKey,
+}: {
+  projectId: string;
+  flagId: string;
+  flagKey: string;
+}) {
+  const action = (
+    previousState: DashboardActionState,
+    formData: FormData,
+  ) => archiveFlagAction(projectId, flagId, previousState, formData);
+  const [state, formAction, pending] = useActionState(
+    action,
+    initialActionState,
+  );
+  const [confirming, setConfirming] = useState(false);
+  const presentation = getDashboardActionPresentation(state, pending, {
+    pending: "Archiving…",
+    ready: "Archive flag",
+  });
+
+  return (
+    <FeatureFlagArchiveFormView
+      confirming={confirming}
+      flagKey={flagKey}
+      formAction={formAction}
+      onCancelConfirmation={() => setConfirming(false)}
+      onRequestConfirmation={() => setConfirming(true)}
+      presentation={presentation}
+    />
   );
 }

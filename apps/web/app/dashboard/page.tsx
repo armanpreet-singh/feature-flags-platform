@@ -4,7 +4,9 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import {
+  FeatureFlagArchiveForm,
   FeatureFlagCreateForm,
+  FeatureFlagEditForm,
   ProjectCreateForm,
 } from "@/components/dashboard-forms";
 import {
@@ -28,6 +30,7 @@ export const metadata: Metadata = {
 interface DashboardPageProps {
   readonly searchParams: Promise<{
     readonly projectId?: string | string[];
+    readonly notice?: string | string[];
   }>;
 }
 
@@ -44,7 +47,13 @@ function formatCreatedDate(value: string): string {
     : `Created ${date.toLocaleDateString("en-IN")}`;
 }
 
-function FlagCard({ flag }: { flag: FeatureFlagSummary }) {
+function FlagCard({
+  flag,
+  projectId,
+}: {
+  flag: FeatureFlagSummary;
+  projectId: string;
+}) {
   return (
     <article className="dashboard-flag-card">
       <div className="dashboard-flag-heading">
@@ -81,6 +90,27 @@ function FlagCard({ flag }: { flag: FeatureFlagSummary }) {
           ))
         )}
       </div>
+
+      <p className="dashboard-approval-note">
+        Environment configuration is read-only here; changes are routed through
+        the organization approval workflow.
+      </p>
+
+      <div className="dashboard-flag-actions">
+        <FeatureFlagEditForm
+          flag={{
+            id: flag.id,
+            name: flag.name,
+            description: flag.description,
+          }}
+          projectId={projectId}
+        />
+        <FeatureFlagArchiveForm
+          flagId={flag.id}
+          flagKey={flag.key}
+          projectId={projectId}
+        />
+      </div>
     </article>
   );
 }
@@ -113,6 +143,8 @@ export default async function DashboardPage({
   const params = await searchParams;
   const requestedProjectId =
     typeof params.projectId === "string" ? params.projectId : null;
+  const dashboardNotice =
+    params.notice === "flag-archived" ? "Feature flag archived." : null;
 
   let projects: ProjectSummary[] = [];
   let projectsError: string | null = null;
@@ -162,6 +194,10 @@ export default async function DashboardPage({
           Choose a project to view its flags, or create a project to get started.
         </p>
       </section>
+
+      {dashboardNotice ? (
+        <p className="auth-notice" role="status">{dashboardNotice}</p>
+      ) : null}
 
       <div className="dashboard-layout">
         <aside className="dashboard-panel" aria-labelledby="projects-title">
@@ -231,7 +267,13 @@ export default async function DashboardPage({
                 </p>
               ) : (
                 <div className="dashboard-flag-list">
-                  {flags.map((flag) => <FlagCard flag={flag} key={flag.id} />)}
+                  {flags.map((flag) => (
+                    <FlagCard
+                      flag={flag}
+                      key={flag.id}
+                      projectId={selectedProject.id}
+                    />
+                  ))}
                 </div>
               )}
 

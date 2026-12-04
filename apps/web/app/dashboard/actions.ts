@@ -1,16 +1,24 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
 import {
+  archiveFlagForProject,
   createFlagForProject,
   createProjectForActiveOrganization,
   FeatureApiError,
+  updateFlagForProject,
 } from "@/lib/feature-api";
 import {
   parseFeatureFlagInput,
   parseProjectInput,
 } from "@/lib/feature-dashboard-input.mjs";
+import {
+  getFlagArchiveRedirectUrl,
+  performArchiveFlagMutation,
+  performUpdateFlagMutation,
+} from "@/lib/feature-dashboard-mutations.mjs";
 
 export interface DashboardActionState {
   status: "idle" | "success" | "error";
@@ -79,4 +87,41 @@ export async function createFlagAction(
         : "The feature flag could not be created. Try again.",
     );
   }
+}
+
+export async function updateFlagAction(
+  projectId: string,
+  flagId: string,
+  _previousState: DashboardActionState,
+  formData: FormData,
+): Promise<DashboardActionState> {
+  return performUpdateFlagMutation({
+    projectId,
+    flagId,
+    formData,
+    updateFlag: updateFlagForProject,
+    FeatureApiError,
+    revalidate: revalidatePath,
+  });
+}
+
+export async function archiveFlagAction(
+  projectId: string,
+  flagId: string,
+  _previousState: DashboardActionState,
+  _formData: FormData,
+): Promise<DashboardActionState> {
+  const result = await performArchiveFlagMutation({
+    projectId,
+    flagId,
+    archiveFlag: archiveFlagForProject,
+    FeatureApiError,
+    revalidate: revalidatePath,
+  });
+
+  if (result.status === "success") {
+    redirect(getFlagArchiveRedirectUrl(projectId));
+  }
+
+  return result;
 }

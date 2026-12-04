@@ -126,7 +126,7 @@ async function getActiveOrganizationContext(): Promise<ActiveOrganizationContext
 
 async function requestActiveOrganizationApi<T>(
   path: string,
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PATCH" | "DELETE",
   body?: unknown,
 ): Promise<T> {
   const context = await getActiveOrganizationContext();
@@ -213,6 +213,28 @@ export function createFlagForProject(
     `/projects/${encodeURIComponent(projectId)}/flags`,
     "POST",
     input,
+  );
+}
+
+export function updateFlagForProject(
+  projectId: string,
+  flagId: string,
+  input: { name?: string; description?: string | null },
+): Promise<FeatureFlagSummary> {
+  return requestActiveOrganizationApi<FeatureFlagSummary>(
+    `/projects/${encodeURIComponent(projectId)}/flags/${encodeURIComponent(flagId)}`,
+    "PATCH",
+    input,
+  );
+}
+
+export function archiveFlagForProject(
+  projectId: string,
+  flagId: string,
+): Promise<FeatureFlagSummary> {
+  return requestActiveOrganizationApi<FeatureFlagSummary>(
+    `/projects/${encodeURIComponent(projectId)}/flags/${encodeURIComponent(flagId)}`,
+    "DELETE",
   );
 }
 
