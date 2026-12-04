@@ -500,6 +500,16 @@ test("flag configuration approval supports configurable independent administrato
       assert.equal(submitted.status, 202);
       const approval = await submitted.json();
 
+      assert.equal(
+        (await request(
+          "POST",
+          otherTenantApprovalsPath + "/" + approval.id + "/cancel",
+          tokens.secondOrganizationOwner,
+        )).status,
+        404,
+        "an owner in another organization cannot observe or cancel this request",
+      );
+
       await assert.rejects(
         pool.query(
           'UPDATE public.approval_request SET status = \'cancelled\' WHERE id = $1',
