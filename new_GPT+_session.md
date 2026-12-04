@@ -4,12 +4,12 @@ Repository: https://github.com/armanpreet-singh/feature-flags-platform
 
 ## Current authoritative state (2026-12-04)
 
-- PR #112 / APPROVAL-ARCH-001 is merged as \`1bed792be1f896c1601f81d5c7545ae724c9dbce\`; post-merge main CI [#47369099214](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47369099214) and Security [#47369099027](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47369099027) passed on that exact SHA.
-- Current branch: \`feat/approval-api-004-delegation\`, based directly on the verified main merge.
-- Current chunk: APPROVAL-API-004 — API/data implementation of accepted organization-scoped, explicitly accepted, time-bounded delegation. Design and accepted policy choices are in \`docs/APPROVAL_DELEGATION_DESIGN.md\` and DEC-109.
+- PR #112 / APPROVAL-ARCH-001 is merged as `1bed792be1f896c1601f81d5c7545ae724c9dbce`; post-merge main CI [#47369099214](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47369099214) and Security [#47369099027](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47369099027) passed on that exact SHA.
+- Current branch: `feat/approval-api-004-delegation`, based directly on the verified main merge.
+- Current chunk: APPROVAL-API-004 — API/data implementation of accepted organization-scoped, explicitly accepted, time-bounded delegation. Design and accepted policy choices are in `docs/APPROVAL_DELEGATION_DESIGN.md` and DEC-109.
 - Approved defaults: maximum duration 30 days (1–30, default 30); grantor or organization owner may revoke; one pending/active incoming and outgoing grant per subject; revocation immediately blocks uncast delegated votes; owner-controlled opt-in defaults off; no free-form reason.
-- Keep member permissions unchanged: no global \`approval:decide\` or \`approval:read\` for members. Request-scoped snapshot eligibility and live grant/membership checks are the authorization boundary. Dashboard grant management and notifications are separate later chunks.
-- Read \`docs/DEVELOPMENT_HANDOFF.md\`, \`docs/DEVELOPMENT_ROADMAP.md\`, \`docs/KNOWN_ISSUES.md\`, \`docs/DECISIONS.md\` and \`docs/PROJECT_ARCHITECTURE.md\` before changing scope. Continue with one bounded chunk, final-head CI/Security, handoff updates and an unmerged PR. No production/Neon writes or migrations, provider changes, secrets or deployments.
+- Keep member permissions unchanged: no global `approval:decide` or `approval:read` for members. Request-scoped snapshot eligibility and live grant/membership checks are the authorization boundary. Dashboard grant management and notifications are separate later chunks.
+- Read `docs/DEVELOPMENT_HANDOFF.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/KNOWN_ISSUES.md`, `docs/DECISIONS.md` and `docs/PROJECT_ARCHITECTURE.md` before changing scope. Continue with one bounded chunk, final-head CI/Security, handoff updates and an unmerged PR. No production/Neon writes or migrations, provider changes, secrets or deployments.
 
 ## Read before changing anything
 
