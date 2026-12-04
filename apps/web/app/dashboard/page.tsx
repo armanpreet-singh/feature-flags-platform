@@ -30,6 +30,7 @@ export const metadata: Metadata = {
 interface DashboardPageProps {
   readonly searchParams: Promise<{
     readonly projectId?: string | string[];
+    readonly notice?: string | string[];
   }>;
 }
 
@@ -142,6 +143,8 @@ export default async function DashboardPage({
   const params = await searchParams;
   const requestedProjectId =
     typeof params.projectId === "string" ? params.projectId : null;
+  const dashboardNotice =
+    params.notice === "flag-archived" ? "Feature flag archived." : null;
 
   let projects: ProjectSummary[] = [];
   let projectsError: string | null = null;
@@ -191,6 +194,10 @@ export default async function DashboardPage({
           Choose a project to view its flags, or create a project to get started.
         </p>
       </section>
+
+      {dashboardNotice ? (
+        <p className="auth-notice" role="status">{dashboardNotice}</p>
+      ) : null}
 
       <div className="dashboard-layout">
         <aside className="dashboard-panel" aria-labelledby="projects-title">
