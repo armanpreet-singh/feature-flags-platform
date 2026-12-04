@@ -10,7 +10,7 @@ import type { ApplicationPrincipal } from "@feature-flags/contracts/auth";
 import { parseEvaluationTargetingConfiguration } from "@feature-flags/contracts/evaluation";
 import { z } from "zod";
 
-import type { Prisma } from "../generated/prisma/client.js";
+import { Prisma } from "../generated/prisma/client.js";
 import { AuditService, userAuditActor, type AuditSnapshot } from "../audit/audit.service.js";
 import { EvaluationEventStreamService } from "../evaluation/evaluation-event-stream.service.js";
 import { MembershipAuthorizationService } from "../organizations/membership-authorization.service.js";
@@ -34,7 +34,7 @@ const storedConfigurationSchema = z.object({
   targeting: z.unknown(),
 }).strict();
 const listQuerySchema = z.object({
-  status: z.enum(["pending", "approved", "rejected", "cancelled"]).optional(),
+  status: z.enum(["pending", "approved", "rejected", "cancelled", "expired"]).optional(),
   projectId: uuidSchema.optional(),
   cursor: uuidSchema.optional(),
   limit: z.coerce.number().int().min(1).max(pageMax).default(50),
@@ -129,6 +129,13 @@ function changedFields(
   return changed;
 }
 
+async function databaseClock(transaction: Prisma.TransactionClient): Promise<Date> {
+  const rows = await transaction.$queryRaw<Array<{ now: Date }>>(
+    Prisma.sql`SELECT clock_timestamp() AS "now"`,
+  );
+  return rows[0].now;
+}
+
 function validateStoredConfiguration(value: Prisma.JsonValue): ConfigurationState {
   const parsed = storedConfigurationSchema.safeParse(value);
   if (!parsed.success) throw new Error("Stored approval configuration is invalid.");
@@ -155,6 +162,8 @@ function publicApproval(request: {
   decidedAt: Date | null;
   cancelledBy?: string | null;
   cancelledAt?: Date | null;
+  expiresAt: Date;
+  expiredAt?: Date | null;
   requiredApprovals?: number;
   approvalCount?: number;
 }) {
@@ -175,6 +184,8 @@ function publicApproval(request: {
     decidedAt: request.decidedAt?.toISOString() ?? null,
     cancelledBy: request.cancelledBy ?? null,
     cancelledAt: request.cancelledAt?.toISOString() ?? null,
+    expiresAt: request.expiresAt.toISOString(),
+    expiredAt: request.expiredAt?.toISOString() ?? null,
   };
 }
 
@@ -465,7 +476,10 @@ export class ApprovalService {
       if (request.requestedBy === membership.subject) {
         throw new ConflictException("The requester cannot approve their own change.");
       }
-      if (request.status !== "pending") throw new ConflictException("Approval request has already been decided.");
+      if (request.status !== "pending") throw new ConflictException("Approval request is no longer pending.");
+      if (request.expiresAt <= await databaseClock(transaction)) {
+        throw new ConflictException("Approval request has expired.");
+      }
       const priorVote = await transaction.approvalDecision.findUnique({
         where: {
           approvalRequestId_actorId: {
@@ -666,7 +680,10 @@ export class ApprovalService {
       if (request.requestedBy === membership.subject) {
         throw new ConflictException("The requester cannot reject their own change.");
       }
-      if (request.status !== "pending") throw new ConflictException("Approval request has already been decided.");
+      if (request.status !== "pending") throw new ConflictException("Approval request is no longer pending.");
+      if (request.expiresAt <= await databaseClock(transaction)) {
+        throw new ConflictException("Approval request has expired.");
+      }
       const priorVote = await transaction.approvalDecision.findUnique({
         where: {
           approvalRequestId_actorId: {
@@ -750,8 +767,11 @@ export class ApprovalService {
       if (request.status !== "pending") {
         throw new ConflictException("Only a pending approval request can be cancelled.");
       }
+      if (request.expiresAt <= await databaseClock(transaction)) {
+        throw new ConflictException("An expired approval request cannot be cancelled.");
+      }
 
-      const cancelledAt = new Date();
+      const cancelledAt = await databaseClock(transaction);
       const updatedCount = await transaction.approvalRequest.updateMany({
         where: {
           id: request.id,
