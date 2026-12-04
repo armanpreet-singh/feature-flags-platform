@@ -314,7 +314,7 @@ export interface ApprovalRequest {
   operation: "flag_environment_config.update";
   requestedBy: string;
   decidedBy: string | null;
-  status: "pending" | "approved" | "rejected" | "cancelled";
+  status: "pending" | "approved" | "rejected" | "cancelled" | "expired";
   requestedState: ApprovalConfigurationState;
   requiredApprovals: number;
   approvalCount: number;
@@ -322,6 +322,8 @@ export interface ApprovalRequest {
   decidedAt: string | null;
   cancelledBy: string | null;
   cancelledAt: string | null;
+  expiresAt: string;
+  expiredAt: string | null;
 }
 
 export interface ApprovalRequestPage {
@@ -368,7 +370,7 @@ export function getApprovalPolicyForActiveOrganization(): Promise<ApprovalPolicy
 }
 
 export function listApprovalRequestsForActiveOrganization(filters: {
-  status?: "pending" | "approved" | "rejected" | "cancelled";
+  status?: "pending" | "approved" | "rejected" | "cancelled" | "expired";
   cursor?: string;
   limit?: number;
 }): Promise<ApprovalRequestPage> {

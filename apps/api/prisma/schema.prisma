@@ -232,6 +232,8 @@ model ApprovalRequest {
   decidedAt             DateTime? @map("decided_at") @db.Timestamptz(6)
   cancelledBy           String?  @map("cancelled_by") @db.VarChar(255)
   cancelledAt           DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  expiresAt             DateTime @default(dbgenerated("(CURRENT_TIMESTAMP + interval '7 days')")) @map("expires_at") @db.Timestamptz(6)
+  expiredAt             DateTime? @map("expired_at") @db.Timestamptz(6)
   requiredApprovals     Int      @default(1) @map("required_approvals") @db.SmallInt
   decisions             ApprovalDecision[]
 

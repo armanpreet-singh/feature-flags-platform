@@ -10,7 +10,7 @@ import type { ApplicationPrincipal } from "@feature-flags/contracts/auth";
 import { parseEvaluationTargetingConfiguration } from "@feature-flags/contracts/evaluation";
 import { z } from "zod";
 
-import type { Prisma } from "../generated/prisma/client.js";
+import { Prisma } from "../generated/prisma/client.js";
 import { AuditService, userAuditActor, type AuditSnapshot } from "../audit/audit.service.js";
 import { EvaluationEventStreamService } from "../evaluation/evaluation-event-stream.service.js";
 import { MembershipAuthorizationService } from "../organizations/membership-authorization.service.js";
@@ -34,7 +34,7 @@ const storedConfigurationSchema = z.object({
   targeting: z.unknown(),
 }).strict();
 const listQuerySchema = z.object({
-  status: z.enum(["pending", "approved", "rejected", "cancelled"]).optional(),
+  status: z.enum(["pending", "approved", "rejected", "cancelled", "expired"]).optional(),
   projectId: uuidSchema.optional(),
   cursor: uuidSchema.optional(),
   limit: z.coerce.number().int().min(1).max(pageMax).default(50),
@@ -129,6 +129,23 @@ function changedFields(
   return changed;
 }
 
+async function approvalRequestExpired(
+  transaction: Prisma.TransactionClient,
+  approvalRequestId: string,
+  organizationId: string,
+): Promise<boolean> {
+  const rows = await transaction.$queryRaw<Array<{ expired: boolean }>>(
+    Prisma.sql`
+      SELECT "expires_at" <= clock_timestamp() AS "expired"
+      FROM "public"."approval_request"
+      WHERE "id" = ${approvalRequestId}::uuid
+        AND "organization_id" = ${organizationId}
+      FOR UPDATE
+    `,
+  );
+  return rows[0]?.expired ?? true;
+}
+
 function validateStoredConfiguration(value: Prisma.JsonValue): ConfigurationState {
   const parsed = storedConfigurationSchema.safeParse(value);
   if (!parsed.success) throw new Error("Stored approval configuration is invalid.");
@@ -155,6 +172,8 @@ function publicApproval(request: {
   decidedAt: Date | null;
   cancelledBy?: string | null;
   cancelledAt?: Date | null;
+  expiresAt: Date;
+  expiredAt?: Date | null;
   requiredApprovals?: number;
   approvalCount?: number;
 }) {
@@ -175,6 +194,8 @@ function publicApproval(request: {
     decidedAt: request.decidedAt?.toISOString() ?? null,
     cancelledBy: request.cancelledBy ?? null,
     cancelledAt: request.cancelledAt?.toISOString() ?? null,
+    expiresAt: request.expiresAt.toISOString(),
+    expiredAt: request.expiredAt?.toISOString() ?? null,
   };
 }
 
@@ -465,7 +486,10 @@ export class ApprovalService {
       if (request.requestedBy === membership.subject) {
         throw new ConflictException("The requester cannot approve their own change.");
       }
-      if (request.status !== "pending") throw new ConflictException("Approval request has already been decided.");
+      if (request.status !== "pending") throw new ConflictException("Approval request is no longer pending.");
+      if (await approvalRequestExpired(transaction, request.id, membership.organizationId)) {
+        throw new ConflictException("Approval request has expired.");
+      }
       const priorVote = await transaction.approvalDecision.findUnique({
         where: {
           approvalRequestId_actorId: {
@@ -666,7 +690,10 @@ export class ApprovalService {
       if (request.requestedBy === membership.subject) {
         throw new ConflictException("The requester cannot reject their own change.");
       }
-      if (request.status !== "pending") throw new ConflictException("Approval request has already been decided.");
+      if (request.status !== "pending") throw new ConflictException("Approval request is no longer pending.");
+      if (await approvalRequestExpired(transaction, request.id, membership.organizationId)) {
+        throw new ConflictException("Approval request has expired.");
+      }
       const priorVote = await transaction.approvalDecision.findUnique({
         where: {
           approvalRequestId_actorId: {
@@ -750,24 +777,28 @@ export class ApprovalService {
       if (request.status !== "pending") {
         throw new ConflictException("Only a pending approval request can be cancelled.");
       }
-
-      const cancelledAt = new Date();
-      const updatedCount = await transaction.approvalRequest.updateMany({
-        where: {
-          id: request.id,
-          organizationId: membership.organizationId,
-          requestedBy: membership.subject,
-          status: "pending",
-        },
-        data: {
-          status: "cancelled",
-          cancelledBy: membership.subject,
-          cancelledAt,
-        },
-      });
-      if (updatedCount.count !== 1) {
-        throw new ConflictException("Approval request is no longer pending.");
+      // Enforce the deadline in the same SQL statement as the terminal transition.
+      // This avoids JavaScript millisecond precision and a check/update race.
+      const cancelledRows = await transaction.$queryRaw<Array<{ cancelledAt: Date }>>(
+        Prisma.sql`
+          UPDATE "public"."approval_request"
+          SET
+            "status" = 'cancelled',
+            "cancelled_by" = ${membership.subject},
+            "cancelled_at" = clock_timestamp()
+          WHERE "id" = ${request.id}::uuid
+            AND "organization_id" = ${membership.organizationId}
+            AND "requested_by" = ${membership.subject}
+            AND "status" = 'pending'
+            AND "expires_at" > clock_timestamp()
+          RETURNING "cancelled_at" AS "cancelledAt"
+        `,
+      );
+      const cancelledRow = cancelledRows[0];
+      if (!cancelledRow) {
+        throw new ConflictException("Approval request is no longer pending or has expired.");
       }
+      const cancelledAt = cancelledRow.cancelledAt;
 
       const approvalsReceived = await transaction.approvalDecision.count({
         where: { approvalRequestId: request.id, decision: "approved" },
@@ -792,6 +823,7 @@ export class ApprovalService {
           status: "cancelled",
           requestedBy: request.requestedBy,
           cancelledBy: membership.subject,
+          cancelledAt: cancelledAt.toISOString(),
           approvalsReceived,
           approvalsRequired: request.requiredApprovals,
         },

@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-04
-Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006, ADV-001 through ADV-006 and SEC-006/SEC-007 are merged on `main`. FLAG-007 is merged as PR #103; APPROVAL-UI-001 as PR #104; APPROVAL-UI-002 as PR #105; and APPROVAL-API-001 as PR #106. APPROVAL-UI-003 requester cancellation controls are in progress on `feat/approval-ui-003-requester-cancellation`. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
+Status: OBS-001 through OBS-005, DEPLOY-001 through DEPLOY-006, ADV-001 through ADV-006 and SEC-006/SEC-007 are merged on `main`. FLAG-007 is merged as PR #103; APPROVAL-UI-001 as PR #104; APPROVAL-UI-002 as PR #105; APPROVAL-API-001 as PR #106; and APPROVAL-UI-003 as PR #107. The next lifecycle increment, APPROVAL-API-002 request expiry, is in progress on `feat/approval-api-002-request-expiry`, based on `main` at `3d7312aa97ec982eb902d760096c8b66fe7c802a`. The release-readiness assessment remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
 
 ## Delivery rules
 
@@ -607,10 +607,20 @@ Only after the core platform is stable:
 
 ## APPROVAL-UI-003 — requester cancellation controls in the approval dashboard
 
-- **Status:** In progress on `feat/approval-ui-003-requester-cancellation`, based directly on PR #106 merge `4cbfcfcc780294d23d2ab8f40d5bc22211e62168`.
+- **Status:** Complete — PR #107 merged as `3d7312aa97ec982eb902d760096c8b66fe7c802a`; post-merge CI [#47341717566](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47341717566) and Security [#47341717541](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47341717541) passed.
 - Add a two-step confirmation control only to the original requester's own `pending` approval cards. The dashboard must not present cancellation to another owner/admin or to any terminal request.
 - Submit cancellation through the server-only active-organization API client to the existing `POST /organizations/:organizationId/approval-requests/:approvalRequestId/cancel` endpoint. Do not accept tenant IDs, roles or tokens from browser input; the API remains authoritative.
 - Add a `Cancelled` inbox filter using the existing API `status=cancelled` query. Keep `All` inclusive of cancelled history. Show cancellation timestamp when available without exposing actor IDs or targeting predicates.
 - Provide safe feedback for requester/permission denial, missing requests, stale/terminal requests and API unavailability. Revalidate the feature dashboard and approval inbox only after successful cancellation; a cache-revalidation failure must not reverse or misreport the committed API mutation.
 - Acceptance: deterministic tests cover cancelled filter parsing, requester/pending visibility, UUID validation, API invocation, status-specific safe errors, success revalidation and cache-refresh isolation. Permanent `test:approvals`, strict TypeScript, full CI and Security must pass on the exact final PR head.
 - No API route/service, schema/migration, dependencies, expiry scheduler, delegation, escalation, provider resource, secret, production DB write or deployment.
+
+## APPROVAL-API-002 — expiry of pending approval requests
+
+- **Status:** In progress on `feat/approval-api-002-request-expiry`, based directly on PR #107 merge `3d7312aa97ec982eb902d760096c8b66fe7c802a`.
+- Give each request a fixed seven-day lifetime. Backfill existing rows from `created_at`; set the database default for new requests; expose `expiresAt` and `expiredAt` in the typed approval response.
+- Add `expired` as a terminal state distinct from `rejected` and `cancelled`. Preserve the captured quorum and all prior votes. Expired requests cannot be approved, rejected or cancelled and must never apply or mutate feature-flag configuration.
+- Register a lifecycle-managed API scheduler that sweeps at most 100 due pending requests every 60 seconds. Use PostgreSQL row locks with `SKIP LOCKED`, database-clock comparisons and conditional transitions so multiple API instances cannot process the same request.
+- Record one `approval.expired` audit event with a stable service actor in the same serializable transaction as the state transition. Audit failure rolls back the entire batch; retries are safe. The transition releases the pending-target uniqueness slot.
+- Acceptance: permanent API `test:approvals` verifies the exact seven-day creation-time deadline, cutoff enforcement on decisions/cancellation, concurrent/idempotent sweeps, retained votes, unchanged configuration, expired listing, replacement submission and rollback on audit failure. Full CI, strict typecheck/build and Security must pass on the exact final PR head.
+- Boundaries: no user-configurable expiry policy, scheduling UI, delegation, escalation, staged groups or conditional routing. Migrations remain CI-only on disposable PostgreSQL; no Neon/production DB write, provider resource, secret or deployment.
