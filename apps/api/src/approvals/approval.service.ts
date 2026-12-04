@@ -822,6 +822,7 @@ export class ApprovalService {
           status: "cancelled",
           requestedBy: request.requestedBy,
           cancelledBy: membership.subject,
+          cancelledAt: cancelledAt.toISOString(),
           approvalsReceived,
           approvalsRequired: request.requiredApprovals,
         },
