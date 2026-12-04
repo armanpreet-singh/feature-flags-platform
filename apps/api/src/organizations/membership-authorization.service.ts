@@ -27,6 +27,7 @@ export const ORGANIZATION_PERMISSIONS = [
   "approval:read",
   "approval:decide",
   "approval:policy",
+  "approval:delegate",
   "flag:create",
   "flag:update",
   "flag:archive",
