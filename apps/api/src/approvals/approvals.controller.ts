@@ -14,6 +14,7 @@ import {
 import type { AuthenticatedRequest } from "../auth/bearer-auth.guard.js";
 import { RequireOrganizationPermission } from "../organizations/organization-permission.guard.js";
 import {
+  APPROVAL_CANCELLATION_RATE_LIMIT,
   APPROVAL_DECISION_RATE_LIMIT,
   APPROVAL_POLICY_WRITE_RATE_LIMIT,
   APPROVAL_READ_RATE_LIMIT,
@@ -74,4 +75,16 @@ export class ApprovalsController {
   ) {
     return this.approvals.reject(request.principal!, organizationId, approvalRequestId);
   }
+
+  @Post(":approvalRequestId/cancel")
+  @HttpCode(HttpStatus.OK)
+  @RequireOrganizationPermission("flag:update", APPROVAL_CANCELLATION_RATE_LIMIT)
+  cancel(
+    @Req() request: AuthenticatedRequest,
+    @Param("organizationId") organizationId: string,
+    @Param("approvalRequestId") approvalRequestId: string,
+  ) {
+    return this.approvals.cancel(request.principal!, organizationId, approvalRequestId);
+  }
+
 }
