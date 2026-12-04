@@ -37,6 +37,7 @@ ALTER TABLE "public"."approval_request"
         "status" = 'cancelled'
         AND "decided_by" IS NULL
         AND "decided_at" IS NULL
+        AND "cancelled_by" IS NOT NULL
         AND "cancelled_by" = "requested_by"
         AND "cancelled_at" IS NOT NULL
       )
