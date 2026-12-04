@@ -440,11 +440,11 @@ test("flag configuration approval supports configurable independent administrato
         "requests created without an organization policy row retain the seven-day default",
       );
 
-      const updatedPolicy = await request("PATCH", policyPath, tokens.owner, {
-        requiredApprovals: 2,
-        requestExpiryDays: 14,
-      });
       try {
+        const updatedPolicy = await request("PATCH", policyPath, tokens.owner, {
+          requiredApprovals: 2,
+          requestExpiryDays: 14,
+        });
         assert.equal(updatedPolicy.status, 200);
         const policyBody = await updatedPolicy.json();
         assert.equal(policyBody.requiredApprovals, 2);
