@@ -942,3 +942,13 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 - Approval cards show their persisted `expiresAt` deadline. Expired cards also show the `expiredAt` transition timestamp and a fixed explanation that expiry did not apply the proposed configuration and retained earlier votes and the original quorum.
 - Expiry details are display-only. The page exposes no approve, reject or requester-cancel action on expired rows. Actor identifiers and targeting predicates remain undisplayed.
 - This is a web-only increment that consumes APPROVAL-API-002. No API behavior, migration, scheduler, dependency, production database write, provider resource, secret or deployment changes.
+
+
+## 78. Organization-configurable approval request expiry (APPROVAL-API-003)
+
+- The existing organization `ApprovalPolicy` now includes `requestExpiryDays`, a bounded integer from 1 to 30. If no policy row exists, the effective value remains seven days; newly created policy rows also default to seven.
+- The owner-only policy endpoint remains `PATCH /organizations/:organizationId/approval-requests/policy`. Existing quorum-only callers remain valid; the endpoint supports expiry-only, quorum-only or combined updates. Policy reads expose the effective expiry value.
+- PostgreSQL validates the 1–30 bound. The `approval_request` insert trigger reads `request_expiry_days` for `NEW.organization_id` and sets `expires_at = NEW.created_at + configured interval`, preserving database-time anchoring.
+- The policy applies only to newly inserted approval requests. Updates never rewrite pending or terminal rows' `expires_at`, votes, quorum snapshots or lifecycle status.
+- The existing serializable `approval.policy.updated` transaction records before/after values for both quorum and expiry window. Audit failure rolls the policy update back; no-op updates do not emit a duplicate audit event.
+- This increment adds API/database capability and a typed web response field only. Dashboard editing is a separate UI chunk. No production migration, provider resource, secret or deployment change.
