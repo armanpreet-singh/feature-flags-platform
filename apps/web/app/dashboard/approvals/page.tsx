@@ -18,6 +18,7 @@ import {
 import {
   canRequesterCancelApprovalRequest,
   getApprovalErrorNotice,
+  getApprovalExpiryPresentation,
   getApprovalNotice,
   getApprovalRequesterLabel,
   parseApprovalFilters,
@@ -73,7 +74,7 @@ function StatusLink({
   current,
   label,
 }: {
-  status: "pending" | "approved" | "rejected" | "cancelled" | "all";
+  status: "pending" | "approved" | "rejected" | "cancelled" | "expired" | "all";
   current: string;
   label: string;
 }) {
@@ -103,6 +104,7 @@ function ApprovalCard({
   currentSubject: string;
 }) {
   const summary = summarizeApprovalConfiguration(request.requestedState);
+  const expiry = getApprovalExpiryPresentation(request.status);
   const isOwnRequest = request.requestedBy === currentSubject;
   const canDecide = request.status === "pending" && !isOwnRequest;
   const canCancel = canRequesterCancelApprovalRequest(request, currentSubject);
@@ -165,6 +167,16 @@ function ApprovalCard({
             <dd>{formatDate(request.cancelledAt)}</dd>
           </div>
         ) : null}
+        <div>
+          <dt>{expiry.deadlineLabel}</dt>
+          <dd>{formatDate(request.expiresAt)}</dd>
+        </div>
+        {request.expiredAt ? (
+          <div>
+            <dt>{expiry.expiredLabel}</dt>
+            <dd>{formatDate(request.expiredAt)}</dd>
+          </div>
+        ) : null}
       </dl>
 
       <p className="dashboard-approval-note">
@@ -178,6 +190,9 @@ function ApprovalCard({
           You submitted this request. Another eligible organization owner or admin
           must decide it, or you can cancel it while it is still pending.
         </p>
+      ) : null}
+      {expiry.expiredNotice ? (
+        <p className="dashboard-approval-note">{expiry.expiredNotice}</p>
       ) : null}
 
       {canDecide ? (
@@ -339,6 +354,7 @@ export default async function ApprovalDashboardPage({
           <StatusLink status="approved" current={currentStatus} label="Approved" />
           <StatusLink status="rejected" current={currentStatus} label="Rejected" />
           <StatusLink status="cancelled" current={currentStatus} label="Cancelled" />
+          <StatusLink status="expired" current={currentStatus} label="Expired" />
         </div>
 
         {!filters.success ? (

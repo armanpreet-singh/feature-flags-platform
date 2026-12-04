@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   canRequesterCancelApprovalRequest,
   getApprovalErrorNotice,
+  getApprovalExpiryPresentation,
   mapApprovalCancellationError,
   performApprovalRequestCancellation,
   getApprovalNotice,
@@ -56,6 +57,25 @@ test("approval filters default to pending and enforce a bounded cursor", () => {
   );
 });
 
+test("expiry presentation distinguishes pending deadlines from expired history", () => {
+  assert.deepEqual(getApprovalExpiryPresentation("pending"), {
+    deadlineLabel: "Expires",
+    expiredLabel: null,
+    expiredNotice: null,
+  });
+  assert.deepEqual(getApprovalExpiryPresentation("expired"), {
+    deadlineLabel: "Expiry deadline",
+    expiredLabel: "Expired",
+    expiredNotice:
+      "This request expired before a decision. Its proposed configuration was not applied; recorded votes and the original quorum remain in its history.",
+  });
+  assert.deepEqual(getApprovalExpiryPresentation("cancelled"), {
+    deadlineLabel: "Expiry deadline",
+    expiredLabel: null,
+    expiredNotice: null,
+  });
+});
+
 test("approval summaries expose only state, rollout and targeting counts", () => {
   const summary = summarizeApprovalConfiguration({
     enabled: true,
@@ -73,9 +93,35 @@ test("approval summaries expose only state, rollout and targeting counts", () =>
   assert.equal(JSON.stringify(summary).includes("private-value"), false);
 });
 
-test("cancelled requests are filterable and rejected filters remain bounded", () => {
-  assert.equal(parseApprovalFilters({ status: "cancelled", cursor: "44444444-4444-4444-8444-444444444444" }).success, true);
-  assert.equal(parseApprovalFilters({ status: "expired" }).success, false);
+test("cancelled and expired requests are filterable with bounded cursors", () => {
+  assert.equal(
+    parseApprovalFilters({
+      status: "cancelled",
+      cursor: "44444444-4444-4444-8444-444444444444",
+    }).success,
+    true,
+  );
+  assert.deepEqual(parseApprovalFilters({ status: "expired" }), {
+    success: true,
+    status: "expired",
+    filters: { status: "expired", limit: 50 },
+  });
+  assert.deepEqual(
+    parseApprovalFilters({
+      status: "expired",
+      cursor: "44444444-4444-4444-8444-444444444444",
+    }),
+    {
+      success: true,
+      status: "expired",
+      filters: {
+        status: "expired",
+        cursor: "44444444-4444-4444-8444-444444444444",
+        limit: 50,
+      },
+    },
+  );
+  assert.equal(parseApprovalFilters({ status: "waiting" }).success, false);
 });
 
 test("only the original requester sees cancellation for a pending request", () => {

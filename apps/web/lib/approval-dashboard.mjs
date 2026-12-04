@@ -1,11 +1,11 @@
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-const APPROVAL_STATUSES = new Set(["pending", "approved", "rejected", "cancelled"]);
+const APPROVAL_STATUSES = new Set(["pending", "approved", "rejected", "cancelled", "expired"]);
 
 /**
- * @typedef {{ success: true; status: "pending" | "approved" | "rejected" | "cancelled" | "all";
- *   filters: { status?: "pending" | "approved" | "rejected" | "cancelled"; cursor?: string; limit: number } } |
+ * @typedef {{ success: true; status: "pending" | "approved" | "rejected" | "cancelled" | "expired" | "all";
+ *   filters: { status?: "pending" | "approved" | "rejected" | "cancelled" | "expired"; cursor?: string; limit: number } } |
  *   { success: false; message: string }} ApprovalFiltersResult
  */
 
@@ -40,6 +40,22 @@ export function parseApprovalFilters(value) {
       ...(cursor === undefined ? {} : { cursor }),
       limit: 50,
     },
+  };
+}
+
+/**
+ * Describe expiry metadata without exposing request actors or proposal contents.
+ * @param {unknown} status
+ */
+export function getApprovalExpiryPresentation(status) {
+  const pending = status === "pending";
+  const expired = status === "expired";
+  return {
+    deadlineLabel: pending ? "Expires" : "Expiry deadline",
+    expiredLabel: expired ? "Expired" : null,
+    expiredNotice: expired
+      ? "This request expired before a decision. Its proposed configuration was not applied; recorded votes and the original quorum remain in its history."
+      : null,
   };
 }
 
