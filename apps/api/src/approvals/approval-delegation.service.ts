@@ -165,7 +165,7 @@ export class ApprovalDelegationService {
     const membership = await this.membershipAuthorization.requirePermission(
       principal,
       organizationId,
-      "approval:read",
+      "flag:read",
     );
     const rows = await this.prisma.approvalDelegation.findMany({
       where: membership.roles.includes("owner")
@@ -286,7 +286,7 @@ export class ApprovalDelegationService {
     const membership = await this.membershipAuthorization.requirePermission(
       principal,
       organizationId,
-      "approval:read",
+      "flag:read",
     );
     const id = parseInput(uuidSchema, delegationId, "Approval delegation ID is invalid.");
     return retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
@@ -367,7 +367,7 @@ export class ApprovalDelegationService {
     const membership = await this.membershipAuthorization.requirePermission(
       principal,
       organizationId,
-      "approval:read",
+      "flag:read",
     );
     const id = parseInput(uuidSchema, delegationId, "Approval delegation ID is invalid.");
     return retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
@@ -438,7 +438,7 @@ export class ApprovalDelegationService {
     const membership = await this.membershipAuthorization.requirePermission(
       principal,
       organizationId,
-      "approval:read",
+      "flag:read",
     );
     const id = parseInput(uuidSchema, delegationId, "Approval delegation ID is invalid.");
     return retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
