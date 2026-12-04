@@ -15,6 +15,7 @@ import {
   parseProjectInput,
 } from "@/lib/feature-dashboard-input.mjs";
 import {
+  getFlagArchiveRedirectUrl,
   performArchiveFlagMutation,
   performUpdateFlagMutation,
 } from "@/lib/feature-dashboard-mutations.mjs";
@@ -101,7 +102,7 @@ export async function updateFlagAction(
     updateFlag: updateFlagForProject,
     FeatureApiError,
     revalidate: revalidatePath,
-  }) as Promise<DashboardActionState>;
+  });
 }
 
 export async function archiveFlagAction(
@@ -116,10 +117,10 @@ export async function archiveFlagAction(
     archiveFlag: archiveFlagForProject,
     FeatureApiError,
     revalidate: revalidatePath,
-  }) as DashboardActionState;
+  });
 
   if (result.status === "success") {
-    redirect(`/dashboard?projectId=${encodeURIComponent(projectId)}&notice=flag-archived`);
+    redirect(getFlagArchiveRedirectUrl(projectId));
   }
 
   return result;
