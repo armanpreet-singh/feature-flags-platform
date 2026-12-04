@@ -150,3 +150,74 @@ export function parseFeatureFlagInput(value) {
     data: { key, name, description: description || null },
   };
 }
+
+
+/**
+ * @typedef {{ success: true; data: { name?: string; description?: string | null } } |
+ *   { success: false; message: string }} FeatureFlagUpdateInputResult
+ */
+
+/**
+ * Validate the strict feature-flag metadata update payload.
+ * The flag key and ownership identifiers are immutable and cannot be supplied.
+ * @param {unknown} value
+ * @returns {FeatureFlagUpdateInputResult}
+ */
+export function parseFeatureFlagUpdateInput(value) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return {
+      success: false,
+      message: "Enter a flag name or description to update.",
+    };
+  }
+
+  const record = /** @type {Record<string, unknown>} */ (value);
+  const keys = Object.keys(record);
+  if (
+    keys.length === 0 ||
+    keys.some((key) => !["name", "description"].includes(key))
+  ) {
+    return {
+      success: false,
+      message: "Only flag name and description may be updated.",
+    };
+  }
+
+  /** @type {{ name?: string; description?: string | null }} */
+  const data = {};
+
+  if (Object.hasOwn(record, "name")) {
+    if (typeof record.name !== "string") {
+      return { success: false, message: "Flag name must be text." };
+    }
+    const name = record.name.trim().replace(/\\s+/g, " ");
+    if (
+      name.length < 1 ||
+      name.length > 120 ||
+      /[\\u0000-\\u001f\\u007f]/.test(name)
+    ) {
+      return {
+        success: false,
+        message: "Flag name must be between 1 and 120 valid characters.",
+      };
+    }
+    data.name = name;
+  }
+
+  if (Object.hasOwn(record, "description")) {
+    if (record.description !== null && typeof record.description !== "string") {
+      return { success: false, message: "Flag description must be text." };
+    }
+    const description =
+      typeof record.description === "string" ? record.description.trim() : "";
+    if (description.length > 2_000) {
+      return {
+        success: false,
+        message: "Description must be 2,000 characters or fewer.",
+      };
+    }
+    data.description = description || null;
+  }
+
+  return { success: true, data };
+}
