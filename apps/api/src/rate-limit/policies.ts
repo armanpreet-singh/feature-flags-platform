@@ -46,6 +46,13 @@ export const APPROVAL_READ_RATE_LIMIT = {
   windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
 } as const satisfies EndpointRateLimitPolicy;
 
+export const APPROVAL_CANCELLATION_RATE_LIMIT = {
+  scope: "approval-cancellation",
+  identity: "managementPrincipal",
+  maxRequests: 10,
+  windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
+} as const satisfies EndpointRateLimitPolicy;
+
 export const APPROVAL_DECISION_RATE_LIMIT = {
   scope: "approval-decision",
   identity: "managementPrincipal",
