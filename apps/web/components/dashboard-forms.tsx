@@ -236,11 +236,15 @@ export function FeatureFlagEnvironmentRequestForm({
   projectId,
   flagId,
   environmentId,
+  flagKey,
+  environmentName,
   enabled,
 }: {
   projectId: string;
   flagId: string;
   environmentId: string;
+  flagKey: string;
+  environmentName: string;
   enabled: boolean;
 }) {
   const action = (
@@ -269,7 +273,12 @@ export function FeatureFlagEnvironmentRequestForm({
           {state.message}
         </p>
       ) : null}
-      <button className="dashboard-secondary-submit" disabled={pending} type="submit">
+      <button
+        aria-label={`Request ${enabled ? "disable" : "enable"} for ${flagKey} in ${environmentName}`}
+        className="dashboard-secondary-submit"
+        disabled={pending}
+        type="submit"
+      >
         {pending
           ? "Submitting…"
           : enabled ? "Request disable" : "Request enable"}
