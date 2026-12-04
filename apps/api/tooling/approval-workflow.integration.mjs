@@ -366,7 +366,7 @@ test("flag configuration approval supports configurable independent administrato
         where: { flagId_environmentId: { flagId, environmentId } },
         data: { rolloutPercentage: 75 },
       });
-      const stale = await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.admin);
+      const stale = await request("POST", approvalsPath + "/" + approval.id + "/approve", tokens.secondAdmin);
       assert.equal(stale.status, 409);
       assert.equal(
         await prisma.approvalRequest.count({ where: { id: approval.id, status: "pending" } }),
