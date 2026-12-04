@@ -7,6 +7,7 @@ import {
   approveApprovalRequestAction,
   rejectApprovalRequestAction,
 } from "@/app/dashboard/actions";
+import { ApprovalPolicyForm } from "@/components/dashboard-forms";
 import {
   FeatureApiError,
   getApprovalPolicyForActiveOrganization,
@@ -229,13 +230,18 @@ export default async function ApprovalDashboardPage({
   let nextCursor: string | null = null;
   let loadError: string | null = null;
 
-  if (filters.success) {
+  try {
+    policy = await getApprovalPolicyForActiveOrganization();
+  } catch (error) {
+    if (error instanceof FeatureApiError && error.status === 401) {
+      redirect("/sign-in?callbackURL=%2Fdashboard%2Fapprovals");
+    }
+    loadError = getErrorMessage(error);
+  }
+
+  if (filters.success && !loadError) {
     try {
-      const [policyResult, page] = await Promise.all([
-        getApprovalPolicyForActiveOrganization(),
-        listApprovalRequestsForActiveOrganization(filters.filters),
-      ]);
-      policy = policyResult;
+      const page = await listApprovalRequestsForActiveOrganization(filters.filters);
       requests = page.requests;
       hasMore = page.page.hasMore;
       nextCursor = page.page.nextCursor;
@@ -272,6 +278,26 @@ export default async function ApprovalDashboardPage({
 
       {requestedNotice ? <p className="auth-notice" role="status">{requestedNotice}</p> : null}
       {requestedError ? <p className="auth-error" role="alert">{requestedError}</p> : null}
+
+      {policy ? (
+        <section className="dashboard-panel dashboard-approval-policy" aria-labelledby="approval-policy-title">
+          <div className="dashboard-panel-heading">
+            <div>
+              <p className="eyebrow">Organization controls</p>
+              <h2 id="approval-policy-title">Approval policy</h2>
+            </div>
+            <span className="dashboard-count" title="Current required independent approvals">
+              {policy.requiredApprovals}
+            </span>
+          </div>
+          <p className="dashboard-approval-note">
+            New configuration requests require {policy.requiredApprovals} independent
+            approval{policy.requiredApprovals === 1 ? "" : "s"}. The requester cannot
+            count toward that quorum.
+          </p>
+          <ApprovalPolicyForm requiredApprovals={policy.requiredApprovals} />
+        </section>
+      ) : null}
 
       <section className="dashboard-panel dashboard-approval-inbox" aria-labelledby="approval-inbox-title">
         <div className="dashboard-panel-heading">

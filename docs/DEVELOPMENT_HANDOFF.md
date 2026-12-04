@@ -12,7 +12,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at PR #103 FLAG-007 merge `abe0826f8b77138354678ad6fb3372ff304647a5`. Current feature branch `feat/approval-ui-001-dashboard` is based directly on this commit. |
+| Branch inspected | `main` at PR #104 APPROVAL-UI-001 merge `32651cf0763729c034047c6fc7051c4fd4d78f5b`. Current feature branch `feat/approval-ui-002-quorum-policy` is based directly on this commit. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -25,7 +25,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | Core audit/approval backend and platform security chunks are complete. APPROVAL-UI-001 adds the web approval inbox and configuration proposal controls on top of AUDIT-004/ADV-003. Production release readiness remains BLOCKED with 12 open gates; no production provisioning or release is authorized. |
+| Current phase | Core audit/approval backend and web approval workflow are complete through APPROVAL-UI-001. APPROVAL-UI-002 adds owner-managed quorum settings using the existing audited API. Production release readiness remains BLOCKED with 12 open gates; no production provisioning or release is authorized. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -54,13 +54,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | FLAG-007 — dashboard flag metadata editing and soft archival, PR #103 merged as `abe0826f8b77138354678ad6fb3372ff304647a5`. Final PR CI [#47322137103](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47322137103) and security [#47322137072](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47322137072) passed; post-merge main CI [#47326872312](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47326872312) and security [#47326872315](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47326872315) passed. |
-| Current chunk | APPROVAL-UI-001 — authenticated approval inbox and server-action-backed configuration proposals on `feat/approval-ui-001-dashboard`, based on PR #103 merge `abe0826f8b77138354678ad6fb3372ff304647a5`. Final PR-head CI/review pending. |
-| Main head | `abe0826f8b77138354678ad6fb3372ff304647a5` (PR #103 FLAG-007 merge). Post-merge main CI and security both passed. |
+| Last completed development chunk | APPROVAL-UI-001 — authenticated approval inbox and proposal controls, PR #104 merged as `32651cf0763729c034047c6fc7051c4fd4d78f5b`. Final PR-head CI [#47328610623](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47328610623) and security [#47328610356](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47328610356) passed. Post-merge security [#47330098945](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330098945) passed; post-merge main CI [#47330098962](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330098962) is running. |
+| Current chunk | APPROVAL-UI-002 — owner-managed approval quorum settings on `feat/approval-ui-002-quorum-policy`, based on PR #104 merge `32651cf0763729c034047c6fc7051c4fd4d78f5b`. Final PR-head CI/security pending. |
+| Main head | `32651cf0763729c034047c6fc7051c4fd4d78f5b` (PR #104 APPROVAL-UI-001 merge). Post-merge security passed; main CI is still running at handoff update. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | DEPLOY-001 through DEPLOY-006, ADV-001–ADV-006 and SEC-006 are merged. SEC-007 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | DEPLOY-001 through DEPLOY-006, ADV-001–ADV-006 and SEC-006/SEC-007 are merged. APPROVAL-UI-001 is merged and APPROVAL-UI-002 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -890,15 +890,23 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - Removed the temporary lockfile-regeneration helper workflow; it is not part of the proposed product change.
 - Final PR validation and review are pending. Do not merge until the exact PR head passes the full CI and security workflows.
 - No application runtime source, database schema/migration, production DB, provider resource, secret or deployment change.
-## Current chunk — APPROVAL-UI-001 dashboard approval inbox and proposal controls
+## APPROVAL-UI-001 completion — PR #104 merged
 
-- **Baseline:** `main` at PR #103 merge `abe0826f8b77138354678ad6fb3372ff304647a5`. Post-merge CI [#47326872312](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47326872312) and security [#47326872315](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47326872315) both passed.
-- **Branch:** `feat/approval-ui-001-dashboard`.
-- **Scope:** add authenticated server-rendered `/dashboard/approvals` with status filters, bounded cursor pagination, current quorum policy, safe proposal summaries and approve/reject actions. Add enable/disable proposal controls beside each feature-flag environment state.
-- **Trust boundary:** use the active organization from the verified Better Auth session and existing server-only API client. Do not place organization selectors, management JWTs, roles, targeting predicates, user attributes or raw actor identifiers in browser-visible state.
-- **Mutation boundary:** proposal controls call the existing HTTP 202 configuration PATCH API; they do not mutate evaluator configuration directly. Approve/reject forms call the existing endpoints, leaving tenant, RBAC, requester self-vote, distinct vote, quorum, stale fingerprint and transactional audit/application guarantees in the API.
-- **Files added:** `apps/web/app/dashboard/approvals/page.tsx`; `apps/web/lib/approval-dashboard.mjs`; `apps/web/tooling/approval-dashboard.test.mjs`.
-- **Files extended:** `apps/web/lib/feature-api.ts`; `apps/web/app/dashboard/actions.ts`; `apps/web/components/dashboard-forms.tsx`; dashboard page and CSS; web package test script; permanent CI workflow; DEC-101, architecture section 72, roadmap and GAP-018.
-- **Validation:** dedicated `test:approvals` runs deterministic filter, privacy summary, requester masking, proposal payload, error mapping and revalidation tests. Full PR CI and security must pass on the final PR head before the chunk is presented as complete.
-- **Out of scope:** approval policy editing, expiry/cancellation, delegation, escalation, staged approver groups, conditional routing, API changes, database migrations, production writes, provider resources, secrets and deployment.
+- Merge commit: `32651cf0763729c034047c6fc7051c4fd4d78f5b`.
+- Final PR-head CI [#47328610623](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47328610623) and security [#47328610356](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47328610356) passed.
+- Added the authenticated `/dashboard/approvals` inbox, safe request summaries, approve/reject actions and environment enable/disable proposal controls through the existing approval API.
+- Post-merge security [#47330098945](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330098945) passed; post-merge main CI [#47330098962](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47330098962) was still running at this handoff update.
+- No API/service, schema/migration, dependency, production database, provider, secret or deployment change.
+
+## Current chunk — APPROVAL-UI-002 owner-managed approval quorum settings
+
+- **Baseline:** `main` at PR #104 merge `32651cf0763729c034047c6fc7051c4fd4d78f5b`.
+- **Branch:** `feat/approval-ui-002-quorum-policy`.
+- **Scope:** expose the existing organization approval policy mutation in `/dashboard/approvals`. Owners can set the quorum to one through five; existing pending requests retain the quorum snapshot captured at submission.
+- **Trust boundary:** server-only Better Auth session/API client derives the active organization and management JWT. The browser sends only the selected quorum. `approval:policy` permission and eligible-approver capacity are checked by the API.
+- **Implementation:** add typed PATCH client, strict form parser, policy-update helper/server action, controlled client form and policy settings panel. Distinguish owner-only 403, insufficient-approver 409 and invalid-input errors.
+- **Audit:** reuse the API's existing serializable policy transaction and `approval.policy.updated` before/after event. Web revalidation is not a second persistence or audit path.
+- **Tests:** extend the existing `test:approvals` suite with form-value parsing, API payload, successful revalidation, owner-only/insufficient-capacity failures, unexpected error redaction and cache-refresh isolation. Full PR CI/security must pass on the exact final head.
+- **Docs:** DEC-102, architecture section 73, roadmap, GAP-018 and this handoff.
+- **Out of scope:** expiry, requester cancellation, delegation, escalation, staged groups, conditional routing, API/service changes, schema/migration, dependencies, production writes, provider resources, secrets and deployment.
 - **Merge policy:** open PR and stop for review; do not merge without explicit approval.
