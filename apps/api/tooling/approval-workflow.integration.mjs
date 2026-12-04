@@ -519,6 +519,15 @@ test("flag configuration approval supports configurable independent administrato
         "the database must reject cancellation without explicit requester and timestamp metadata",
       );
 
+      await assert.rejects(
+        pool.query(
+          'UPDATE public.approval_request SET requested_by = $2 WHERE id = $1',
+          [approval.id, users.secondAdmin],
+        ),
+        (error) => error?.code === "23514",
+        "the original requester must be immutable at the database boundary",
+      );
+
       assert.equal(
         (await request("POST", approvalsPath + "/" + approval.id + "/cancel", tokens.secondAdmin)).status,
         403,
