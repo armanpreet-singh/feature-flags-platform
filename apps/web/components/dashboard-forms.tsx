@@ -208,6 +208,7 @@ export function FeatureFlagArchiveForm({
     action,
     initialActionState,
   );
+  const [confirming, setConfirming] = useState(false);
   const presentation = getDashboardActionPresentation(state, pending, {
     pending: "Archiving…",
     ready: "Archive flag",
@@ -215,9 +216,11 @@ export function FeatureFlagArchiveForm({
 
   return (
     <FeatureFlagArchiveFormView
-      confirmArchive={(message: string) => window.confirm(message)}
+      confirming={confirming}
       flagKey={flagKey}
       formAction={formAction}
+      onCancelConfirmation={() => setConfirming(false)}
+      onRequestConfirmation={() => setConfirming(true)}
       presentation={presentation}
     />
   );
