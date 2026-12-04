@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   parseFeatureFlagInput,
+  parseFeatureFlagUpdateInput,
   parseProjectInput,
   slugifyProjectName,
 } from "../lib/feature-dashboard-input.mjs";
@@ -97,4 +98,44 @@ test("feature flag input rejects malformed keys, names and overlong descriptions
     }).success,
     false,
   );
+});
+
+
+test("feature flag update trims metadata and clears an empty description", () => {
+  assert.deepEqual(
+    parseFeatureFlagUpdateInput({
+      name: "  New   checkout   flow ",
+      description: "   ",
+    }),
+    {
+      success: true,
+      data: { name: "New checkout flow", description: null },
+    },
+  );
+});
+
+test("feature flag update supports a description-only change and explicit null", () => {
+  assert.deepEqual(parseFeatureFlagUpdateInput({ description: null }), {
+    success: true,
+    data: { description: null },
+  });
+  assert.deepEqual(parseFeatureFlagUpdateInput({ name: "Checkout v2" }), {
+    success: true,
+    data: { name: "Checkout v2" },
+  });
+});
+
+test("feature flag update rejects empty, immutable and ownership fields", () => {
+  assert.equal(parseFeatureFlagUpdateInput({}).success, false);
+  assert.equal(parseFeatureFlagUpdateInput({ key: "new-key" }).success, false);
+  assert.equal(
+    parseFeatureFlagUpdateInput({ name: "Flag", projectId: "another-project" }).success,
+    false,
+  );
+  assert.equal(parseFeatureFlagUpdateInput({ name: " " }).success, false);
+  assert.equal(
+    parseFeatureFlagUpdateInput({ description: "x".repeat(2_001) }).success,
+    false,
+  );
+  assert.equal(parseFeatureFlagUpdateInput({ description: 42 }).success, false);
 });
