@@ -310,10 +310,10 @@ export function getApprovalErrorNotice(value) {
  * @param {unknown} value
  * @returns {{success: true; requiredApprovals: number} | {success: false; message: string}}
  */
-export function parseApprovalPolicyInput(value) {
+export function parseApprovalPolicyInput(requiredApprovalsValue, requestExpiryDaysValue) {
   if (
-    typeof value !== "string" ||
-    !/^[1-5]$/.test(value)
+    typeof requiredApprovalsValue !== "string" ||
+    !/^[1-5]$/.test(requiredApprovalsValue)
   ) {
     return {
       success: false,
@@ -321,7 +321,21 @@ export function parseApprovalPolicyInput(value) {
     };
   }
 
-  return { success: true, requiredApprovals: Number(value) };
+  if (
+    typeof requestExpiryDaysValue !== "string" ||
+    !/^(?:[1-9]|[12][0-9]|30)$/.test(requestExpiryDaysValue)
+  ) {
+    return {
+      success: false,
+      message: "Choose an expiry window from one through thirty days.",
+    };
+  }
+
+  return {
+    success: true,
+    requiredApprovals: Number(requiredApprovalsValue),
+    requestExpiryDays: Number(requestExpiryDaysValue),
+  };
 }
 
 /**
@@ -331,23 +345,25 @@ export function parseApprovalPolicyInput(value) {
  */
 export function mapApprovalPolicyError(error, FeatureApiError) {
   if (error instanceof FeatureApiError && error.status === 403) {
-    return "Only organization owners can change the approval quorum.";
+    return "Only organization owners can change the approval policy.";
   }
   if (error instanceof FeatureApiError && error.status === 409) {
     return "There are not enough other eligible organization owners or admins for that quorum.";
   }
   if (error instanceof FeatureApiError && [400, 422].includes(error.status)) {
-    return "Choose a quorum from one through five.";
+    return "Choose a quorum from one through five and an expiry window from one through thirty days.";
   }
   return "The approval policy could not be updated. Try again.";
 }
 
 /**
- * Update the organization quorum through the existing owner-authorized API.
- * The API audits the policy change and keeps already-submitted request snapshots.
+ * Update the owner-managed organization quorum and expiry window through the
+ * existing policy API. The API audits the change and existing requests keep
+ * their persisted quorum and deadline snapshots.
  * @param {{
  *   formData: FormData;
- *   updatePolicy: (input: {requiredApprovals: number}) => Promise<{requiredApprovals: number}>;
+ *   updatePolicy: (input: {requiredApprovals: number; requestExpiryDays: number}) =>
+ *     Promise<{requiredApprovals: number; requestExpiryDays: number}>;
  *   FeatureApiError: new (...args: any[]) => Error & {status?: number};
  *   revalidate: (path: string) => void;
  * }} dependencies
@@ -358,6 +374,44 @@ export async function performApprovalPolicyUpdate({
   updatePolicy,
   FeatureApiError,
   revalidate,
+}) {
+  const parsed = parseApprovalPolicyInput(
+    formData.get("requiredApprovals"),
+    formData.get("requestExpiryDays"),
+  );
+  if (!parsed.success) {
+    return { status: "error", message: parsed.message };
+  }
+
+  let policy;
+  try {
+    policy = await updatePolicy({
+      requiredApprovals: parsed.requiredApprovals,
+      requestExpiryDays: parsed.requestExpiryDays,
+    });
+  } catch (error) {
+    return {
+      status: "error",
+      message: mapApprovalPolicyError(error, FeatureApiError),
+    };
+  }
+
+  try {
+    revalidate("/dashboard/approvals");
+  } catch (error) {
+    console.error("Approval dashboard revalidation failed after a policy update.", error);
+  }
+
+  return {
+    status: "success",
+    message:
+      "Approval policy saved. New requests require " +
+      policy.requiredApprovals +
+      " independent approval(s) and expire after " +
+      policy.requestExpiryDays +
+      " days; existing requests keep their original quorum and expiry deadline.",
+    resourceId: String(policy.requiredApprovals) + ":" + String(policy.requestExpiryDays),
+  };
 }) {
   const parsed = parseApprovalPolicyInput(formData.get("requiredApprovals"));
   if (!parsed.success) {
