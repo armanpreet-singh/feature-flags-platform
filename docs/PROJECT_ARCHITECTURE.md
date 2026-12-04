@@ -934,3 +934,11 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 - Each row transition and its `approval.expired` audit record (service actor `approval-expiry-sweeper`) commit in one serializable transaction. Database timestamps retain PostgreSQL precision. If an audit write fails, the transaction rolls back and the due rows are retried by a later pass.
 - Expiry releases the partial unique pending-target slot and never changes flag/environment configuration or deletes votes. The API list supports `status=expired`; the web response contract includes the terminal state and timestamps. The dashboard does not yet add a dedicated Expired filter or expiry-management controls.
 - The migration is intended for disposable PostgreSQL CI until separately authorized. No Neon/production migration, dedicated worker process, provider resource, secret or deployment is part of this increment. See DEC-105 and GAP-018.
+
+
+## 77. Expired approval inbox filter and expiry details (APPROVAL-UI-004)
+
+- The approval inbox accepts `status=expired` and requests the existing tenant-scoped API list filter. The Expired link preserves the same bounded pagination behavior as other status filters. The All view omits the status parameter and remains inclusive of pending, approved, rejected, cancelled and expired records.
+- Approval cards show their persisted `expiresAt` deadline. Expired cards also show the `expiredAt` transition timestamp and a fixed explanation that expiry did not apply the proposed configuration and retained earlier votes and the original quorum.
+- Expiry details are display-only. The page exposes no approve, reject or requester-cancel action on expired rows. Actor identifiers and targeting predicates remain undisplayed.
+- This is a web-only increment that consumes APPROVAL-API-002. No API behavior, migration, scheduler, dependency, production database write, provider resource, secret or deployment changes.
