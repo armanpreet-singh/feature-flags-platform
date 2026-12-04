@@ -453,7 +453,15 @@ test("flag configuration approval supports configurable independent administrato
     });
 
     await t.test("organization expiry policy is captured by new requests and never rewrites pending deadlines", async () => {
-      const firstSubmission = await request("PATCH", configurationPath, tokens.owner, { rolloutPercentage: 31 });
+      const firstFlag = await prisma.featureFlag.create({
+        data: {
+          projectId,
+          key: "approval-expiry-policy-first-" + randomUUID().slice(0, 8),
+          name: "Approval expiry policy first",
+        },
+      });
+      const firstConfigurationPath = configurationPath.replace(flagId, firstFlag.id);
+      const firstSubmission = await request("PATCH", firstConfigurationPath, tokens.owner, { rolloutPercentage: 31 });
       assert.equal(firstSubmission.status, 202);
       const firstApproval = await firstSubmission.json();
       assert.equal(
