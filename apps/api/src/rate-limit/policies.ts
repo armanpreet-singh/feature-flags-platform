@@ -77,7 +77,7 @@ export const EXPERIMENT_REPORT_READ_RATE_LIMIT = {
 export const APPROVAL_DELEGATION_WRITE_RATE_LIMIT = {
   scope: "approval-delegation-write",
   identity: "managementPrincipal",
-  maxRequests: 10,
+  maxRequests: 30,
   windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
 } as const satisfies EndpointRateLimitPolicy;
 
