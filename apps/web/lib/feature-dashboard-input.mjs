@@ -216,6 +216,12 @@ export function parseFeatureFlagUpdateInput(value) {
         message: "Description must be 2,000 characters or fewer.",
       };
     }
+    if (/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/.test(description)) {
+      return {
+        success: false,
+        message: "Description contains invalid control characters.",
+      };
+    }
     data.description = description || null;
   }
 
