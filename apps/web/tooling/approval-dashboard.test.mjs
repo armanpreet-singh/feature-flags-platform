@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  canRequesterCancelApprovalRequest,
   getApprovalErrorNotice,
+  mapApprovalCancellationError,
+  performApprovalRequestCancellation,
   getApprovalNotice,
   getApprovalRequesterLabel,
   isApprovalRequestId,
@@ -37,6 +40,11 @@ test("approval filters default to pending and enforce a bounded cursor", () => {
     filters: { limit: 50 },
   });
   assert.equal(parseApprovalFilters({ status: "approved" }).success, true);
+  assert.deepEqual(parseApprovalFilters({ status: "cancelled" }), {
+    success: true,
+    status: "cancelled",
+    filters: { status: "cancelled", limit: 50 },
+  });
   assert.equal(parseApprovalFilters({ status: ["pending"] }).success, false);
   assert.equal(parseApprovalFilters({ status: "waiting" }).success, false);
   assert.equal(parseApprovalFilters({ cursor: "not-a-uuid" }).success, false);
@@ -63,6 +71,20 @@ test("approval summaries expose only state, rollout and targeting counts", () =>
     targetingLabel: "1 targeting rules · 1 segments",
   });
   assert.equal(JSON.stringify(summary).includes("private-value"), false);
+});
+
+test("cancelled requests are filterable and rejected filters remain bounded", () => {
+  assert.equal(parseApprovalFilters({ status: "cancelled", cursor: "44444444-4444-4444-8444-444444444444" }).success, true);
+  assert.equal(parseApprovalFilters({ status: "expired" }).success, false);
+});
+
+test("only the original requester sees cancellation for a pending request", () => {
+  const ownPending = { status: "pending", requestedBy: "subject-current" };
+  assert.equal(canRequesterCancelApprovalRequest(ownPending, "subject-current"), true);
+  assert.equal(canRequesterCancelApprovalRequest(ownPending, "subject-other"), false);
+  assert.equal(canRequesterCancelApprovalRequest({ ...ownPending, status: "approved" }, "subject-current"), false);
+  assert.equal(canRequesterCancelApprovalRequest({ ...ownPending, status: "cancelled" }, "subject-current"), false);
+  assert.equal(canRequesterCancelApprovalRequest({ ...ownPending, requestedBy: 42 }, "subject-current"), false);
 });
 
 test("requester labels do not expose actor identifiers", () => {
@@ -177,6 +199,89 @@ test("cache revalidation failure does not turn a submitted proposal into an erro
       environmentId,
       formData,
       requestConfiguration: async () => ({ id: "66666666-6666-4666-8666-666666666666" }),
+      FeatureApiError: TestFeatureApiError,
+      revalidate: () => { throw new Error("cache failure"); },
+    });
+    assert.equal(result.status, "success");
+    assert.equal(logs.length, 2);
+  } finally {
+    console.error = originalConsoleError;
+  }
+});
+
+test("approval cancellation rejects an invalid request ID without calling the API", async () => {
+  let calls = 0;
+  const result = await performApprovalRequestCancellation({
+    approvalRequestId: "not-a-uuid",
+    cancelRequest: async () => { calls += 1; },
+    FeatureApiError: TestFeatureApiError,
+    revalidate: () => {},
+  });
+  assert.deepEqual(result, {
+    status: "error",
+    code: "invalid",
+    message: "The approval request identifier is invalid.",
+  });
+  assert.equal(calls, 0);
+});
+
+test("approval cancellation calls the API and refreshes both dashboards", async () => {
+  const calls = [];
+  const refreshed = [];
+  const requestId = "77777777-7777-4777-8777-777777777777";
+  const result = await performApprovalRequestCancellation({
+    approvalRequestId: requestId,
+    cancelRequest: async (...args) => { calls.push(args); },
+    FeatureApiError: TestFeatureApiError,
+    revalidate: (path) => refreshed.push(path),
+  });
+  assert.deepEqual(calls, [[requestId]]);
+  assert.deepEqual(refreshed, ["/dashboard", "/dashboard/approvals"]);
+  assert.deepEqual(result, {
+    status: "success",
+    message: "Approval request cancelled. Its votes remain in the request history and the active configuration is unchanged.",
+  });
+});
+
+test("approval cancellation maps authorization, stale-state and unavailable errors safely", async () => {
+  const expected = [
+    [403, "Only the original requester with permission to update flags can cancel this request."],
+    [404, "The approval request is no longer available in this organization."],
+    [409, "This request is no longer pending and cannot be cancelled."],
+  ];
+  for (const [status, message] of expected) {
+    const result = await performApprovalRequestCancellation({
+      approvalRequestId: "88888888-8888-4888-8888-888888888888",
+      cancelRequest: async () => { throw new TestFeatureApiError("private API detail", status); },
+      FeatureApiError: TestFeatureApiError,
+      revalidate: () => { throw new Error("must not revalidate a failed cancellation"); },
+    });
+    assert.equal(result.status, "error");
+    assert.equal(result.message, message);
+    assert.equal(result.code, status === 403 ? "not-requester" : status === 404 ? "not-found" : "conflict");
+  }
+
+  const unavailable = await performApprovalRequestCancellation({
+    approvalRequestId: "88888888-8888-4888-8888-888888888888",
+    cancelRequest: async () => { throw new Error("private stack trace"); },
+    FeatureApiError: TestFeatureApiError,
+    revalidate: () => {},
+  });
+  assert.deepEqual(unavailable, {
+    status: "error",
+    code: "unavailable",
+    message: "The approval request could not be cancelled. Try again.",
+  });
+});
+
+test("cancellation revalidation failure does not reverse a successful API mutation", async () => {
+  const logs = [];
+  const originalConsoleError = console.error;
+  console.error = (...args) => logs.push(args);
+  try {
+    const result = await performApprovalRequestCancellation({
+      approvalRequestId: "99999999-9999-4999-8999-999999999999",
+      cancelRequest: async () => {},
       FeatureApiError: TestFeatureApiError,
       revalidate: () => { throw new Error("cache failure"); },
     });
