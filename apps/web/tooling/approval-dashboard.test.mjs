@@ -180,8 +180,16 @@ test("approval proposal errors map permission, conflict and unexpected failures 
     "Your approval decision was recorded.",
   );
   assert.equal(
+    getApprovalNotice("request-cancelled"),
+    "Your approval request was cancelled. Its history is available in the cancelled filter.",
+  );
+  assert.equal(
     getApprovalErrorNotice("conflict"),
-    "The request is no longer pending or your vote was already recorded.",
+    "The request is no longer pending or the requested action was already recorded.",
+  );
+  assert.equal(
+    getApprovalErrorNotice("not-requester"),
+    "Only the original requester with permission to update flags can cancel this request.",
   );
   assert.equal(getApprovalErrorNotice("unknown"), null);
 });
@@ -207,6 +215,25 @@ test("cache revalidation failure does not turn a submitted proposal into an erro
   } finally {
     console.error = originalConsoleError;
   }
+});
+
+test("approval cancellation error mapping distinguishes requester, missing and stale requests", () => {
+  assert.equal(
+    mapApprovalCancellationError(new TestFeatureApiError("private", 403), TestFeatureApiError),
+    "Only the original requester with permission to update flags can cancel this request.",
+  );
+  assert.equal(
+    mapApprovalCancellationError(new TestFeatureApiError("private", 404), TestFeatureApiError),
+    "The approval request is no longer available in this organization.",
+  );
+  assert.equal(
+    mapApprovalCancellationError(new TestFeatureApiError("private", 409), TestFeatureApiError),
+    "This request is no longer pending and cannot be cancelled.",
+  );
+  assert.equal(
+    mapApprovalCancellationError(new Error("private stack"), TestFeatureApiError),
+    "The approval request could not be cancelled. Try again.",
+  );
 });
 
 test("approval cancellation rejects an invalid request ID without calling the API", async () => {
