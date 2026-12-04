@@ -727,7 +727,7 @@ export class ApprovalService {
     approvalRequestId: string,
   ) {
     const membership = await this.membershipAuthorization.requirePermission(
-      principal, organizationId, "approval:read",
+      principal, organizationId, "flag:read",
     );
     const id = parseInput(uuidSchema, approvalRequestId, "Approval request ID is invalid.");
     const result = await retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
@@ -956,7 +956,7 @@ export class ApprovalService {
     approvalRequestId: string,
   ) {
     const membership = await this.membershipAuthorization.requirePermission(
-      principal, organizationId, "approval:read",
+      principal, organizationId, "flag:read",
     );
     const id = parseInput(uuidSchema, approvalRequestId, "Approval request ID is invalid.");
     return retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
