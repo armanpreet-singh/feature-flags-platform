@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   canRequesterCancelApprovalRequest,
   getApprovalErrorNotice,
+  getApprovalExpiryPresentation,
   mapApprovalCancellationError,
   performApprovalRequestCancellation,
   getApprovalNotice,
@@ -54,6 +55,25 @@ test("approval filters default to pending and enforce a bounded cursor", () => {
     }).success,
     true,
   );
+});
+
+test("expiry presentation distinguishes pending deadlines from expired history", () => {
+  assert.deepEqual(getApprovalExpiryPresentation("pending"), {
+    deadlineLabel: "Expires",
+    expiredLabel: null,
+    expiredNotice: null,
+  });
+  assert.deepEqual(getApprovalExpiryPresentation("expired"), {
+    deadlineLabel: "Expiry deadline",
+    expiredLabel: "Expired",
+    expiredNotice:
+      "This request expired before a decision. Its proposed configuration was not applied; recorded votes and the original quorum remain in its history.",
+  });
+  assert.deepEqual(getApprovalExpiryPresentation("cancelled"), {
+    deadlineLabel: "Expiry deadline",
+    expiredLabel: null,
+    expiredNotice: null,
+  });
 });
 
 test("approval summaries expose only state, rollout and targeting counts", () => {
