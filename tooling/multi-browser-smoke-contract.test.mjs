@@ -50,7 +50,12 @@ test("the cross-browser journey checks the protected route and authenticated pro
     (browserRunner.match(/waitForLoadState\("networkidle"\)/g) ?? []).length >= 2,
     "registration and sign-in forms must wait for client hydration before input",
   );
-  assert.match(browserRunner, /async function signIn\\(page, name, diagnostics\\)[\\s\\S]*?await page\\.waitForLoadState\\("networkidle"\\);[\\s\\S]*?await page\\.waitForTimeout\\(500\\);/, "WebKit sign-in must allow hydration to settle after network idle");
+  const signInRunnerStart = browserRunner.indexOf("async function signIn(page, name, diagnostics) {");
+  const signInRunnerEnd = browserRunner.indexOf("async function ensureOwner(", signInRunnerStart);
+  const signInRunner = browserRunner.slice(signInRunnerStart, signInRunnerEnd);
+  const signInNetworkIdle = signInRunner.indexOf('await page.waitForLoadState("networkidle");');
+  const signInHydrationDelay = signInRunner.indexOf("await page.waitForTimeout(500);", signInNetworkIdle);
+  assert.ok(signInRunnerStart >= 0 && signInRunnerEnd > signInRunnerStart && signInNetworkIdle >= 0 && signInHydrationDelay > signInNetworkIdle, "WebKit sign-in must allow hydration to settle after network idle");
   assert.match(browserRunner, /function isKnownWebKitNextDevAccessControlDiagnostic/);
   assert.match(browserRunner, /resource === "__nextjs_original-stack-frames"/);
   assert.match(browserRunner, /resource\.startsWith\("profile\?_rsc="/);
