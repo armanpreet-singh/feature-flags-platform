@@ -135,6 +135,12 @@ test("the cross-browser project and flag lifecycle smoke is wired into the dispo
   assert.match(projectFlagLifecycleRunner, /\{ name: "Chromium", browserType: chromium \}/);
   assert.match(projectFlagLifecycleRunner, /\{ name: "Firefox", browserType: firefox \}/);
   assert.match(projectFlagLifecycleRunner, /\{ name: "WebKit", browserType: webkit \}/);
+  const signInRunnerStart = projectFlagLifecycleRunner.indexOf("async function signIn(page, name, diagnostics) {");
+  const signInRunnerEnd = projectFlagLifecycleRunner.indexOf("async function ensureOwner(", signInRunnerStart);
+  const signInRunner = projectFlagLifecycleRunner.slice(signInRunnerStart, signInRunnerEnd);
+  const signInNetworkIdle = signInRunner.indexOf('await page.waitForLoadState("networkidle");');
+  const signInHydrationDelay = signInRunner.indexOf("await page.waitForTimeout(500);", signInNetworkIdle);
+  assert.ok(signInRunnerStart >= 0 && signInRunnerEnd > signInRunnerStart && signInNetworkIdle >= 0 && signInHydrationDelay > signInNetworkIdle, "WebKit project/flag sign-in must allow hydration to settle after network idle");
   assert.match(projectFlagLifecycleRunner, /document\.body\?\.textContent/);
   assert.match(projectFlagLifecycleRunner, /organization-create form/);
   assert.match(projectFlagLifecycleRunner, /dashboard-layout aside \.dashboard-create form/);
@@ -188,16 +194,49 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
   assert.match(approvalDelegationRunner, /approval\.delegation\.created/);
   assert.match(approvalDelegationRunner, /approval\.delegation\.accepted/);
   assert.match(approvalDelegationRunner, /approval\.delegation\.revoked/);
+  assert.match(approvalDelegationRunner, /approval\.delegation\.declined/);
+  assert.match(approvalDelegationRunner, /approval\.delegation\.expired/);
+  assert.match(approvalDelegationRunner, /declined_at/);
+  assert.match(approvalDelegationRunner, /expired_at/);
+  assert.match(approvalDelegationRunner, /approval-delegation-expiry/);
+  assert.match(approvalDelegationRunner, /function createPendingDelegation\(page, pool\)/);
+  assert.match(approvalDelegationRunner, /INTERVAL '1 millisecond'/);
+  assert.match(approvalDelegationRunner, /findDelegationCard\(page, "Incoming delegation", "Declined"\)/);
+  assert.match(approvalDelegationRunner, /findDelegationCard\(page, "Incoming delegation", "Expired"\)/);
+  assert.match(approvalDelegationRunner, /owner replacement delegation card missing/);
+  assert.match(approvalDelegationRunner, /SELECT status, duration_days, \(expires_at > NOW\(\)\) AS deadline_future/);
+  assert.match(approvalDelegationRunner, /dashboardText/);
   assert.match(approvalDelegationRunner, /revoked_by/);
-  assert.match(approvalDelegationRunner, /QA-010 cleanup failed/);
+  assert.match(approvalDelegationRunner, /QA-011 cleanup failed/);
+  assert.match(approvalDelegationRunner, /function configureEngineFixture\(\)/);
+  assert.ok(approvalDelegationRunner.includes("async function ensureOrganization(pool) {"));
+  assert.ok(approvalDelegationRunner.includes('INSERT INTO auth.organization ("id", "name", "slug", "createdAt")'));
+  assert.ok(approvalDelegationRunner.includes('INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt")'));
+  assert.ok(approvalDelegationRunner.includes("await ensureOrganization(pool);"));
+  assert.ok(approvalDelegationRunner.includes("Organization and membership setup is fixture provisioning"));
+  assert.ok(approvalDelegationRunner.includes("ownerEmail = `qa-delegation-owner-${suffix}@example.test`"));
+  assert.ok(approvalDelegationRunner.includes("adminEmail = `qa-delegation-admin-${suffix}@example.test`"));
+  assert.ok(approvalDelegationRunner.includes("organizationSlug = `approval-delegation-${suffix.slice(0, 12)}`"));
+  assert.match(approvalDelegationRunner, /configureEngineFixture\(\);[\s\S]*?await runEngine\(engine\.name, engine\.browserType\);[\s\S]*?await cleanupSharedFixtures\(\)/);
   assert.match(approvalDelegationRunner, /pageErrors/);
-  assert.match(approvalDelegationRunner, /async function readLatestDelegation\(pool\)/);
-  assert.match(approvalDelegationRunner, /const delegation = await readLatestDelegation\(pool\)/);
+  assert.match(approvalDelegationRunner, /setTimeout\(resolve, 250\)/, "delegation status polling must be rate-limited");
+  assert.match(approvalDelegationRunner, /throw new Error\("Approval delegation did not transition to " \+ expectedStatus\)/, "delegation status polling must fail explicitly at its deadline");
+  assert.match(approvalDelegationRunner, /expired\.expires_at instanceof Date/, "lazy expiry must assert the persisted non-null deadline before comparing it");
+  assert.match(approvalDelegationRunner, /if \(delegationId !== null\)[\s\S]*?assert\.equal\(typeof delegationId, "string"/, "specific delegation IDs must be validated before the UUID cast");
+  assert.match(approvalDelegationRunner, /assert\.match\(\s*delegationId,[\s\S]*?UUID from the disposable test fixture/, "specific delegation IDs must match the UUID shape");
+  const delegationReaderStart = approvalDelegationRunner.indexOf("async function readLatestDelegation(");
+  const delegationReaderEnd = approvalDelegationRunner.indexOf("async function waitForDelegationStatus(", delegationReaderStart);
+  const delegationReader = approvalDelegationRunner.slice(delegationReaderStart, delegationReaderEnd);
+  assert.ok(delegationReaderStart >= 0 && delegationReaderEnd > delegationReaderStart);
+  assert.equal((delegationReader.match(/\bSELECT\b/g) ?? []).length, 1, "delegation reader must issue exactly one SELECT statement");
+  assert.match(approvalDelegationRunner, /async function readLatestDelegation\(pool, delegationId = null\)/);
+  assert.match(approvalDelegationRunner, /const delegation = await readLatestDelegation\(pool, delegationId\)/);
   assert.match(approvalDelegationRunner, /Promise\.allSettled\(\[pool\.end\(\), browser\.close\(\)\]\)/);
   assert.match(approvalDelegationRunner, /async function cleanupFailedEngineDelegation\(\)/);
   assert.match(approvalDelegationRunner, /const engineFailures = \[\]/);
   assert.match(approvalDelegationRunner, /continuing with remaining engines/);
   assert.match(approvalDelegationRunner, /Cross-browser approval delegation smoke failed in/);
+  assert.match(approvalDelegationRunner, /async function activateOrganization\(page\)[\s\S]*?await page\.waitForLoadState\("networkidle"\)[\s\S]*?switchButton\.click\(\)[\s\S]*?Active organization updated\./, "organization switching must wait for hydration and the client-side success notice");
   assert.match(approvalDelegationRunner, /function findDelegationCard\(page, direction, status\)/);
   assert.match(approvalDelegationRunner, /findDelegationCard\(page, "Outgoing delegation", "Pending acceptance"\)/);
   assert.match(approvalDelegationRunner, /findDelegationCard\(page, "Incoming delegation", "Pending acceptance"\)/);
@@ -210,9 +249,26 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
   const activePersisted = approvalDelegationRunner.indexOf('waitForDelegationStatus(pool, "active")');
   const revokeAction = approvalDelegationRunner.indexOf('getByRole("button", { name: "Confirm revocation", exact: true }).click()');
   const revokedPersisted = approvalDelegationRunner.indexOf('waitForDelegationStatus(pool, "revoked")');
+  const declineAction = approvalDelegationRunner.indexOf('getByRole("button", { name: "Decline", exact: true }).click()');
+  const declinedPersisted = approvalDelegationRunner.indexOf('waitForDelegationStatus(pool, "declined", declineGrant.id)');
+  const forceExpiry = approvalDelegationRunner.indexOf("SET expires_at = created_at + INTERVAL '1 millisecond'");
+  const expiredIncoming = approvalDelegationRunner.indexOf('findDelegationCard(page, "Incoming delegation", "Expired")');
+  const replacementCreate = approvalDelegationRunner.indexOf("const replacementGrant = await createPendingDelegation(page, pool)");
+  const expiredPersisted = approvalDelegationRunner.indexOf('waitForDelegationStatus(pool, "expired", expiringGrant.id)');
+  const expiredAudit = approvalDelegationRunner.indexOf('"approval.delegation.expired"');
+  const ownerExpiryRefresh = approvalDelegationRunner.indexOf('new URL("/dashboard/approvals?delegation-smoke-refresh=" + randomUUID(), baseUrl)');
+  const ownerExpiryRefreshHydration = approvalDelegationRunner.indexOf('await page.waitForLoadState("networkidle");', ownerExpiryRefresh);
+  const replacementOutgoing = approvalDelegationRunner.indexOf('findDelegationCard(page, "Outgoing delegation", "Pending acceptance")', expiredAudit);
+  const replacementRevoke = approvalDelegationRunner.indexOf('replacementConfirmation.getByRole("button", { name: "Confirm revocation", exact: true }).click()');
   assert.ok(
     createAction >= 0 && pendingPersisted > createAction && acceptAction > pendingPersisted &&
-      activePersisted > acceptAction && revokeAction > activePersisted && revokedPersisted > revokeAction,
-    "the browser smoke must verify persisted pending → accepted → revoked delegation transitions in sequence",
+      activePersisted > acceptAction && revokeAction > activePersisted && revokedPersisted > revokeAction &&
+      declineAction > revokedPersisted && declinedPersisted > declineAction &&
+      forceExpiry > declinedPersisted && expiredIncoming > forceExpiry &&
+      replacementCreate > expiredIncoming && expiredPersisted > replacementCreate &&
+      expiredAudit > expiredPersisted && ownerExpiryRefresh > expiredAudit &&
+      ownerExpiryRefreshHydration > ownerExpiryRefresh && replacementOutgoing > ownerExpiryRefreshHydration &&
+      replacementRevoke > replacementOutgoing,
+    "the browser smoke must verify pending → accepted → revoked, pending → declined, and expired → replacement → revoked in sequence",
   );
 });
