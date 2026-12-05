@@ -208,7 +208,7 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
   const delegationReaderEnd = approvalDelegationRunner.indexOf("async function waitForDelegationStatus(", delegationReaderStart);
   const delegationReader = approvalDelegationRunner.slice(delegationReaderStart, delegationReaderEnd);
   assert.ok(delegationReaderStart >= 0 && delegationReaderEnd > delegationReaderStart);
-  assert.equal((delegationReader.match(/\\bSELECT\\b/g) ?? []).length, 1, "delegation reader must issue exactly one SELECT statement");
+  assert.equal((delegationReader.match(/\bSELECT\b/g) ?? []).length, 1, "delegation reader must issue exactly one SELECT statement");
   assert.match(approvalDelegationRunner, /async function readLatestDelegation\(pool\)/);
   assert.match(approvalDelegationRunner, /const delegation = await readLatestDelegation\(pool\)/);
   assert.match(approvalDelegationRunner, /Promise\.allSettled\(\[pool\.end\(\), browser\.close\(\)\]\)/);
