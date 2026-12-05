@@ -18,7 +18,6 @@ import {
   getApprovalPolicyForActiveOrganization,
   listApprovalDelegationsForActiveOrganization,
   listApprovalRequestsForActiveOrganization,
-  type ApprovalDelegation,
   type ApprovalPolicy,
   type ApprovalRequest,
 } from "@/lib/feature-api";
@@ -29,6 +28,7 @@ import {
   getApprovalNotice,
   getApprovalRequesterLabel,
   parseApprovalFilters,
+  presentApprovalDelegation,
   summarizeApprovalConfiguration,
 } from "@/lib/approval-dashboard.mjs";
 import { auth } from "@/lib/auth";
@@ -294,32 +294,9 @@ export default async function ApprovalDashboardPage({
 
   try {
     const delegationPage = await listApprovalDelegationsForActiveOrganization();
-    delegations = delegationPage.delegations.map((delegation): ApprovalDelegationDashboardItem => {
-      const isGrantor = delegation.delegatorSubject === session.user.id;
-      const isDelegate = delegation.delegateSubject === session.user.id;
-      const isOpen = delegation.status === "pending" || delegation.status === "active";
-      return {
-        id: delegation.id,
-        directionLabel: isGrantor
-          ? "Outgoing delegation"
-          : isDelegate
-            ? "Incoming delegation"
-            : "Organization delegation",
-        summary: isGrantor
-          ? "You delegated approval authority to another organization member."
-          : isDelegate
-            ? "Another organization member delegated approval authority to you."
-            : "A member delegated approval authority within this organization.",
-        status: delegation.status,
-        durationDays: delegation.durationDays,
-        createdAt: delegation.createdAt,
-        expiresAt: delegation.expiresAt,
-        acceptedAt: delegation.acceptedAt,
-        canAccept: delegation.status === "pending" && isDelegate,
-        canDecline: delegation.status === "pending" && isDelegate,
-        canRevoke: isOpen && (isGrantor || isOrganizationOwner),
-      };
-    });
+    delegations = delegationPage.delegations.map((delegation) =>
+      presentApprovalDelegation(delegation, session.user.id, memberRoles.join(",")),
+    );
   } catch (error) {
     if (error instanceof FeatureApiError && error.status === 401) {
       redirect("/sign-in?callbackURL=%2Fdashboard%2Fapprovals");
