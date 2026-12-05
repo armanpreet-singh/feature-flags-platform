@@ -88,16 +88,21 @@ async function signIn(page, email) {
 
 async function activateOrganization(page, expectedName) {
   await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.locator(".organization-switch").waitFor({ state: "visible", timeout: 60_000 });
-  await page.locator(".organization-switch").click();
-  await page.waitForFunction(
-    (expected) => {
-      const text = document.body?.innerText ?? "";
-      return text.includes(expected) && text.includes("Active");
-    },
-    expectedName,
-    { timeout: 60_000 },
-  );
+  const organizationCard = page.locator(".organization-card").filter({
+    has: page.getByRole("heading", { name: expectedName, exact: true }),
+  });
+  await organizationCard.waitFor({ state: "visible", timeout: 60_000 });
+
+  // Creating an organization selects it for its owner. Fresh sessions may
+  // have no active organization, so switch only when this exact card is not active.
+  const activeBadge = organizationCard.locator(".organization-active");
+  if (!(await activeBadge.isVisible().catch(() => false))) {
+    const switchButton = organizationCard.locator(".organization-switch");
+    await switchButton.waitFor({ state: "visible", timeout: 60_000 });
+    await switchButton.click();
+  }
+
+  await activeBadge.waitFor({ state: "visible", timeout: 60_000 });
 }
 
 async function waitForOwnerPolicy(pool, expectedPolicy) {
