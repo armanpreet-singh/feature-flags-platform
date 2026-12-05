@@ -209,9 +209,11 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
   assert.match(approvalDelegationRunner, /revoked_by/);
   assert.match(approvalDelegationRunner, /QA-011 cleanup failed/);
   assert.match(approvalDelegationRunner, /function configureEngineFixture\(\)/);
-  assert.match(approvalDelegationRunner, /async function ensureOrganization\\(pool\\)[\\s\\S]*?INSERT INTO auth\\.organization[\\s\\S]*?INSERT INTO auth\\.member[\\s\\S]*?COMMIT/);
-  assert.match(approvalDelegationRunner, /await ensureOrganization\\(pool\\);/);
-  assert.match(approvalDelegationRunner, /Organization and membership setup is fixture provisioning/);
+  assert.ok(approvalDelegationRunner.includes("async function ensureOrganization(pool) {"));
+  assert.ok(approvalDelegationRunner.includes('INSERT INTO auth.organization ("id", "name", "slug", "createdAt")'));
+  assert.ok(approvalDelegationRunner.includes('INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt")'));
+  assert.ok(approvalDelegationRunner.includes("await ensureOrganization(pool);"));
+  assert.ok(approvalDelegationRunner.includes("Organization and membership setup is fixture provisioning"));
   assert.ok(approvalDelegationRunner.includes("ownerEmail = `qa-delegation-owner-${suffix}@example.test`"));
   assert.ok(approvalDelegationRunner.includes("adminEmail = `qa-delegation-admin-${suffix}@example.test`"));
   assert.ok(approvalDelegationRunner.includes("organizationSlug = `approval-delegation-${suffix.slice(0, 12)}`"));
