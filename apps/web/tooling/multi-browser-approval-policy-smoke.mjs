@@ -1,0 +1,259 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { dirname, join } from "node:path";
+import { realpath, readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+import { Pool } from "pg";
+
+const expectedPlaywrightVersion = "1.65.2";
+const baseUrl = new URL(process.env.MULTI_BROWSER_BASE_URL ?? "http://127.0.0.1:4317");
+const apiOrigin = new URL(process.env.FEATURE_FLAGS_API_URL ?? "http://127.0.0.1:4318");
+const databaseUrl = process.env.DATABASE_URL;
+for (const [name, url] of [["web", baseUrl], ["API", apiOrigin]]) {
+  assert.equal(url.protocol, "http:", name + " smoke origin must use local HTTP");
+  assert.ok(["127.0.0.1", "localhost", "::1"].includes(url.hostname), name + " origin must be loopback");
+  assert.equal(url.username, "");
+  assert.equal(url.password, "");
+  assert.equal(url.search, "");
+  assert.equal(url.hash, "");
+}
+assert.ok(databaseUrl, "DATABASE_URL must point at disposable CI PostgreSQL");
+
+const cliPath = process.env.PLAYWRIGHT_CLI;
+assert.equal(typeof cliPath, "string", "PLAYWRIGHT_CLI must identify pinned Playwright");
+const playwrightRoot = dirname(await realpath(cliPath));
+const manifest = JSON.parse(await readFile(join(playwrightRoot, "package.json"), "utf8"));
+assert.equal(manifest.name, "playwright");
+assert.equal(manifest.version, expectedPlaywrightVersion);
+const { chromium, firefox, webkit } = await import(pathToFileURL(join(playwrightRoot, "index.mjs")).href);
+const engines = [
+  { name: "Chromium", browserType: chromium },
+  { name: "Firefox", browserType: firefox },
+  { name: "WebKit", browserType: webkit },
+];
+
+function knownWebKitDiagnostic(message) {
+  const prefix = "/" + baseUrl.host + "/";
+  const suffix = " due to access control checks.";
+  if (!message.startsWith(prefix) || !message.endsWith(suffix)) return false;
+  const resource = message.slice(prefix.length, -suffix.length);
+  return resource === "__nextjs_original-stack-frames" ||
+    resource.startsWith("profile?_rsc=") ||
+    resource.startsWith("organizations?_rsc=") ||
+    resource.startsWith("dashboard/approvals?_rsc=");
+}
+
+async function register(page, name, email, password) {
+  await page.goto(new URL("/sign-up", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.locator('input[name="confirmPassword"]').waitFor({ state: "visible" });
+  await page.locator('input[name="name"]').fill(name);
+  await page.locator('input[name="email"]').fill(email);
+  await page.locator('input[name="password"]').fill(password);
+  await page.locator('input[name="confirmPassword"]').fill(password);
+  await page.locator('form button[type="submit"]').click();
+  await page.waitForURL(
+    (url) => url.pathname === "/sign-in" && url.searchParams.get("registered") === "1",
+    { timeout: 60_000, waitUntil: "domcontentloaded" },
+  );
+  assert.match(await page.locator("body").innerText(), /If your registration was accepted/);
+}
+
+async function signIn(page, email, password) {
+  await page.goto(new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.locator('input[name="email"]').waitFor({ state: "visible" });
+  await page.locator('input[name="email"]').fill(email);
+  await page.locator('input[name="password"]').fill(password);
+  await page.locator('form button[type="submit"]').click();
+  await page.waitForURL((url) => url.pathname === "/profile", { timeout: 60_000, waitUntil: "domcontentloaded" });
+  await page.waitForFunction((address) => (document.body?.innerText ?? "").includes(address), email, { timeout: 60_000 });
+}
+
+async function waitForOwnerPolicy(pool, organizationId) {
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    const result = await pool.query(
+      "SELECT required_approvals, request_expiry_days, approval_delegation_enabled " +
+      "FROM public.approval_policy WHERE organization_id = $1",
+      [organizationId],
+    );
+    if (result.rowCount === 1 &&
+        result.rows[0].required_approvals === 1 &&
+        result.rows[0].request_expiry_days === 7 &&
+        result.rows[0].approval_delegation_enabled === true) return;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error("Owner policy update did not persist expected values");
+}
+
+async function runEngine(name, browserType) {
+  const browser = await browserType.launch({ headless: true });
+  const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5_000 });
+  const pageErrors = [];
+  const ignoredDiagnostics = [];
+  const userIds = [];
+  let organizationId = null;
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    page.on("pageerror", (error) => {
+      if (name === "WebKit" && knownWebKitDiagnostic(error.message)) {
+        ignoredDiagnostics.push(error.message);
+      } else {
+        pageErrors.push(error.message);
+      }
+    });
+
+    const password = "Cross-Browser-Policy-E2E-Password-123";
+    const suffix = randomUUID();
+    const ownerEmail = "qa-policy-owner-" + suffix + "@example.test";
+    const adminEmail = "qa-policy-admin-" + suffix + "@example.test";
+    const organizationName = "Policy Boundary " + suffix.slice(0, 8);
+    const organizationSlug = "policy-boundary-" + suffix.slice(0, 12);
+
+    await register(page, "Cross-browser Policy Owner", ownerEmail, password);
+    await register(page, "Cross-browser Policy Admin", adminEmail, password);
+    await signIn(page, ownerEmail, password);
+
+    await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.locator(".organization-create form").waitFor({ state: "visible" });
+    await page.locator('input[autocomplete="organization"]').fill(organizationName);
+    await page.locator('input[autocomplete="off"]').fill(organizationSlug);
+    await page.locator(".organization-create form button[type=\"submit\"]").click();
+    await page.waitForFunction(
+      (expected) => (document.body?.innerText ?? "").includes(expected),
+      "Organization created. You are its owner.",
+      { timeout: 60_000 },
+    );
+
+    organizationId = await page.evaluate(async (expectedName) => {
+      const response = await fetch("/api/organizations", { credentials: "include" });
+      if (!response.ok) return null;
+      const organizations = await response.json();
+      return organizations.find((item) => item.name === expectedName)?.id ?? null;
+    }, organizationName);
+    assert.equal(typeof organizationId, "string", name + " owner-created organization was not returned");
+
+    const adminUser = await pool.query(
+      'SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1',
+      [adminEmail],
+    );
+    assert.equal(adminUser.rowCount, 1, name + " admin account was not persisted");
+    const adminUserId = adminUser.rows[0].id;
+    userIds.push(adminUserId);
+    await pool.query(
+      'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
+      [randomUUID(), organizationId, adminUserId, "admin"],
+    );
+
+    await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.locator(".dashboard-approval-policy").waitFor({ state: "visible", timeout: 60_000 });
+    await page.locator(".dashboard-approval-policy-form").waitFor({ state: "visible" });
+    const delegationToggle = page.locator('input[aria-label="Allow approval delegation"]');
+    assert.equal(await delegationToggle.isChecked(), false, name + " new organization policy must default delegation off");
+    await delegationToggle.check();
+    await page.locator(".dashboard-approval-policy-form button[type=\"submit\"]").click();
+    await waitForOwnerPolicy(pool, organizationId);
+
+    await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.locator("button.auth-submit").click();
+    await page.waitForURL((url) => url.pathname === "/sign-in", { timeout: 60_000 });
+    await signIn(page, adminEmail, password);
+
+    await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.locator(".organization-switch").waitFor({ state: "visible" });
+    await page.locator(".organization-switch").click();
+    await page.waitForFunction(
+      (expected) => {
+        const text = document.body?.innerText ?? "";
+        return text.includes(expected) && text.includes("Active");
+      },
+      organizationName,
+      { timeout: 60_000 },
+    );
+
+    await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => {
+      const text = document.body?.innerText ?? "";
+      return text.includes("Approval requests") &&
+        text.includes("Approval delegations") &&
+        text.includes("Approval inbox");
+    }, { timeout: 60_000 });
+
+    const adminControls = await page.evaluate(() => ({
+      policyPanel: document.querySelector(".dashboard-approval-policy") !== null,
+      policyForm: document.querySelector(".dashboard-approval-policy-form") !== null,
+      delegationToggle: document.querySelector('input[aria-label="Allow approval delegation"]') !== null,
+      allowedDelegationInput: document.querySelector('input[name="delegateEmail"]') !== null,
+    }));
+    assert.equal(adminControls.policyPanel, false, name + " admin must not receive the owner-only policy panel");
+    assert.equal(adminControls.policyForm, false, name + " admin must not receive the owner-only policy form");
+    assert.equal(adminControls.delegationToggle, false, name + " admin must not receive the owner-only policy toggle");
+    assert.equal(adminControls.allowedDelegationInput, true, name + " admin should retain allowed delegation controls");
+
+    const tokenResult = await page.evaluate(async () => {
+      const response = await fetch("/api/auth/token", {
+        credentials: "include",
+        headers: { Accept: "application/json" },
+      });
+      const payload = await response.json().catch(() => null);
+      return { status: response.status, token: payload?.token ?? null };
+    });
+    assert.equal(tokenResult.status, 200, name + " admin session should issue a Better Auth JWT");
+    assert.equal(typeof tokenResult.token, "string", name + " JWT response must contain a token");
+    assert.ok(tokenResult.token.length > 0);
+
+    const policyUrl = new URL(
+      "/organizations/" + encodeURIComponent(organizationId) + "/approval-requests/policy",
+      apiOrigin,
+    );
+    const authHeaders = {
+      Accept: "application/json",
+      Authorization: "Bearer " + tokenResult.token,
+    };
+    const readResponse = await fetch(policyUrl, { headers: authHeaders, redirect: "error" });
+    assert.equal(readResponse.status, 200, name + " admin should be allowed to read approval policy");
+
+    const writeResponse = await fetch(policyUrl, {
+      method: "PATCH",
+      headers: { ...authHeaders, "Content-Type": "application/json" },
+      body: JSON.stringify({ requestExpiryDays: 14 }),
+      redirect: "error",
+    });
+    assert.equal(writeResponse.status, 403, name + " admin policy PATCH must be denied by the API");
+
+    const unchanged = await pool.query(
+      "SELECT required_approvals, request_expiry_days, approval_delegation_enabled " +
+      "FROM public.approval_policy WHERE organization_id = $1",
+      [organizationId],
+    );
+    assert.equal(unchanged.rowCount, 1);
+    assert.deepEqual(unchanged.rows[0], {
+      required_approvals: 1,
+      request_expiry_days: 7,
+      approval_delegation_enabled: true,
+    }, name + " forbidden admin request must not mutate policy");
+
+    assert.deepEqual(pageErrors, [], name + " browser errors: " + pageErrors.join("; "));
+    if (ignoredDiagnostics.length > 0) {
+      console.log(name + ": ignored " + ignoredDiagnostics.length +
+        " narrowly scoped Next.js development-server diagnostic(s)");
+    }
+    console.log(name + ": owner controls, admin UI denial, allowed read, API 403 and unchanged policy passed");
+  } finally {
+    if (organizationId) {
+      await pool.query("DELETE FROM public.audit_event WHERE organization_id = $1", [organizationId]).catch(() => {});
+      await pool.query("DELETE FROM public.approval_policy WHERE organization_id = $1", [organizationId]).catch(() => {});
+      await pool.query('DELETE FROM auth.member WHERE "organizationId" = $1', [organizationId]).catch(() => {});
+      await pool.query('DELETE FROM auth.organization WHERE "id" = $1', [organizationId]).catch(() => {});
+    }
+    if (userIds.length > 0) {
+      await pool.query('DELETE FROM auth.member WHERE "userId" = ANY($1::text[])', [userIds]).catch(() => {});
+      await pool.query('DELETE FROM auth."user" WHERE "id" = ANY($1::text[])', [userIds]).catch(() => {});
+    }
+    await pool.end();
+    await browser.close();
+  }
+}
+
+for (const engine of engines) await runEngine(engine.name, engine.browserType);
+console.log("Cross-browser approval-policy role boundary passed in Chromium, Firefox and WebKit.");
