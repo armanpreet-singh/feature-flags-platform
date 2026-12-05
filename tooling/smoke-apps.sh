@@ -117,4 +117,8 @@ if [[ "${MULTI_BROWSER_E2E:-false}" == "true" ]]; then
   npx --yes --package=playwright@1.65.2 -c 'PLAYWRIGHT_CLI="$(command -v playwright)" node apps/web/tooling/multi-browser-auth-smoke.mjs'
 fi
 
+if [[ "${MULTI_BROWSER_APPROVAL_POLICY_E2E:-false}" == "true" ]]; then
+  npx --yes --package=playwright@1.65.2 -c 'PLAYWRIGHT_CLI="$(command -v playwright)" node apps/web/tooling/multi-browser-approval-policy-smoke.mjs'
+fi
+
 echo "API auth environment validation, API /health, web homepage smoke, and configured browser checks passed."

@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-05
-Status: PR #120 / QA-005 merged to `main` as `7476d47cdd8d41be7f0221c898709944ed79b3b4`. Final PR-head CI [#47500665131](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47500665131) passed all 62 steps and Security [#47500665124](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47500665124) passed dependency audit/CodeQL. Post-merge main CI [#47501630451](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47501630451) passed all 62 steps and Security [#47501630418](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47501630418) passed audit/CodeQL. QA-005 lint baseline has zero blocking errors and 112 advisory warning-level diagnostics; formatting remains disabled. Next bounded increment: QA-006 cross-browser authenticated-entry smoke for Chromium, Firefox and WebKit; production release readiness remains BLOCKED with 12 open gates.
+Status: PR #121 / QA-006 merged to `main` as `6d2a7ea2ee282755edcbf6142109d588242a3add`. Final PR-head CI [#47504819579](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47504819579) passed; Security [#47504819552](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47504819552) passed audit/CodeQL. Post-merge Security [#47505528551](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47505528551) passed; post-merge CI [#47505528514](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47505528514) passed on retry after an existing project/environment integration-test teardown failure on its first attempt. QA-006 adds authenticated-entry smoke coverage across Chromium, Firefox and WebKit. Next bounded increment: QA-007 cross-browser owner/admin approval-policy authorization; production release readiness remains BLOCKED with 12 open gates.
 
 ## Delivery rules
 
@@ -747,9 +747,17 @@ Only after the core platform is stable:
 
 ## QA-006 — cross-browser authenticated-entry smoke
 
-- **Status:** In progress on `test/qa-006-cross-browser-auth-smoke`, based on `main` at PR #120 merge `7476d47cdd8d41be7f0221c898709944ed79b3b4`.
-- Add a separate, bounded browser smoke using Playwright CLI/library `1.65.2`, installed only in CI with an exact version pin. Exercise Chromium, Firefox and WebKit without changing the existing deeper dependency-free Chromium CDP lifecycle journey.
-- For each engine, use a fresh browser context and verify the signed-out `/dashboard/approvals` redirect preserves `callbackURL`, the registration form can create an account, explicit sign-in succeeds, and the authenticated `/profile` page shows that account. Fail on uncaught page errors.
-- Invoke the new journey from the existing local API/Next.js smoke harness against disposable CI PostgreSQL with stub email. Keep browser downloads in the runner cache; add no workspace runtime dependency and do not change the pnpm lockfile.
-- **Boundaries:** No application/product logic, API, permission or schema changes; no production/Neon database operations, migrations, providers, secrets or deployments. This is cross-engine auth-entry smoke, not full approval/management lifecycle certification or cross-browser visual testing.
-- **Acceptance:** The cross-browser smoke and CI contract test pass, and full CI plus Security audit/CodeQL pass on the exact final PR head.
+- **Status:** Complete — PR [#121](https://github.com/armanpreet-singh/feature-flags-platform/pull/121) merged to `main` as `6d2a7ea2ee282755edcbf6142109d588242a3add` on 2026-12-05.
+- **Final PR head:** `be4ae919430245fbdf2858027a0bbb9a00990551`. Final-head CI [#47504819579](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47504819579) and Security [#47504819552](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47504819552) passed. Post-merge Security [#47505528551](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47505528551) passed. Post-merge CI [#47505528514](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47505528514) passed on its second attempt; the first attempt exposed a teardown-order failure in the existing environment lifecycle integration test, and the targeted retry passed the full job.
+- Playwright CLI/library `1.65.2` is installed only in CI and exercises Chromium, Firefox and WebKit in fresh contexts. Each engine checks the signed-out approval-route redirect/callback, registration, explicit sign-in and authenticated profile rendering.
+- The existing dependency-free Chromium CDP approval/project/flag lifecycle journey remains unchanged. No workspace dependency or pnpm lockfile update was introduced.
+- **Boundaries:** No product/API/permission/schema changes, production/Neon database writes or migrations, live email, provider/secret changes or deployments.
+
+## QA-007 — cross-browser approval-policy owner/admin authorization smoke
+
+- **Status:** In progress on `test/qa-007-cross-browser-policy-boundary`, based on `main` at PR #121 merge `6d2a7ea2ee282755edcbf6142109d588242a3add`.
+- Extend the pinned Playwright CI lane to cover the approval-policy role boundary in fresh Chromium, Firefox and WebKit contexts. For each engine, register an owner and admin, create/activate the organization through the real UI, and seed only the admin membership in disposable CI PostgreSQL.
+- Verify the owner sees and can save the owner-only approval policy controls. After switching to the admin session, verify approval requests/inbox/delegation management remain available while the policy panel, form and delegation opt-in are absent.
+- Derive the admin's Better Auth JWT from the authenticated local session in the test harness. The admin must be allowed to read the policy API, receive HTTP 403 for a direct policy PATCH, and leave the persisted quorum/expiry/delegation values unchanged.
+- **Boundaries:** Test harness, CI wiring and QA documentation only. No new product permissions/routes, application behavior, schema/migration, production/Neon database operation, live email, provider/secret change or deployment. The long Chromium lifecycle regression remains intact.
+- **Acceptance:** All three engine journeys and the wiring contract pass; full CI and Security audit/CodeQL pass on the exact final PR head. Leave the PR open for review.

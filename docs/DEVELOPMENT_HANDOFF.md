@@ -11,7 +11,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at PR #120 QA-005 merge `7476d47cdd8d41be7f0221c898709944ed79b3b4`; current branch `test/qa-006-cross-browser-auth-smoke` starts directly from that merge. |
+| Branch inspected | `main` at PR #121 QA-006 merge `6d2a7ea2ee282755edcbf6142109d588242a3add`; current branch `test/qa-007-cross-browser-policy-boundary` starts directly from that merge. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -24,7 +24,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | QA-001 through QA-005 are merged; QA-006 adds cross-browser authenticated-entry smoke for Chromium, Firefox and WebKit. Production release readiness remains BLOCKED with 12 open gates. |
+| Current phase | QA-001 through QA-006 are merged; QA-007 adds cross-browser owner/admin approval-policy authorization smoke. Production release readiness remains BLOCKED with 12 open gates. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -53,13 +53,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | QA-005 — PR #120 merged as `7476d47cdd8d41be7f0221c898709944ed79b3b4`; final-head CI #47500665131 passed all 62 steps and Security #47500665124 passed; post-merge main CI #47501630451 passed all 62 steps and Security #47501630418 passed audit/CodeQL. Lint has zero blocking errors and 112 advisory warning-level diagnostics. |
-| Current chunk | QA-006 — cross-browser authenticated-entry smoke on `test/qa-006-cross-browser-auth-smoke`; branch starts at `7476d47cdd8d41be7f0221c898709944ed79b3b4`. |
-| Main head | `7476d47cdd8d41be7f0221c898709944ed79b3b4` (PR #120 QA-005 merge). Post-merge main CI [#47501630451](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47501630451) passed all 62 steps; Security [#47501630418](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47501630418) passed audit/CodeQL. |
+| Last completed development chunk | QA-006 — PR #121 merged as `6d2a7ea2ee282755edcbf6142109d588242a3add`; final-head CI #47504819579 and Security #47504819552 passed; post-merge main CI #47505528514 passed on retry and Security #47505528551 passed audit/CodeQL. |
+| Current chunk | QA-007 — cross-browser approval-policy owner/admin authorization smoke on `test/qa-007-cross-browser-policy-boundary`; branch starts at `6d2a7ea2ee282755edcbf6142109d588242a3add`. |
+| Main head | `6d2a7ea2ee282755edcbf6142109d588242a3add` (PR #121 QA-006 merge). Post-merge CI [#47505528514](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47505528514) and Security [#47505528551](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47505528551) passed. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | PRs #113 APPROVAL-API-004, #114 SEC-008, #115 APPROVAL-UI-006, #116 QA-001, #117 QA-002, #118 QA-003, #119 QA-004 and #120 QA-005 are merged. QA-006 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | PRs #113–#121, including QA-001 through QA-006, are merged. QA-007 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -1073,14 +1073,21 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Baseline:** Zero blocking lint errors; 112 existing advisory warning-level diagnostics. Formatter remains disabled. No runtime dependency or lockfile change.
 - **Safety:** No production DB change/migration, provider, secret or deployment.
 
-## QA-006 — current implementation handoff
+## Completed chunk — QA-006 cross-browser authenticated-entry smoke
 
-- **Baseline:** `main` at PR #120 QA-005 merge `7476d47cdd8d41be7f0221c898709944ed79b3b4`; post-merge CI #47501630451 and Security #47501630418 passed.
-- **Branch:** `test/qa-006-cross-browser-auth-smoke`.
-- **Scope:** Add a bounded authenticated-entry smoke with Playwright CLI/library exact-pinned at 1.65.2 in CI. Run fresh contexts in Chromium, Firefox and WebKit. Assert signed-out `/dashboard/approvals` redirects to `/sign-in` with its callback preserved, register a fresh account, sign in explicitly and verify the authenticated `/profile` displays the registered email. Fail on uncaught page errors.
-- **Existing coverage:** Keep `apps/web/tooling/approval-dashboard.browser-e2e.mjs` unchanged; it remains the deeper dependency-free Chromium regression for approval, delegation and project/flag lifecycle.
-- **CI integration:** Install all three Playwright engine binaries in the hosted runner before the existing smoke step. The existing `tooling/smoke-apps.sh` starts the actual API and Next.js app against disposable CI PostgreSQL with stub email, then invokes the new script only when `MULTI_BROWSER_E2E=true`. A Node built-in contract test protects pinning, engine coverage and workflow wiring.
-- **Dependency boundary:** Playwright is downloaded via exact-version `npx` during CI; no workspace/runtime dependency or pnpm lockfile change.
-- **Safety:** Only local loopback origins and disposable CI PostgreSQL; no Neon/production database, migration, live email, provider, secret or deployment.
-- **Acceptance:** Full CI and Security audit/CodeQL must pass on the exact final PR head. Leave the PR open for review.
-- **Current validation:** Implementation has been committed to the branch; exact-head CI and Security are pending PR creation and Actions execution.
+- **PR:** [#121](https://github.com/armanpreet-singh/feature-flags-platform/pull/121), merged 2026-12-05 as `6d2a7ea2ee282755edcbf6142109d588242a3add`.
+- **Base:** `main` at PR #120 QA-005 merge `7476d47cdd8d41be7f0221c898709944ed79b3b4`.
+- **Final PR head:** `be4ae919430245fbdf2858027a0bbb9a00990551`.
+- **Validation:** Final-head CI [#47504819579](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47504819579) and Security [#47504819552](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47504819552) passed. Post-merge Security [#47505528551](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47505528551) passed. Post-merge CI [#47505528514](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47505528514) passed on attempt 2 after a targeted retry of the failed job.
+- **Coverage:** Pinned Playwright 1.65.2 CI-only smoke across Chromium, Firefox and WebKit checks protected-route redirect/callback preservation, account registration, explicit sign-in and authenticated profile rendering in fresh contexts.
+- **Boundaries:** No workspace runtime dependency/lockfile changes, product/API/permission/schema changes, production DB operation, migration, live email, provider/secret change or deployment.
+
+## QA-007 — current implementation handoff
+
+- **Baseline:** `main` at PR #121 QA-006 merge `6d2a7ea2ee282755edcbf6142109d588242a3add`; post-merge CI [#47505528514](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47505528514) and Security [#47505528551](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47505528551) passed.
+- **Branch:** `test/qa-007-cross-browser-policy-boundary`.
+- **Scope:** Reuse the CI-only Playwright 1.65.2 install and local loopback API/Next.js smoke harness. In isolated Chromium, Firefox and WebKit sessions, register owner/admin accounts, create the organization through the UI, seed the admin membership only in disposable CI PostgreSQL, save policy as owner, and switch to the admin.
+- **Assertions:** Owner policy controls render; admin can view approval requests/inbox and delegation management but does not receive the policy panel/form/toggle. The admin JWT from the local Better Auth session may read the policy endpoint but a direct `PATCH` is denied with 403; PostgreSQL confirms the policy values remain unchanged. Uncaught page errors fail each browser except narrowly scoped, known WebKit Next.js development-server access-control diagnostics.
+- **Existing coverage:** Keep `apps/web/tooling/approval-dashboard.browser-e2e.mjs` unchanged; it remains the deep Chromium approval/project/flag lifecycle regression. Keep QA-006's separate auth-entry smoke.
+- **Safety:** Loopback origins only, disposable CI PostgreSQL, stub email. No Neon/production database write/migration, product API/permission/schema change, live email, provider, secret or deployment.
+- **Acceptance:** All three engine journeys and the Node-built-in wiring contract pass; full CI and Security audit/CodeQL pass on the exact final PR head. Leave PR open for owner review.

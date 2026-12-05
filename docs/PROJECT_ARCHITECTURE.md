@@ -1039,3 +1039,12 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 - A final browser attempt to create another flag with the archived key must return the project-scoped uniqueness conflict. A database count assertion proves the rejected request did not create a second row.
 - All product data and user/organization fixtures are in disposable CI PostgreSQL. The real local Next.js server and NestJS API execute the mutations. No production DB, migration, product permission/API/schema or provider/deployment change; no browser framework or new dependency.
 - QA-004 extends QA-001/002/003 in the same single-Chromium journey; multi-browser certification and lint remain separate quality work.
+
+
+## 89. Cross-browser approval-policy authorization smoke (QA-007)
+
+- The CI-only Playwright 1.65.2 harness verifies the owner/admin approval-policy boundary in fresh Chromium, Firefox and WebKit sessions against local loopback web/API services and disposable PostgreSQL.
+- The owner registers, creates and activates an organization through the UI, then saves the owner-only approval policy. A separately registered account receives an admin membership only in the disposable test database.
+- The admin can reach the approval inbox/delegation-management experience and read the policy API, but the server-rendered owner-only policy panel/form/toggle are absent. A direct policy PATCH using the admin's Better Auth JWT must return 403.
+- The test checks the persisted quorum, expiry and delegation settings after the rejected request to prove authorization failure caused no mutation. The test does not add roles, permissions, endpoints, application logic or database schema.
+- The existing dependency-free Chromium journey remains the deeper approval/request/project/flag lifecycle regression. QA-006 remains the independent cross-browser authenticated-entry smoke.

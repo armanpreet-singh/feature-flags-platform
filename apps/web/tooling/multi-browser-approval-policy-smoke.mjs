@@ -133,6 +133,13 @@ async function runEngine(name, browserType) {
     }, organizationName);
     assert.equal(typeof organizationId, "string", name + " owner-created organization was not returned");
 
+    const ownerUser = await pool.query(
+      'SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1',
+      [ownerEmail],
+    );
+    assert.equal(ownerUser.rowCount, 1, name + " owner account was not persisted");
+    userIds.push(ownerUser.rows[0].id);
+
     const adminUser = await pool.query(
       'SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1',
       [adminEmail],
@@ -177,7 +184,7 @@ async function runEngine(name, browserType) {
       return text.includes("Approval requests") &&
         text.includes("Approval delegations") &&
         text.includes("Approval inbox");
-    }, { timeout: 60_000 });
+    }, undefined, { timeout: 60_000 });
 
     const adminControls = await page.evaluate(() => ({
       policyPanel: document.querySelector(".dashboard-approval-policy") !== null,

@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [workflow, smokeRunner, browserRunner] = await Promise.all([
+const [workflow, smokeRunner, browserRunner, approvalPolicyRunner] = await Promise.all([
   readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
   readFile(new URL("./smoke-apps.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-auth-smoke.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/tooling/multi-browser-approval-policy-smoke.mjs", import.meta.url), "utf8"),
 ]);
 
 test("CI installs exact-pinned Playwright binaries for all supported engines", () => {
@@ -43,4 +44,20 @@ test("the cross-browser journey checks the protected route and authenticated pro
   assert.match(browserRunner, /resource === "__nextjs_original-stack-frames"/);
   assert.match(browserRunner, /resource\.startsWith\("profile\?_rsc="/);
   assert.match(browserRunner, /name === "WebKit"/);
+});
+
+test("the cross-browser approval-policy smoke is wired into the disposable app harness", () => {
+  assert.match(workflow, /MULTI_BROWSER_APPROVAL_POLICY_E2E: "true"/);
+  assert.match(smokeRunner, /MULTI_BROWSER_APPROVAL_POLICY_E2E:-false/);
+  assert.match(smokeRunner, /multi-browser-approval-policy-smoke\.mjs/);
+  assert.match(approvalPolicyRunner, /expectedPlaywrightVersion = "1\.65\.2"/);
+  assert.match(approvalPolicyRunner, /\{ name: "Chromium", browserType: chromium \}/);
+  assert.match(approvalPolicyRunner, /\{ name: "Firefox", browserType: firefox \}/);
+  assert.match(approvalPolicyRunner, /\{ name: "WebKit", browserType: webkit \}/);
+  assert.match(approvalPolicyRunner, /dashboard\/approvals/);
+  assert.match(approvalPolicyRunner, /api\/auth\/token/);
+  assert.match(approvalPolicyRunner, /approval-requests\/policy/);
+  assert.match(approvalPolicyRunner, /writeResponse\.status, 403/);
+  assert.match(approvalPolicyRunner, /unchanged\.rows\[0\]/);
+  assert.match(approvalPolicyRunner, /pageErrors/);
 });
