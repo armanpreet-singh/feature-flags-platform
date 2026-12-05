@@ -1,8 +1,8 @@
 # Approval delegation design (APPROVAL-ARCH-001)
 
-**Status:** Accepted design; APPROVAL-API-004 implementation in progress  
-**Baseline:** main at APPROVAL-ARCH-001 / PR #112 merge commit 1bed792be1f896c1601f81d5c7545ae724c9dbce  
-**Scope:** Organization-scoped, time-bounded delegation of approval eligibility for future requests. This document does not implement delegation.
+**Status:** Accepted design; APPROVAL-API-004 is merged in PR #113; APPROVAL-UI-006 dashboard management is the active implementation chunk.  
+**Baseline:** main at PR #114 / SEC-008 merge commit `0bfbf97125d801f16f85cde88f853fe0df3ceb85`.  
+**Scope:** Organization-scoped, time-bounded delegation of approval eligibility for future requests. This document records the accepted design and boundaries; the API/data implementation is merged and the dashboard integration is in progress.
 
 ## 1. Context and current invariants
 
@@ -179,7 +179,7 @@ The following choices were accepted with APPROVAL-ARCH-001 and govern APPROVAL-A
 
 1. APPROVAL-ARCH-001 and DEC-109 are accepted.
 2. APPROVAL-API-004 implements the API/data foundation and real authorization/invariant tests without dashboard UI.
-3. Add an authenticated dashboard grant/accept/revoke flow in a separate UI chunk.
+3. APPROVAL-UI-006 adds the authenticated dashboard grant/accept/decline/revoke flow using existing API routes, server-side member resolution and privacy-safe display models.
 4. Consider notification delivery only after a verified provider sender and delivery-failure compensation are explicitly approved.
 
 The approved design does not authorize production/Neon migrations or writes, provider configuration, secret changes or deployment. Escalation, staged groups and conditional routing remain separately deferred.
