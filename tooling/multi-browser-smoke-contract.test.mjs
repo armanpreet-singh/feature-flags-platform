@@ -201,6 +201,9 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
   assert.match(approvalDelegationRunner, /revoked_by/);
   assert.match(approvalDelegationRunner, /QA-010 cleanup failed/);
   assert.match(approvalDelegationRunner, /pageErrors/);
+  assert.match(approvalDelegationRunner, /setTimeout\(resolve, 250\)/, "delegation status polling must be rate-limited");
+  assert.match(approvalDelegationRunner, /throw new Error\("Approval delegation did not transition to " \+ expectedStatus\)/, "delegation status polling must fail explicitly at its deadline");
+  assert.match(approvalDelegationRunner, /expired\.expires_at instanceof Date/, "lazy expiry must assert the persisted non-null deadline before comparing it");
   assert.match(approvalDelegationRunner, /async function readLatestDelegation\(pool\)/);
   assert.match(approvalDelegationRunner, /const delegation = await readLatestDelegation\(pool\)/);
   assert.match(approvalDelegationRunner, /Promise\.allSettled\(\[pool\.end\(\), browser\.close\(\)\]\)/);
