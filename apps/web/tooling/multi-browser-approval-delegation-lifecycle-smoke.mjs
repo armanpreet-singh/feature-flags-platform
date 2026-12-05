@@ -189,22 +189,24 @@ async function ensureDelegationPolicy(pool, page, engineName) {
   console.log(engineName + ": owner saved one-vote policy with delegation enabled");
 }
 
-async function readLatestDelegation(pool) {
+async function readLatestDelegation(pool, delegationId = null) {
   const result = await pool.query(
-    "SELECT id, status, duration_days, delegator_subject, delegate_subject, accepted_at, revoked_at, revoked_by, expires_at " +
+    "SELECT id, status, duration_days, delegator_subject, delegate_subject, accepted_at, declined_at, " +
+    "revoked_at, revoked_by, expired_at, expires_at " +
     "FROM public.approval_delegation " +
     "WHERE organization_id = $1 AND delegator_subject = $2 AND delegate_subject = $3 " +
+    "AND ($4::uuid IS NULL OR id = $4::uuid) " +
     "ORDER BY created_at DESC, id DESC LIMIT 1",
-    [organizationId, ownerId, adminId],
+    [organizationId, ownerId, adminId, delegationId],
   );
   assert.equal(result.rowCount, 1, "Expected one delegation between the owner and admin");
   return result.rows[0];
 }
 
-async function waitForDelegationStatus(pool, expectedStatus) {
+async function waitForDelegationStatus(pool, expectedStatus, delegationId = null) {
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
-    const delegation = await readLatestDelegation(pool);
+    const delegation = await readLatestDelegation(pool, delegationId);
     if (delegation.status === expectedStatus) {
       return delegation;
     }
@@ -219,14 +221,30 @@ function findDelegationCard(page, direction, status) {
     .filter({ has: page.getByText(status, { exact: true }) });
 }
 
-async function assertAudit(pool, delegationId, action, actorId) {
+async function createPendingDelegation(page, pool) {
+  const delegationSection = page.locator(".dashboard-approval-delegations");
+  const createForm = delegationSection.locator(".dashboard-approval-delegation-create form");
+  await createForm.locator('input[name="delegateEmail"]').fill(adminEmail);
+  await createForm.locator('input[name="durationDays"]').fill("7");
+  await createForm.locator('button[type="submit"]').click();
+  await delegationSection.locator('[role="status"]').filter({
+    hasText: "Delegation request sent. It becomes active only after the selected member accepts.",
+  }).waitFor({ state: "visible", timeout: 60_000 });
+  const delegation = await waitForDelegationStatus(pool, "pending");
+  assert.equal(delegation.duration_days, 7);
+  assert.equal(delegation.delegator_subject, ownerId);
+  assert.equal(delegation.delegate_subject, adminId);
+  return delegation;
+}
+
+async function assertAudit(pool, delegationId, action, actorId, actorType = "user") {
   const result = await pool.query(
     "SELECT actor_type, actor_id, action FROM public.audit_event " +
     "WHERE organization_id = $1 AND resource_type = 'approval_delegation' AND resource_id = $2 AND action = $3",
     [organizationId, delegationId, action],
   );
   assert.equal(result.rowCount, 1, "Expected one " + action + " audit event");
-  assert.equal(result.rows[0].actor_type, "user");
+  assert.equal(result.rows[0].actor_type, actorType);
   assert.equal(result.rows[0].actor_id, actorId);
 }
 
@@ -331,6 +349,97 @@ async function runEngine(name, browserType) {
     assert.equal(revoked.revoked_at instanceof Date, true);
     assert.equal(revoked.revoked_by, ownerId);
     await assertAudit(pool, pending.id, "approval.delegation.revoked", ownerId);
+
+    // The intended delegate can decline a separate pending grant; it is terminal and audited.
+    const declineGrant = await createPendingDelegation(page, pool);
+    await assertAudit(pool, declineGrant.id, "approval.delegation.created", ownerId);
+    await signOut(page);
+    await signIn(page, adminEmail);
+    await activateOrganization(page);
+    await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle");
+
+    const incomingToDecline = findDelegationCard(page, "Incoming delegation", "Pending acceptance");
+    await incomingToDecline.waitFor({ state: "visible", timeout: 60_000 });
+    await incomingToDecline.getByRole("button", { name: "Decline", exact: true }).click();
+    await page.getByText(/Delegation declined\./).waitFor({ state: "visible", timeout: 60_000 });
+    const declined = await waitForDelegationStatus(pool, "declined", declineGrant.id);
+    assert.equal(declined.declined_at instanceof Date, true);
+    assert.equal(declined.accepted_at, null);
+    assert.equal(declined.revoked_at, null);
+    const declinedIncoming = findDelegationCard(page, "Incoming delegation", "Declined").first();
+    await declinedIncoming.waitFor({ state: "visible", timeout: 30_000 });
+    assert.equal(await declinedIncoming.getByRole("button", { name: "Accept", exact: true }).count(), 0);
+    assert.equal(await declinedIncoming.getByRole("button", { name: "Decline", exact: true }).count(), 0);
+    assert.equal(await declinedIncoming.getByRole("button", { name: "Revoke", exact: true }).count(), 0);
+    await assertAudit(pool, declineGrant.id, "approval.delegation.declined", adminId);
+    console.log(name + ": intended delegate declined; terminal state and delegate audit actor verified");
+
+    // Force an already-created pending grant past its deadline in disposable CI PostgreSQL.
+    await signOut(page);
+    await signIn(page, ownerEmail);
+    await activateOrganization(page);
+    await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle");
+    const expiringGrant = await createPendingDelegation(page, pool);
+    await assertAudit(pool, expiringGrant.id, "approval.delegation.created", ownerId);
+    const forcedExpiry = await pool.query(
+      "UPDATE public.approval_delegation " +
+      "SET expires_at = created_at + INTERVAL '1 millisecond' " +
+      "WHERE id = $1 AND organization_id = $2 AND status = 'pending' " +
+      "RETURNING expires_at",
+      [expiringGrant.id, organizationId],
+    );
+    assert.equal(forcedExpiry.rowCount, 1, "Expected to move the disposable grant deadline into the past");
+    assert.ok(forcedExpiry.rows[0].expires_at instanceof Date);
+    assert.ok(forcedExpiry.rows[0].expires_at.getTime() < Date.now());
+
+    await signOut(page);
+    await signIn(page, adminEmail);
+    await activateOrganization(page);
+    await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle");
+    const expiredIncoming = findDelegationCard(page, "Incoming delegation", "Expired").first();
+    await expiredIncoming.waitFor({ state: "visible", timeout: 60_000 });
+    assert.equal(await expiredIncoming.getByRole("button", { name: "Accept", exact: true }).count(), 0);
+    assert.equal(await expiredIncoming.getByRole("button", { name: "Decline", exact: true }).count(), 0);
+    assert.equal(await expiredIncoming.getByRole("button", { name: "Revoke", exact: true }).count(), 0);
+    console.log(name + ": expired incoming grant is visible without accept, decline or revoke actions");
+
+    // Creating a replacement invokes the API's lazy expiry transition and records its service audit.
+    await signOut(page);
+    await signIn(page, ownerEmail);
+    await activateOrganization(page);
+    await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle");
+    const replacementGrant = await createPendingDelegation(page, pool);
+    const expired = await waitForDelegationStatus(pool, "expired", expiringGrant.id);
+    assert.equal(expired.expired_at instanceof Date, true);
+    assert.ok(expired.expires_at.getTime() < Date.now());
+    await assertAudit(
+      pool,
+      expiringGrant.id,
+      "approval.delegation.expired",
+      "approval-delegation-expiry",
+      "service",
+    );
+    const expiredOutgoing = findDelegationCard(page, "Outgoing delegation", "Expired").first();
+    await expiredOutgoing.waitFor({ state: "visible", timeout: 30_000 });
+    assert.equal(await expiredOutgoing.getByRole("button", { name: "Revoke", exact: true }).count(), 0);
+
+    const replacementOutgoing = findDelegationCard(page, "Outgoing delegation", "Pending acceptance");
+    await replacementOutgoing.waitFor({ state: "visible", timeout: 30_000 });
+    await replacementOutgoing.getByRole("button", { name: "Revoke", exact: true }).click();
+    const replacementConfirmation = replacementOutgoing.locator(".dashboard-approval-delegation-confirmation");
+    await replacementConfirmation.waitFor({ state: "visible", timeout: 30_000 });
+    await replacementConfirmation.getByRole("button", { name: "Confirm revocation", exact: true }).click();
+    await page.getByText(/Delegation revoked\./).waitFor({ state: "visible", timeout: 60_000 });
+    const replacementRevoked = await waitForDelegationStatus(pool, "revoked", replacementGrant.id);
+    assert.equal(replacementRevoked.revoked_at instanceof Date, true);
+    assert.equal(replacementRevoked.revoked_by, ownerId);
+    await assertAudit(pool, replacementGrant.id, "approval.delegation.revoked", ownerId);
+    console.log(name + ": lazy expiry persisted and audited; replacement slot was reusable and safely released");
+
     assert.deepEqual(pageErrors, [], name + " browser errors: " + pageErrors.join("; "));
 
     if (ignoredDiagnostics.length > 0) {
@@ -479,4 +588,4 @@ try {
 }
 
 if (primaryError) throw primaryError;
-console.log("Cross-browser approval delegation lifecycle passed in Chromium, Firefox and WebKit.");
+console.log("Cross-browser approval delegation accept, revoke, decline and expiry lifecycle passed in Chromium, Firefox and WebKit.");
