@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-05
-Status: PR #119 / QA-004 merged to `main` as `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e`. Final PR-head CI [#47497553409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47497553409) passed all 60 steps, Security [#47497553344](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47497553344) passed audit/CodeQL, and Robin review [#47497553668](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47497553668) reported no issues. post-merge main CI [#47498235331](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47498235331) passed all 60 steps and Security [#47498235429](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47498235429) passed audit/CodeQL. Next bounded increment: QA-005 repository-wide JavaScript/TypeScript lint baseline; production release readiness remains BLOCKED with 12 open gates.
+Status: PR #120 / QA-005 merged to `main` as `7476d47cdd8d41be7f0221c898709944ed79b3b4`. Final PR-head CI [#47500665131](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47500665131) passed all 62 steps and Security [#47500665124](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47500665124) passed dependency audit/CodeQL. Post-merge main CI [#47501630451](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47501630451) passed all 62 steps and Security [#47501630418](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47501630418) passed audit/CodeQL. QA-005 lint baseline has zero blocking errors and 112 advisory warning-level diagnostics; formatting remains disabled. Next bounded increment: QA-006 cross-browser authenticated-entry smoke for Chromium, Firefox and WebKit; production release readiness remains BLOCKED with 12 open gates.
 
 ## Delivery rules
 
@@ -735,7 +735,7 @@ Only after the core platform is stable:
 
 ## QA-005 — repository JavaScript/TypeScript lint baseline
 
-- **Status:** In progress on `chore/qa-005-lint-baseline`, based on `main` at PR #119 merge `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e`.
+- **Status:** Complete — PR [#120](https://github.com/armanpreet-singh/feature-flags-platform/pull/120) merged to `main` as `7476d47cdd8d41be7f0221c898709944ed79b3b4` on 2026-12-05. Final-head CI [#47500665131](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47500665131) passed all 62 steps; Security [#47500665124](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47500665124) passed dependency audit/CodeQL; post-merge main CI [#47501630451](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47501630451) passed all 62 steps and Security [#47501630418](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47501630418) passed.
 - Add a single repository-wide Biome linter baseline, pinned to CLI version `2.6.10`, and expose it through root `pnpm lint`. Lint JavaScript/TypeScript source files across the workspace and repository tooling.
 - Keep this chunk lint-only: disable Biome formatting so it does not rewrite existing source or establish a new formatting standard. Respect `.gitignore` for generated output and dependency trees.
 - Use the recommended Biome preset with two documented exceptions: control-character regexes are intentionally used to reject invalid input and therefore disable `suspicious/noControlCharactersInRegex`; local React hook components in tests are annotated to suppress `noComponentHookFactories` because they close over per-test state. The effect's dependency check documents use of canonical context fingerprints rather than object-reference identity.
@@ -743,4 +743,13 @@ Only after the core platform is stable:
 - Run lint as a blocking step in the primary GitHub Actions CI workflow for pull requests and pushes to `main`; add a Node built-in contract test to prevent the script, configuration or CI gate from silently drifting.
 - **Tooling choice:** Use `pnpm dlx @biomejs/biome@2.6.10` with an exact version in the root script. This avoids a workspace runtime dependency and avoids modifying the committed pnpm lockfile for this CLI-only increment.
 - **Boundaries:** No application/product logic changes, formatter rollout, mass-formatting, runtime dependency changes, production database operations, providers/secrets or deployment changes. Multi-browser certification remains a separate quality increment.
-- **Acceptance:** The lint command passes across tracked JavaScript/TypeScript sources, the lint-contract test passes, and full CI plus Security audit/CodeQL pass on the exact final PR head.
+- **Acceptance:** Passed on PR #120 final head and again after merge on `main`. Lint has zero blocking errors; 112 existing warning-level diagnostics remain advisory.
+
+## QA-006 — cross-browser authenticated-entry smoke
+
+- **Status:** In progress on `test/qa-006-cross-browser-auth-smoke`, based on `main` at PR #120 merge `7476d47cdd8d41be7f0221c898709944ed79b3b4`.
+- Add a separate, bounded browser smoke using Playwright CLI/library `1.65.2`, installed only in CI with an exact version pin. Exercise Chromium, Firefox and WebKit without changing the existing deeper dependency-free Chromium CDP lifecycle journey.
+- For each engine, use a fresh browser context and verify the signed-out `/dashboard/approvals` redirect preserves `callbackURL`, the registration form can create an account, explicit sign-in succeeds, and the authenticated `/profile` page shows that account. Fail on uncaught page errors.
+- Invoke the new journey from the existing local API/Next.js smoke harness against disposable CI PostgreSQL with stub email. Keep browser downloads in the runner cache; add no workspace runtime dependency and do not change the pnpm lockfile.
+- **Boundaries:** No application/product logic, API, permission or schema changes; no production/Neon database operations, migrations, providers, secrets or deployments. This is cross-engine auth-entry smoke, not full approval/management lifecycle certification or cross-browser visual testing.
+- **Acceptance:** The cross-browser smoke and CI contract test pass, and full CI plus Security audit/CodeQL pass on the exact final PR head.

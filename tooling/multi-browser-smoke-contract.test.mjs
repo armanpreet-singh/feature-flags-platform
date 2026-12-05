@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const [workflow, smokeRunner, browserRunner] = await Promise.all([
+  readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
+  readFile(new URL("./smoke-apps.sh", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/tooling/multi-browser-auth-smoke.mjs", import.meta.url), "utf8"),
+]);
+
+test("CI installs exact-pinned Playwright binaries for all supported engines", () => {
+  assert.ok(
+    workflow.includes(
+      "npx --yes --package=playwright@1.65.2 -c 'playwright install --with-deps chromium firefox webkit'",
+    ),
+  );
+  assert.match(workflow, /MULTI_BROWSER_E2E: "true"/);
+  assert.match(workflow, /node --test \.\/tooling\/multi-browser-smoke-contract\.test\.mjs/);
+});
+
+test("the smoke runner keeps the deep Chromium journey and gates the new browser lane", () => {
+  assert.match(smokeRunner, /APPROVAL_BROWSER_E2E:-false/);
+  assert.match(smokeRunner, /approval-dashboard\.browser-e2e\.mjs/);
+  assert.match(smokeRunner, /MULTI_BROWSER_E2E:-false/);
+  assert.match(smokeRunner, /playwright@1\.65\.2/);
+  assert.match(smokeRunner, /multi-browser-auth-smoke\.mjs/);
+});
+
+test("the cross-browser journey checks the protected route and authenticated profile", () => {
+  assert.match(browserRunner, /expectedPlaywrightVersion = "1\.65\.2"/);
+  assert.match(browserRunner, /\{ name: "Chromium", browserType: chromium \}/);
+  assert.match(browserRunner, /\{ name: "Firefox", browserType: firefox \}/);
+  assert.match(browserRunner, /\{ name: "WebKit", browserType: webkit \}/);
+  assert.match(browserRunner, /dashboard\/approvals/);
+  assert.match(browserRunner, /confirmPassword/);
+  assert.match(browserRunner, /url\.pathname === "\/profile"/);
+  assert.match(browserRunner, /pageErrors/);
+  assert.ok(
+    (browserRunner.match(/waitForLoadState\("networkidle"\)/g) ?? []).length >= 2,
+    "registration and sign-in forms must wait for client hydration before input",
+  );
+  assert.match(browserRunner, /function isKnownWebKitNextDevAccessControlDiagnostic/);
+  assert.match(browserRunner, /resource === "__nextjs_original-stack-frames"/);
+  assert.match(browserRunner, /resource\.startsWith\("profile\?_rsc="/);
+  assert.match(browserRunner, /name === "WebKit"/);
+});

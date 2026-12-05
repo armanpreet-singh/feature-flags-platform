@@ -286,6 +286,9 @@ jobs:
           AUTH_JWT_AUDIENCE: "feature-flags-api"
         run: pnpm build
 
+      - name: Install pinned Playwright cross-browser engines
+        run: npx --yes --package=playwright@1.65.2 -c 'playwright install --with-deps chromium firefox webkit'
+
       - name: Smoke test API and authenticated approval dashboard in Chromium
         env:
           BETTER_AUTH_SECRET: "ci-only-secret-not-used-outside-build-and-smoke-tests-0001"
@@ -298,6 +301,7 @@ jobs:
           FEATURE_FLAGS_API_URL: "http://127.0.0.1:4318"
           AUTH_FLOW_INTEGRATION: "true"
           APPROVAL_BROWSER_E2E: "true"
+          MULTI_BROWSER_E2E: "true"
           AUTH_TEST_BASE_URL: "http://127.0.0.1:4317"
           ORGANIZATION_INVITATION_EMAIL_MODE: "stub"
         run: pnpm smoke
@@ -366,3 +370,6 @@ jobs:
 
       - name: Test automated lint configuration contract
         run: node --test ./tooling/lint-config.test.mjs
+
+      - name: Test cross-browser smoke wiring and engine coverage contract
+        run: node --test ./tooling/multi-browser-smoke-contract.test.mjs
