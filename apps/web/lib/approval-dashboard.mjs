@@ -309,9 +309,10 @@ export function getApprovalErrorNotice(value) {
  * Parse both bounded approval-policy settings from a dashboard form.
  * @param {unknown} requiredApprovalsValue
  * @param {unknown} requestExpiryDaysValue
- * @returns {{success: true; requiredApprovals: number; requestExpiryDays: number} | {success: false; message: string}}
+ * @param {unknown} approvalDelegationEnabledValue
+ * @returns {{success: true; requiredApprovals: number; requestExpiryDays: number; approvalDelegationEnabled: boolean} | {success: false; message: string}}
  */
-export function parseApprovalPolicyInput(requiredApprovalsValue, requestExpiryDaysValue) {
+export function parseApprovalPolicyInput(requiredApprovalsValue, requestExpiryDaysValue, approvalDelegationEnabledValue) {
   if (
     typeof requiredApprovalsValue !== "string" ||
     !/^[1-5]$/.test(requiredApprovalsValue)
@@ -332,10 +333,18 @@ export function parseApprovalPolicyInput(requiredApprovalsValue, requestExpiryDa
     };
   }
 
+  if (approvalDelegationEnabledValue !== "true" && approvalDelegationEnabledValue !== "false") {
+    return {
+      success: false,
+      message: "Choose whether approval delegation is enabled or disabled.",
+    };
+  }
+
   return {
     success: true,
     requiredApprovals: Number(requiredApprovalsValue),
     requestExpiryDays: Number(requestExpiryDaysValue),
+    approvalDelegationEnabled: approvalDelegationEnabledValue === "true",
   };
 }
 
@@ -358,13 +367,12 @@ export function mapApprovalPolicyError(error, FeatureApiError) {
 }
 
 /**
- * Update the owner-managed organization quorum and expiry window through the
- * existing policy API. The API audits the change and existing requests keep
- * their persisted quorum and deadline snapshots.
+ * Update owner-managed quorum, expiry and delegation opt-in through the existing
+ * policy API. The API audits the change; request snapshots remain immutable.
  * @param {{
  *   formData: FormData;
- *   updatePolicy: (input: {requiredApprovals: number; requestExpiryDays: number}) =>
- *     Promise<{requiredApprovals: number; requestExpiryDays: number}>;
+ *   updatePolicy: (input: {requiredApprovals: number; requestExpiryDays: number; approvalDelegationEnabled: boolean}) =>
+ *     Promise<{requiredApprovals: number; requestExpiryDays: number; approvalDelegationEnabled: boolean}>;
  *   FeatureApiError: new (...args: any[]) => Error & {status?: number};
  *   revalidate: (path: string) => void;
  * }} dependencies
@@ -379,6 +387,7 @@ export async function performApprovalPolicyUpdate({
   const parsed = parseApprovalPolicyInput(
     formData.get("requiredApprovals"),
     formData.get("requestExpiryDays"),
+    formData.get("approvalDelegationEnabled"),
   );
   if (!parsed.success) {
     return { status: "error", message: parsed.message };
@@ -389,6 +398,7 @@ export async function performApprovalPolicyUpdate({
     policy = await updatePolicy({
       requiredApprovals: parsed.requiredApprovals,
       requestExpiryDays: parsed.requestExpiryDays,
+      approvalDelegationEnabled: parsed.approvalDelegationEnabled,
     });
   } catch (error) {
     return {
@@ -408,9 +418,241 @@ export async function performApprovalPolicyUpdate({
     message:
       "Approval policy saved. New requests require " +
       policy.requiredApprovals +
-      " independent approval(s) and expire after " +
+      " independent approval(s), expire after " +
       policy.requestExpiryDays +
-      " days; existing requests keep their original quorum and expiry deadline.",
-    resourceId: String(policy.requiredApprovals) + ":" + String(policy.requestExpiryDays),
+      " days, and delegation is " +
+      (policy.approvalDelegationEnabled ? "enabled" : "disabled") +
+      ". Existing requests keep their original quorum, expiry deadline and voter snapshot.",
+    resourceId:
+      String(policy.requiredApprovals) +
+      ":" +
+      String(policy.requestExpiryDays) +
+      ":" +
+      String(policy.approvalDelegationEnabled),
+  };
+}
+
+
+/**
+ * Parse the target member email and finite grant duration from the dashboard form.
+ * The email is resolved to a current organization member only on the server.
+ * @param {unknown} delegateEmailValue
+ * @param {unknown} durationDaysValue
+ * @returns {{success: true; delegateEmail: string; durationDays: number} | {success: false; message: string}}
+ */
+export function parseApprovalDelegationCreateInput(delegateEmailValue, durationDaysValue) {
+  if (
+    typeof delegateEmailValue !== "string" ||
+    delegateEmailValue.length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(delegateEmailValue.trim())
+  ) {
+    return {
+      success: false,
+      message: "Enter the email address of an active member of this organization.",
+    };
+  }
+  if (
+    typeof durationDaysValue !== "string" ||
+    !/^(?:[1-9]|[12][0-9]|30)$/.test(durationDaysValue)
+  ) {
+    return {
+      success: false,
+      message: "Choose a delegation duration from one through thirty days.",
+    };
+  }
+  return {
+    success: true,
+    delegateEmail: delegateEmailValue.trim().toLowerCase(),
+    durationDays: Number(durationDaysValue),
+  };
+}
+
+/**
+ * Map grant creation errors without returning internal subject or tenant details.
+ * @param {unknown} error
+ * @param {new (...args: any[]) => Error & {status?: number}} FeatureApiError
+ */
+export function mapApprovalDelegationCreateError(error, FeatureApiError) {
+  if (error instanceof FeatureApiError && error.status === 403) {
+    return "Only active organization owners and admins can create approval delegations.";
+  }
+  if (error instanceof FeatureApiError && error.status === 404) {
+    return "That email does not belong to an active member of this organization.";
+  }
+  if (error instanceof FeatureApiError && error.status === 409) {
+    return "Delegation is disabled or an incoming or outgoing delegation slot is already occupied.";
+  }
+  if (error instanceof FeatureApiError && [400, 422].includes(error.status)) {
+    return "Check the selected member and delegation duration, then try again.";
+  }
+  return "The approval delegation could not be created. Try again.";
+}
+
+/**
+ * Resolve the email server-side, then create an accepted-only, finite delegation.
+ * @param {{
+ *   formData: FormData;
+ *   currentSubject: string;
+ *   resolveDelegateSubject: (email: string) => Promise<string | null>;
+ *   createDelegation: (input: {delegateSubject: string; durationDays: number}) => Promise<unknown>;
+ *   FeatureApiError: new (...args: any[]) => Error & {status?: number};
+ *   revalidate: (path: string) => void;
+ * }} dependencies
+ * @returns {Promise<{status: "error"; message: string} | {status: "success"; message: string}>}
+ */
+export async function performApprovalDelegationCreate({
+  formData,
+  currentSubject,
+  resolveDelegateSubject,
+  createDelegation,
+  FeatureApiError,
+  revalidate,
+}) {
+  const parsed = parseApprovalDelegationCreateInput(
+    formData.get("delegateEmail"),
+    formData.get("durationDays"),
+  );
+  if (!parsed.success) return { status: "error", message: parsed.message };
+
+  try {
+    const delegateSubject = await resolveDelegateSubject(parsed.delegateEmail);
+    if (typeof delegateSubject !== "string" || delegateSubject.length === 0) {
+      return {
+        status: "error",
+        message: "That email does not belong to an active member of this organization.",
+      };
+    }
+    if (delegateSubject === currentSubject) {
+      return { status: "error", message: "You cannot delegate approval authority to yourself." };
+    }
+    await createDelegation({
+      delegateSubject,
+      durationDays: parsed.durationDays,
+    });
+  } catch (error) {
+    return {
+      status: "error",
+      message: mapApprovalDelegationCreateError(error, FeatureApiError),
+    };
+  }
+
+  try {
+    revalidate("/dashboard/approvals");
+  } catch (error) {
+    console.error("Approval dashboard revalidation failed after delegation creation.", error);
+  }
+  return {
+    status: "success",
+    message: "Delegation request sent. It becomes active only after the selected member accepts.",
+  };
+}
+
+/**
+ * Map acceptance/decline/revocation failures without leaking internal details.
+ * @param {unknown} error
+ * @param {new (...args: any[]) => Error & {status?: number}} FeatureApiError
+ * @param {"accept" | "decline" | "revoke"} operation
+ */
+export function mapApprovalDelegationTransitionError(error, FeatureApiError, operation) {
+  if (error instanceof FeatureApiError && error.status === 403) {
+    return operation === "revoke"
+      ? "Only the grantor or an organization owner can revoke this delegation."
+      : "Only the intended delegate can change this pending delegation.";
+  }
+  if (error instanceof FeatureApiError && error.status === 404) {
+    return "This delegation is no longer available in the active organization.";
+  }
+  if (error instanceof FeatureApiError && error.status === 409) {
+    return "This delegation is no longer pending or active, or its expiry has passed.";
+  }
+  return "The delegation could not be updated. Refresh and try again.";
+}
+
+/**
+ * Apply one permitted grant-state transition through its existing API endpoint.
+ * @param {{
+ *   delegationId: unknown;
+ *   operation: "accept" | "decline" | "revoke";
+ *   transition: (id: string) => Promise<unknown>;
+ *   FeatureApiError: new (...args: any[]) => Error & {status?: number};
+ *   revalidate: (path: string) => void;
+ * }} dependencies
+ * @returns {Promise<{status: "error"; message: string} | {status: "success"; message: string}>}
+ */
+export async function performApprovalDelegationTransition({
+  delegationId,
+  operation,
+  transition,
+  FeatureApiError,
+  revalidate,
+}) {
+  if (!isApprovalRequestId(delegationId)) {
+    return { status: "error", message: "The delegation identifier is invalid." };
+  }
+  try {
+    await transition(delegationId);
+  } catch (error) {
+    return {
+      status: "error",
+      message: mapApprovalDelegationTransitionError(error, FeatureApiError, operation),
+    };
+  }
+
+  try {
+    revalidate("/dashboard/approvals");
+  } catch (error) {
+    console.error("Approval dashboard revalidation failed after a delegation transition.", error);
+  }
+  const messages = {
+    accept: "Delegation accepted. Eligible future requests may now include you as an approver.",
+    decline: "Delegation declined. It will not authorize approval decisions.",
+    revoke: "Delegation revoked. Uncast delegated votes are no longer authorized.",
+  };
+  return { status: "success", message: messages[operation] };
+}
+
+
+/**
+ * Produce a minimal, identity-safe view model for one delegation. Raw Better Auth
+ * subjects are used only for server-side comparisons and are never returned.
+ * @param {{
+ *   id: string;
+ *   delegatorSubject: string;
+ *   delegateSubject: string;
+ *   status: "pending" | "active" | "declined" | "revoked" | "expired";
+ *   durationDays: number;
+ *   createdAt: string;
+ *   expiresAt: string;
+ *   acceptedAt: string | null;
+ * }} delegation
+ * @param {string} currentSubject
+ * @param {string} currentRole
+ */
+export function presentApprovalDelegation(delegation, currentSubject, currentRole) {
+  const isGrantor = delegation.delegatorSubject === currentSubject;
+  const isDelegate = delegation.delegateSubject === currentSubject;
+  const isOrganizationOwner = currentRole.split(",").map((role) => role.trim()).includes("owner");
+  const isOpen = delegation.status === "pending" || delegation.status === "active";
+
+  return {
+    id: delegation.id,
+    directionLabel: isGrantor
+      ? "Outgoing delegation"
+      : isDelegate
+        ? "Incoming delegation"
+        : "Organization delegation",
+    summary: isGrantor
+      ? "You delegated approval authority to another organization member."
+      : isDelegate
+        ? "Another organization member delegated approval authority to you."
+        : "A member delegated approval authority within this organization.",
+    status: delegation.status,
+    durationDays: delegation.durationDays,
+    createdAt: delegation.createdAt,
+    expiresAt: delegation.expiresAt,
+    acceptedAt: delegation.acceptedAt,
+    canAccept: delegation.status === "pending" && isDelegate,
+    canDecline: delegation.status === "pending" && isDelegate,
+    canRevoke: isOpen && (isGrantor || isOrganizationOwner),
   };
 }

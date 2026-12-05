@@ -1278,3 +1278,173 @@ h1 {
   margin: 0;
 }
 
+
+/* APPROVAL-UI-006 scoped delegation management */
+.dashboard-approval-delegation-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem;
+  border: 1px solid #dbe2ea;
+  border-radius: 0.75rem;
+  background: #f8fafc;
+}
+
+.dashboard-approval-delegation-toggle > span {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.dashboard-approval-delegation-toggle strong {
+  color: #26344a;
+  font-size: 0.88rem;
+}
+
+.dashboard-approval-delegation-toggle small {
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.dashboard-approval-delegation-toggle input {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: 0 0 auto;
+  accent-color: #24466f;
+}
+
+.dashboard-approval-delegations {
+  display: grid;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.dashboard-approval-delegations .dashboard-panel-heading {
+  margin-bottom: 0;
+}
+
+.dashboard-approval-delegation-create {
+  display: grid;
+  max-width: 42rem;
+  gap: 0.85rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+.dashboard-approval-delegation-create h3 {
+  margin: 0;
+  color: #26344a;
+  font-size: 1rem;
+}
+
+.dashboard-approval-delegation-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.dashboard-approval-delegation-card {
+  display: grid;
+  min-width: 0;
+  gap: 0.85rem;
+  padding: 1rem;
+  border: 1px solid #dbe2ea;
+  border-radius: 0.8rem;
+  background: #fff;
+}
+
+.dashboard-approval-delegation-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dashboard-approval-delegation-heading .eyebrow {
+  margin-bottom: 0.3rem;
+}
+
+.dashboard-approval-delegation-heading h3 {
+  margin: 0;
+  color: #26344a;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.dashboard-approval-delegation-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem 1.5rem;
+  margin: 0;
+}
+
+.dashboard-approval-delegation-details > div {
+  min-width: 7.5rem;
+}
+
+.dashboard-approval-delegation-details dt {
+  color: #64748b;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.dashboard-approval-delegation-details dd {
+  margin: 0.2rem 0 0;
+  color: #26344a;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-approval-delegation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+.dashboard-approval-delegation-actions form {
+  display: flex;
+}
+
+.dashboard-approval-delegation-confirmation {
+  display: grid !important;
+  flex-basis: 100%;
+  gap: 0.65rem;
+  padding: 0.8rem;
+  border: 1px solid #fecaca;
+  border-radius: 0.65rem;
+  background: #fff7f7;
+}
+
+.dashboard-approval-delegation-confirmation p {
+  margin: 0;
+  color: #7f1d1d;
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.dashboard-approval-delegation-confirmation > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+@media (max-width: 34rem) {
+  .dashboard-approval-delegation-heading {
+    flex-direction: column;
+  }
+
+  .dashboard-approval-delegation-actions,
+  .dashboard-approval-delegation-actions form,
+  .dashboard-approval-delegation-actions button {
+    width: 100%;
+  }
+
+  .dashboard-approval-delegation-confirmation > div {
+    flex-direction: column;
+  }
+}

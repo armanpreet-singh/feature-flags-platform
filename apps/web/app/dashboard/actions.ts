@@ -1,10 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import {
+  acceptApprovalDelegationForActiveOrganization,
   approveApprovalRequestForActiveOrganization,
+  createApprovalDelegationForActiveOrganization,
+  declineApprovalDelegationForActiveOrganization,
+  revokeApprovalDelegationForActiveOrganization,
   cancelApprovalRequestForActiveOrganization,
   archiveFlagForProject,
   createFlagForProject,
@@ -15,6 +20,7 @@ import {
   updateApprovalPolicyForActiveOrganization,
   updateFlagForProject,
 } from "@/lib/feature-api";
+import { auth } from "@/lib/auth";
 import {
   parseFeatureFlagInput,
   parseProjectInput,
@@ -28,6 +34,8 @@ import {
   isApprovalRequestId,
   performApprovalRequestCancellation,
   performApprovalPolicyUpdate,
+  performApprovalDelegationCreate,
+  performApprovalDelegationTransition,
   performFlagConfigurationProposal,
 } from "@/lib/approval-dashboard.mjs";
 
@@ -228,3 +236,101 @@ export async function updateApprovalPolicyAction(
   });
 }
 
+
+
+async function transitionApprovalDelegation(
+  formData: FormData,
+  operation: "accept" | "decline" | "revoke",
+): Promise<DashboardActionState> {
+  const transition =
+    operation === "accept"
+      ? acceptApprovalDelegationForActiveOrganization
+      : operation === "decline"
+        ? declineApprovalDelegationForActiveOrganization
+        : revokeApprovalDelegationForActiveOrganization;
+
+  return performApprovalDelegationTransition({
+    delegationId: formData.get("delegationId"),
+    operation,
+    transition,
+    FeatureApiError,
+    revalidate: revalidatePath,
+  });
+}
+
+export async function createApprovalDelegationAction(
+  _previousState: DashboardActionState,
+  formData: FormData,
+): Promise<DashboardActionState> {
+  const requestHeaders = await headers();
+  const session = await auth.api.getSession({ headers: requestHeaders });
+  if (!session) {
+    return initialFailure("Sign in again before creating an approval delegation.");
+  }
+  const organizationId = session.session.activeOrganizationId;
+  if (!organizationId) {
+    return initialFailure("Select an active organization before creating a delegation.");
+  }
+
+  let roles: string[];
+  try {
+    const activeMember = await auth.api.getActiveMemberRole({ headers: requestHeaders });
+    roles = activeMember.role.split(",").map((role) => role.trim());
+  } catch {
+    return initialFailure("Your active organization membership could not be verified.");
+  }
+  if (!roles.some((role) => role === "owner" || role === "admin")) {
+    return initialFailure("Only organization owners and admins can create approval delegations.");
+  }
+
+  return performApprovalDelegationCreate({
+    formData,
+    currentSubject: session.user.id,
+    resolveDelegateSubject: async (email) => {
+      const pageSize = 100;
+      const maximumPages = 20;
+      let offset = 0;
+      let total = 0;
+
+      for (let pageNumber = 0; pageNumber < maximumPages; pageNumber += 1) {
+        const page = await auth.api.listMembers({
+          headers: requestHeaders,
+          query: { organizationId, limit: pageSize, offset },
+        });
+        const member = page.members.find(
+          (candidate) => candidate.user.email.trim().toLowerCase() === email,
+        );
+        if (member) return member.userId;
+
+        total = page.total;
+        offset += page.members.length;
+        if (page.members.length === 0 || offset >= total) break;
+      }
+      return null;
+    },
+    createDelegation: createApprovalDelegationForActiveOrganization,
+    FeatureApiError,
+    revalidate: revalidatePath,
+  });
+}
+
+export async function acceptApprovalDelegationAction(
+  _previousState: DashboardActionState,
+  formData: FormData,
+): Promise<DashboardActionState> {
+  return transitionApprovalDelegation(formData, "accept");
+}
+
+export async function declineApprovalDelegationAction(
+  _previousState: DashboardActionState,
+  formData: FormData,
+): Promise<DashboardActionState> {
+  return transitionApprovalDelegation(formData, "decline");
+}
+
+export async function revokeApprovalDelegationAction(
+  _previousState: DashboardActionState,
+  formData: FormData,
+): Promise<DashboardActionState> {
+  return transitionApprovalDelegation(formData, "revoke");
+}

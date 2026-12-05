@@ -435,3 +435,69 @@ export function updateApprovalPolicyForActiveOrganization(input:
   ).then(normalizeApprovalPolicy);
 }
 
+
+
+export type ApprovalDelegationStatus =
+  | "pending"
+  | "active"
+  | "declined"
+  | "revoked"
+  | "expired";
+
+export interface ApprovalDelegation {
+  id: string;
+  organizationId: string;
+  delegatorSubject: string;
+  delegateSubject: string;
+  status: ApprovalDelegationStatus;
+  durationDays: number;
+  createdAt: string;
+  acceptedAt: string | null;
+  declinedAt: string | null;
+  revokedAt: string | null;
+  revokedBy: string | null;
+  expiredAt: string | null;
+  expiresAt: string;
+}
+
+export interface ApprovalDelegationList {
+  delegations: ApprovalDelegation[];
+}
+
+export function listApprovalDelegationsForActiveOrganization(): Promise<ApprovalDelegationList> {
+  return requestActiveOrganizationApi<ApprovalDelegationList>("/approval-delegations", "GET");
+}
+
+export function createApprovalDelegationForActiveOrganization(input: {
+  delegateSubject: string;
+  durationDays: number;
+}): Promise<ApprovalDelegation> {
+  return requestActiveOrganizationApi<ApprovalDelegation>("/approval-delegations", "POST", input);
+}
+
+export function acceptApprovalDelegationForActiveOrganization(
+  delegationId: string,
+): Promise<ApprovalDelegation> {
+  return requestActiveOrganizationApi<ApprovalDelegation>(
+    `/approval-delegations/${encodeURIComponent(delegationId)}/accept`,
+    "POST",
+  );
+}
+
+export function declineApprovalDelegationForActiveOrganization(
+  delegationId: string,
+): Promise<ApprovalDelegation> {
+  return requestActiveOrganizationApi<ApprovalDelegation>(
+    `/approval-delegations/${encodeURIComponent(delegationId)}/decline`,
+    "POST",
+  );
+}
+
+export function revokeApprovalDelegationForActiveOrganization(
+  delegationId: string,
+): Promise<ApprovalDelegation> {
+  return requestActiveOrganizationApi<ApprovalDelegation>(
+    `/approval-delegations/${encodeURIComponent(delegationId)}/revoke`,
+    "POST",
+  );
+}

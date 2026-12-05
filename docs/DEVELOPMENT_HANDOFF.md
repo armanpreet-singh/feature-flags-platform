@@ -11,7 +11,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at PR #113 APPROVAL-API-004 merge `e0d31f3fae8085a20164eecb500e17de4785d2ae`; current remediation branch `sec/sec-008-cross-spawn-advisory` is based directly on this merge. |
+| Branch inspected | `main` at PR #114 SEC-008 merge `0bfbf97125d801f16f85cde88f853fe0df3ceb85`; current feature branch `feat/approval-ui-006-delegation-management` starts directly from this merge. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -24,7 +24,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | APPROVAL-API-004 scoped delegation API/data is merged in PR #113. Post-merge Security exposed a new high cross-spawn advisory; SEC-008 is the active dependency/lockfile remediation on `sec/sec-008-cross-spawn-advisory`. After the blocking security baseline passes, APPROVAL-UI-006 is next: authenticated dashboard delegation management. Production release readiness remains BLOCKED with 12 open gates; no production provisioning or release is authorized. |
+| Current phase | APPROVAL-API-004 scoped delegation API/data is merged in PR #113, and SEC-008 cross-spawn advisory remediation is merged in PR #114. PR #115 / APPROVAL-UI-006 now implements authenticated dashboard delegation management and is open for review; final-head CI/Security passed. Production release readiness remains BLOCKED with 12 open gates; no production provisioning or release is authorized. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -53,13 +53,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | APPROVAL-API-004 — scoped approval delegation API/data, PR #113 merged as `e0d31f3fae8085a20164eecb500e17de4785d2ae`. PR-head CI [#47386222945](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47386222945) and Security [#47386222932](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47386222932) passed. Post-merge main CI [#47482185221](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47482185221) completed successfully; main Security [#47482185233](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47482185233) identified GHSA-w3gc-668g-rf8f via `cross-spawn@7.1.0`. |
-| Current chunk | SEC-008 — update the `foreground-child>cross-spawn` override and lockfile from 7.1.0 to 7.1.2, add deterministic regression coverage, and verify frozen install/full CI/Security. Branch `sec/sec-008-cross-spawn-advisory` starts from `e0d31f3fae8085a20164eecb500e17de4785d2ae`. The next product chunk after this security fix is APPROVAL-UI-006. |
-| Main head | `e0d31f3fae8085a20164eecb500e17de4785d2ae` (PR #113 APPROVAL-API-004 merge). Exact PR-head CI/Security passed; post-merge CI/Security state is recorded above. |
+| Last completed development chunk | SEC-008 — transitive `cross-spawn` advisory remediation, PR #114 merged as `0bfbf97125d801f16f85cde88f853fe0df3ceb85`. PR-head CI [#47483089147](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483089147) and Security [#47483089133](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483089133) passed. Post-merge main CI [#47483620767](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620767) and Security [#47483620782](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620782) passed. |
+| Current chunk | APPROVAL-UI-006 — authenticated approval delegation dashboard management; PR [#115](https://github.com/armanpreet-singh/feature-flags-platform/pull/115) is open, mergeable and intentionally unmerged. Branch `feat/approval-ui-006-delegation-management`, base `0bfbf97125d801f16f85cde88f853fe0df3ceb85`, final head `3d03e8c5aaf12291ce85553d68631b9921d068e0`. Exact-head CI [#47484516551](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47484516551) passed 60/60 steps; Security [#47484516552](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47484516552) passed audit and CodeQL. |
+| Main head | `0bfbf97125d801f16f85cde88f853fe0df3ceb85` (PR #114 SEC-008 merge). Post-merge CI [#47483620767](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620767) and Security [#47483620782](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620782) passed. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | PR #113 / APPROVAL-API-004 is merged. SEC-008 is active to remediate newly surfaced GHSA-w3gc-668g-rf8f in the transitive `cross-spawn` pin; do not proceed to APPROVAL-UI-006 until the blocking audit and full CI/Security are green. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | PR #113 APPROVAL-API-004 and PR #114 SEC-008 are merged. APPROVAL-UI-006 is implemented in open PR #115, final-head CI/Security green, awaiting owner review. Robin AI Review could not run because the 107,642-character filtered diff exceeds the configured 50,000-character single-shot limit; the cap was not raised and no review findings/threads were produced. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -1003,21 +1003,27 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - Members retain no global `approval:decide` or `approval:read`; request-scoped eligibility and live membership/grant/delegator checks remain authoritative. Later grants and policy changes do not rewrite existing request snapshots.
 - **Next product chunk:** APPROVAL-UI-006 — authenticated dashboard grant management. Its approved design sequence is recorded in `docs/APPROVAL_DELEGATION_DESIGN.md` section 11; roadmap acceptance criteria are recorded in `docs/DEVELOPMENT_ROADMAP.md`.
 
-## Current chunk — SEC-008 transitive cross-spawn advisory remediation
+## Completed chunk — SEC-008 transitive cross-spawn advisory remediation
 
-- **Branch:** `sec/sec-008-cross-spawn-advisory`, based directly on main merge `e0d31f3fae8085a20164eecb500e17de4785d2ae`.
-- **Finding:** post-merge Security run [#47482185233](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47482185233) failed the blocking audit due to GHSA-w3gc-668g-rf8f on the `foreground-child>cross-spawn@7.1.0` path; CodeQL passed. The exact PR #113 head's audit had passed before the new finding was reported.
-- **Change:** scope `foreground-child>cross-spawn` to `7.1.2`, update pnpm lockfile package resolution, integrity and dependency mapping, and extend `tooling/security-workflow.test.mjs`.
-- **Verification required:** frozen lockfile install, security workflow contract test, full PR CI, blocking dependency audit and CodeQL on exact final head.
-- **Boundary:** no app runtime change, migration, Neon/production database action, provider, secret or deployment.
+- **PR:** [#114](https://github.com/armanpreet-singh/feature-flags-platform/pull/114), merged 2026-12-05 05:23:52 UTC.
+- **Merge commit / main baseline:** `0bfbf97125d801f16f85cde88f853fe0df3ceb85`.
+- **Final PR head:** `60cc54263cadd1d5eecf2643fc1486e25350c2b5`.
+- **Validation:** PR-head CI [#47483089147](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483089147) and Security [#47483089133](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483089133) passed. Post-merge main CI [#47483620767](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620767) and Security [#47483620782](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620782) passed.
+- Updates the supported `foreground-child>cross-spawn` override and lockfile to `cross-spawn@7.1.2`, retains the blocking high-severity audit, and adds regression checks for the lockfile version and integrity. The only remaining audit finding is low severity, below the blocking threshold.
+- No application runtime change, database migration/write, provider or secret change, or deployment.
 
-## Next product chunk — APPROVAL-UI-006
+## Current chunk — APPROVAL-UI-006 authenticated approval delegation dashboard management
 
-- Add owner-controlled `approvalDelegationEnabled` UI in the existing approval policy panel, keeping quorum and expiry fields intact.
-- Add secure same-organization grant creation, incoming acceptance/decline, outgoing/owner revocation and tenant-scoped history using only the existing API routes.
-- Derive organization and principal from the verified session. Do not display raw subject IDs or grant global approval permissions to members.
-- Add web tests for validation, policy opt-in, grant lifecycle, authorization/visibility and post-mutation cache revalidation isolation.
-- No notifications, external invitations, escalation, staged groups, conditional routing, schema/API permission changes, production DB, provider, secret or deployment.
+- **PR:** [#115](https://github.com/armanpreet-singh/feature-flags-platform/pull/115) — open, mergeable and intentionally unmerged pending owner review.
+- **Branch/base:** `feat/approval-ui-006-delegation-management`, based directly on PR #114 SEC-008 merge `0bfbf97125d801f16f85cde88f853fe0df3ceb85`.
+- **Final PR head:** `3d03e8c5aaf12291ce85553d68631b9921d068e0`.
+- **Final-head validation:** CI [#47484516551](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47484516551) passed all 60 steps; Security [#47484516552](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47484516552) passed the blocking dependency audit and CodeQL. CI includes the dedicated web approvals test, strict TypeScript, app/container builds and smoke/liveness checks.
+- **UI:** Existing owner-only policy form now submits delegation opt-in together with quorum and expiry. Existing active members are selected by email, resolved to Better Auth member subjects server-side and sent to the existing API. No invitation or membership is created.
+- **Lifecycle:** Tenant-scoped delegation history, incoming/outgoing labels, intended-delegate accept/decline, grantor/owner revoke with confirmation, safe errors and dashboard cache revalidation. The view model omits raw subjects, user emails and organization IDs.
+- **Tests:** Permanent web `test:approvals` coverage validates all three policy fields, member email/duration input, server-side resolution, self-delegation denial, API error mapping, accept/decline/revoke, privacy-safe presentation and revalidation-failure isolation. The exact CI job passed.
+- **Review automation:** Robin's review did not run because its filtered diff is 107,642 characters and the configured single-shot maximum is 50,000. The cap was not raised; this created no review findings or threads. Advisory only; required CI and Security passed.
+- **Boundaries:** Web/dashboard only; no new API routes, roles/permissions, schema/migration, invitations, notifications, escalation, staged groups, conditional routing, production DB actions, provider, secret or deployment changes.
+- **Merge policy:** stop for owner review. Do not merge without explicit approval.
 
 ## Standing constraints
 

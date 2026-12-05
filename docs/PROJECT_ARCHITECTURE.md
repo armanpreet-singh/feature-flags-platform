@@ -969,7 +969,7 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 - Before a delegated vote, the API rechecks the route-selected organization membership, requester self-approval prohibition (a requester cannot use their own outgoing grant to authorize a delegate), pending status and PostgreSQL deadline, request-snapshot eligibility, live grant acceptance/expiry/revocation and the delegator's current owner/admin status. Revocation blocks future delegated votes but never rewrites a decision already committed.
 - Do not add `approval:decide` to the global member role. Existing bearer and organization membership guards remain; request-specific delegated eligibility belongs in the approval service. Audit records identify the actual delegate as actor and retain delegator/grant context.
 - The conceptual `ApprovalDelegation` and `ApprovalRequestApprover` records, state machine, constraints, endpoint shapes and integration-test matrix are proposed in [APPROVAL_DELEGATION_DESIGN.md](APPROVAL_DELEGATION_DESIGN.md). They are not a finalized schema or API contract.
-- **Status:** Accepted with DEC-109 in APPROVAL-ARCH-001 / PR #112. APPROVAL-API-004 implements the approved API/data foundation; the dashboard grant-management UI and notification delivery remain separate chunks. Escalation, staged approver groups and conditional routing remain separate deferred designs.
+- **Status:** Accepted with DEC-109 in APPROVAL-ARCH-001 / PR #112. APPROVAL-API-004 implements the approved API/data foundation; APPROVAL-UI-006 delivers the dashboard grant-management UX in PR #115. Notification delivery, escalation, staged approver groups and conditional routing remain separate deferred chunks.
 - **References:** DEC-109; GAP-018; APPROVAL-ARCH-001.
 
 ## 81. Organization-scoped approval delegation API (APPROVAL-API-004)
@@ -981,7 +981,7 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 - The member role does not gain global `approval:decide` or `approval:read`. Approve/reject routes use the existing member `flag:read` gate; `ApprovalService` authorizes the actual JWT subject against the request snapshot and current membership. Delegated votes additionally require the same live active grant, its unexpired deadline and the delegator's current owner/admin membership. A delegate with separate direct owner/admin authority may vote under that direct authority, still once as one human.
 - Revoke and expiry never delete snapshot rows or committed decisions. A delegated `ApprovalDecision.actorId` is the delegate's own subject; `delegationId` and `delegatorSubject` carry auditable grant context. Database triggers bind snapshot and decision metadata to the same organization, delegate and request.
 - Grant state changes, lazy expiry audit, delegated decisions, quorum checks, configuration application and audit writes run within bounded serializable transactions. Refresh publication remains after-commit and best-effort as in the existing workflow.
-- **Boundaries:** API/data only. No dashboard grant UI, notifications, escalation, staged groups or conditional routing. Migration validation runs in disposable PostgreSQL CI; no Neon/production migration or write, provider change, secret or deployment.
+- **Boundaries:** API/data only in this chunk. Dashboard grant UI is APPROVAL-UI-006; notifications, escalation, staged groups and conditional routing remain separate. Migration validation runs in disposable PostgreSQL CI; no Neon/production migration or write, provider change, secret or deployment.
 - **References:** DEC-109; GAP-018; `docs/APPROVAL_DELEGATION_DESIGN.md`; APPROVAL-API-004.
 
 
@@ -989,5 +989,18 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 
 - The post-merge Security workflow on PR #113 merge `e0d31f3fae8085a20164eecb500e17de4785d2ae` reported high advisory GHSA-w3gc-668g-rf8f through `foreground-child>cross-spawn@7.1.0`. The blocking dependency audit failed and CodeQL passed.
 - SEC-008 updates the supported pnpm workspace override and lockfile resolution to `cross-spawn@7.1.2`; the existing `effect@3.22.1` and `minimatch@11.0.8` pins remain unchanged. Regression coverage asserts the patched package version and lockfile integrity.
-- **Status:** remediation changes are on `sec/sec-008-cross-spawn-advisory`; frozen install, full CI and Security must pass on the final PR head before this advisory is considered closed.
+- **Status:** Complete — PR #114 merged as `0bfbf97125d801f16f85cde88f853fe0df3ceb85`. PR-head CI [#47483089147](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483089147) and Security [#47483089133](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483089133) passed; post-merge main CI [#47483620767](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620767) and Security [#47483620782](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620782) also passed.
 - **References:** DEC-110; GAP-021; `tooling/security-workflow.test.mjs`.
+
+
+## 83. APPROVAL-UI-006 — authenticated delegation management dashboard
+
+- **Status:** Implemented in PR [#115](https://github.com/armanpreet-singh/feature-flags-platform/pull/115), open for owner review. Final head `3d03e8c5aaf12291ce85553d68631b9921d068e0`; CI [#47484516551](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47484516551) passed 60/60 steps and Security [#47484516552](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47484516552) passed.
+- The owner-only policy form includes `approvalDelegationEnabled` and submits it alongside existing quorum and expiry settings through the same owner-authorized API action.
+- Grant creation accepts an email for an existing active organization member. The server derives the current subject and active organization from the validated Better Auth session, verifies the owner/admin membership role, resolves the email from the active organization's member list, and invokes the existing API. No browser-supplied subject, organization or role is trusted, and no invitation is sent.
+- The dashboard consumes existing tenant-scoped delegation routes. It derives incoming/outgoing labels and lifecycle controls on the server. The display model contains no raw member subjects, emails or organization identifiers.
+- The intended delegate may accept or decline pending grants; the grantor or organization owner may revoke a pending/active grant. Revoke requires confirmation; API authorization remains authoritative.
+- Permanent web tests assert bounded input, safe server resolution, self-delegation rejection, transition/error behavior, absence of identity/tenant fields from the display model and cache revalidation failure isolation.
+- **Boundary:** Web/dashboard only; no new endpoint, permission, schema/migration, notification, invitation, escalation, staged group, conditional routing, production database, provider, secret or deployment.
+- **Review automation:** Robin's single-shot review stopped because the 107,642-character filtered diff exceeded the configured 50,000-character limit; no findings or review threads were produced. The limit was not raised.
+- **References:** DEC-111; DEC-109; GAP-018; APPROVAL-API-004; APPROVAL-UI-006.
