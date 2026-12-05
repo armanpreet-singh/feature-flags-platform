@@ -459,12 +459,12 @@ async function main() {
       50_000,
     );
     const adminControls = await client.evaluate(
-      "JSON.stringify({" +
-      "policyPanel: document.querySelector('.dashboard-approval-policy') !== null," +
-      "policyForm: document.querySelector('.dashboard-approval-policy-form') !== null," +
-      "delegationToggle: document.querySelector('input[aria-label=\\"Allow approval delegation\\"]') !== null," +
-      "delegationCreate: document.querySelector('input[name=\\"delegateEmail\\"]') !== null" +
-      "})",
+      `JSON.stringify({
+        policyPanel: document.querySelector(".dashboard-approval-policy") !== null,
+        policyForm: document.querySelector(".dashboard-approval-policy-form") !== null,
+        delegationToggle: document.querySelector('input[aria-label="Allow approval delegation"]') !== null,
+        delegationCreate: document.querySelector('input[name="delegateEmail"]') !== null
+      })`,
     );
     const adminView = JSON.parse(adminControls);
     assert.equal(adminView.policyPanel, false, "An admin must not receive the owner-only approval policy panel");
