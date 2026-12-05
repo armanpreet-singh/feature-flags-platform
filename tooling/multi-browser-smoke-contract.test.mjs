@@ -50,12 +50,6 @@ test("the cross-browser journey checks the protected route and authenticated pro
     (browserRunner.match(/waitForLoadState\("networkidle"\)/g) ?? []).length >= 2,
     "registration and sign-in forms must wait for client hydration before input",
   );
-  const signInRunnerStart = browserRunner.indexOf("async function signIn(page, name, diagnostics) {");
-  const signInRunnerEnd = browserRunner.indexOf("async function ensureOwner(", signInRunnerStart);
-  const signInRunner = browserRunner.slice(signInRunnerStart, signInRunnerEnd);
-  const signInNetworkIdle = signInRunner.indexOf('await page.waitForLoadState("networkidle");');
-  const signInHydrationDelay = signInRunner.indexOf("await page.waitForTimeout(500);", signInNetworkIdle);
-  assert.ok(signInRunnerStart >= 0 && signInRunnerEnd > signInRunnerStart && signInNetworkIdle >= 0 && signInHydrationDelay > signInNetworkIdle, "WebKit sign-in must allow hydration to settle after network idle");
   assert.match(browserRunner, /function isKnownWebKitNextDevAccessControlDiagnostic/);
   assert.match(browserRunner, /resource === "__nextjs_original-stack-frames"/);
   assert.match(browserRunner, /resource\.startsWith\("profile\?_rsc="/);
@@ -141,6 +135,12 @@ test("the cross-browser project and flag lifecycle smoke is wired into the dispo
   assert.match(projectFlagLifecycleRunner, /\{ name: "Chromium", browserType: chromium \}/);
   assert.match(projectFlagLifecycleRunner, /\{ name: "Firefox", browserType: firefox \}/);
   assert.match(projectFlagLifecycleRunner, /\{ name: "WebKit", browserType: webkit \}/);
+  const signInRunnerStart = projectFlagLifecycleRunner.indexOf("async function signIn(page, name, diagnostics) {");
+  const signInRunnerEnd = projectFlagLifecycleRunner.indexOf("async function ensureOwner(", signInRunnerStart);
+  const signInRunner = projectFlagLifecycleRunner.slice(signInRunnerStart, signInRunnerEnd);
+  const signInNetworkIdle = signInRunner.indexOf('await page.waitForLoadState("networkidle");');
+  const signInHydrationDelay = signInRunner.indexOf("await page.waitForTimeout(500);", signInNetworkIdle);
+  assert.ok(signInRunnerStart >= 0 && signInRunnerEnd > signInRunnerStart && signInNetworkIdle >= 0 && signInHydrationDelay > signInNetworkIdle, "WebKit project/flag sign-in must allow hydration to settle after network idle");
   assert.match(projectFlagLifecycleRunner, /document\.body\?\.textContent/);
   assert.match(projectFlagLifecycleRunner, /organization-create form/);
   assert.match(projectFlagLifecycleRunner, /dashboard-layout aside \.dashboard-create form/);
@@ -217,8 +217,8 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
   const delegationReader = approvalDelegationRunner.slice(delegationReaderStart, delegationReaderEnd);
   assert.ok(delegationReaderStart >= 0 && delegationReaderEnd > delegationReaderStart);
   assert.equal((delegationReader.match(/\bSELECT\b/g) ?? []).length, 1, "delegation reader must issue exactly one SELECT statement");
-  assert.match(approvalDelegationRunner, /async function readLatestDelegation\(pool\)/);
-  assert.match(approvalDelegationRunner, /const delegation = await readLatestDelegation\(pool\)/);
+  assert.match(approvalDelegationRunner, /async function readLatestDelegation\(pool, delegationId = null\)/);
+  assert.match(approvalDelegationRunner, /const delegation = await readLatestDelegation\(pool, delegationId\)/);
   assert.match(approvalDelegationRunner, /Promise\.allSettled\(\[pool\.end\(\), browser\.close\(\)\]\)/);
   assert.match(approvalDelegationRunner, /async function cleanupFailedEngineDelegation\(\)/);
   assert.match(approvalDelegationRunner, /const engineFailures = \[\]/);
