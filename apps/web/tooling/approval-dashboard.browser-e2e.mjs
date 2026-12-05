@@ -392,7 +392,8 @@ async function main() {
           (cleanupError instanceof Error ? cleanupError.message : "unknown filesystem error"),
       );
     }
-  }}
+  }
+}
 
 main().catch((error) => {
   console.error(error instanceof Error ? error.message : "Approval dashboard browser E2E failed");
