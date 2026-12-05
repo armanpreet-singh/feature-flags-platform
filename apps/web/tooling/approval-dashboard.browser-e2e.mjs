@@ -359,16 +359,40 @@ async function main() {
 
     console.log("Approval dashboard browser E2E passed: signed-out guard, registration/sign-in, organization creation/activation and owner delegation opt-in.");
   } finally {
-    client?.socket?.close();
+    try {
+      await client?.send("Browser.close");
+    } catch {
+      // Chrome may already have closed the DevTools connection.
+    }
+    client?.socket.close();
+
     if (chrome.exitCode === null && chrome.signalCode === null) {
       const exited = once(chrome, "exit").catch(() => []);
       chrome.kill("SIGTERM");
-      await Promise.race([exited, delay(5_000)]);
-      if (chrome.exitCode === null && chrome.signalCode === null) chrome.kill("SIGKILL");
+      const stopped = await Promise.race([
+        exited.then(() => true),
+        delay(5_000).then(() => false),
+      ]);
+      if (!stopped && chrome.exitCode === null && chrome.signalCode === null) {
+        chrome.kill("SIGKILL");
+        await Promise.race([exited, delay(5_000)]);
+      }
     }
-    await rm(profileDirectory, { recursive: true, force: true });
-  }
-}
+
+    try {
+      await rm(profileDirectory, {
+        recursive: true,
+        force: true,
+        maxRetries: 8,
+        retryDelay: 200,
+      });
+    } catch (cleanupError) {
+      console.error(
+        "Chromium temporary profile cleanup failed: " +
+          (cleanupError instanceof Error ? cleanupError.message : "unknown filesystem error"),
+      );
+    }
+  }}
 
 main().catch((error) => {
   console.error(error instanceof Error ? error.message : "Approval dashboard browser E2E failed");
