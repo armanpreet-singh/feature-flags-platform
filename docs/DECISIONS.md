@@ -1223,7 +1223,7 @@ This log distinguishes repository facts, requirements from the project specifica
 
 ## DEC-113 — Browser verification of owner/admin approval-policy boundary (QA-002)
 
-- **Status:** Complete — PR #117 merged as `c639ff7aad025985c78d1abb0520bc0f0a5dd3cf`; final-head CI #47493667516 and Security #47493667506 passed; post-merge Security #47494226193 passed.
+- **Status:** Complete — PR #117 merged as `c639ff7aad025985c78d1abb0520bc0f0a5dd3cf`; final-head CI [#47493667516](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47493667516) and Security [#47493667506](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47493667506) passed; post-merge CI [#47494226222](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47494226222) passed all 59 steps and Security [#47494226193](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47494226193) passed audit/CodeQL.
 - **Context:** QA-001 proves the owner can enable delegation and access the management form, but does not verify the owner-only policy boundary for a non-owner organization admin. GAP-005 calls for role-denial browser coverage.
 - **Decision:** Extend the same dependency-free Chromium CDP journey. After the owner saves policy, sign out, sign in as the test admin, activate the same organization using the supported UI, and open the approvals dashboard.
 - **Assertions:** The admin can reach approval requests/inbox and the delegation-management area. The owner-only policy panel, policy form and delegation opt-in checkbox must not be present. The admin's allowed delegation controls must remain present.
