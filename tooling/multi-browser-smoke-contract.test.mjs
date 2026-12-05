@@ -85,6 +85,8 @@ test("the cross-browser approval lifecycle smoke is wired into the disposable ap
   assert.ok(approvalLifecycleRunner.includes('{ name: "Firefox", browserType: firefox }'));
   assert.ok(approvalLifecycleRunner.includes('{ name: "WebKit", browserType: webkit }'));
   assert.ok(approvalLifecycleRunner.includes("/dashboard/approvals"));
+  assert.ok(approvalLifecycleRunner.includes("nextExpiryDays = expiry === 30 ? 29 : expiry + 1"));
+  assert.ok(approvalLifecycleRunner.includes("Approval policy saved\\."));
   assert.ok(approvalLifecycleRunner.includes("Change request submitted."));
   assert.ok(approvalLifecycleRunner.includes('assert.equal(cancelledRequest.status, "cancelled")'));
   assert.ok(approvalLifecycleRunner.includes('assert.equal(approvedRequest.status, "approved")'));
