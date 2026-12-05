@@ -352,8 +352,7 @@ async function runEngine(name, browserType) {
 
     assert.deepEqual(pageErrors, [], `${name} browser errors: ${pageErrors.join("; ")}`);
     if (ignoredDiagnostics.length > 0) {
-      console.log(name + ": ignored " + ignoredDiagnostics.length +
-        " narrowly scoped Next.js development-server diagnostic(s)");
+      console.log(`${name}: ignored ${ignoredDiagnostics.length} narrowly scoped Next.js development-server diagnostic(s)`);
     }
     console.log(`${name}: submit, requester cancellation, replacement submission, independent admin approval and persisted configuration passed`);
   } finally {
