@@ -364,7 +364,8 @@ test("OBS-005 records bounded evaluation HTTP latency and throughput baselines",
           "\n\nNo latency threshold is enforced. These measurements describe this CI runner and fixture only.\n",
         "utf8",
       );
-    }  } catch (error) {
+    }
+  } catch (error) {
     operationFailed = true;
     operationFailure = error;
   }
