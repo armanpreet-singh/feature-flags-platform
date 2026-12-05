@@ -11,7 +11,7 @@ test("the workspace exposes a version-pinned Biome lint command", async () => {
   const manifest = JSON.parse(await readRepositoryFile("package.json"));
   assert.equal(
     manifest.scripts?.lint,
-    "pnpm dlx @biomejs/biome@2.6.10 lint .",
+    "pnpm dlx @biomejs/biome@2.6.10 lint --max-diagnostics=1000 .",
   );
 });
 
@@ -24,7 +24,7 @@ test("Biome lints JavaScript and TypeScript sources without formatting files", a
   assert.equal(config.formatter?.enabled, false);
   assert.equal(config.javascript?.parser?.unsafeParameterDecoratorsEnabled, true);
   assert.equal(config.linter?.enabled, true);
-  assert.equal(config.linter?.rules?.recommended, true);
+  assert.equal(config.linter?.rules?.preset, "recommended");
   assert.deepEqual(
     config.files?.includes,
     [
