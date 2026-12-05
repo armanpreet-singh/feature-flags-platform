@@ -138,6 +138,7 @@ export function useFeatureFlag(
     error: requestChanged ? null : stored.error,
   } : initialState;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The effect keys semantic context changes through identityKey/requestKey, not the context object's reference.
   useEffect(() => {
     setStored((current) => current.identityKey === identityKey
       ? { ...current, requestKey, isLoading: true, error: null }
@@ -160,7 +161,7 @@ export function useFeatureFlag(
         };
       }),
     );
-  }, [provider.evaluate, flagKey, contextFingerprint, defaultValue, requestKey]);
+  }, [provider.evaluate, flagKey, defaultValue, requestKey, identityKey]);
 
   const refresh = useCallback(() => provider.refreshFlag(flagKey), [provider.refreshFlag, flagKey]);
   return { value: visible.value, isLoading: visible.isLoading, error: visible.error, refresh };
