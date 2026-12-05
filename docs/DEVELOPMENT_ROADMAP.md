@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-05
-Status: QA-009 / PR #124 merged to `main` on 2026-12-05 as `7817ee04d7a0ae5f144dd9be7d11fef8a4e43266`. Exact-head CI [#47519669282](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47519669282) passed all 65 steps; Security [#47519669280](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47519669280) passed dependency audit/CodeQL. Post-merge Security [#47520435895](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47520435895) passed; post-merge CI [#47520435898](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47520435898) exposed a QA-007 browser-harness hydration race when interacting with the owner-controlled delegation checkbox. QA-010 adds an explicit hydration wait and cross-browser approval-delegation lifecycle coverage. Production release readiness remains BLOCKED with 12 open gates.
+Status: QA-010 / PR #125 merged to `main` on 2026-12-05 as `7c702d4dcf0758746ee8b83a36ceb71d056db779`. Exact-head CI [#47525635958](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47525635958) passed all 65 steps; Security [#47525635988](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47525635988) passed dependency audit and CodeQL. PR #127's browser-input checkbox correction was ported into #125; #127 was closed as superseded. QA-011 adds cross-browser decline and expiry lifecycle coverage. Production release readiness remains BLOCKED with 12 open gates.
 
 ## Delivery rules
 
@@ -779,12 +779,22 @@ Only after the core platform is stable:
 - Chromium, Firefox and WebKit each created a project and feature flag through the authenticated dashboard; updated flag metadata; archived the flag; verified the retained archive timestamp; and confirmed archived-key reuse was rejected without creating a duplicate row.
 - The deeper QA-004 Chromium journey and QA-006–QA-008 browser suites remain intact. No product routes/permissions/application behavior/schema/migrations/runtime dependencies changed. Test data stayed in disposable CI PostgreSQL; browser/API origins stayed on loopback and email remained stubbed.
 
-## QA-010 — cross-browser approval delegation lifecycle smoke
+## Completed chunk — QA-010 cross-browser approval delegation lifecycle smoke
 
-- **Status:** In progress on `test/qa-010-cross-browser-approval-delegation-lifecycle`, based on QA-009 merge `7817ee04d7a0ae5f144dd9be7d11fef8a4e43266`.
-- Extend the pinned Playwright 1.65.2 lane to exercise the approval-delegation UI lifecycle in fresh Chromium, Firefox and WebKit contexts. Reuse one dedicated owner/admin pair and organization for the run; create both accounts through the real registration UI and seed only the admin membership in disposable CI PostgreSQL.
-- The owner enables delegation through the approval policy, sends a seven-day grant request to the existing admin by email, and verifies the persisted pending grant and creation audit actor. The intended admin signs in independently, sees incoming pending controls, accepts the grant, and verifies active state, acceptance timestamp and admin audit actor. The owner signs in again, revokes the active outgoing grant through the confirmation UI, and verifies terminal revoked state, revocation timestamp/actor and audit record. The delegate must not see a revoke action for the incoming grant.
-- Preserve all earlier Chromium and cross-browser auth, policy, approval-request and project/flag journeys. Add source/wiring contracts that assert the three-engine lifecycle and the required pending → active → revoked verification order.
-- **Reliability correction:** Post-merge CI #628 exposed that the existing QA-007 policy runner changed a React-controlled checkbox before the page was hydrated. Add a network-idle hydration wait before manipulating the owner policy form and contract-test that ordering.
-- **Boundaries:** Test harness, CI wiring and QA docs only. No product routes/permissions/application behavior/schema/migrations/runtime dependencies. Loopback app/API origins, disposable CI PostgreSQL and stub email only; no Neon/production DB writes or migrations, live email, provider/secret changes or deployments.
-- **Acceptance:** All three delegation journeys and the wiring/hydration contracts pass; exact-head full CI and Security dependency audit/CodeQL pass. Leave the PR open for review.
+- **PR:** [#125](https://github.com/armanpreet-singh/feature-flags-platform/pull/125), merged to `main` on 2026-12-05 as `7c702d4dcf0758746ee8b83a36ceb71d056db779`.
+- **Base:** `main` at QA-009 merge `7817ee04d7a0ae5f144dd9be7d11fef8a4e43266`.
+- **Final PR head:** `3b10a632630c684c0e76b9c6bacc9abbf76dbe36`.
+- **Validation:** Exact-head CI [#641](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47525635958) passed all 65 steps; Security [#214](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47525635988) passed dependency audit and CodeQL.
+- **Coverage:** Chromium, Firefox and WebKit each exercised owner-created pending delegation, intended-admin acceptance, owner revocation, persisted lifecycle state and audit actor. Earlier authenticated-entry, policy-boundary, approval-request and project/flag journeys remain in the same CI lane.
+- **Review follow-up:** Extracted the shared delegation-row query; closed browser and pool resources independently; attempted all engines and aggregated failures; added a trailing roadmap newline. Ported PR #127's real browser mouse-input checkbox interaction and contract into #125. All three review threads were resolved.
+- **Boundaries:** Test harness, CI and documentation only. No product behavior/permission/schema/migration/runtime dependency, Neon/production DB action, live email, provider/secret change or deployment.
+
+## QA-011 — cross-browser approval delegation decline and expiry lifecycle smoke
+
+- **Status:** In progress on `test/qa-011-cross-browser-delegation-decline-expiry`, based on QA-010 merge `7c702d4dcf0758746ee8b83a36ceb71d056db779`.
+- Extend the existing pinned Playwright 1.65.2 delegation runner in Chromium, Firefox and WebKit. Preserve the current pending → accepted → revoked coverage and all earlier QA journeys.
+- For a second grant, have the intended delegate explicitly decline through the dashboard. Assert the terminal `declined` state, persisted `declined_at`, no remaining accept/decline/revoke controls and a user audit event attributed to the delegate.
+- For a third grant, advance only its `expires_at` in disposable CI PostgreSQL to a valid past deadline. Verify the incoming UI displays `Expired` and suppresses all actions. Create a replacement as the owner to exercise the API's existing lazy-expiry transition; assert persisted `expired`/ `expired_at`, the `approval.delegation.expired` audit event with service actor `approval-delegation-expiry`, and that the unique incoming/outgoing slot is reusable. Revoke the replacement pending grant so each engine leaves no pending/active slot for the next engine.
+- Add source/wiring contracts for the decline and expiry assertions and their ordering. Keep expiry simulation confined to disposable CI PostgreSQL; do not add a product scheduler, runtime path, API route or schema change.
+- **Boundaries:** Test harness, CI contract and QA docs only. Loopback app/API origins and stub email. No Neon/production DB writes or migrations, live email, provider/secret changes or deployment.
+- **Acceptance:** All Chromium/Firefox/WebKit decline and expiry flows pass with persisted status/timestamps/audit attribution; existing QA-004 and QA-006–QA-010 browser flows remain green; exact-head full CI and Security audit/CodeQL pass.
