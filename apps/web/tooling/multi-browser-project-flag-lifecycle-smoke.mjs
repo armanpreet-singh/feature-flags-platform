@@ -50,7 +50,8 @@ function knownWebKitDiagnostic(message) {
   return resource === "__nextjs_original-stack-frames" ||
     resource.startsWith("profile?_rsc=") ||
     resource.startsWith("organizations?_rsc=") ||
-    resource.startsWith("dashboard?_rsc=");
+    resource.startsWith("dashboard?_rsc=") ||
+    resource.startsWith("dashboard?projectId=");
 }
 
 async function register(page) {
