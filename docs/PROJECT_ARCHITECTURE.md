@@ -989,5 +989,17 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 
 - The post-merge Security workflow on PR #113 merge `e0d31f3fae8085a20164eecb500e17de4785d2ae` reported high advisory GHSA-w3gc-668g-rf8f through `foreground-child>cross-spawn@7.1.0`. The blocking dependency audit failed and CodeQL passed.
 - SEC-008 updates the supported pnpm workspace override and lockfile resolution to `cross-spawn@7.1.2`; the existing `effect@3.22.1` and `minimatch@11.0.8` pins remain unchanged. Regression coverage asserts the patched package version and lockfile integrity.
-- **Status:** remediation changes are on `sec/sec-008-cross-spawn-advisory`; frozen install, full CI and Security must pass on the final PR head before this advisory is considered closed.
+- **Status:** Complete — PR #114 merged as `0bfbf97125d801f16f85cde88f853fe0df3ceb85`. PR-head CI [#47483089147](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483089147) and Security [#47483089133](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483089133) passed; post-merge main CI [#47483620767](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620767) and Security [#47483620782](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620782) also passed.
 - **References:** DEC-110; GAP-021; `tooling/security-workflow.test.mjs`.
+
+
+## 83. APPROVAL-UI-006 — authenticated delegation management dashboard
+
+- The existing authenticated `/dashboard/approvals` page consumes only the previously implemented `GET /organizations/:organizationId/approval-delegations` and grant lifecycle endpoints. No API route, permission or persistence model is added.
+- The owner-only approval policy form now submits `approvalDelegationEnabled` together with the existing required quorum and request expiry fields through the existing policy action. The API remains authoritative for owner permission and quorum/expiry validation.
+- Grant creation accepts an existing organization member's email. The server action derives the active organization and current user from the verified Better Auth session, checks the active member role, resolves the email against the active organization's membership list server-side, and calls the existing create endpoint with the resolved subject. It does not create a membership or invitation.
+- The page compares delegation subject fields only on the server to derive the current user's incoming/outgoing controls and then maps each record to a minimal display view. Raw grantor/delegate subjects, member emails and organization IDs are not rendered in grant history.
+- Intended delegates may accept or decline pending grants. Grantors and organization owners may revoke pending/active grants; revocation includes a confirmation step. The API retains final authorization and lifecycle validation.
+- Permanent web tests cover policy opt-in validation/submission, email and duration bounds, member resolution, self-delegation rejection, safe error mapping, lifecycle transition calls, revalidation failure isolation and a privacy-safe delegation view model that omits raw subject/organization identifiers.
+- **Boundaries:** Web/dashboard only. No schema/migration, API endpoint, role/permission change, notifications, invitations, escalation, staged groups, conditional routing, production DB action, provider, secret or deployment change.
+- **References:** DEC-111; DEC-109; GAP-018; `apps/web/app/dashboard/approvals/page.tsx`; `apps/web/app/dashboard/actions.ts`; `apps/web/components/dashboard-forms.tsx`; `apps/web/lib/approval-dashboard.mjs`; APPROVAL-UI-006.
