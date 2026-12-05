@@ -446,6 +446,13 @@ async function runEngine(name, browserType) {
       "approval-delegation-expiry",
       "service",
     );
+
+    // The replacement action performs lazy expiry after this page was rendered.
+    // Reload before checking the owner's outgoing card so every engine observes
+    // the server-rendered terminal state rather than a stale pre-transition list.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle");
+
     const expiredOutgoing = findDelegationCard(page, "Outgoing delegation", "Expired").first();
     await expiredOutgoing.waitFor({ state: "visible", timeout: 30_000 });
     assert.equal(await expiredOutgoing.getByRole("button", { name: "Revoke", exact: true }).count(), 0);
