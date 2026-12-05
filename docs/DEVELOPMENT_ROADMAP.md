@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-05
-Status: PR #118 / QA-003 merged to `main` as `34e620918b6bcf4a9ed0f6664058d9ae4e27f614`. Final PR-head CI [#47494945352](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47494945352) passed all 60 steps and Security [#47494945298](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47494945298) passed audit/CodeQL; post-merge main CI [#47495985887](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47495985887) and Security [#47495985860](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47495985860) passed. Next bounded increment: QA-004 project and feature-flag create/edit/archive browser lifecycle; production release readiness remains BLOCKED with 12 open gates.
+Status: PR #119 / QA-004 merged to `main` as `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e`. Final PR-head CI [#47497553409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47497553409) passed all 60 steps, Security [#47497553344](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47497553344) passed audit/CodeQL, and Robin review [#47497553668](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47497553668) reported no issues. post-merge main CI [#47498235331](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47498235331) passed all 60 steps and Security [#47498235429](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47498235429) passed audit/CodeQL. Next bounded increment: QA-005 repository-wide JavaScript/TypeScript lint baseline; production release readiness remains BLOCKED with 12 open gates.
 
 ## Delivery rules
 
@@ -727,9 +727,20 @@ Only after the core platform is stable:
 
 ## QA-004 — project and feature-flag browser lifecycle regression
 
-- **Status:** In progress on `test/qa-004-project-flag-lifecycle-browser`, based on `main` at PR #118 merge `34e620918b6bcf4a9ed0f6664058d9ae4e27f614`.
-- Extend the same dependency-free Chromium CDP journey to create a project through the authenticated dashboard, then create and edit a feature flag through the rendered forms and actual Next.js server actions/API.
-- Archive the flag through its explicit confirmation flow. Assert that it disappears from active dashboard results while its database row, key and archive timestamp remain. Attempt to create a second flag with the archived key and verify the API rejects the reuse.
-- Verify project and flag state in the disposable CI PostgreSQL database. Continue to run the existing QA-001/002/003 authentication, owner/admin and approval-lifecycle assertions in the same journey.
-- **Boundaries:** No test-written product fixture for the project/flag under test; those records must be created by the browser UI. Do not add a browser framework/dependency or modify product logic, permissions, routes, schema, provider/secrets or deployment. No Neon/production database writes or migrations; email remains stubbed.
-- **Acceptance:** Full CI including the Chromium management/approval journey, existing integration/build/container/Compose/release-contract checks, and Security dependency audit/CodeQL must pass on the exact final PR head. This remains a focused single-browser regression, not cross-browser certification.
+- **Status:** Complete — PR [#119](https://github.com/armanpreet-singh/feature-flags-platform/pull/119) merged to `main` as `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e` on 2026-12-05.
+- **Final PR head:** `2536523509707cd651395646cf241233802fbe92`. Exact-head CI [#47497553409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47497553409) passed all 60 steps, Security [#47497553344](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47497553344) passed audit/CodeQL, and Robin [#47497553668](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47497553668) reported no issues. post-merge main CI [#47498235331](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47498235331) passed all 60 steps and Security [#47498235429](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47498235429) passed audit/CodeQL.
+- The dependency-free Chromium journey creates a project and flag through the actual dashboard, edits flag name/description, archives via explicit confirmation, and verifies active-list removal with retained row/key/archive timestamp.
+- A subsequent create attempt with the archived key is rejected by the existing project-scoped uniqueness constraint. Project/flag rows tested in this flow are created only through the UI and are read back from disposable CI PostgreSQL.
+- No product logic, API, permission, schema/migration, new browser framework, provider, secret, production database or deployment change.
+
+## QA-005 — repository JavaScript/TypeScript lint baseline
+
+- **Status:** In progress on `chore/qa-005-lint-baseline`, based on `main` at PR #119 merge `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e`.
+- Add a single repository-wide Biome linter baseline, pinned to CLI version `2.6.10`, and expose it through root `pnpm lint`. Lint JavaScript/TypeScript source files across the workspace and repository tooling.
+- Keep this chunk lint-only: disable Biome formatting so it does not rewrite existing source or establish a new formatting standard. Respect `.gitignore` for generated output and dependency trees.
+- Use the recommended Biome preset with two documented exceptions: control-character regexes are intentionally used to reject invalid input and therefore disable `suspicious/noControlCharactersInRegex`; local React hook components in tests are annotated to suppress `noComponentHookFactories` because they close over per-test state. The effect's dependency check documents use of canonical context fingerprints rather than object-reference identity.
+- Correct the concrete blocking diagnostics found in the baseline: explicit JOSE header type, React effect identity dependencies, semantic named dashboard wrappers, and safe load-test error/fixture cleanup. Existing style diagnostics remain warning-level; no automatic fixes or mass-formatting are run.
+- Run lint as a blocking step in the primary GitHub Actions CI workflow for pull requests and pushes to `main`; add a Node built-in contract test to prevent the script, configuration or CI gate from silently drifting.
+- **Tooling choice:** Use `pnpm dlx @biomejs/biome@2.6.10` with an exact version in the root script. This avoids a workspace runtime dependency and avoids modifying the committed pnpm lockfile for this CLI-only increment.
+- **Boundaries:** No application/product logic changes, formatter rollout, mass-formatting, runtime dependency changes, production database operations, providers/secrets or deployment changes. Multi-browser certification remains a separate quality increment.
+- **Acceptance:** The lint command passes across tracked JavaScript/TypeScript sources, the lint-contract test passes, and full CI plus Security audit/CodeQL pass on the exact final PR head.

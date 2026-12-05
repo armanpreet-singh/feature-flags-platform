@@ -33,6 +33,7 @@ function createFakeEvaluator() {
 
 test("React provider renders the caller default during SSR without evaluating or subscribing", () => {
   const fake = createFakeEvaluator();
+  // biome-ignore lint/correctness/noComponentHookFactories: This probe is scoped to one isolated server-rendering test.
   function FlagProbe() {
     const state = useFeatureFlag("checkout-v2", { attributes: { plan: "free" } }, false);
     return createElement(
@@ -69,6 +70,7 @@ test("React provider renders the caller default during SSR without evaluating or
 
 test("useFeatureFlag preserves a true caller default during SSR", () => {
   const fake = createFakeEvaluator();
+  // biome-ignore lint/correctness/noComponentHookFactories: This probe is scoped to one isolated server-rendering test.
   function FlagProbe() {
     const state = useFeatureFlag("beta-checkout", { attributes: { plan: "pro" } }, true);
     return createElement("output", { "data-value": String(state.value) }, "ready");
@@ -88,6 +90,7 @@ test("useFeatureFlag preserves a true caller default during SSR", () => {
 
 test("useFeatureFlags exposes manual refresh only inside the provider", () => {
   const fake = createFakeEvaluator();
+  // biome-ignore lint/correctness/noComponentHookFactories: This probe is scoped to one isolated server-rendering test.
   function RefreshProbe() {
     const { refresh } = useFeatureFlags();
     return createElement("output", { "data-refresh": String(typeof refresh) }, "refresh");
@@ -108,6 +111,7 @@ test("useFeatureFlags exposes manual refresh only inside the provider", () => {
 });
 
 test("hooks fail clearly when rendered without FeatureFlagsProvider", () => {
+  // biome-ignore lint/correctness/noComponentHookFactories: This probe is scoped to one isolated server-rendering test.
   function FlagProbe() {
     return createElement(
       "output",

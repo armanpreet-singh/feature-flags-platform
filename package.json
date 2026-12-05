@@ -14,7 +14,8 @@
     "typecheck": "tsc --project tsconfig.json && pnpm --filter @feature-flags/sdk typecheck && pnpm --filter @feature-flags/react typecheck && pnpm --filter @feature-flags/web typecheck && pnpm --filter @feature-flags/api typecheck",
     "smoke": "bash tooling/smoke-apps.sh",
     "test:sdk": "pnpm --filter @feature-flags/sdk build && pnpm --filter @feature-flags/sdk test",
-    "test:react-sdk": "pnpm --filter @feature-flags/react test"
+    "test:react-sdk": "pnpm --filter @feature-flags/react test",
+    "lint": "pnpm dlx @biomejs/biome@2.6.10 lint ."
   },
   "devDependencies": {
     "typescript": "7.0.2"

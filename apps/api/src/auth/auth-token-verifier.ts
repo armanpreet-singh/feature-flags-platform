@@ -51,7 +51,7 @@ export function createAuthTokenVerifier(
   });
 
   return async (token: string): Promise<ApplicationPrincipal> => {
-    let protectedHeader;
+    let protectedHeader: ReturnType<typeof decodeProtectedHeader>;
 
     try {
       protectedHeader = decodeProtectedHeader(token);

@@ -1252,3 +1252,17 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Boundaries:** No new browser framework or dependency, product logic/permission/API/schema change, Neon/production database operation, provider/secret change or deployment. No direct SQL seeding of the management project/flag.
 - **Acceptance:** Exact-head CI including Chromium, database-backed integrations, builds, containers, Compose and release-contract checks, plus Security audit/CodeQL. This is one Chromium journey, not multi-browser certification.
 - **References:** GAP-005; QA-001; QA-002; QA-003; `apps/web/tooling/approval-dashboard.browser-e2e.mjs`; `.github/workflows/ci.yml`.
+
+
+## DEC-116 — Establish a pinned repository lint baseline (QA-005)
+
+- **Status:** Accepted for QA-005 on `chore/qa-005-lint-baseline`, based on PR #119 merge `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e`. PR #119 final-head CI #47497553409 (60 steps), Security #47497553344, Robin review #47497553668, and post-merge main CI #47498235331 (60 steps) plus Security #47498235429 passed.
+- **Context:** GAP-005 has strict TypeScript, integration tests, build/container smoke, CodeQL and dependency audit, but no repository-wide lint gate. The source includes JavaScript, TypeScript and JSX/TSX across applications, packages and tooling.
+- **Decision:** Use Biome CLI `2.6.10`, exposed through the root `pnpm lint` script via an exact-version `pnpm dlx` invocation. Configure the recommended preset for workspace JS/TS source files; enable Git ignore integration; disable the formatter to avoid introducing a formatting change in this quality-only increment.
+- **Narrow exceptions:** Disable `suspicious/noControlCharactersInRegex` because the repository deliberately matches C0/DEL ranges when rejecting invalid input. Add source-level, test-only suppressions for `noComponentHookFactories` where local hook components intentionally capture per-test state. The React SDK effect is keyed by the canonical `identityKey`/`requestKey` derived from the context fingerprint; object-reference identity is intentionally not an invalidation trigger.
+- **Baseline findings addressed:** Fix implicit JOSE header typing, make effect dependencies explicit to semantic request identity, use semantic labelled dashboard wrappers for the affected ARIA labels, and restructure load-test cleanup to preserve the original failure while always closing the pool. Existing style diagnostics remain warnings and are not auto-fixed in this formatter-off chunk.
+- **CI:** Run lint as a blocking step in the primary PR and main-push CI workflow. Add a Node built-in test to assert the exact CLI version, lint-only configuration, narrow regex exception and CI step.
+- **Trade-off:** The standalone CLI is version-pinned in the root script but is not a workspace dependency, so the committed pnpm lockfile is unchanged. The existing frozen workspace install and lockfile security audit continue to govern application dependencies.
+- **Boundaries:** No product behavior, runtime dependency, API/schema/permission, production database, provider/secret, deployment or format migration. Multi-browser certification remains separate.
+- **Acceptance:** The new lint command and contract test pass, and full CI plus Security audit/CodeQL pass on the exact final PR head.
+- **References:** GAP-005; QA-001 through QA-004; `biome.json`; `tooling/lint-config.test.mjs`; `.github/workflows/ci.yml`.

@@ -40,7 +40,9 @@ async function settle(){await new Promise(r=>setImmediate(r));}
 test("mounted hooks evaluate, refresh one flag, retain last good values, and refresh all",async()=>{
  const calls=[],pending=new Map(),latest=new Map();let refreshAll;
  const evaluate=req=>{calls.push(req.flagKey);return pending.get(req.flagKey)?.shift()??Promise.resolve(true);};
+ // biome-ignore lint/correctness/noComponentHookFactories: The test component closes over scenario-local state to assert hook updates.
  function Flag({flagKey}){const state=useFeatureFlag(flagKey,{attributes:{plan:"free"}},false);latest.set(flagKey,state);return createElement("output",{"data-loading":String(state.isLoading),"data-error":String(state.error!==null)},String(state.value));}
+ // biome-ignore lint/correctness/noComponentHookFactories: The test component closes over scenario-local state to assert hook updates.
  function Tree(){refreshAll=useFeatureFlags().refresh;return createElement("section",null,createElement(Flag,{flagKey:"checkout"}),createElement(Flag,{flagKey:"analytics"}));}
  const container=document.createElement("div"),root=createRoot(container);
  await act(async()=>{root.render(createElement(FeatureFlagsProvider,{evaluate},createElement(Tree)));await settle();});
@@ -63,6 +65,7 @@ test("mounted hook ignores late context results and closes subscriptions on unmo
  const old=deferred(),calls=[];let closed=0;
  const evaluate=req=>{calls.push(req.context.attributes?.plan);return req.context.attributes?.plan==="free"?old.promise:Promise.resolve(false);};
  const subscribeToRefresh=()=>({close(){closed++;}});
+ // biome-ignore lint/correctness/noComponentHookFactories: The test component closes over scenario-local state to assert hook updates.
  function Probe({plan}){const state=useFeatureFlag("checkout",{attributes:{plan}},true);return createElement("output",null,String(state.value));}
  const container=document.createElement("div"),root=createRoot(container);
  const render=plan=>createElement(FeatureFlagsProvider,{evaluate,subscribeToRefresh},createElement(Probe,{plan}));

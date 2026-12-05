@@ -55,7 +55,7 @@ Management requests use Better Auth-issued EdDSA JWTs. Evaluation and analytics 
 | Persistence | PostgreSQL, Prisma 7, `@prisma/adapter-pg` |
 | SDK | TypeScript, Fetch API, Server-Sent Events |
 | Validation | Zod and shared runtime contracts |
-| CI and testing | GitHub Actions, Node.js test runner, PostgreSQL 18.7, Chromium management and approval lifecycle smoke |
+| CI and testing | GitHub Actions, Node.js test runner, PostgreSQL 18.7, Biome lint gate, Chromium management and approval lifecycle smoke |
 | Containers | Docker multi-stage builds |
 
 ## Getting started
@@ -157,13 +157,14 @@ Default local origins:
 The root workspace provides:
 
 ```sh
+pnpm lint
 pnpm typecheck
 pnpm build
 pnpm test:sdk
 pnpm smoke
 ```
 
-Run `pnpm build` before `pnpm smoke`. CI additionally provisions disposable PostgreSQL and runs API, authentication, authorization, audit, evaluation, analytics, experiment, security and application integration suites. A focused dependency-free Chromium journey exercises authenticated project/flag creation, metadata edits, archive and archived-key retention, plus owner/admin policy boundaries, requester cancellation without configuration mutation and independent approval before configuration is applied. It is not comprehensive multi-browser coverage.
+Run `pnpm lint`, `pnpm typecheck`, and `pnpm build` before `pnpm smoke`. The lint command uses the exact-pinned Biome 2.6.10 CLI with recommended rules, the formatter disabled, and `.gitignore` support. It checks repository JavaScript and TypeScript sources; CI runs it as a blocking pull-request and `main` check. A narrow rule exception preserves intentional control-character validation regexes, and the React hook-factory rule is explicitly suppressed only on test-local hook components. Existing warning-level style diagnostics remain advisory; formatting changes are not part of this gate. CI then provisions disposable PostgreSQL and runs API, authentication, authorization, audit, evaluation, analytics, experiment, security and application integration suites. A focused dependency-free Chromium journey exercises authenticated project/flag creation, metadata edits, archive and archived-key retention, plus owner/admin policy boundaries, requester cancellation without configuration mutation and independent approval before configuration is applied. It is not comprehensive multi-browser coverage.
 
 Build the web and API images from the repository root:
 

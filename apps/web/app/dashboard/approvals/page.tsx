@@ -402,14 +402,14 @@ export default async function ApprovalDashboardPage({
           </p>
         ) : null}
 
-        <div className="dashboard-approval-filters" aria-label="Filter approval requests">
+        <nav className="dashboard-approval-filters" aria-label="Filter approval requests">
           <StatusLink status="pending" current={currentStatus} label="Pending" />
           <StatusLink status="all" current={currentStatus} label="All" />
           <StatusLink status="approved" current={currentStatus} label="Approved" />
           <StatusLink status="rejected" current={currentStatus} label="Rejected" />
           <StatusLink status="cancelled" current={currentStatus} label="Cancelled" />
           <StatusLink status="expired" current={currentStatus} label="Expired" />
-        </div>
+        </nav>
 
         {!filters.success ? (
           <p className="auth-error" role="alert">{filters.message}</p>

@@ -66,7 +66,7 @@ function FlagCard({
         <time dateTime={flag.createdAt}>{formatCreatedDate(flag.createdAt)}</time>
       </div>
 
-      <div className="dashboard-environment-list" aria-label="Environment states">
+      <section className="dashboard-environment-list" aria-label="Environment states">
         {flag.environmentConfigs.length === 0 ? (
           <p className="dashboard-muted">
             No active environment configurations yet.
@@ -98,7 +98,7 @@ function FlagCard({
             </div>
           ))
         )}
-      </div>
+      </section>
 
       <p className="dashboard-approval-note">
         Environment changes are proposals, not immediate toggles. The current
