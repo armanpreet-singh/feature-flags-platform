@@ -75,6 +75,7 @@ async function runAuthenticationJourney(name, browserType) {
     await page.goto(new URL("/sign-up", baseUrl).toString(), {
       waitUntil: "domcontentloaded",
     });
+    await page.waitForLoadState("networkidle");
     await page.locator('input[name="confirmPassword"]').waitFor({ state: "visible" });
     await page.locator('input[name="name"]').fill("Cross-browser QA User");
     await page.locator('input[name="email"]').fill(email);
@@ -90,6 +91,7 @@ async function runAuthenticationJourney(name, browserType) {
       console.error(
         name + " registration diagnostics: " + JSON.stringify({
           url: page.url(),
+          emailInputValue: await page.locator('input[name="email"]').inputValue(),
           body: (await page.locator("body").innerText()).slice(0, 1_500),
           pageErrors,
           requestFailures,
@@ -103,6 +105,7 @@ async function runAuthenticationJourney(name, browserType) {
     await page.goto(new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString(), {
       waitUntil: "domcontentloaded",
     });
+    await page.waitForLoadState("networkidle");
     await page.locator('input[name="email"]').fill(email);
     await page.locator('input[name="password"]').fill(password);
     await page.locator('form button[type="submit"]').click();
