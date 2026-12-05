@@ -203,6 +203,9 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
   assert.match(approvalDelegationRunner, /INTERVAL '1 millisecond'/);
   assert.match(approvalDelegationRunner, /findDelegationCard\(page, "Incoming delegation", "Declined"\)/);
   assert.match(approvalDelegationRunner, /findDelegationCard\(page, "Incoming delegation", "Expired"\)/);
+  assert.match(approvalDelegationRunner, /owner replacement delegation card missing/);
+  assert.match(approvalDelegationRunner, /SELECT status, duration_days, \(expires_at > NOW\(\)\) AS deadline_future/);
+  assert.match(approvalDelegationRunner, /dashboardText/);
   assert.match(approvalDelegationRunner, /revoked_by/);
   assert.match(approvalDelegationRunner, /QA-010 cleanup failed/);
   assert.match(approvalDelegationRunner, /pageErrors/);
