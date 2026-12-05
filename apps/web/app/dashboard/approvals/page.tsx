@@ -279,16 +279,19 @@ export default async function ApprovalDashboardPage({
   let nextCursor: string | null = null;
   let loadError: string | null = null;
 
-  try {
-    policy = await getApprovalPolicyForActiveOrganization();
-  } catch (error) {
-    if (error instanceof FeatureApiError && error.status === 401) {
-      redirect("/sign-in?callbackURL=%2Fdashboard%2Fapprovals");
-    }
-    // Approval policy management/read is owner-only. Members can still load
-    // their request-scoped inbox and their own delegation records.
-    if (!(error instanceof FeatureApiError && error.status === 403)) {
-      loadError = getErrorMessage(error);
+  // The API permits owners and admins to read approval metadata, but the
+  // policy panel is an owner-only management surface. Do not render its editable
+  // form for admins merely because the read endpoint succeeds.
+  if (isOrganizationOwner) {
+    try {
+      policy = await getApprovalPolicyForActiveOrganization();
+    } catch (error) {
+      if (error instanceof FeatureApiError && error.status === 401) {
+        redirect("/sign-in?callbackURL=%2Fdashboard%2Fapprovals");
+      }
+      if (!(error instanceof FeatureApiError && error.status === 403)) {
+        loadError = getErrorMessage(error);
+      }
     }
   }
 
