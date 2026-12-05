@@ -1212,7 +1212,7 @@ This log distinguishes repository facts, requirements from the project specifica
 
 ## DEC-112 — Dependency-free Chromium regression for authenticated approval UI (QA-001)
 
-- **Status:** Implementation in progress on `test/qa-001-approval-dashboard-browser-e2e`, based on PR #115 merge `05bd877717a44518ffea252f32b6bcfb24164cf4`.
+- **Status:** In progress in PR [#116](https://github.com/armanpreet-singh/feature-flags-platform/pull/116), branch `test/qa-001-approval-dashboard-browser-e2e`, based on PR #115 merge `05bd877717a44518ffea252f32b6bcfb24164cf4`. Exact-head CI/Security pending.
 - **Context:** The approval dashboard gained an authenticated organization workflow, but CI previously covered helper/server integration without exercising actual browser interactions. GAP-005 calls for incremental browser/E2E coverage while avoiding an unnecessary dependency addition.
 - **Decision:** Use the Chrome binary supplied by the GitHub-hosted Ubuntu runner and Node.js' built-in WebSocket implementation to drive the Chrome DevTools Protocol. Do not add Playwright, Selenium, a runtime package or a second lockfile solely for this bounded flow.
 - **Coverage:** Start with signed-out route protection, registration without automatic sign-in, explicit sign-in, protected profile access, authenticated organization creation/activation and owner-only delegation opt-in. Assert that delegation starts disabled and grant-creation controls appear only after the owner updates policy.
