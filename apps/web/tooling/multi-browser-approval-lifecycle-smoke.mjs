@@ -277,7 +277,7 @@ async function runEngine(name, browserType) {
     await page.getByRole("heading", { name: `${fixture.projectName} flags`, exact: true }).waitFor({ state: "visible", timeout: 60_000 });
     await page.locator(requestButton).waitFor({ state: "visible", timeout: 60_000 });
     await page.locator(requestButton).click();
-    await page.getByText("Change request submitted.", { exact: true }).waitFor({ state: "visible", timeout: 60_000 });
+    await page.locator(".dashboard-config-request [role=status]").filter({ hasText: /^Change request submitted\./ }).waitFor({ state: "visible", timeout: 60_000 });
 
     const firstRequest = await readLatestRequest(pool, fixture);
     assert.equal(firstRequest.status, "pending", `${name} first request must begin pending`);
@@ -308,7 +308,7 @@ async function runEngine(name, browserType) {
     await page.goto(new URL(dashboardPath, baseUrl).toString(), { waitUntil: "domcontentloaded" });
     await page.locator(requestButton).waitFor({ state: "visible", timeout: 60_000 });
     await page.locator(requestButton).click();
-    await page.getByText("Change request submitted.", { exact: true }).waitFor({ state: "visible", timeout: 60_000 });
+    await page.locator(".dashboard-config-request [role=status]").filter({ hasText: /^Change request submitted\./ }).waitFor({ state: "visible", timeout: 60_000 });
     const replacementRequest = await readLatestRequest(pool, fixture);
     assert.notEqual(replacementRequest.id, firstRequest.id, `${name} resubmission must create a new request`);
     assert.equal(replacementRequest.status, "pending");
