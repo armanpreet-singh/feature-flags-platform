@@ -231,8 +231,14 @@ async function runEngine(name, browserType) {
     await waitForOwnerPolicy(pool, expectedPolicy);
 
     await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    // The sign-out control is a client component; wait for hydration before clicking.
+    await page.waitForLoadState("networkidle");
+    await page.locator("button.auth-submit").waitFor({ state: "visible" });
     await page.locator("button.auth-submit").click();
-    await page.waitForURL((url) => url.pathname === "/sign-in", { timeout: 60_000 });
+    await page.waitForURL(
+      (url) => url.pathname === "/sign-in",
+      { timeout: 60_000, waitUntil: "domcontentloaded" },
+    );
     await signIn(page, adminEmail);
     await activateOrganization(page, organizationName);
 
