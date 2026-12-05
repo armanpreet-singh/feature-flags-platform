@@ -94,5 +94,10 @@ test("the cross-browser approval lifecycle smoke is wired into the disposable ap
   assert.ok(approvalLifecycleRunner.includes("readConfiguration(pool, fixture), true"));
   assert.ok(approvalLifecycleRunner.includes("pageErrors"));
   assert.ok(approvalLifecycleRunner.includes("QA-008 cleanup failed"));
+  assert.ok(approvalLifecycleRunner.includes("approval decisions"));
+  assert.ok(approvalLifecycleRunner.includes("approval_decision WHERE approval_request_id"));
+  assert.ok(approvalLifecycleRunner.includes("primaryError"));
+  assert.ok(approvalLifecycleRunner.includes("/approve/i"));
+  assert.ok(approvalLifecycleRunner.includes("fixture.flagId.slice(0, 8)"));
   assert.ok(approvalLifecycleRunner.includes("for (const engine of engines)"));
 });
