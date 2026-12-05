@@ -63,6 +63,9 @@ jobs:
       - name: Install dependencies from the committed lockfile
         run: pnpm install --frozen-lockfile --ignore-scripts
 
+      - name: Lint cross-browser approval lifecycle harness and contract
+        run: pnpm exec biome check apps/web/tooling/multi-browser-approval-lifecycle-smoke.mjs tooling/multi-browser-smoke-contract.test.mjs --max-diagnostics=1000
+
       - name: Lint workspace JavaScript and TypeScript sources
         run: pnpm lint
 
