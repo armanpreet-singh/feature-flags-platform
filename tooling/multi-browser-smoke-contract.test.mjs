@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [workflow, smokeRunner, browserRunner, approvalPolicyRunner] = await Promise.all([
+const [workflow, smokeRunner, browserRunner, approvalPolicyRunner, approvalLifecycleRunner] = await Promise.all([
   readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
   readFile(new URL("./smoke-apps.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-auth-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-approval-policy-smoke.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/tooling/multi-browser-approval-lifecycle-smoke.mjs", import.meta.url), "utf8"),
 ]);
 
 test("CI installs exact-pinned Playwright binaries for all supported engines", () => {
@@ -71,4 +72,27 @@ test("the cross-browser approval-policy smoke is wired into the disposable app h
   assert.match(approvalPolicyRunner, /unchanged\.rows\[0\]/);
   assert.match(approvalPolicyRunner, /QA-007 cleanup failed/);
   assert.match(approvalPolicyRunner, /pageErrors/);
+});
+
+
+test("the cross-browser approval lifecycle smoke is wired into the disposable app harness", () => {
+  assert.match(workflow, /MULTI_BROWSER_APPROVAL_LIFECYCLE_E2E: "true"/);
+  assert.match(smokeRunner, /MULTI_BROWSER_APPROVAL_LIFECYCLE_E2E:-false/);
+  assert.match(smokeRunner, /playwright@1\\.65\\.2/);
+  assert.match(smokeRunner, /multi-browser-approval-lifecycle-smoke\\.mjs/);
+  assert.match(approvalLifecycleRunner, /expectedPlaywrightVersion = "1\\.65\\.2"/);
+  assert.match(approvalLifecycleRunner, /\\{ name: "Chromium", browserType: chromium \\}/);
+  assert.match(approvalLifecycleRunner, /\\{ name: "Firefox", browserType: firefox \\}/);
+  assert.match(approvalLifecycleRunner, /\\{ name: "WebKit", browserType: webkit \\}/);
+  assert.match(approvalLifecycleRunner, /dashboard\\/approvals/);
+  assert.match(approvalLifecycleRunner, /Change request submitted\\./);
+  assert.match(approvalLifecycleRunner, /status, "cancelled"/);
+  assert.match(approvalLifecycleRunner, /decision-recorded/);
+  assert.match(approvalLifecycleRunner, /decided_by/);
+  assert.match(approvalLifecycleRunner, /approval_decision/);
+  assert.match(approvalLifecycleRunner, /readConfiguration\\(pool, fixture\\), false/);
+  assert.match(approvalLifecycleRunner, /readConfiguration\\(pool, fixture\\), true/);
+  assert.match(approvalLifecycleRunner, /pageErrors/);
+  assert.match(approvalLifecycleRunner, /QA-008 cleanup failed/);
+  assert.match(approvalLifecycleRunner, /for \\(const engine of engines\\)/);
 });
