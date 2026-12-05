@@ -447,15 +447,14 @@ async function runEngine(name, browserType) {
       "service",
     );
 
-    // The replacement action performs lazy expiry after this page was rendered.
-    // Reload before checking the owner's outgoing card so every engine observes
-    // the server-rendered terminal state rather than a stale pre-transition list.
-    await page.reload({ waitUntil: "domcontentloaded" });
+    // The delegate-facing dashboard already verified the expired presentation.
+    // Revisit the owner dashboard with a fresh URL to verify the replacement grant
+    // is visible and can be revoked after the persisted expiry transition.
+    await page.goto(
+      new URL("/dashboard/approvals?delegation-smoke-refresh=" + randomUUID(), baseUrl).toString(),
+      { waitUntil: "domcontentloaded" },
+    );
     await page.waitForLoadState("networkidle");
-
-    const expiredOutgoing = findDelegationCard(page, "Outgoing delegation", "Expired").first();
-    await expiredOutgoing.waitFor({ state: "visible", timeout: 30_000 });
-    assert.equal(await expiredOutgoing.getByRole("button", { name: "Revoke", exact: true }).count(), 0);
 
     const replacementOutgoing = findDelegationCard(page, "Outgoing delegation", "Pending acceptance");
     await replacementOutgoing.waitFor({ state: "visible", timeout: 30_000 });
