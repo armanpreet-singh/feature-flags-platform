@@ -208,6 +208,7 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
   assert.match(approvalDelegationRunner, /const engineFailures = \[\]/);
   assert.match(approvalDelegationRunner, /continuing with remaining engines/);
   assert.match(approvalDelegationRunner, /Cross-browser approval delegation smoke failed in/);
+  assert.match(approvalDelegationRunner, /async function activateOrganization\(page\)[\s\S]*?await page\.waitForLoadState\("networkidle"\)[\s\S]*?switchButton\.click\(\)[\s\S]*?Active organization updated\./, "organization switching must wait for hydration and the client-side success notice");
   assert.match(approvalDelegationRunner, /function findDelegationCard\(page, direction, status\)/);
   assert.match(approvalDelegationRunner, /findDelegationCard\(page, "Outgoing delegation", "Pending acceptance"\)/);
   assert.match(approvalDelegationRunner, /findDelegationCard\(page, "Incoming delegation", "Pending acceptance"\)/);
