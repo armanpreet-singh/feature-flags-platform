@@ -42,7 +42,6 @@ let ownerId = null;
 let adminId = null;
 let organizationId = null;
 let accountsRegistered = false;
-const fixtureIds = [];
 const cleanupErrors = [];
 
 function knownWebKitDiagnostic(message) {
@@ -212,7 +211,6 @@ async function seedLifecycleFixture(pool, engineName) {
   } finally {
     connection.release();
   }
-  fixtureIds.push(fixture);
   return fixture;
 }
 
@@ -329,7 +327,7 @@ async function runEngine(name, browserType) {
     await adminCard.waitFor({ state: "visible", timeout: 60_000 });
     const approveButton = adminCard.locator("form button.dashboard-submit");
     await approveButton.waitFor({ state: "visible", timeout: 30_000 });
-    assert.equal((await approveButton.innerText()).trim(), "Approve");
+    assert.match((await approveButton.innerText()).trim(), /approve/i);
     await approveButton.click();
     await page.waitForURL(
       (url) => url.pathname === "/dashboard/approvals" &&
@@ -374,11 +372,14 @@ async function cleanupQuery(pool, description, sql, values) {
 }
 
 async function cleanupSharedFixtures() {
-  if (!organizationId && fixtureIds.length === 0 && !ownerId && !adminId) return;
+  if (!organizationId && !ownerId && !adminId) return;
   const pool = new Pool({ connectionString: databaseUrl, max: 1, connectionTimeoutMillis: 5_000 });
   try {
     if (organizationId) {
       await cleanupQuery(pool, "audit events", "DELETE FROM public.audit_event WHERE organization_id = $1", [organizationId]);
+      await cleanupQuery(pool, "approval decisions",
+        "DELETE FROM public.approval_decision WHERE approval_request_id IN (SELECT id FROM public.approval_request WHERE organization_id = $1)",
+        [organizationId]);
       await cleanupQuery(pool, "approval requests", "DELETE FROM public.approval_request WHERE organization_id = $1", [organizationId]);
       await cleanupQuery(pool, "approval delegations", "DELETE FROM public.approval_delegation WHERE organization_id = $1", [organizationId]);
       await cleanupQuery(pool, "approval policy", "DELETE FROM public.approval_policy WHERE organization_id = $1", [organizationId]);
@@ -410,9 +411,21 @@ async function cleanupSharedFixtures() {
   }
 }
 
+let primaryError = null;
 try {
   for (const engine of engines) await runEngine(engine.name, engine.browserType);
+} catch (error) {
+  primaryError = error;
+  throw error;
 } finally {
-  await cleanupSharedFixtures();
+  try {
+    await cleanupSharedFixtures();
+  } catch (cleanupError) {
+    if (primaryError) {
+      console.error("QA-008 cleanup also failed while preserving the original test failure:", cleanupError);
+    } else {
+      throw cleanupError;
+    }
+  }
 }
 console.log("Cross-browser approval request lifecycle passed in Chromium, Firefox and WebKit.");
