@@ -6,12 +6,12 @@ Repository: https://github.com/armanpreet-singh/feature-flags-platform
 
 - PR #113 / APPROVAL-API-004 is merged as `e0d31f3fae8085a20164eecb500e17de4785d2ae`.
 - PR #114 / SEC-008 is merged as `0bfbf97125d801f16f85cde88f853fe0df3ceb85`. PR-head CI [#47483089147](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483089147) and Security [#47483089133](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483089133) passed; post-merge main CI [#47483620767](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620767) and Security [#47483620782](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620782) passed. The high-severity `cross-spawn` advisory was remediated by the `7.1.2` pin; one low-severity finding remains below the blocking threshold.
-- **Current chunk:** QA-001 — authenticated approval dashboard browser regression, on branch `test/qa-001-approval-dashboard-browser-e2e`, based on PR #115 merge `05bd877717a44518ffea252f32b6bcfb24164cf4`.
-- **Current PR:** [#116](https://github.com/armanpreet-singh/feature-flags-platform/pull/116) — open, unmerged; exact-head CI/Security running.
+- **Current chunk:** QA-002 — authenticated approval policy owner/admin role-denial browser regression on `test/qa-002-approval-policy-role-denial`, based on PR #116 merge `13dbec2cac4e378b8a08192cdd3f45638104e85c`.
+- **Current PR:** No QA-002 PR opened yet. PR #116 / QA-001 is merged.
 - **PR #115 exact-head validation:** CI [#47485090548](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47485090548) passed all 60 steps and Security [#47485090523](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47485090523) passed audit/CodeQL. Post-merge `main` CI [#47486900862](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47486900862) and Security [#47486900754](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47486900754) passed.
 - **Review automation:** Robin's PR review did not run because the 107,642-character filtered diff exceeds the configured 50,000-character single-shot limit with agent mode off. The cap was not raised; no findings or review threads were produced. Advisory only.
 - **Implementation:** owner-only opt-in in the existing quorum/expiry policy form; grant creation to an existing member by email resolved server-side from the verified active organization; privacy-safe incoming/outgoing grant history; intended-delegate accept/decline; grantor/owner revoke with confirmation. No new API endpoint, role/permission or database schema.
-- **Main baseline:** `05bd877717a44518ffea252f32b6bcfb24164cf4` (PR #115 merge). Post-merge CI/Security both passed.
+- **Main baseline:** `13dbec2cac4e378b8a08192cdd3f45638104e85c` (PR #116 merge). Post-merge CI #47491173360 and Security #47491173349 passed.
 - **Guardrails:** Do not merge unless explicitly instructed.
 
 ## Read before changing anything
@@ -383,3 +383,16 @@ Base: `main` at `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af`; post-merge CI [#4518
 - The exact QA-001 PR head must pass full CI and Security before the PR is considered ready; never merge automatically.
 
 - **Advisory review:** Robin's review did not execute because the 72,660-character filtered diff exceeded the configured 50,000-character single-shot limit; no partial diff, findings or review threads were generated, and the limit was not raised.
+
+
+## Completed QA-001 — authenticated approval dashboard browser regression
+
+- PR #116 merged as `13dbec2cac4e378b8a08192cdd3f45638104e85c`. Implementation head `69d21cb2f4ab9702d12d98dd465970deb85ef14b` passed CI #47490731249 and Security #47490731314; post-merge main CI #47491173360 and Security #47491173349 passed.
+- The Chromium journey tests signed-out approval-route protection, owner and secondary-admin registration, explicit sign-in, protected profile, organization creation/activation, owner policy opt-in and delegation controls. The secondary admin membership seed is limited to disposable CI PostgreSQL; no invitation or real email is sent.
+
+## QA-002 current chunk
+
+- Extend `apps/web/tooling/approval-dashboard.browser-e2e.mjs`: after the owner flow, sign out and sign in as the seeded admin, activate the organization through the UI, and revisit approvals.
+- Assert the admin can reach approvals/inbox and allowed delegation management while owner-only policy panel/form/checkbox are absent.
+- Reuse QA-001's disposable-database fixture only. No product permission changes, invitations, grants, real email, production DB, providers or deployments.
+- Require exact-head full CI and Security; do not merge automatically.

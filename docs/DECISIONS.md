@@ -1212,10 +1212,20 @@ This log distinguishes repository facts, requirements from the project specifica
 
 ## DEC-112 — Dependency-free Chromium regression for authenticated approval UI (QA-001)
 
-- **Status:** In progress in PR [#116](https://github.com/armanpreet-singh/feature-flags-platform/pull/116), branch `test/qa-001-approval-dashboard-browser-e2e`, based on PR #115 merge `05bd877717a44518ffea252f32b6bcfb24164cf4`. Exact-head CI/Security pending.
+- **Status:** Complete — PR #116 merged as `13dbec2cac4e378b8a08192cdd3f45638104e85c`. Exact-head CI [#47490731249](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47490731249) and Security [#47490731314](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47490731314) passed; post-merge CI [#47491173360](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47491173360) and Security [#47491173349](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47491173349) passed.
 - **Context:** The approval dashboard gained an authenticated organization workflow, but CI previously covered helper/server integration without exercising actual browser interactions. GAP-005 calls for incremental browser/E2E coverage while avoiding an unnecessary dependency addition.
 - **Decision:** Use the Chrome binary supplied by the GitHub-hosted Ubuntu runner and Node.js' built-in WebSocket implementation to drive the Chrome DevTools Protocol. Do not add Playwright, Selenium, a runtime package or a second lockfile solely for this bounded flow.
-- **Coverage:** Start with signed-out route protection, registration without automatic sign-in, explicit sign-in, protected profile access, authenticated organization creation/activation and owner-only delegation opt-in. Assert that delegation starts disabled and grant-creation controls appear only after the owner updates policy.
+- **Coverage:** Signed-out route protection, owner/secondary-admin registration, explicit owner sign-in, protected profile, authenticated organization creation/activation and owner-only delegation opt-in. The second admin membership is seeded only in disposable CI PostgreSQL to satisfy the actual quorum prerequisite; no invitation, grant or real email is created.
 - **Test environment:** Use disposable CI PostgreSQL, the actual Next.js and API services, local loopback Better Auth/JWKS/API origins and stub email delivery. Run Next.js in development mode only for this browser test so its server-side API client can call the loopback HTTP API; production build and Docker image checks remain separately in CI.
 - **Boundaries:** Do not create invitations or delegation grants, send real email, access Neon/production databases, run production migrations, configure providers/secrets or deploy. The initial Chromium journey is not full cross-browser certification and does not close the need for broader workflow coverage or lint.
 - **References:** GAP-005; QA-001; `.github/workflows/ci.yml`; `tooling/smoke-apps.sh`; `apps/web/tooling/approval-dashboard.browser-e2e.mjs`.
+
+
+## DEC-113 — Browser verification of owner/admin approval-policy boundary (QA-002)
+
+- **Status:** Implementation in progress on `test/qa-002-approval-policy-role-denial`, based on PR #116 QA-001 merge `13dbec2cac4e378b8a08192cdd3f45638104e85c`.
+- **Context:** QA-001 proves the owner can enable delegation and access the management form, but does not verify the owner-only policy boundary for a non-owner organization admin. GAP-005 calls for role-denial browser coverage.
+- **Decision:** Extend the same dependency-free Chromium CDP journey. After the owner saves policy, sign out, sign in as the test admin, activate the same organization using the supported UI, and open the approvals dashboard.
+- **Assertions:** The admin can reach approval requests/inbox and the delegation-management area. The owner-only policy panel, policy form and delegation opt-in checkbox must not be present. The admin's allowed delegation controls must remain present.
+- **Environment:** Use the two UI-registered test accounts and membership seed in disposable CI PostgreSQL already required by QA-001. Do not create an invitation, delegation grant or email. No product permission, endpoint, schema, provider or deployment changes.
+- **Acceptance:** Exact-head CI, including the browser journey and existing integration/build/container/Compose checks, plus Security audit/CodeQL must pass. This is not comprehensive lifecycle or multi-browser coverage.

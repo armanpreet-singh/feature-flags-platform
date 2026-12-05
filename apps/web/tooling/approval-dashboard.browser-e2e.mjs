@@ -409,7 +409,71 @@ async function main() {
     );
     assert.ok((await bodyText()).includes("Send delegation request"));
 
-    console.log("Approval dashboard browser E2E passed: signed-out guard, registration/sign-in, organization creation/activation and owner delegation opt-in.");
+    // The second account is an organization admin. Verify it can reach the
+    // request-scoped approval inbox and delegation area, but owner-only policy
+    // controls are not rendered for this role.
+    await navigate("/profile");
+    await waitFor(async () => (await bodyText()).includes(email), "owner profile before sign-out");
+    await click("button.auth-submit");
+    await waitFor(
+      () => client.evaluate("location.pathname === '/sign-in'"),
+      "owner sign-out before role switch",
+    );
+
+    await navigate("/sign-in?callbackURL=%2Fprofile");
+    await fill('input[name="email"]', secondaryAdminEmail);
+    await fill('input[name="password"]', password);
+    await click('form button[type="submit"]');
+    await waitFor(
+      () => client.evaluate("location.pathname === '/profile'"),
+      "admin sign-in redirect",
+    );
+    await waitFor(
+      async () => (await bodyText()).includes(secondaryAdminEmail),
+      "authenticated admin profile",
+    );
+
+    await navigate("/organizations");
+    await waitFor(
+      async () => (await bodyText()).includes(organizationName),
+      "admin organization membership",
+    );
+    await click(".organization-switch");
+    await waitFor(
+      async () => {
+        const text = await bodyText();
+        return text.includes(organizationName) && text.includes("Active");
+      },
+      "admin activation of the organization",
+    );
+
+    await navigate("/dashboard/approvals");
+    await waitFor(
+      async () => {
+        const text = await bodyText();
+        return text.includes("Approval requests") &&
+          text.includes("Approval delegations") &&
+          text.includes("Approval inbox");
+      },
+      "admin approval inbox and delegation area",
+      50_000,
+    );
+    const adminControls = await client.evaluate(
+      `JSON.stringify({
+        policyPanel: document.querySelector(".dashboard-approval-policy") !== null,
+        policyForm: document.querySelector(".dashboard-approval-policy-form") !== null,
+        delegationToggle: document.querySelector('input[aria-label="Allow approval delegation"]') !== null,
+        delegationCreate: document.querySelector('input[name="delegateEmail"]') !== null
+      })`,
+    );
+    const adminView = JSON.parse(adminControls);
+    assert.equal(adminView.policyPanel, false, "An admin must not receive the owner-only approval policy panel");
+    assert.equal(adminView.policyForm, false, "An admin must not receive the owner-only approval policy form");
+    assert.equal(adminView.delegationToggle, false, "An admin must not receive the owner-only delegation opt-in");
+    assert.equal(adminView.delegationCreate, true, "An admin should retain the allowed delegation-management controls");
+
+    console.log("Approval dashboard browser E2E passed: signed-out guard, registration/sign-in, organization activation, owner delegation opt-in, and admin denial of owner-only policy controls.");
+
   } finally {
     try {
       await client?.send("Browser.close");
