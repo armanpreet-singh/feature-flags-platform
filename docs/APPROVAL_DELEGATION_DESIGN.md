@@ -1,7 +1,7 @@
 # Approval delegation design (APPROVAL-ARCH-001)
 
-**Status:** Proposed design; review required before implementation  
-**Baseline:** main at APPROVAL-UI-005 / PR #111 merge commit 1c72fc0751db1f16528cc100d17244846c7975a2  
+**Status:** Accepted design; APPROVAL-API-004 implementation in progress  
+**Baseline:** main at APPROVAL-ARCH-001 / PR #112 merge commit 1bed792be1f896c1601f81d5c7545ae724c9dbce  
 **Scope:** Organization-scoped, time-bounded delegation of approval eligibility for future requests. This document does not implement delegation.
 
 ## 1. Context and current invariants
@@ -164,22 +164,22 @@ The future API/data chunk must add disposable-PostgreSQL and real HTTP integrati
 - **Unlimited fan-in or chains:** multiple delegators funneling into one delegate or chained grants make quorum capacity and authorization difficult to reason about and risk counting one human repeatedly.
 - **Role mutation as delegation:** changing Better Auth organization roles to represent a temporary grant broadens unrelated permissions and mixes identity administration with request review.
 
-## 10. Decisions required before implementation
+## 10. Approved implementation choices
 
-Review and explicitly accept or amend these points:
+The following choices were accepted with APPROVAL-ARCH-001 and govern APPROVAL-API-004:
 
-1. Maximum grant duration (recommended: 30 days).
-2. Whether only the grantor and organization owner may revoke (recommended) and whether an owner may revoke admin grants.
-3. One active incoming and outgoing grant per subject (recommended).
-4. Immediate revocation of not-yet-cast delegated authority on already-pending requests (recommended).
-5. Whether delegated members may be selected for approval by default or whether a separate organization-level opt-in is required.
-6. Whether delegation audit reasons are needed; default recommendation is no free-form reason in the first version.
+1. Maximum duration is 30 days; each grant accepts a duration from 1 through 30 days, default 30. The expiry is anchored to the database-created timestamp.
+2. The grantor can revoke their own grant; an organization owner can revoke any grant, including an admin's grant.
+3. At most one pending/active outgoing grant per delegator and one pending/active incoming grant per delegate may exist in an organization.
+4. Revocation immediately blocks uncast delegated votes on already-pending requests. A vote committed before revocation remains immutable and retained.
+5. Delegation requires an explicit organization-owner opt-in. The setting defaults to false and is exposed by the existing approval-policy endpoint. Disabling it prevents new grants and excludes delegates from future request snapshots; it does not rewrite snapshots already created.
+6. No free-form reason is stored in the first implementation. Durable actor, grantor, delegate, grant ID, before/after state and timestamp context are recorded in audit events.
 
 ## 11. Delivery sequence and boundaries
 
-1. Approve this model and DEC-109.
-2. Implement the API/data foundation and real authorization/invariant tests without dashboard UI.
+1. APPROVAL-ARCH-001 and DEC-109 are accepted.
+2. APPROVAL-API-004 implements the API/data foundation and real authorization/invariant tests without dashboard UI.
 3. Add an authenticated dashboard grant/accept/revoke flow in a separate UI chunk.
 4. Consider notification delivery only after a verified provider sender and delivery-failure compensation are explicitly approved.
 
-This is a design-only chunk. It adds no endpoint, permission, Prisma model, migration, scheduler, dependency, database write, provider configuration, secret or deployment. Escalation, staged groups and conditional routing remain separately deferred.
+The approved design does not authorize production/Neon migrations or writes, provider configuration, secret changes or deployment. Escalation, staged groups and conditional routing remain separately deferred.

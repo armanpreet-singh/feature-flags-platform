@@ -264,7 +264,11 @@ export default async function ApprovalDashboardPage({
     if (error instanceof FeatureApiError && error.status === 401) {
       redirect("/sign-in?callbackURL=%2Fdashboard%2Fapprovals");
     }
-    loadError = getErrorMessage(error);
+    // Approval policy management/read is owner/admin-only. A member may still
+    // load the inbox because the API filters it to their immutable voter snapshot.
+    if (!(error instanceof FeatureApiError && error.status === 403)) {
+      loadError = getErrorMessage(error);
+    }
   }
 
   if (filters.success && !loadError) {

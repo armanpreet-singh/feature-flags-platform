@@ -13,7 +13,7 @@ import { z } from "zod";
 import { Prisma } from "../generated/prisma/client.js";
 import { AuditService, userAuditActor, type AuditSnapshot } from "../audit/audit.service.js";
 import { EvaluationEventStreamService } from "../evaluation/evaluation-event-stream.service.js";
-import { MembershipAuthorizationService } from "../organizations/membership-authorization.service.js";
+import { MembershipAuthorizationService, parseOrganizationRoles } from "../organizations/membership-authorization.service.js";
 import { retrySerializableTransaction } from "../prisma/serializable-transaction.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 
@@ -47,26 +47,53 @@ const DEFAULT_REQUEST_EXPIRY_DAYS = 7;
 const approvalPolicySchema = z.object({
   requiredApprovals: z.number().int().min(1).max(5).optional(),
   requestExpiryDays: z.number().int().min(1).max(30).optional(),
+  approvalDelegationEnabled: z.boolean().optional(),
 }).strict().refine((value) =>
   value.requiredApprovals !== undefined ||
-  value.requestExpiryDays !== undefined,
+  value.requestExpiryDays !== undefined ||
+  value.approvalDelegationEnabled !== undefined,
 );
 
 async function countEligibleApprovers(
   transaction: Prisma.TransactionClient,
   organizationId: string,
+  delegationEnabled: boolean,
+  excludedSubject: string,
 ): Promise<bigint> {
-  const rows = await transaction.$queryRawUnsafe<Array<{ count: string }>>(
-    `SELECT COUNT(DISTINCT "userId")::text AS count
-     FROM auth."member"
-     WHERE "organizationId" = $1
-       AND EXISTS (
-         SELECT 1
-         FROM unnest(string_to_array("role", ',')) AS roles(role_value)
-         WHERE btrim(role_value) IN ('owner', 'admin')
-       )`,
-    organizationId,
-  );
+  const rows = await transaction.$queryRaw<Array<{ count: string }>>(Prisma.sql`
+    SELECT COUNT(*)::text AS count
+    FROM (
+      SELECT direct_member."userId" AS subject
+      FROM auth."member" AS direct_member
+      WHERE direct_member."organizationId" = ${organizationId}
+        AND direct_member."userId" <> ${excludedSubject}
+        AND EXISTS (
+          SELECT 1
+          FROM unnest(string_to_array(direct_member."role", ',')) AS roles(role_value)
+          WHERE btrim(role_value) IN ('owner', 'admin')
+        )
+      UNION
+      SELECT delegation."delegate_subject" AS subject
+      FROM "public"."approval_delegation" AS delegation
+      JOIN auth."member" AS delegate_member
+        ON delegate_member."organizationId" = delegation."organization_id"
+       AND delegate_member."userId" = delegation."delegate_subject"
+      JOIN auth."member" AS delegator_member
+        ON delegator_member."organizationId" = delegation."organization_id"
+       AND delegator_member."userId" = delegation."delegator_subject"
+      WHERE ${delegationEnabled}::boolean = TRUE
+        AND delegation."organization_id" = ${organizationId}
+        AND delegation."delegate_subject" <> ${excludedSubject}
+        AND delegation."delegator_subject" <> ${excludedSubject}
+        AND delegation."status" = 'active'
+        AND delegation."expires_at" > clock_timestamp()
+        AND EXISTS (
+          SELECT 1
+          FROM unnest(string_to_array(delegator_member."role", ',')) AS roles(role_value)
+          WHERE btrim(role_value) IN ('owner', 'admin')
+        )
+    ) AS eligible_subjects
+  `);
   return BigInt(rows[0]?.count ?? "0");
 }
 
@@ -154,6 +181,106 @@ async function approvalRequestExpired(
   return rows[0]?.expired ?? true;
 }
 
+type VoteAuthority = {
+  source: "direct" | "delegated";
+  delegationId: string | null;
+  delegatorSubject: string | null;
+};
+
+async function currentOrganizationRoles(
+  transaction: Prisma.TransactionClient,
+  organizationId: string,
+  subject: string,
+): Promise<string[]> {
+  const rows = await transaction.$queryRaw<Array<{ role: string }>>(Prisma.sql`
+    SELECT "role"
+    FROM auth."member"
+    WHERE "organizationId" = ${organizationId}
+      AND "userId" = ${subject}
+    FOR SHARE
+  `);
+  return rows[0]?.role ? parseOrganizationRoles(rows[0].role) : [];
+}
+
+async function authorizeApprovalVote(
+  transaction: Prisma.TransactionClient,
+  organizationId: string,
+  approvalRequestId: string,
+  snapshotCreatedAt: Date | null,
+  subject: string,
+): Promise<VoteAuthority> {
+  const actorRoles = await currentOrganizationRoles(transaction, organizationId, subject);
+  const isDirectApprover = actorRoles.some((role) => role === "owner" || role === "admin");
+
+  // Existing rows predate immutable approver snapshots. Preserve their original
+  // direct owner/admin behavior, but never infer a delegate for a legacy request.
+  if (snapshotCreatedAt === null) {
+    if (!isDirectApprover) {
+      throw new ForbiddenException("You are not eligible to decide this approval request.");
+    }
+    return { source: "direct", delegationId: null, delegatorSubject: null };
+  }
+
+  const snapshot = await transaction.approvalRequestApprover.findUnique({
+    where: {
+      approvalRequestId_approverSubject: {
+        approvalRequestId,
+        approverSubject: subject,
+      },
+    },
+  });
+  if (!snapshot) {
+    throw new ForbiddenException("You are not eligible to decide this approval request.");
+  }
+
+  if (isDirectApprover) {
+    // A delegate who also has direct owner/admin authority is still one human
+    // voter and may use that direct authority if their grant has been revoked.
+    return { source: "direct", delegationId: null, delegatorSubject: null };
+  }
+  if (snapshot.source !== "delegated" || !snapshot.delegationId || !snapshot.delegatorSubject) {
+    throw new ForbiddenException("You no longer have direct approval authority for this request.");
+  }
+
+  const grantRows = await transaction.$queryRaw<Array<{
+    status: string;
+    unexpired: boolean;
+    delegatorRole: string;
+  }>>(Prisma.sql`
+    SELECT
+      delegation."status" AS "status",
+      delegation."expires_at" > clock_timestamp() AS "unexpired",
+      delegator_member."role" AS "delegatorRole"
+    FROM "public"."approval_delegation" AS delegation
+    JOIN auth."member" AS delegate_member
+      ON delegate_member."organizationId" = delegation."organization_id"
+     AND delegate_member."userId" = delegation."delegate_subject"
+    JOIN auth."member" AS delegator_member
+      ON delegator_member."organizationId" = delegation."organization_id"
+     AND delegator_member."userId" = delegation."delegator_subject"
+    WHERE delegation."id" = ${snapshot.delegationId}::uuid
+      AND delegation."organization_id" = ${organizationId}
+      AND delegation."delegate_subject" = ${subject}
+      AND delegation."delegator_subject" = ${snapshot.delegatorSubject}
+    FOR SHARE OF delegation, delegate_member, delegator_member
+  `);
+  const grant = grantRows[0];
+  const delegatorRoles = grant ? parseOrganizationRoles(grant.delegatorRole) : [];
+  if (
+    !grant ||
+    grant.status !== "active" ||
+    !grant.unexpired ||
+    !delegatorRoles.some((role) => role === "owner" || role === "admin")
+  ) {
+    throw new ForbiddenException("The approval delegation is no longer active.");
+  }
+  return {
+    source: "delegated",
+    delegationId: snapshot.delegationId,
+    delegatorSubject: snapshot.delegatorSubject,
+  };
+}
+
 function validateStoredConfiguration(value: Prisma.JsonValue): ConfigurationState {
   const parsed = storedConfigurationSchema.safeParse(value);
   if (!parsed.success) throw new Error("Stored approval configuration is invalid.");
@@ -230,6 +357,7 @@ export class ApprovalService {
       organizationId: membership.organizationId,
       requiredApprovals: policy?.requiredApprovals ?? 1,
       requestExpiryDays: policy?.requestExpiryDays ?? DEFAULT_REQUEST_EXPIRY_DAYS,
+      approvalDelegationEnabled: policy?.approvalDelegationEnabled ?? false,
       updatedBy: policy?.updatedBy ?? null,
       updatedAt: policy?.updatedAt.toISOString() ?? null,
     };
@@ -254,29 +382,38 @@ export class ApprovalService {
       });
       const previousRequiredApprovals = existing?.requiredApprovals ?? 1;
       const previousRequestExpiryDays = existing?.requestExpiryDays ?? DEFAULT_REQUEST_EXPIRY_DAYS;
+      const previousDelegationEnabled = existing?.approvalDelegationEnabled ?? false;
       const nextRequiredApprovals = parsed.requiredApprovals ?? previousRequiredApprovals;
       const nextRequestExpiryDays = parsed.requestExpiryDays ?? previousRequestExpiryDays;
+      const nextDelegationEnabled = parsed.approvalDelegationEnabled ?? previousDelegationEnabled;
 
-      if (parsed.requiredApprovals !== undefined) {
+      if (
+        parsed.requiredApprovals !== undefined ||
+        (parsed.approvalDelegationEnabled === true && !previousDelegationEnabled)
+      ) {
         const eligibleApprovers = await countEligibleApprovers(
           transaction,
           membership.organizationId,
+          nextDelegationEnabled,
+          membership.subject,
         );
-        if (eligibleApprovers - 1n < BigInt(nextRequiredApprovals)) {
+        if (eligibleApprovers < BigInt(nextRequiredApprovals)) {
           throw new ConflictException(
-            "The organization does not have enough distinct owner/admin accounts for this approval quorum.",
+            "The organization does not have enough distinct eligible approvers for this approval quorum.",
           );
         }
       }
 
       if (
         previousRequiredApprovals === nextRequiredApprovals &&
-        previousRequestExpiryDays === nextRequestExpiryDays
+        previousRequestExpiryDays === nextRequestExpiryDays &&
+        previousDelegationEnabled === nextDelegationEnabled
       ) {
         return {
           organizationId: membership.organizationId,
           requiredApprovals: previousRequiredApprovals,
           requestExpiryDays: previousRequestExpiryDays,
+          approvalDelegationEnabled: previousDelegationEnabled,
           updatedBy: existing?.updatedBy ?? null,
           updatedAt: existing?.updatedAt.toISOString() ?? null,
         };
@@ -288,11 +425,13 @@ export class ApprovalService {
           organizationId: membership.organizationId,
           requiredApprovals: nextRequiredApprovals,
           requestExpiryDays: nextRequestExpiryDays,
+          approvalDelegationEnabled: nextDelegationEnabled,
           updatedBy: membership.subject,
         },
         update: {
           requiredApprovals: nextRequiredApprovals,
           requestExpiryDays: nextRequestExpiryDays,
+          approvalDelegationEnabled: nextDelegationEnabled,
           updatedBy: membership.subject,
         },
       });
@@ -305,16 +444,19 @@ export class ApprovalService {
         beforeState: {
           requiredApprovals: previousRequiredApprovals,
           requestExpiryDays: previousRequestExpiryDays,
+          approvalDelegationEnabled: previousDelegationEnabled,
         },
         afterState: {
           requiredApprovals: updated.requiredApprovals,
           requestExpiryDays: updated.requestExpiryDays,
+          approvalDelegationEnabled: updated.approvalDelegationEnabled,
         },
       });
       return {
         organizationId: membership.organizationId,
         requiredApprovals: updated.requiredApprovals,
         requestExpiryDays: updated.requestExpiryDays,
+        approvalDelegationEnabled: updated.approvalDelegationEnabled,
         updatedBy: updated.updatedBy,
         updatedAt: updated.updatedAt.toISOString(),
       };
@@ -396,14 +538,17 @@ export class ApprovalService {
 
       const policy = await transaction.approvalPolicy.findUnique({
         where: { organizationId: membership.organizationId },
-        select: { requiredApprovals: true },
+        select: { requiredApprovals: true, approvalDelegationEnabled: true },
       });
       const requiredApprovals = policy?.requiredApprovals ?? 1;
+      const delegationEnabled = policy?.approvalDelegationEnabled ?? false;
       const eligibleApprovers = await countEligibleApprovers(
         transaction,
         membership.organizationId,
+        delegationEnabled,
+        membership.subject,
       );
-      if (eligibleApprovers - 1n < BigInt(requiredApprovals)) {
+      if (eligibleApprovers < BigInt(requiredApprovals)) {
         throw new ConflictException(
           "The organization no longer has enough distinct owner/admin accounts for this approval quorum.",
         );
@@ -423,6 +568,119 @@ export class ApprovalService {
           requestedState: requestedState as unknown as Prisma.InputJsonValue,
         },
       });
+      if (delegationEnabled) {
+        await transaction.$queryRaw(Prisma.sql`
+          SELECT delegation."id"
+          FROM "public"."approval_delegation" AS delegation
+          JOIN auth."member" AS delegate_member
+            ON delegate_member."organizationId" = delegation."organization_id"
+           AND delegate_member."userId" = delegation."delegate_subject"
+          JOIN auth."member" AS delegator_member
+            ON delegator_member."organizationId" = delegation."organization_id"
+           AND delegator_member."userId" = delegation."delegator_subject"
+          WHERE delegation."organization_id" = ${membership.organizationId}
+            AND delegation."status" = 'active'
+            AND delegation."expires_at" > clock_timestamp()
+            AND EXISTS (
+              SELECT 1
+              FROM unnest(string_to_array(delegator_member."role", ',')) AS roles(role_value)
+              WHERE btrim(role_value) IN ('owner', 'admin')
+            )
+          FOR SHARE OF delegation, delegate_member, delegator_member
+        `);
+      }
+      const directSnapshotRows = await transaction.$queryRaw<Array<{ approverSubject: string }>>(Prisma.sql`
+        INSERT INTO "public"."approval_request_approver" (
+          "approval_request_id", "organization_id", "approver_subject",
+          "source", "delegation_id", "delegator_subject"
+        )
+        SELECT
+          ${approval.id}::uuid,
+          ${membership.organizationId},
+          direct_member."userId",
+          'direct',
+          NULL,
+          NULL
+        FROM auth."member" AS direct_member
+        WHERE direct_member."organizationId" = ${membership.organizationId}
+          AND direct_member."userId" <> ${membership.subject}
+          AND EXISTS (
+            SELECT 1
+            FROM unnest(string_to_array(direct_member."role", ',')) AS roles(role_value)
+            WHERE btrim(role_value) IN ('owner', 'admin')
+          )
+          AND (
+            ${delegationEnabled}::boolean = FALSE
+            OR NOT EXISTS (
+              SELECT 1
+              FROM "public"."approval_delegation" AS delegated
+              JOIN auth."member" AS delegated_grantor
+                ON delegated_grantor."organizationId" = delegated."organization_id"
+               AND delegated_grantor."userId" = delegated."delegator_subject"
+              WHERE delegated."organization_id" = ${membership.organizationId}
+                AND delegated."delegate_subject" = direct_member."userId"
+                AND delegated."status" = 'active'
+                AND delegated."expires_at" > clock_timestamp()
+                AND EXISTS (
+                  SELECT 1
+                  FROM unnest(string_to_array(delegated_grantor."role", ',')) AS grantor_roles(role_value)
+                  WHERE btrim(role_value) IN ('owner', 'admin')
+                )
+            )
+          )
+        RETURNING "approver_subject" AS "approverSubject"
+      `);
+      const delegatedSnapshotRows = delegationEnabled
+        ? await transaction.$queryRaw<Array<{ approverSubject: string }>>(Prisma.sql`
+            INSERT INTO "public"."approval_request_approver" (
+              "approval_request_id", "organization_id", "approver_subject",
+              "source", "delegation_id", "delegator_subject"
+            )
+            SELECT
+              ${approval.id}::uuid,
+              ${membership.organizationId},
+              delegated."delegate_subject",
+              'delegated',
+              delegated."id",
+              delegated."delegator_subject"
+            FROM "public"."approval_delegation" AS delegated
+            JOIN auth."member" AS delegate_member
+              ON delegate_member."organizationId" = delegated."organization_id"
+             AND delegate_member."userId" = delegated."delegate_subject"
+            JOIN auth."member" AS delegator_member
+              ON delegator_member."organizationId" = delegated."organization_id"
+             AND delegator_member."userId" = delegated."delegator_subject"
+            WHERE delegated."organization_id" = ${membership.organizationId}
+              AND delegated."delegate_subject" <> ${membership.subject}
+              AND delegated."delegator_subject" <> ${membership.subject}
+              AND delegated."status" = 'active'
+              AND delegated."expires_at" > clock_timestamp()
+              AND EXISTS (
+                SELECT 1
+                FROM unnest(string_to_array(delegator_member."role", ',')) AS roles(role_value)
+                WHERE btrim(role_value) IN ('owner', 'admin')
+              )
+              AND NOT EXISTS (
+                SELECT 1
+                FROM "public"."approval_request_approver" AS existing
+                WHERE existing."approval_request_id" = ${approval.id}::uuid
+                  AND existing."approver_subject" = delegated."delegate_subject"
+              )
+            ON CONFLICT ("approval_request_id", "approver_subject") DO NOTHING
+            RETURNING "approver_subject" AS "approverSubject"
+          `)
+        : [];
+      const snapshotCount = directSnapshotRows.length + delegatedSnapshotRows.length;
+      if (snapshotCount < requiredApprovals) {
+        throw new ConflictException("The organization no longer has enough distinct eligible approvers for this request.");
+      }
+      await transaction.$executeRaw(Prisma.sql`
+        UPDATE "public"."approval_request"
+        SET "approver_snapshot_created_at" = clock_timestamp()
+        WHERE "id" = ${approval.id}::uuid
+          AND "organization_id" = ${membership.organizationId}
+      `);
+
       const fields = changedFields(currentState, requestedState);
       await this.audit.record(transaction, {
         organizationId: membership.organizationId,
@@ -457,11 +715,17 @@ export class ApprovalService {
     input: unknown,
   ) {
     const membership = await this.membershipAuthorization.requirePermission(
-      principal, organizationId, "approval:read",
+      principal, organizationId, "flag:read",
     );
     const parsed = parseInput(listQuerySchema, input, "Approval request query is invalid.");
+    const canReviewOrganizationInbox = membership.roles.some(
+      (role) => role === "owner" || role === "admin",
+    );
     const where = {
       organizationId: membership.organizationId,
+      ...(!canReviewOrganizationInbox ? {
+        approvers: { some: { approverSubject: membership.subject } },
+      } : {}),
       ...(parsed.status === undefined ? {} : { status: parsed.status }),
       ...(parsed.projectId === undefined ? {} : { projectId: parsed.projectId }),
     };
@@ -505,7 +769,7 @@ export class ApprovalService {
     approvalRequestId: string,
   ) {
     const membership = await this.membershipAuthorization.requirePermission(
-      principal, organizationId, "approval:decide",
+      principal, organizationId, "flag:read",
     );
     const id = parseInput(uuidSchema, approvalRequestId, "Approval request ID is invalid.");
     const result = await retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
@@ -520,6 +784,13 @@ export class ApprovalService {
       if (await approvalRequestExpired(transaction, request.id, membership.organizationId)) {
         throw new ConflictException("Approval request has expired.");
       }
+      const authority = await authorizeApprovalVote(
+        transaction,
+        membership.organizationId,
+        request.id,
+        request.approverSnapshotCreatedAt,
+        membership.subject,
+      );
       const priorVote = await transaction.approvalDecision.findUnique({
         where: {
           approvalRequestId_actorId: {
@@ -565,6 +836,10 @@ export class ApprovalService {
           approvalRequestId: request.id,
           actorId: membership.subject,
           decision: "approved",
+          ...(authority.source === "delegated" ? {
+            delegationId: authority.delegationId!,
+            delegatorSubject: authority.delegatorSubject!,
+          } : {}),
         },
       });
       const approvalsReceived = await transaction.approvalDecision.count({
@@ -584,6 +859,13 @@ export class ApprovalService {
           approvalsReceived,
           approvalsRequired: request.requiredApprovals,
         },
+        ...(authority.source === "delegated" ? {
+          metadata: {
+            decisionSource: "delegated",
+            delegationId: authority.delegationId!,
+            delegatorSubject: authority.delegatorSubject!,
+          },
+        } : {}),
       });
 
       if (approvalsReceived < request.requiredApprovals) {
@@ -661,6 +943,13 @@ export class ApprovalService {
           approvalsReceived,
           approvalsRequired: request.requiredApprovals,
         },
+        ...(authority.source === "delegated" ? {
+          metadata: {
+            decisionSource: "delegated",
+            delegationId: authority.delegationId!,
+            delegatorSubject: authority.delegatorSubject!,
+          },
+        } : {}),
       });
       const updated = await transaction.approvalRequest.findFirstOrThrow({
         where: { id: request.id, organizationId: membership.organizationId },
@@ -709,7 +998,7 @@ export class ApprovalService {
     approvalRequestId: string,
   ) {
     const membership = await this.membershipAuthorization.requirePermission(
-      principal, organizationId, "approval:decide",
+      principal, organizationId, "flag:read",
     );
     const id = parseInput(uuidSchema, approvalRequestId, "Approval request ID is invalid.");
     return retrySerializableTransaction(() => this.prisma.$transaction(async (transaction) => {
@@ -724,6 +1013,13 @@ export class ApprovalService {
       if (await approvalRequestExpired(transaction, request.id, membership.organizationId)) {
         throw new ConflictException("Approval request has expired.");
       }
+      const authority = await authorizeApprovalVote(
+        transaction,
+        membership.organizationId,
+        request.id,
+        request.approverSnapshotCreatedAt,
+        membership.subject,
+      );
       const priorVote = await transaction.approvalDecision.findUnique({
         where: {
           approvalRequestId_actorId: {
@@ -740,6 +1036,10 @@ export class ApprovalService {
           approvalRequestId: request.id,
           actorId: membership.subject,
           decision: "rejected",
+          ...(authority.source === "delegated" ? {
+            delegationId: authority.delegationId!,
+            delegatorSubject: authority.delegatorSubject!,
+          } : {}),
         },
       });
       const updatedCount = await transaction.approvalRequest.updateMany({
@@ -766,6 +1066,13 @@ export class ApprovalService {
           approvalsReceived,
           approvalsRequired: request.requiredApprovals,
         },
+        ...(authority.source === "delegated" ? {
+          metadata: {
+            decisionSource: "delegated",
+            delegationId: authority.delegationId!,
+            delegatorSubject: authority.delegatorSubject!,
+          },
+        } : {}),
       });
       const updated = await transaction.approvalRequest.findFirstOrThrow({
         where: { id: request.id, organizationId: membership.organizationId },
