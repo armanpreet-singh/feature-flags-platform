@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [workflow, smokeRunner, browserRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner] = await Promise.all([
+const [workflow, smokeRunner, browserRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner] = await Promise.all([
   readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
   readFile(new URL("./smoke-apps.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-auth-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-approval-policy-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-approval-lifecycle-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-project-flag-lifecycle-smoke.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/tooling/multi-browser-approval-delegation-lifecycle-smoke.mjs", import.meta.url), "utf8"),
 ]);
 
 test("CI installs exact-pinned Playwright binaries for all supported engines", () => {
@@ -78,6 +79,13 @@ test("the cross-browser approval-policy smoke is wired into the disposable app h
   assert.match(approvalPolicyRunner, /unchanged\.rows\[0\]/);
   assert.match(approvalPolicyRunner, /QA-007 cleanup failed/);
   assert.match(approvalPolicyRunner, /pageErrors/);
+  const policyNavigation = approvalPolicyRunner.indexOf('await page.goto(new URL("/dashboard/approvals", baseUrl)');
+  const policyHydration = approvalPolicyRunner.indexOf('await page.waitForLoadState("networkidle");', policyNavigation);
+  const delegationToggle = approvalPolicyRunner.indexOf('await page.locator(\'input[aria-label="Allow approval delegation"]\').check();');
+  assert.ok(
+    policyNavigation >= 0 && policyHydration > policyNavigation && delegationToggle > policyHydration,
+    "the controlled approval policy checkbox must not be used before the dashboard client has hydrated",
+  );
 });
 
 
@@ -149,5 +157,42 @@ test("the cross-browser project and flag lifecycle smoke is wired into the dispo
     projectCreate >= 0 && projectPersist > projectCreate && flagCreate > projectPersist &&
       flagUpdate > flagCreate && flagArchive > flagUpdate && keyReuse > flagArchive,
     "the browser smoke must create and verify a project, then create/edit/archive a flag and verify archived-key reservation",
+  );
+});
+
+
+test("the cross-browser approval delegation lifecycle smoke is wired into the disposable app harness", () => {
+  assert.match(workflow, /MULTI_BROWSER_APPROVAL_DELEGATION_E2E: "true"/);
+  assert.match(smokeRunner, /MULTI_BROWSER_APPROVAL_DELEGATION_E2E:-false/);
+  assert.match(smokeRunner, /playwright@1\.65\.2/);
+  assert.match(smokeRunner, /multi-browser-approval-delegation-lifecycle-smoke\.mjs/);
+  assert.match(approvalDelegationRunner, /expectedPlaywrightVersion = "1\.65\.2"/);
+  assert.match(approvalDelegationRunner, /\{ name: "Chromium", browserType: chromium \}/);
+  assert.match(approvalDelegationRunner, /\{ name: "Firefox", browserType: firefox \}/);
+  assert.match(approvalDelegationRunner, /\{ name: "WebKit", browserType: webkit \}/);
+  assert.match(approvalDelegationRunner, /approvalDelegationEnabled/);
+  assert.match(approvalDelegationRunner, /dashboard-approval-delegations/);
+  assert.match(approvalDelegationRunner, /delegateEmail/);
+  assert.match(approvalDelegationRunner, /Delegation request sent\./);
+  assert.match(approvalDelegationRunner, /Incoming delegation/);
+  assert.match(approvalDelegationRunner, /Outgoing delegation/);
+  assert.match(approvalDelegationRunner, /Confirm revocation/);
+  assert.match(approvalDelegationRunner, /public\.approval_delegation/);
+  assert.match(approvalDelegationRunner, /approval\.delegation\.created/);
+  assert.match(approvalDelegationRunner, /approval\.delegation\.accepted/);
+  assert.match(approvalDelegationRunner, /approval\.delegation\.revoked/);
+  assert.match(approvalDelegationRunner, /revoked_by/);
+  assert.match(approvalDelegationRunner, /QA-010 cleanup failed/);
+  assert.match(approvalDelegationRunner, /pageErrors/);
+  const createAction = approvalDelegationRunner.indexOf('createForm.locator(\\'button[type="submit"]\\').click()');
+  const pendingPersisted = approvalDelegationRunner.indexOf('waitForDelegationStatus(pool, "pending")');
+  const acceptAction = approvalDelegationRunner.indexOf('getByRole("button", { name: "Accept", exact: true }).click()');
+  const activePersisted = approvalDelegationRunner.indexOf('waitForDelegationStatus(pool, "active")');
+  const revokeAction = approvalDelegationRunner.indexOf('getByRole("button", { name: "Confirm revocation", exact: true }).click()');
+  const revokedPersisted = approvalDelegationRunner.indexOf('waitForDelegationStatus(pool, "revoked")');
+  assert.ok(
+    createAction >= 0 && pendingPersisted > createAction && acceptAction > pendingPersisted &&
+      activePersisted > acceptAction && revokeAction > activePersisted && revokedPersisted > revokeAction,
+    "the browser smoke must verify persisted pending → accepted → revoked delegation transitions in sequence",
   );
 });
