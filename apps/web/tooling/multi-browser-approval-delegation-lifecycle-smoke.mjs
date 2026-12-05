@@ -199,12 +199,13 @@ async function ensureDelegationPolicy(pool, page, engineName) {
 
 async function readLatestDelegation(pool, delegationId = null) {
   const result = await pool.query(
-    "SELECT id, status, duration_days, delegator_subject, delegate_subject, accepted_at, declined_at, " +
-    "revoked_at, revoked_by, expired_at, expires_at " +
-    "FROM public.approval_delegation " +
-    "WHERE organization_id = $1 AND delegator_subject = $2 AND delegate_subject = $3 " +
-    "AND ($4::uuid IS NULL OR id = $4::uuid) " +
-    "ORDER BY created_at DESC, id DESC LIMIT 1",
+    `SELECT id, status, duration_days, delegator_subject, delegate_subject, accepted_at, declined_at,
+      revoked_at, revoked_by, expired_at, expires_at
+    FROM public.approval_delegation
+    WHERE organization_id = $1 AND delegator_subject = $2 AND delegate_subject = $3
+      AND ($4::uuid IS NULL OR id = $4::uuid)
+    ORDER BY created_at DESC, id DESC
+    LIMIT 1`,
     [organizationId, ownerId, adminId, delegationId],
   );
   assert.equal(result.rowCount, 1, "Expected one delegation between the owner and admin");
