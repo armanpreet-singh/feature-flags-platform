@@ -204,6 +204,8 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
   assert.match(approvalDelegationRunner, /setTimeout\(resolve, 250\)/, "delegation status polling must be rate-limited");
   assert.match(approvalDelegationRunner, /throw new Error\("Approval delegation did not transition to " \+ expectedStatus\)/, "delegation status polling must fail explicitly at its deadline");
   assert.match(approvalDelegationRunner, /expired\.expires_at instanceof Date/, "lazy expiry must assert the persisted non-null deadline before comparing it");
+  assert.match(approvalDelegationRunner, /if \(delegationId !== null\)[\s\S]*?assert\.equal\(typeof delegationId, "string"/, "specific delegation IDs must be validated before the UUID cast");
+  assert.match(approvalDelegationRunner, /assert\.match\(\s*delegationId,[\s\S]*?UUID from the disposable test fixture/, "specific delegation IDs must match the UUID shape");
   const delegationReaderStart = approvalDelegationRunner.indexOf("async function readLatestDelegation(");
   const delegationReaderEnd = approvalDelegationRunner.indexOf("async function waitForDelegationStatus(", delegationReaderStart);
   const delegationReader = approvalDelegationRunner.slice(delegationReaderStart, delegationReaderEnd);
