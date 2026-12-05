@@ -219,6 +219,12 @@ async function waitForDelegationStatus(pool, expectedStatus) {
   throw new Error("Approval delegation did not transition to " + expectedStatus);
 }
 
+function findDelegationCard(page, direction, status) {
+  return page.locator(".dashboard-approval-delegation-card")
+    .filter({ has: page.getByText(direction, { exact: true }) })
+    .filter({ has: page.getByText(status, { exact: true }) });
+}
+
 async function assertAudit(pool, delegationId, action, actorId) {
   const result = await pool.query(
     "SELECT actor_type, actor_id, action FROM public.audit_event " +
@@ -270,7 +276,7 @@ async function runEngine(name, browserType) {
     assert.equal(pending.revoked_at, null);
     await assertAudit(pool, pending.id, "approval.delegation.created", ownerId);
 
-    const outgoing = page.locator(".dashboard-approval-delegation-card").filter({ hasText: "Outgoing delegation" });
+    const outgoing = findDelegationCard(page, "Outgoing delegation", "Pending acceptance");
     await outgoing.waitFor({ state: "visible", timeout: 30_000 });
     await outgoing.getByText("Pending acceptance", { exact: true }).waitFor({ state: "visible" });
     assert.equal(await outgoing.getByRole("button", { name: "Accept", exact: true }).count(), 0);
@@ -282,7 +288,7 @@ async function runEngine(name, browserType) {
     await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
     await page.waitForLoadState("networkidle");
 
-    const incoming = page.locator(".dashboard-approval-delegation-card").filter({ hasText: "Incoming delegation" });
+    const incoming = findDelegationCard(page, "Incoming delegation", "Pending acceptance");
     await incoming.waitFor({ state: "visible", timeout: 60_000 });
     await incoming.getByText("Pending acceptance", { exact: true }).waitFor({ state: "visible" });
     await incoming.getByRole("button", { name: "Accept", exact: true }).waitFor({ state: "visible" });
@@ -290,7 +296,12 @@ async function runEngine(name, browserType) {
     assert.equal(await incoming.getByRole("button", { name: "Revoke", exact: true }).count(), 0,
       name + " delegate must not be allowed to revoke an incoming grant");
     await incoming.getByRole("button", { name: "Accept", exact: true }).click();
-    await incoming.getByText(/Delegation accepted\./).waitFor({ state: "visible", timeout: 60_000 });
+    const acceptedIncoming = page.locator(".dashboard-approval-delegation-card")
+      .filter({ has: page.getByText(/Delegation accepted\./) });
+    await acceptedIncoming.waitFor({ state: "visible", timeout: 60_000 });
+    await acceptedIncoming.getByText("Active", { exact: true }).waitFor({ state: "visible" });
+    assert.equal(await acceptedIncoming.getByRole("button", { name: "Revoke", exact: true }).count(), 0,
+      name + " delegate must not be allowed to revoke an accepted incoming grant");
 
     const accepted = await waitForDelegationStatus(pool, "active");
     assert.equal(accepted.id, pending.id);
@@ -305,14 +316,18 @@ async function runEngine(name, browserType) {
     await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
     await page.waitForLoadState("networkidle");
 
-    const activeOutgoing = page.locator(".dashboard-approval-delegation-card").filter({ hasText: "Outgoing delegation" });
+    const activeOutgoing = findDelegationCard(page, "Outgoing delegation", "Active");
     await activeOutgoing.waitFor({ state: "visible", timeout: 60_000 });
     await activeOutgoing.getByText("Active", { exact: true }).waitFor({ state: "visible" });
     await activeOutgoing.getByRole("button", { name: "Revoke", exact: true }).click();
     const confirmation = activeOutgoing.locator(".dashboard-approval-delegation-confirmation");
     await confirmation.waitFor({ state: "visible", timeout: 30_000 });
     await confirmation.getByRole("button", { name: "Confirm revocation", exact: true }).click();
-    await activeOutgoing.getByText(/Delegation revoked\./).waitFor({ state: "visible", timeout: 60_000 });
+    const revokedOutgoing = page.locator(".dashboard-approval-delegation-card")
+      .filter({ has: page.getByText(/Delegation revoked\./) });
+    await revokedOutgoing.waitFor({ state: "visible", timeout: 60_000 });
+    await revokedOutgoing.getByText("Revoked", { exact: true }).waitFor({ state: "visible", timeout: 30_000 });
+    assert.equal(await revokedOutgoing.getByRole("button", { name: "Revoke", exact: true }).count(), 0);
 
     const revoked = await waitForDelegationStatus(pool, "revoked");
     assert.equal(revoked.id, pending.id);
@@ -320,8 +335,6 @@ async function runEngine(name, browserType) {
     assert.equal(revoked.revoked_at instanceof Date, true);
     assert.equal(revoked.revoked_by, ownerId);
     await assertAudit(pool, pending.id, "approval.delegation.revoked", ownerId);
-    await activeOutgoing.getByText("Revoked", { exact: true }).waitFor({ state: "visible", timeout: 30_000 });
-    assert.equal(await activeOutgoing.getByRole("button", { name: "Revoke", exact: true }).count(), 0);
     assert.deepEqual(pageErrors, [], name + " browser errors: " + pageErrors.join("; "));
 
     if (ignoredDiagnostics.length > 0) {
