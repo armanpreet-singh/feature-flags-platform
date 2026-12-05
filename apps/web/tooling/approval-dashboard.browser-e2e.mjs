@@ -226,8 +226,11 @@ async function main() {
         "(() => {" +
         "const element = document.querySelector(" + JSON.stringify(selector) + ");" +
         "if (!(element instanceof HTMLInputElement) || element.type !== 'checkbox') return null;" +
+        "element.scrollIntoView({ block: 'center', inline: 'center' });" +
         "const rect = element.getBoundingClientRect();" +
-        "return rect.width > 0 && rect.height > 0" +
+        "return rect.width > 0 && rect.height > 0 &&" +
+        " rect.left >= 0 && rect.right <= window.innerWidth &&" +
+        " rect.top >= 0 && rect.bottom <= window.innerHeight" +
         " ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }" +
         " : null;" +
         "})()",

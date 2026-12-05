@@ -31,6 +31,7 @@ test("the smoke runner keeps the deep Chromium journey and gates the new browser
 });
 
 test("the Chromium approval smoke uses a real browser input event for delegation policy", () => {
+  assert.match(approvalDashboardRunner, /element\.scrollIntoView\(\{ block: 'center', inline: 'center' \}\)/);
   assert.match(approvalDashboardRunner, /Input\.dispatchMouseEvent/);
   assert.match(approvalDashboardRunner, /await clickCheckbox\('input\[aria-label="Allow approval delegation"\]'\)/);
 });
