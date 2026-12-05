@@ -4,15 +4,14 @@ Repository: https://github.com/armanpreet-singh/feature-flags-platform
 
 ## Current authoritative state (2026-12-05)
 
-- PR #113 / APPROVAL-API-004 is merged as `e0d31f3fae8085a20164eecb500e17de4785d2ae`.
-- PR #114 / SEC-008 is merged as `0bfbf97125d801f16f85cde88f853fe0df3ceb85`. PR-head CI [#47483089147](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483089147) and Security [#47483089133](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483089133) passed; post-merge main CI [#47483620767](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620767) and Security [#47483620782](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620782) passed. The high-severity `cross-spawn` advisory was remediated by the `7.1.2` pin; one low-severity finding remains below the blocking threshold.
-- **Current chunk:** QA-002 — authenticated approval policy owner/admin role-denial browser regression on `test/qa-002-approval-policy-role-denial`, based on PR #116 merge `13dbec2cac4e378b8a08192cdd3f45638104e85c`.
-- **Current PR:** No QA-002 PR opened yet. PR #116 / QA-001 is merged.
-- **PR #115 exact-head validation:** CI [#47485090548](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47485090548) passed all 60 steps and Security [#47485090523](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47485090523) passed audit/CodeQL. Post-merge `main` CI [#47486900862](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47486900862) and Security [#47486900754](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47486900754) passed.
-- **Review automation:** Robin's PR review did not run because the 107,642-character filtered diff exceeds the configured 50,000-character single-shot limit with agent mode off. The cap was not raised; no findings or review threads were produced. Advisory only.
-- **Implementation:** owner-only opt-in in the existing quorum/expiry policy form; grant creation to an existing member by email resolved server-side from the verified active organization; privacy-safe incoming/outgoing grant history; intended-delegate accept/decline; grantor/owner revoke with confirmation. No new API endpoint, role/permission or database schema.
-- **Main baseline:** `13dbec2cac4e378b8a08192cdd3f45638104e85c` (PR #116 merge). Post-merge CI #47491173360 and Security #47491173349 passed.
-- **Guardrails:** Do not merge unless explicitly instructed.
+- `main` is at QA-010 merge commit `7c702d4dcf0758746ee8b83a36ceb71d056db779`.
+- PR [#125](https://github.com/armanpreet-singh/feature-flags-platform/pull/125) / QA-010 is merged. Final PR head `3b10a632630c684c0e76b9c6bacc9abbf76dbe36` passed CI [#47525635958](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47525635958) (all 65 steps) and Security [#47525635988](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47525635988) (dependency audit and CodeQL).
+- PR [#127](https://github.com/armanpreet-singh/feature-flags-platform/pull/127) was closed as superseded; its browser-mouse checkbox correction was ported into #125.
+- All 3 inline review threads on PR #125 were resolved. QA-010 includes accepted/revoked lifecycle verification, shared query helper, independent browser/database cleanup, all-engine failure aggregation and strict state-scoped selectors.
+- **Current chunk:** QA-011 — cross-browser approval delegation decline and expiry lifecycle smoke on `test/qa-011-cross-browser-delegation-decline-expiry`, based on the merge commit above.
+- **QA-011 acceptance:** in Chromium, Firefox and WebKit, verify the intended delegate can decline a pending grant (persisted `declined_at` and delegate audit actor); force only a disposable CI grant's expiry deadline into the past; verify expired UI/action suppression; trigger the existing lazy-expiry API path by creating a replacement; verify persisted expiry and the service audit actor; then release the replacement slot. Preserve every earlier QA browser journey and pass exact-head CI/Security.
+- **Guardrails:** Test harness/CI/docs only. Do not change application routes, permissions, product runtime or schema. Use loopback app/API, disposable CI PostgreSQL and stub email only. No Neon/production database writes/migrations, live email, provider/secret changes or deployments. Do not merge without explicit owner instruction.
+- Older chunk notes below are historical. For the current baseline, acceptance and implementation state, use `docs/DEVELOPMENT_HANDOFF.md` and `docs/DEVELOPMENT_ROADMAP.md`.
 
 ## Read before changing anything
 
