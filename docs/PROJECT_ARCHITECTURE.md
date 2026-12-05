@@ -1011,4 +1011,12 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 - CI includes a focused Chromium browser journey for the authenticated approval dashboard. It opens a fresh browser, verifies the signed-out redirect, registers and explicitly signs in a new test account, creates and activates an organization, then loads the approval policy/inbox/delegation sections and enables delegation through the owner policy control.
 - The harness uses Node.js' built-in WebSocket client and Chrome DevTools Protocol against the Chrome binary on the GitHub-hosted Ubuntu runner; it introduces no browser framework or runtime dependency.
 - The test uses disposable CI PostgreSQL, the local API and Next.js server, and stub email delivery. The browser-only smoke mode starts Next.js in development mode so its server-side API client can call the loopback HTTP API; normal production build and Docker-container checks remain in place.
-- Coverage is intentionally bounded. It does not replace broader approval-request lifecycle, role-denial, multi-browser, lint or independent security testing.
+- Coverage is intentionally bounded. QA-001 is one Chromium journey and does not replace broader approval-request lifecycle, multi-browser, lint or independent security testing. QA-002 extends this journey to the organization-admin session and owner-only policy boundary.
+
+
+## 85. Approval policy owner/admin role-denial browser regression (QA-002)
+
+- Extend QA-001's dependency-free Chromium CDP journey after the owner has enabled delegation. Sign out, sign in as the second UI-registered test account, activate the same organization as admin, and open the approval dashboard.
+- Verify that the admin can reach approval requests/inbox and delegation-management UI, while the owner-only policy panel, policy form and delegation opt-in checkbox remain absent. Allowed admin delegation controls remain visible.
+- Reuse QA-001's admin membership seed in disposable CI PostgreSQL; no invitation, email, delegation grant, production database, schema, permission, provider or deployment change is introduced.
+- This is a focused browser-level role-boundary regression, not complete approval-request lifecycle or cross-browser certification.
