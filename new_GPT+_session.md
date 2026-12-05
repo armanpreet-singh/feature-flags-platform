@@ -2,14 +2,15 @@
 
 Repository: https://github.com/armanpreet-singh/feature-flags-platform
 
-## Current authoritative state (2026-12-04)
+## Current authoritative state (2026-12-05)
 
-- PR #112 / APPROVAL-ARCH-001 is merged as `1bed792be1f896c1601f81d5c7545ae724c9dbce`; post-merge main CI [#47369099214](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47369099214) and Security [#47369099027](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47369099027) passed on that exact SHA.
-- Current branch: `feat/approval-api-004-delegation`, based directly on the verified main merge.
-- Current chunk: APPROVAL-API-004 — API/data implementation of accepted organization-scoped, explicitly accepted, time-bounded delegation. Design and accepted policy choices are in `docs/APPROVAL_DELEGATION_DESIGN.md` and DEC-109.
-- Approved defaults: maximum duration 30 days (1–30, default 30); grantor or organization owner may revoke; one pending/active incoming and outgoing grant per subject; revocation immediately blocks uncast delegated votes; owner-controlled opt-in defaults off; no free-form reason.
-- Keep member permissions unchanged: no global `approval:decide` or `approval:read` for members. Request-scoped snapshot eligibility and live grant/membership checks are the authorization boundary. Dashboard grant management and notifications are separate later chunks.
-- Read `docs/DEVELOPMENT_HANDOFF.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/KNOWN_ISSUES.md`, `docs/DECISIONS.md` and `docs/PROJECT_ARCHITECTURE.md` before changing scope. Continue with one bounded chunk, final-head CI/Security, handoff updates and an unmerged PR. No production/Neon writes or migrations, provider changes, secrets or deployments.
+- PR #113 / APPROVAL-API-004 is merged into `main` as `e0d31f3fae8085a20164eecb500e17de4785d2ae`. Final PR-head CI [#47386222945](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47386222945) and Security [#47386222932](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47386222932) passed.
+- Post-merge Security [#47482185233](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47482185233) failed the blocking dependency audit due to GHSA-w3gc-668g-rf8f through `foreground-child>cross-spawn@7.1.0`; CodeQL passed. Post-merge main CI [#47482185221](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47482185221) was still running at handoff.
+- Current branch: `sec/sec-008-cross-spawn-advisory`, based directly on the PR #113 merge SHA. SEC-008 updates the supported workspace override/lockfile to `cross-spawn@7.1.2` and extends the deterministic dependency-security contract test. Full frozen-install/CI/Security validation remains pending.
+- The next product chunk after SEC-008 is APPROVAL-UI-006 — authenticated dashboard management for scoped approval delegation. Reuse existing API endpoints; add the owner-controlled opt-in control; implement create, list, accept, decline and revoke; retain same-organization and verified-session boundaries; no global `approval:decide` or `approval:read` for members.
+- Delegation defaults remain: owner opt-in false; grants last 1–30 days (default 30); intended delegate explicitly accepts; grantor or org owner revokes; one pending/active incoming and outgoing slot; immutable per-request voter snapshots; no retroactive voter changes; actual delegate is the recorded actor.
+- Read `docs/DEVELOPMENT_HANDOFF.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/KNOWN_ISSUES.md`, `docs/DECISIONS.md`, `docs/PROJECT_ARCHITECTURE.md` and `docs/APPROVAL_DELEGATION_DESIGN.md` before the UI chunk. Continue one bounded chunk, exact-head CI/Security and stop at an unmerged review-ready PR.
+- Do not merge unless explicitly instructed. No Neon/production DB migrations or writes, deployments, provider resources or secret changes. Production readiness remains blocked by 12 open gates.
 
 ## Read before changing anything
 
