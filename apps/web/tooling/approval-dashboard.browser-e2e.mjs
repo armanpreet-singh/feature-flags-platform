@@ -364,7 +364,7 @@ async function main() {
     const lifecycleProjectSlug = "qa-approval-" + randomUUID().slice(0, 8);
     const lifecycleEnvironmentName = "Production";
     const lifecycleEnvironmentKey = "production";
-    const lifecycleFlagKey = "qa-approval-lifecycle";
+    const lifecycleFlagKey = "qa-approval-" + randomUUID().slice(0, 8);
     fixtureDatabase = new Pool({
       connectionString: process.env.DATABASE_URL,
       max: 1,
@@ -397,7 +397,7 @@ async function main() {
       );
       await fixtureConnection.query("COMMIT");
     } catch (error) {
-      await fixtureConnection.query("ROLLBACK");
+      await fixtureConnection.query("ROLLBACK").catch(() => {});
       throw error;
     } finally {
       fixtureConnection.release();
@@ -480,6 +480,16 @@ async function main() {
       "first configuration proposal submission",
       50_000,
     );
+    const configurationAfterSubmission = await fixtureDatabase.query(
+      "SELECT enabled FROM public.flag_environment_config WHERE flag_id = $1 AND environment_id = $2",
+      [lifecycleFlagId, lifecycleEnvironmentId],
+    );
+    assert.equal(configurationAfterSubmission.rowCount, 1);
+    assert.equal(
+      configurationAfterSubmission.rows[0].enabled,
+      false,
+      "Submitting a proposal must not apply the configuration",
+    );
 
     await navigate("/dashboard/approvals");
     await waitFor(
@@ -496,7 +506,7 @@ async function main() {
     await click(".dashboard-approval-cancel-confirmation button.dashboard-danger-submit");
     await waitFor(
       async () =>
-        client.evaluate("new URLSearchParams(location.search).get('status') === 'cancelled'") &&
+        (await client.evaluate("new URLSearchParams(location.search).get('status') === 'cancelled'")) &&
         (await bodyText()).includes("Cancelled"),
       "cancelled approval history after requester confirmation",
       50_000,
