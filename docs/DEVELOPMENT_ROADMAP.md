@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-05
-Status: QA-007 / PR #122 merged to `main` on 2026-12-05 as `7f22f2bc8bf1bfa868256ab42a2c960024c85db7`. Final-head CI [#47511742186](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47511742186) passed all 64 steps; Security [#47511742154](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47511742154) passed dependency audit/CodeQL. Post-merge CI [#47512452379](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47512452379) and Security [#47512452332](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47512452332) passed. QA-008 extends the approval request lifecycle through Chromium, Firefox and WebKit; production release readiness remains BLOCKED with 12 open gates.
+Status: QA-008 / PR #123 merged to `main` on 2026-12-05 as `98589a7aedf7115352203f6aa72584f709ab2552`. Exact-head CI [#47517407057](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47517407057) passed all 65 steps; Security [#47517407066](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47517407066) passed dependency audit/CodeQL. Post-merge Security [#47518374435](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47518374435) passed; post-merge CI [#47518374378](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47518374378) was running when QA-009 started. QA-009 extends project/flag lifecycle coverage through Chromium, Firefox and WebKit; production release readiness remains BLOCKED with 12 open gates.
 
 ## Delivery rules
 
@@ -766,10 +766,17 @@ Only after the core platform is stable:
 
 ## QA-008 — cross-browser approval request lifecycle smoke
 
-- **Status:** In progress on `test/qa-008-cross-browser-approval-lifecycle`, based on `main` at QA-007 merge `7f22f2bc8bf1bfa868256ab42a2c960024c85db7`.
-- Extend the existing Playwright 1.65.2 CI-only browser lane to exercise the approval-request lifecycle in fresh Chromium, Firefox and WebKit contexts. Register one owner/admin pair and create one organization through the UI; seed the admin membership only in disposable CI PostgreSQL.
-- For each engine, seed a distinct project/flag/environment target in the disposable database, set a one-admin-vote policy through the owner dashboard, and submit an enable proposal through the real dashboard.
-- Verify the first request remains pending and the configuration stays disabled; cancel it as the requester and verify the terminal cancelled state, no decision row and unchanged configuration; submit a replacement request; then sign in as the distinct admin, approve through the real inbox and verify one durable admin decision, approved request state and enabled configuration.
-- Preserve the existing Chromium lifecycle regression, QA-006 auth-entry smoke and QA-007 policy/authorization smoke. Add Node built-in contract coverage for runner/CI wiring and the state-transition assertions.
-- **Boundaries:** Browser harness, CI wiring and QA docs only. Product routes/permissions/schema/migrations and runtime dependencies remain unchanged. Use loopback app/API origins, disposable CI PostgreSQL and stub email only; no Neon/production DB writes or migrations, live email, provider/secret changes or deployments.
-- **Acceptance:** All three engine journeys and the wiring contract pass; full CI and Security audit/CodeQL pass on the exact final PR head. Leave the PR open for owner review.
+- **Status:** Complete — PR [#123](https://github.com/armanpreet-singh/feature-flags-platform/pull/123) merged to `main` on 2026-12-05 as `98589a7aedf7115352203f6aa72584f709ab2552`.
+- **Final PR head:** `61f51f109658ad8db2d4000c64532c149d2f67e5`. Exact-head CI [#47517407057](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47517407057) passed all 65 steps; Security [#47517407066](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47517407066) passed dependency audit and CodeQL. Post-merge Security [#47518374435](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47518374435) passed; post-merge CI [#47518374378](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47518374378) was in progress at the next-chunk handoff.
+- Across Chromium, Firefox and WebKit, the owner submits an enable proposal; pending leaves the configuration disabled; requester cancellation records no decision and leaves configuration disabled; a replacement proposal is approved by a distinct admin and applies only after one persisted admin decision.
+- Preserves the QA-001–QA-007 Chromium and cross-browser journeys. The smoke uses pinned Playwright 1.65.2, loopback app/API origins, disposable CI PostgreSQL and stub email.
+- **Boundaries:** No product permission/route/schema/migration or workspace runtime dependency changes. No Neon/production DB operation, live email, provider/secret change or deployment.
+
+## QA-009 — cross-browser project and feature-flag lifecycle smoke
+
+- **Status:** In progress on `test/qa-009-cross-browser-project-flag-lifecycle`, based on QA-008 merge `98589a7aedf7115352203f6aa72584f709ab2552`.
+- Extend the existing Playwright 1.65.2 CI-only browser lane with a fresh-context Chromium, Firefox and WebKit regression for the project/flag UI lifecycle already covered by the deeper Chromium QA-004 journey.
+- Register a dedicated owner and create/activate one organization through the real UI. For each engine, create a distinct project and verify its organization-scoped persisted name/slug; create a flag through the project dashboard and verify key/name/description; edit its metadata and verify the persisted update; archive through the confirmation UI and verify the row/key/archive timestamp remain; attempt to reuse the archived key and verify the UI rejects it without creating a second row.
+- Keep QA-004's dependency-free deep Chromium journey and QA-006–QA-008 multi-browser approval journeys intact. Add Node built-in contract coverage for the runner, CI gate and persisted-state assertions.
+- **Boundaries:** Browser harness, CI wiring and QA documentation only. No product routes/permissions/application behavior/schema/migrations/runtime dependencies. Use loopback app/API origins, disposable CI PostgreSQL and stub email only; no Neon/production DB writes or migrations, live email, provider/secret changes or deployments.
+- **Acceptance:** All three engine journeys and the wiring contract pass; full CI and Security dependency audit/CodeQL pass on the exact final PR head. Leave the PR open for owner review.
