@@ -25,6 +25,7 @@ test("Biome lints JavaScript and TypeScript sources without formatting files", a
   assert.equal(config.javascript?.parser?.unsafeParameterDecoratorsEnabled, true);
   assert.equal(config.linter?.enabled, true);
   assert.equal(config.linter?.rules?.preset, "recommended");
+  assert.equal(config.linter?.rules?.suspicious?.noControlCharactersInRegex, "off");
   assert.deepEqual(
     config.files?.includes,
     [
