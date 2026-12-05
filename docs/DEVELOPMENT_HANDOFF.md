@@ -11,7 +11,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at PR #119 QA-004 merge `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e`; current branch `chore/qa-005-lint-baseline` starts directly from that merge. |
+| Branch inspected | `main` at PR #120 QA-005 merge `7476d47cdd8d41be7f0221c898709944ed79b3b4`; current branch `test/qa-006-cross-browser-auth-smoke` starts directly from that merge. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -24,7 +24,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | QA-001 through QA-004 browser regressions are merged; QA-005 introduces the repository lint gate. Production release readiness remains BLOCKED with 12 open gates. |
+| Current phase | QA-001 through QA-005 are merged; QA-006 adds cross-browser authenticated-entry smoke for Chromium, Firefox and WebKit. Production release readiness remains BLOCKED with 12 open gates. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -53,13 +53,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | QA-004 — PR #119 merged as `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e`; final-head CI #47497553409 passed all 60 steps, Security #47497553344 passed, Robin #47497553668 reported no issues; post-merge main CI #47498235331 passed all 60 steps and Security #47498235429 passed audit/CodeQL. |
-| Current chunk | QA-005 — repository-wide JavaScript/TypeScript lint on `chore/qa-005-lint-baseline`; branch starts at `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e`. |
-| Main head | `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e` (PR #119 QA-004 merge). Post-merge main CI [#47498235331](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47498235331) passed all 60 steps; Security [#47498235429](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47498235429) passed audit/CodeQL. |
+| Last completed development chunk | QA-005 — PR #120 merged as `7476d47cdd8d41be7f0221c898709944ed79b3b4`; final-head CI #47500665131 passed all 62 steps and Security #47500665124 passed; post-merge main CI #47501630451 passed all 62 steps and Security #47501630418 passed audit/CodeQL. Lint has zero blocking errors and 112 advisory warning-level diagnostics. |
+| Current chunk | QA-006 — cross-browser authenticated-entry smoke on `test/qa-006-cross-browser-auth-smoke`; branch starts at `7476d47cdd8d41be7f0221c898709944ed79b3b4`. |
+| Main head | `7476d47cdd8d41be7f0221c898709944ed79b3b4` (PR #120 QA-005 merge). Post-merge main CI [#47501630451](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47501630451) passed all 62 steps; Security [#47501630418](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47501630418) passed audit/CodeQL. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | PRs #113 APPROVAL-API-004, #114 SEC-008, #115 APPROVAL-UI-006, #116 QA-001, #117 QA-002, #118 QA-003 and #119 QA-004 are merged. QA-005 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | PRs #113 APPROVAL-API-004, #114 SEC-008, #115 APPROVAL-UI-006, #116 QA-001, #117 QA-002, #118 QA-003, #119 QA-004 and #120 QA-005 are merged. QA-006 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -1064,13 +1064,23 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Validation:** Exact-head CI [#47497553409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47497553409) passed all 60 steps; Security [#47497553344](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47497553344) and Robin [#47497553668](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47497553668) passed. Post-merge Security [#47498235429](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47498235429) passed; post-merge CI [#47498235331](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47498235331) was running at handoff start.
 - **Safety:** Product test records are created only via the browser UI and run against disposable CI PostgreSQL. No Neon/production write/migration, provider, secret or deployment.
 
-## QA-005 — current implementation handoff
+## Completed chunk — QA-005 repository lint baseline
 
-- **Baseline:** `main` at PR #119 QA-004 merge `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e`.
-- **Branch:** `chore/qa-005-lint-baseline`.
-- **Scope:** Add a repository-wide JavaScript/TypeScript Biome lint baseline at exact version 2.6.10, make it available as root `pnpm lint`, and enforce it in primary CI.
-- **Configuration:** Lint-only, no source formatting; `.gitignore` is respected; the recommended preset covers tracked JS/TS sources. `suspicious/noControlCharactersInRegex` is disabled because these patterns intentionally reject control characters; `noComponentHookFactories` is suppressed only at test-local React hook components. The canonical context fingerprint drives hook effect invalidation, rather than the context object's reference.
-- **Baseline cleanup:** Corrected implicit JOSE header typing, effect dependencies, dashboard accessibility semantics and load-test cleanup failure handling. No formatter fixes are applied. The current lint run reports 112 existing warning-level style diagnostics; they do not fail the gate.
-- **Contract test:** `tooling/lint-config.test.mjs` checks the exact CLI pin, Biome config including narrow exception, and blocking CI step.
-- **Safety:** No runtime package, application feature beyond the lint-found correctness/accessibility fixes, production DB change, migration, provider, secret or deployment. No formatting rollout or cross-browser work in this chunk.
-- **Acceptance:** Full CI and Security must pass on the exact final PR head. Leave the PR open.
+- **Baseline:** `main` at PR #119 merge `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e`.
+- **Branch / PR:** `chore/qa-005-lint-baseline`, PR [#120](https://github.com/armanpreet-singh/feature-flags-platform/pull/120), merged to `main` as `7476d47cdd8d41be7f0221c898709944ed79b3b4`.
+- **Scope:** Exact-pinned Biome 2.6.10 root lint command, repository-wide JS/TS lint config, blocking CI gate, contract test and focused correctness/accessibility/cleanup fixes.
+- **Validation:** Final-head CI [#47500665131](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47500665131) passed all 62 steps; Security [#47500665124](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47500665124) passed audit/CodeQL. Post-merge main CI [#47501630451](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47501630451) passed all 62 steps and Security [#47501630418](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47501630418) passed audit/CodeQL.
+- **Baseline:** Zero blocking lint errors; 112 existing advisory warning-level diagnostics. Formatter remains disabled. No runtime dependency or lockfile change.
+- **Safety:** No production DB change/migration, provider, secret or deployment.
+
+## QA-006 — current implementation handoff
+
+- **Baseline:** `main` at PR #120 QA-005 merge `7476d47cdd8d41be7f0221c898709944ed79b3b4`; post-merge CI #47501630451 and Security #47501630418 passed.
+- **Branch:** `test/qa-006-cross-browser-auth-smoke`.
+- **Scope:** Add a bounded authenticated-entry smoke with Playwright CLI/library exact-pinned at 1.65.2 in CI. Run fresh contexts in Chromium, Firefox and WebKit. Assert signed-out `/dashboard/approvals` redirects to `/sign-in` with its callback preserved, register a fresh account, sign in explicitly and verify the authenticated `/profile` displays the registered email. Fail on uncaught page errors.
+- **Existing coverage:** Keep `apps/web/tooling/approval-dashboard.browser-e2e.mjs` unchanged; it remains the deeper dependency-free Chromium regression for approval, delegation and project/flag lifecycle.
+- **CI integration:** Install all three Playwright engine binaries in the hosted runner before the existing smoke step. The existing `tooling/smoke-apps.sh` starts the actual API and Next.js app against disposable CI PostgreSQL with stub email, then invokes the new script only when `MULTI_BROWSER_E2E=true`. A Node built-in contract test protects pinning, engine coverage and workflow wiring.
+- **Dependency boundary:** Playwright is downloaded via exact-version `npx` during CI; no workspace/runtime dependency or pnpm lockfile change.
+- **Safety:** Only local loopback origins and disposable CI PostgreSQL; no Neon/production database, migration, live email, provider, secret or deployment.
+- **Acceptance:** Full CI and Security audit/CodeQL must pass on the exact final PR head. Leave the PR open for review.
+- **Current validation:** Implementation has been committed to the branch; exact-head CI and Security are pending PR creation and Actions execution.
