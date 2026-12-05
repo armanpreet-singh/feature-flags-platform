@@ -1,0 +1,406 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { dirname, join } from "node:path";
+import { realpath, readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+import { Pool } from "pg";
+
+const expectedPlaywrightVersion = "1.65.2";
+const baseUrl = new URL(process.env.MULTI_BROWSER_BASE_URL ?? "http://127.0.0.1:4317");
+const databaseUrl = process.env.DATABASE_URL;
+
+assert.equal(baseUrl.protocol, "http:", "Approval delegation smoke must use local HTTP");
+assert.ok(["127.0.0.1", "localhost", "::1"].includes(baseUrl.hostname), "Browser origin must be loopback");
+assert.equal(baseUrl.username, "");
+assert.equal(baseUrl.password, "");
+assert.equal(baseUrl.search, "");
+assert.equal(baseUrl.hash, "");
+assert.ok(databaseUrl, "DATABASE_URL must point at disposable CI PostgreSQL");
+
+const cliPath = process.env.PLAYWRIGHT_CLI;
+assert.equal(typeof cliPath, "string", "PLAYWRIGHT_CLI must identify pinned Playwright");
+const playwrightRoot = dirname(await realpath(cliPath));
+const manifest = JSON.parse(await readFile(join(playwrightRoot, "package.json"), "utf8"));
+assert.equal(manifest.name, "playwright");
+assert.equal(manifest.version, expectedPlaywrightVersion);
+
+const { chromium, firefox, webkit } = await import(pathToFileURL(join(playwrightRoot, "index.mjs")).href);
+const engines = [
+  { name: "Chromium", browserType: chromium },
+  { name: "Firefox", browserType: firefox },
+  { name: "WebKit", browserType: webkit },
+];
+
+const password = "Cross-Browser-Delegation-E2E-Password-123";
+const suffix = randomUUID();
+const ownerEmail = "qa-delegation-owner-" + suffix + "@example.test";
+const adminEmail = "qa-delegation-admin-" + suffix + "@example.test";
+const organizationName = "Approval Delegation " + suffix.slice(0, 8);
+const organizationSlug = "approval-delegation-" + suffix.slice(0, 12);
+
+let ownerId = null;
+let adminId = null;
+let organizationId = null;
+let accountsRegistered = false;
+const cleanupErrors = [];
+
+function knownWebKitDiagnostic(message) {
+  const prefix = "/" + baseUrl.host + "/";
+  const suffixText = " due to access control checks.";
+  if (!message.startsWith(prefix) || !message.endsWith(suffixText)) return false;
+  const resource = message.slice(prefix.length, -suffixText.length);
+  return resource === "__nextjs_original-stack-frames" ||
+    resource.startsWith("profile?_rsc=") ||
+    resource.startsWith("organizations?_rsc=") ||
+    resource.startsWith("dashboard/approvals?_rsc=") ||
+    resource.startsWith("dashboard/approvals?");
+}
+
+async function register(page, name, email) {
+  await page.goto(new URL("/sign-up", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("networkidle");
+  await page.locator('input[name="confirmPassword"]').waitFor({ state: "visible" });
+  await page.locator('input[name="name"]').fill(name);
+  await page.locator('input[name="email"]').fill(email);
+  await page.locator('input[name="password"]').fill(password);
+  await page.locator('input[name="confirmPassword"]').fill(password);
+  await page.locator('form button[type="submit"]').click();
+  await page.waitForURL(
+    (url) => url.pathname === "/sign-in" && url.searchParams.get("registered") === "1",
+    { timeout: 60_000, waitUntil: "domcontentloaded" },
+  );
+  assert.match((await page.locator("body").textContent()) ?? "", /If your registration was accepted/);
+}
+
+async function signIn(page, email) {
+  await page.goto(new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("networkidle");
+  await page.locator('input[name="email"]').waitFor({ state: "visible" });
+  await page.locator('input[name="email"]').fill(email);
+  await page.locator('input[name="password"]').fill(password);
+  await page.locator('form button[type="submit"]').click();
+  await page.waitForURL((url) => url.pathname === "/profile", { timeout: 60_000, waitUntil: "domcontentloaded" });
+  await page.waitForFunction((address) => (document.body?.textContent ?? "").includes(address), email, { timeout: 60_000 });
+}
+
+async function signOut(page) {
+  await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("networkidle");
+  await page.locator("button.auth-submit").waitFor({ state: "visible", timeout: 30_000 });
+  await page.locator("button.auth-submit").click();
+  await page.waitForURL((url) => url.pathname === "/sign-in", { timeout: 60_000, waitUntil: "domcontentloaded" });
+}
+
+async function ensureAccounts(pool, page) {
+  if (accountsRegistered) return;
+
+  await register(page, "Cross-browser Delegation Owner", ownerEmail);
+  const owner = await pool.query('SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1', [ownerEmail]);
+  assert.equal(owner.rowCount, 1, "Owner test account was not persisted");
+  ownerId = owner.rows[0].id;
+
+  await register(page, "Cross-browser Delegation Admin", adminEmail);
+  const admin = await pool.query('SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1', [adminEmail]);
+  assert.equal(admin.rowCount, 1, "Admin test account was not persisted");
+  adminId = admin.rows[0].id;
+  accountsRegistered = true;
+}
+
+async function ensureOrganization(pool, page) {
+  if (organizationId) return;
+
+  await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.locator(".organization-create form").waitFor({ state: "visible", timeout: 60_000 });
+  await page.locator('input[autocomplete="organization"]').fill(organizationName);
+  await page.locator('input[autocomplete="off"]').fill(organizationSlug);
+  await page.locator(".organization-create form button[type=\"submit\"]").click();
+  await page.waitForFunction(
+    (expected) => (document.body?.textContent ?? "").includes(expected),
+    "Organization created. You are its owner.",
+    { timeout: 60_000 },
+  );
+
+  organizationId = await page.evaluate(async (expectedName) => {
+    const response = await fetch("/api/organizations", { credentials: "include" });
+    if (!response.ok) return null;
+    const organizations = await response.json();
+    return organizations.find((item) => item.name === expectedName)?.id ?? null;
+  }, organizationName);
+  assert.equal(typeof organizationId, "string", "Owner-created organization was not returned");
+
+  // The second account is registered through the UI; membership seeding is
+  // limited to this admin role in disposable CI PostgreSQL.
+  await pool.query(
+    'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
+    [randomUUID(), organizationId, adminId, "admin"],
+  );
+}
+
+async function activateOrganization(page) {
+  await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  const card = page.locator(".organization-card").filter({
+    has: page.getByRole("heading", { name: organizationName, exact: true }),
+  });
+  await card.waitFor({ state: "visible", timeout: 60_000 });
+  const activeBadge = card.locator(".organization-active");
+  if (!(await activeBadge.isVisible().catch(() => false))) {
+    await card.locator(".organization-switch").waitFor({ state: "visible", timeout: 60_000 });
+    await card.locator(".organization-switch").click();
+  }
+  await activeBadge.waitFor({ state: "visible", timeout: 60_000 });
+}
+
+async function waitForPolicy(pool) {
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    const result = await pool.query(
+      "SELECT required_approvals, approval_delegation_enabled FROM public.approval_policy WHERE organization_id = $1",
+      [organizationId],
+    );
+    if (result.rowCount === 1 &&
+        result.rows[0].required_approvals === 1 &&
+        result.rows[0].approval_delegation_enabled === true) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error("Owner policy did not enable one-vote approval delegation");
+}
+
+async function ensureDelegationPolicy(pool, page, engineName) {
+  await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  // Wait for client hydration before interacting with the controlled checkbox.
+  await page.waitForLoadState("networkidle");
+  await page.locator(".dashboard-approval-policy-form").waitFor({ state: "visible", timeout: 60_000 });
+  await page.locator('select[name="requiredApprovals"]').selectOption("1");
+
+  const toggle = page.locator('input[aria-label="Allow approval delegation"]');
+  if (!(await toggle.isChecked())) {
+    await toggle.check();
+  }
+  await page.waitForFunction(
+    () => document.querySelector('input[name="approvalDelegationEnabled"]')?.value === "true",
+    null,
+    { timeout: 30_000 },
+  );
+  await page.locator(".dashboard-approval-policy-form button[type=\"submit\"]").click();
+  await page.getByText(/Approval policy saved\./).waitFor({ state: "visible", timeout: 30_000 });
+  await waitForPolicy(pool);
+  console.log(engineName + ": owner saved one-vote policy with delegation enabled");
+}
+
+async function readLatestDelegation(pool) {
+  const result = await pool.query(
+    "SELECT id, status, duration_days, delegator_subject, delegate_subject, accepted_at, revoked_at, revoked_by, expires_at " +
+    "FROM public.approval_delegation " +
+    "WHERE organization_id = $1 AND delegator_subject = $2 AND delegate_subject = $3 " +
+    "ORDER BY created_at DESC, id DESC LIMIT 1",
+    [organizationId, ownerId, adminId],
+  );
+  assert.equal(result.rowCount, 1, "Expected one delegation between the owner and admin");
+  return result.rows[0];
+}
+
+async function waitForDelegationStatus(pool, expectedStatus) {
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    const result = await pool.query(
+      "SELECT id, status, duration_days, delegator_subject, delegate_subject, accepted_at, revoked_at, revoked_by, expires_at " +
+      "FROM public.approval_delegation " +
+      "WHERE organization_id = $1 AND delegator_subject = $2 AND delegate_subject = $3 " +
+      "ORDER BY created_at DESC, id DESC LIMIT 1",
+      [organizationId, ownerId, adminId],
+    );
+    if (result.rowCount === 1 && result.rows[0].status === expectedStatus) {
+      return result.rows[0];
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error("Approval delegation did not transition to " + expectedStatus);
+}
+
+async function assertAudit(pool, delegationId, action, actorId) {
+  const result = await pool.query(
+    "SELECT actor_type, actor_id, action FROM public.audit_event " +
+    "WHERE organization_id = $1 AND resource_type = 'approval_delegation' AND resource_id = $2 AND action = $3",
+    [organizationId, delegationId, action],
+  );
+  assert.equal(result.rowCount, 1, "Expected one " + action + " audit event");
+  assert.equal(result.rows[0].actor_type, "user");
+  assert.equal(result.rows[0].actor_id, actorId);
+}
+
+async function runEngine(name, browserType) {
+  const browser = await browserType.launch({ headless: true });
+  const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5_000 });
+  const pageErrors = [];
+  const ignoredDiagnostics = [];
+
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    page.on("pageerror", (error) => {
+      if (name === "WebKit" && knownWebKitDiagnostic(error.message)) {
+        ignoredDiagnostics.push(error.message);
+      } else {
+        pageErrors.push(error.message);
+      }
+    });
+
+    await ensureAccounts(pool, page);
+    await signIn(page, ownerEmail);
+    await ensureOrganization(pool, page);
+    await activateOrganization(page);
+    await ensureDelegationPolicy(pool, page, name);
+
+    const delegationSection = page.locator(".dashboard-approval-delegations");
+    const createForm = delegationSection.locator(".dashboard-approval-delegation-create form");
+    await createForm.locator('input[name="delegateEmail"]').fill(adminEmail);
+    await createForm.locator('input[name="durationDays"]').fill("7");
+    await createForm.locator('button[type="submit"]').click();
+    await delegationSection.locator('[role="status"]').filter({
+      hasText: "Delegation request sent. It becomes active only after the selected member accepts.",
+    }).waitFor({ state: "visible", timeout: 60_000 });
+
+    const pending = await waitForDelegationStatus(pool, "pending");
+    assert.equal(pending.duration_days, 7);
+    assert.equal(pending.delegator_subject, ownerId);
+    assert.equal(pending.delegate_subject, adminId);
+    assert.equal(pending.accepted_at, null);
+    assert.equal(pending.revoked_at, null);
+    await assertAudit(pool, pending.id, "approval.delegation.created", ownerId);
+
+    const outgoing = page.locator(".dashboard-approval-delegation-card").filter({ hasText: "Outgoing delegation" });
+    await outgoing.waitFor({ state: "visible", timeout: 30_000 });
+    await outgoing.getByText("Pending acceptance", { exact: true }).waitFor({ state: "visible" });
+    assert.equal(await outgoing.getByRole("button", { name: "Accept", exact: true }).count(), 0);
+    console.log(name + ": owner created a pending delegation and persisted its audit event");
+
+    await signOut(page);
+    await signIn(page, adminEmail);
+    await activateOrganization(page);
+    await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle");
+
+    const incoming = page.locator(".dashboard-approval-delegation-card").filter({ hasText: "Incoming delegation" });
+    await incoming.waitFor({ state: "visible", timeout: 60_000 });
+    await incoming.getByText("Pending acceptance", { exact: true }).waitFor({ state: "visible" });
+    await incoming.getByRole("button", { name: "Accept", exact: true }).waitFor({ state: "visible" });
+    await incoming.getByRole("button", { name: "Decline", exact: true }).waitFor({ state: "visible" });
+    assert.equal(await incoming.getByRole("button", { name: "Revoke", exact: true }).count(), 0,
+      name + " delegate must not be allowed to revoke an incoming grant");
+    await incoming.getByRole("button", { name: "Accept", exact: true }).click();
+    await incoming.getByText(/Delegation accepted\./).waitFor({ state: "visible", timeout: 60_000 });
+
+    const accepted = await waitForDelegationStatus(pool, "active");
+    assert.equal(accepted.id, pending.id);
+    assert.equal(accepted.accepted_at instanceof Date, true);
+    assert.equal(accepted.revoked_at, null);
+    await assertAudit(pool, pending.id, "approval.delegation.accepted", adminId);
+    console.log(name + ": intended delegate accepted; active state and delegate audit actor verified");
+
+    await signOut(page);
+    await signIn(page, ownerEmail);
+    await activateOrganization(page);
+    await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle");
+
+    const activeOutgoing = page.locator(".dashboard-approval-delegation-card").filter({ hasText: "Outgoing delegation" });
+    await activeOutgoing.waitFor({ state: "visible", timeout: 60_000 });
+    await activeOutgoing.getByText("Active", { exact: true }).waitFor({ state: "visible" });
+    await activeOutgoing.getByRole("button", { name: "Revoke", exact: true }).click();
+    const confirmation = activeOutgoing.locator(".dashboard-approval-delegation-confirmation");
+    await confirmation.waitFor({ state: "visible", timeout: 30_000 });
+    await confirmation.getByRole("button", { name: "Confirm revocation", exact: true }).click();
+    await activeOutgoing.getByText(/Delegation revoked\./).waitFor({ state: "visible", timeout: 60_000 });
+
+    const revoked = await waitForDelegationStatus(pool, "revoked");
+    assert.equal(revoked.id, pending.id);
+    assert.equal(revoked.accepted_at instanceof Date, true);
+    assert.equal(revoked.revoked_at instanceof Date, true);
+    assert.equal(revoked.revoked_by, ownerId);
+    await assertAudit(pool, pending.id, "approval.delegation.revoked", ownerId);
+    await activeOutgoing.getByText("Revoked", { exact: true }).waitFor({ state: "visible", timeout: 30_000 });
+    assert.equal(await activeOutgoing.getByRole("button", { name: "Revoke", exact: true }).count(), 0);
+    assert.deepEqual(pageErrors, [], name + " browser errors: " + pageErrors.join("; "));
+
+    if (ignoredDiagnostics.length > 0) {
+      console.log(name + ": ignored " + ignoredDiagnostics.length +
+        " narrowly scoped Next.js development-server diagnostic(s)");
+    }
+    console.log(name + ": request, delegate acceptance, owner revocation and audit lifecycle passed");
+  } finally {
+    await pool.end();
+    await browser.close();
+  }
+}
+
+async function cleanupQuery(pool, description, sql, values) {
+  try {
+    await pool.query(sql, values);
+  } catch (error) {
+    console.error("QA-010 cleanup failed (" + description + "):", error);
+    cleanupErrors.push(description);
+  }
+}
+
+async function cleanupSharedFixtures() {
+  const pool = new Pool({ connectionString: databaseUrl, max: 1, connectionTimeoutMillis: 5_000 });
+  let cleanupOwnerId = ownerId;
+  let cleanupAdminId = adminId;
+  let cleanupOrganizationId = organizationId;
+  try {
+    if (!cleanupOwnerId) {
+      const owner = await pool.query('SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1', [ownerEmail]);
+      cleanupOwnerId = owner.rows[0]?.id ?? null;
+    }
+    if (!cleanupAdminId) {
+      const admin = await pool.query('SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1', [adminEmail]);
+      cleanupAdminId = admin.rows[0]?.id ?? null;
+    }
+    if (!cleanupOrganizationId) {
+      const organization = await pool.query('SELECT "id" FROM auth.organization WHERE "slug" = $1 LIMIT 1', [organizationSlug]);
+      cleanupOrganizationId = organization.rows[0]?.id ?? null;
+    }
+    if (cleanupOrganizationId) {
+      await cleanupQuery(pool, "audit events", "DELETE FROM public.audit_event WHERE organization_id = $1", [cleanupOrganizationId]);
+      await cleanupQuery(pool, "approval delegations", "DELETE FROM public.approval_delegation WHERE organization_id = $1", [cleanupOrganizationId]);
+      await cleanupQuery(pool, "approval policy", "DELETE FROM public.approval_policy WHERE organization_id = $1", [cleanupOrganizationId]);
+      await cleanupQuery(pool, "organization memberships",
+        'DELETE FROM auth.member WHERE "organizationId" = $1', [cleanupOrganizationId]);
+      await cleanupQuery(pool, "organization", 'DELETE FROM auth.organization WHERE "id" = $1', [cleanupOrganizationId]);
+    }
+    const userIds = [cleanupOwnerId, cleanupAdminId].filter((value) => typeof value === "string");
+    if (userIds.length > 0) {
+      await cleanupQuery(pool, "remaining user memberships",
+        'DELETE FROM auth.member WHERE "userId" = ANY($1::text[])', [userIds]);
+      await cleanupQuery(pool, "test accounts",
+        'DELETE FROM auth."user" WHERE "id" = ANY($1::text[])', [userIds]);
+    }
+  } finally {
+    await pool.end();
+  }
+  if (cleanupErrors.length > 0) {
+    throw new Error("QA-010 cleanup did not complete: " + cleanupErrors.join(", "));
+  }
+}
+
+let primaryError = null;
+try {
+  for (const engine of engines) await runEngine(engine.name, engine.browserType);
+} catch (error) {
+  primaryError = error;
+}
+
+try {
+  await cleanupSharedFixtures();
+} catch (cleanupError) {
+  if (primaryError) {
+    console.error("QA-010 cleanup also failed while preserving the original test failure:", cleanupError);
+  } else {
+    primaryError = cleanupError;
+  }
+}
+
+if (primaryError) throw primaryError;
+console.log("Cross-browser approval delegation lifecycle passed in Chromium, Firefox and WebKit.");
