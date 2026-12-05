@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { once } from "node:events";
@@ -251,7 +252,27 @@ async function main() {
     );
     assert.match(await bodyText(), /If your registration was accepted/);
 
-    // Sign in explicitly and verify the protected profile session from the server.
+    // Register a second test account. It will be an admin member of the new
+    // organization so the real API's quorum validation has another eligible
+    // approver when the owner saves policy. Registration does not change the
+    // browser's signed-out state.
+    const secondaryAdminEmail = "qa-admin-" + randomUUID() + "@example.test";
+    await navigate("/sign-up");
+    await waitFor(
+      () => client.evaluate("document.querySelector('input[name=\"confirmPassword\"]') !== null"),
+      "secondary admin registration form",
+    );
+    await fill('input[name="name"]', "Approval Browser Admin");
+    await fill('input[name="email"]', secondaryAdminEmail);
+    await fill('input[name="password"]', password);
+    await fill('input[name="confirmPassword"]', password);
+    await click('form button[type="submit"]');
+    await waitFor(
+      () => client.evaluate("location.pathname === '/sign-in' && new URLSearchParams(location.search).get('registered') === '1'"),
+      "secondary admin registration confirmation",
+    );
+
+    // Sign in explicitly as the first account and verify the protected profile session from the server.
     await navigate("/sign-in?callbackURL=%2Fprofile");
     await fill('input[name="email"]', email);
     await fill('input[name="password"]', password);
@@ -301,6 +322,37 @@ async function main() {
       },
       "active organization in rendered list",
     );
+
+    // Seed one additional admin membership in the disposable CI database.
+    // The policy API requires another eligible owner/admin for its quorum;
+    // this is a fixture only and never targets a shared or production database.
+    const organizationId = await client.evaluate(
+      "fetch('/api/organizations', { credentials: 'include' }).then(async (response) => {" +
+      "if (!response.ok) return null;" +
+      "const organizations = await response.json();" +
+      "return organizations.find((organization) => organization.name === " + JSON.stringify(organizationName) + ")?.id ?? null;" +
+      "})",
+    );
+    assert.equal(typeof organizationId, "string", "The newly created organization was not available to the authenticated session");
+
+    const database = new Pool({
+      connectionString: process.env.AUTH_DATABASE_URL,
+      max: 1,
+      connectionTimeoutMillis: 5_000,
+    });
+    try {
+      const secondaryUser = await database.query(
+        'SELECT "id" FROM auth."user" WHERE "email" = $1',
+        [secondaryAdminEmail],
+      );
+      assert.equal(secondaryUser.rowCount, 1, "The secondary admin account was not registered");
+      await database.query(
+        'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
+        [randomUUID(), organizationId, secondaryUser.rows[0].id, "admin"],
+      );
+    } finally {
+      await database.end();
+    }
 
     // Load the actual approval dashboard and enable delegation through the owner policy.
     await navigate("/dashboard/approvals");
