@@ -128,21 +128,24 @@ async function ensureOrganization(pool) {
   // PostgreSQL; browser navigation, active-organization selection, policy
   // setup and every approval-delegation transition remain UI/API driven.
   organizationId = randomUUID();
-  await pool.query("BEGIN");
+  const client = await pool.connect();
   try {
-    await pool.query(
+    await client.query("BEGIN");
+    await client.query(
       'INSERT INTO auth.organization ("id", "name", "slug", "createdAt") VALUES ($1, $2, $3, NOW())',
       [organizationId, organizationName, organizationSlug],
     );
-    await pool.query(
+    await client.query(
       'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW()), ($5, $2, $6, $7, NOW())',
       [randomUUID(), organizationId, ownerId, "owner", randomUUID(), adminId, "admin"],
     );
-    await pool.query("COMMIT");
+    await client.query("COMMIT");
   } catch (error) {
-    await pool.query("ROLLBACK").catch(() => {});
+    await client.query("ROLLBACK").catch(() => {});
     organizationId = null;
     throw error;
+  } finally {
+    client.release();
   }
 }
 
