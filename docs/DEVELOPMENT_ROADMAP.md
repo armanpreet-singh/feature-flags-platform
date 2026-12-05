@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-05
-Status: PR #121 / QA-006 merged to `main` as `6d2a7ea2ee282755edcbf6142109d588242a3add`; its post-merge CI and Security checks passed. QA-007 is implemented in open PR [#122](https://github.com/armanpreet-singh/feature-flags-platform/pull/122), with successful Chromium/Firefox/WebKit owner/admin policy assertions in its implementation validation. Documentation-only handoff updates are included in the PR and require a final exact-head CI/Security pass before review-ready status. QA-007 remains unmerged; production release readiness remains BLOCKED with 12 open gates.
+Status: QA-007 / PR #122 merged to `main` on 2026-12-05 as `7f22f2bc8bf1bfa868256ab42a2c960024c85db7`. Final-head CI [#47511742186](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47511742186) passed all 64 steps; Security [#47511742154](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47511742154) passed dependency audit/CodeQL. Post-merge CI [#47512452379](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47512452379) and Security [#47512452332](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47512452332) passed. QA-008 extends the approval request lifecycle through Chromium, Firefox and WebKit; production release readiness remains BLOCKED with 12 open gates.
 
 ## Delivery rules
 
@@ -755,9 +755,21 @@ Only after the core platform is stable:
 
 ## QA-007 — cross-browser approval-policy owner/admin authorization smoke
 
-- **Status:** Implemented in open PR [#122](https://github.com/armanpreet-singh/feature-flags-platform/pull/122), based on `main` at PR #121 merge `6d2a7ea2ee282755edcbf6142109d588242a3add`; not merged. The implementation run passed the three-engine owner/admin policy checks, full CI and Security; the documentation-only handoff updates in this PR are gated by a final exact-head CI/Security pass.
+- **Status:** Complete — PR [#122](https://github.com/armanpreet-singh/feature-flags-platform/pull/122) merged to `main` on 2026-12-05 as `7f22f2bc8bf1bfa868256ab42a2c960024c85db7`.
+- **Final PR head:** `da6a39998f06dd1ff82e4d5a88d9a002f7bb9b20`. Exact-head CI [#47511742186](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47511742186) passed all 64 workflow steps; Security [#47511742154](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47511742154) passed dependency audit and CodeQL. Post-merge CI [#47512452379](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47512452379) and Security [#47512452332](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47512452332) passed.
 - Extend the pinned Playwright CI lane to cover the approval-policy role boundary in fresh Chromium, Firefox and WebKit contexts. Register one owner/admin pair and create a single organization through the real UI; seed only the admin membership in disposable CI PostgreSQL. Retain that tenant for the full smoke run, then use fresh contexts in each engine to sign in as owner and admin and activate the same organization independently.
 - Verify the owner sees and can save the owner-only approval policy controls. After switching to the admin session, verify approval requests/inbox/delegation management remain available while the policy panel, form and delegation opt-in are absent.
 - Derive the admin's Better Auth JWT from the authenticated local session in the test harness. The admin must be allowed to read the policy API, receive HTTP 403 for a direct policy PATCH, and leave the persisted quorum/expiry/delegation values unchanged.
 - **Boundaries:** Test harness, CI wiring and QA documentation only. No new product permissions/routes, application behavior, schema/migration, production/Neon database operation, live email, provider/secret change or deployment. The long Chromium lifecycle regression remains intact.
 - **Acceptance:** All three engine journeys and the wiring contract pass; full CI and Security audit/CodeQL pass on the exact final PR head. Leave the PR open for review.
+
+
+## QA-008 — cross-browser approval request lifecycle smoke
+
+- **Status:** In progress on `test/qa-008-cross-browser-approval-lifecycle`, based on `main` at QA-007 merge `7f22f2bc8bf1bfa868256ab42a2c960024c85db7`.
+- Extend the existing Playwright 1.65.2 CI-only browser lane to exercise the approval-request lifecycle in fresh Chromium, Firefox and WebKit contexts. Register one owner/admin pair and create one organization through the UI; seed the admin membership only in disposable CI PostgreSQL.
+- For each engine, seed a distinct project/flag/environment target in the disposable database, set a one-admin-vote policy through the owner dashboard, and submit an enable proposal through the real dashboard.
+- Verify the first request remains pending and the configuration stays disabled; cancel it as the requester and verify the terminal cancelled state, no decision row and unchanged configuration; submit a replacement request; then sign in as the distinct admin, approve through the real inbox and verify one durable admin decision, approved request state and enabled configuration.
+- Preserve the existing Chromium lifecycle regression, QA-006 auth-entry smoke and QA-007 policy/authorization smoke. Add Node built-in contract coverage for runner/CI wiring and the state-transition assertions.
+- **Boundaries:** Browser harness, CI wiring and QA docs only. Product routes/permissions/schema/migrations and runtime dependencies remain unchanged. Use loopback app/API origins, disposable CI PostgreSQL and stub email only; no Neon/production DB writes or migrations, live email, provider/secret changes or deployments.
+- **Acceptance:** All three engine journeys and the wiring contract pass; full CI and Security audit/CodeQL pass on the exact final PR head. Leave the PR open for owner review.
