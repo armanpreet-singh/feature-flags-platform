@@ -39,4 +39,8 @@ test("the cross-browser journey checks the protected route and authenticated pro
     (browserRunner.match(/waitForLoadState\("networkidle"\)/g) ?? []).length >= 2,
     "registration and sign-in forms must wait for client hydration before input",
   );
+  assert.match(browserRunner, /function isKnownWebKitNextDevAccessControlDiagnostic/);
+  assert.match(browserRunner, /resource === "__nextjs_original-stack-frames"/);
+  assert.match(browserRunner, /resource\.startsWith\("profile\?_rsc="/);
+  assert.match(browserRunner, /name === "WebKit"/);
 });
