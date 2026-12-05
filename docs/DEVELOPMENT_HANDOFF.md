@@ -11,7 +11,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at PR #121 QA-006 merge `6d2a7ea2ee282755edcbf6142109d588242a3add`; current branch `test/qa-007-cross-browser-policy-boundary` starts directly from that merge. |
+| Branch inspected | `main` at QA-010 PR #125 merge `7c702d4dcf0758746ee8b83a36ceb71d056db779`; current work is on `test/qa-011-cross-browser-delegation-decline-expiry`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -24,7 +24,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | QA-001 through QA-007 are merged. QA-008 is in progress on `test/qa-008-cross-browser-approval-lifecycle`, based on `main` at merge `7f22f2bc8bf1bfa868256ab42a2c960024c85db7`. Production release readiness remains BLOCKED with 12 open gates. |
+| Current phase | QA-001 through QA-010 are merged. QA-011 cross-browser delegation decline/expiry coverage is in progress. Production release readiness remains BLOCKED with 12 open gates. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -53,13 +53,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | QA-007 — PR #122 merged as `7f22f2bc8bf1bfa868256ab42a2c960024c85db7`; final-head CI #47511742186 passed all 64 steps, Security #47511742154 passed audit/CodeQL, post-merge CI #47512452379 passed and Security #47512452332 passed. |
-| Current chunk | QA-008 — cross-browser approval request lifecycle smoke on `test/qa-008-cross-browser-approval-lifecycle`; branch starts at `7f22f2bc8bf1bfa868256ab42a2c960024c85db7`. |
-| Main head | `7f22f2bc8bf1bfa868256ab42a2c960024c85db7` (PR #122 QA-007 merge). Post-merge CI [#47512452379](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47512452379) and Security [#47512452332](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47512452332) passed. |
+| Last completed development chunk | QA-010 — PR #125 merged to `main` as `7c702d4dcf0758746ee8b83a36ceb71d056db779`; exact-head CI #641 passed all 65 steps and Security #214 passed dependency audit/CodeQL. |
+| Current chunk | QA-011 — cross-browser approval delegation decline and expiry lifecycle smoke on `test/qa-011-cross-browser-delegation-decline-expiry`, based on `main` at `7c702d4dcf0758746ee8b83a36ceb71d056db779`. |
+| Main head | `7c702d4dcf0758746ee8b83a36ceb71d056db779` (PR #125 QA-010 merge). Exact PR-head CI [#47525635958](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47525635958) and Security [#47525635988](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47525635988) passed. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | PRs #113–#122, including QA-001 through QA-007, are merged. QA-008 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | QA-001 through QA-010 are merged. QA-011 is in progress. PR #127 was closed as superseded after its browser-input fix was ported into PR #125. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -1109,13 +1109,23 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Coverage:** In each engine, an owner creates a project and flag through the authenticated dashboard, edits persisted flag metadata, archives the flag, checks retained row/key/archive timestamp and confirms the archived key cannot be reused.
 - **Post-merge note:** Security [#47520435895](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47520435895) passed; post-merge CI [#47520435898](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47520435898) failed in the existing QA-007 policy smoke because the test changed a React-controlled checkbox before client hydration. QA-010 includes a targeted hydration wait and a contract to prevent the race.
 
-## QA-010 — current implementation handoff
+## Completed chunk — QA-010 cross-browser approval delegation lifecycle smoke
 
-- **Baseline:** `main` at QA-009 merge `7817ee04d7a0ae5f144dd9be7d11fef8a4e43266`.
-- **Branch:** `test/qa-010-cross-browser-approval-delegation-lifecycle`.
-- **Scope:** Add a Playwright 1.65.2 cross-browser approval delegation lifecycle smoke for Chromium, Firefox and WebKit. Preserve QA-004 and QA-006–QA-009 journeys.
-- **Assertions:** One owner/admin pair and tenant are created through the UI; the admin membership is seeded only in disposable CI PostgreSQL. Owner enables delegation in the policy and sends a seven-day request by the existing admin's email. Verify the pending grant and creation audit actor. Admin signs in separately and accepts; verify active status, acceptance timestamp and admin audit actor. Owner signs in again and revokes through the confirmation UI; verify revoked status, revocation timestamp, revoked_by and owner audit actor. Verify the incoming delegate cannot see a revoke action.
-- **Regression fix:** Add a network-idle wait after navigating to the owner policy form before changing the controlled delegation checkbox in the existing QA-007 runner. The Node contract asserts this ordering.
-- **Fixture strategy:** Reuse the registered owner/admin and organization across the three engine contexts. Revoke the active grant at the end of each engine so the outgoing/incoming slot constraints permit the next browser's grant. Cleanup removes audit events, grants, policy, organization membership/organization and test users even on failure.
-- **Boundaries:** Test harness, CI wiring and QA documentation only. No product routes/permissions/application behavior/schema/migrations/runtime dependencies. Loopback app/API origins, disposable CI PostgreSQL and stub email only; no Neon/production DB actions, live email, provider/secret changes or deployment.
-- **Acceptance:** All three browser journeys, the source/wiring/hydration contracts, exact-head full CI and Security audit/CodeQL must pass. Keep PR open for review; do not merge automatically.
+- **PR:** [#125](https://github.com/armanpreet-singh/feature-flags-platform/pull/125), merged 2026-12-05 as `7c702d4dcf0758746ee8b83a36ceb71d056db779`.
+- **Base:** `main` at QA-009 merge `7817ee04d7a0ae5f144dd9be7d11fef8a4e43266`.
+- **Final PR head:** `3b10a632630c684c0e76b9c6bacc9abbf76dbe36`.
+- **Validation:** CI [#641](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47525635958) passed all 65 steps; Security [#214](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47525635988) passed dependency audit and CodeQL.
+- **Coverage:** Cross-browser pending → accepted → revoked lifecycle with persisted state, creation/acceptance/revocation audit actors, plus prior auth, policy, approval-request and project/flag journeys in Chromium, Firefox and WebKit.
+- **Follow-up:** Three inline review threads resolved. Shared SELECT helper, independent resource cleanup, all-engine failure aggregation, roadmap newline and real browser mouse checkbox input were added. PR #127 was closed as superseded with its fix retained in PR #125.
+
+## QA-011 — current implementation handoff
+
+- **Baseline:** `main` at QA-010 PR #125 merge `7c702d4dcf0758746ee8b83a36ceb71d056db779`.
+- **Branch:** `test/qa-011-cross-browser-delegation-decline-expiry`.
+- **Scope:** Extend the pinned Playwright 1.65.2 QA-010 delegation smoke to cover delegate decline and database-clock expiry in Chromium, Firefox and WebKit.
+- **Decline assertions:** Delegate uses the actual dashboard Decline action; assert terminal `declined`, `declined_at`, no remaining lifecycle actions and the intended delegate as the user audit actor.
+- **Expiry assertions:** Set only a fixture row's `expires_at` into the past in disposable CI PostgreSQL while satisfying its check constraint. Verify the delegate sees `Expired` with no actions. Creating a replacement grant as the owner invokes the existing API lazy-expiry path; assert persisted `expired`, `expired_at`, service audit actor `approval-delegation-expiry`, and that the grant slot is reusable. Revoke the replacement pending grant to leave the next engine a clean slot.
+- **Reliability:** Preserve QA-010's state-scoped card locators, independent pool/browser cleanup, all-engine attempt/aggregation and failed-engine fixture cleanup.
+- **Boundaries:** Test harness, source contracts and QA documentation only. No application runtime, product route/permission, schema/migration or runtime dependency changes. Loopback app/API, disposable CI PostgreSQL and stub email. No Neon/production DB actions, live email, provider/secret changes or deployments.
+- **Acceptance:** Each browser passes decline and expiry assertions with persisted state/audit evidence; all prior QA regression journeys remain intact; exact-head CI (65-step workflow) and Security audit/CodeQL pass.
+
