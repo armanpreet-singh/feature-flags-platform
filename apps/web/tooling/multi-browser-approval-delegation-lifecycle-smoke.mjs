@@ -236,6 +236,7 @@ async function runEngine(name, browserType) {
   const pageErrors = [];
   const ignoredDiagnostics = [];
   let primaryError = null;
+  let resourceCleanupError = null;
 
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -339,24 +340,26 @@ async function runEngine(name, browserType) {
     console.log(name + ": request, delegate acceptance, owner revocation and audit lifecycle passed");
   } catch (error) {
     primaryError = error;
-    throw error;
   } finally {
     const cleanupResults = await Promise.allSettled([pool.end(), browser.close()]);
     const cleanupErrorsForEngine = cleanupResults
       .filter((result) => result.status === "rejected")
       .map((result) => result.reason);
     if (cleanupErrorsForEngine.length > 0) {
-      const cleanupError = new AggregateError(
+      resourceCleanupError = new AggregateError(
         cleanupErrorsForEngine,
         name + " browser resource cleanup failed",
       );
-      if (primaryError) {
-        console.error(name + " cleanup also failed while preserving the browser test failure:", cleanupError);
-      } else {
-        throw cleanupError;
-      }
     }
   }
+
+  if (primaryError) {
+    if (resourceCleanupError) {
+      console.error(name + " cleanup also failed while preserving the browser test failure:", resourceCleanupError);
+    }
+    throw primaryError;
+  }
+  if (resourceCleanupError) throw resourceCleanupError;
 }
 
 async function cleanupFailedEngineDelegation() {
