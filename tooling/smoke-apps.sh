@@ -7,6 +7,8 @@ API_LOG=/tmp/feature-flags-api-smoke.log
 WEB_LOG=/tmp/feature-flags-web-smoke.log
 API_RESPONSE=/tmp/feature-flags-api-health.json
 WEB_RESPONSE=/tmp/feature-flags-web-home.html
+API_AUTH_JWKS_URL="${AUTH_JWKS_URL:-http://127.0.0.1:3000/api/auth/jwks}"
+API_AUTH_JWT_ISSUER="${AUTH_JWT_ISSUER:-http://127.0.0.1:3000}"
 
 node --input-type=module <<'NODE'
 import assert from "node:assert/strict";
@@ -16,8 +18,8 @@ const authEnvironment = {
   DATABASE_URL:
     process.env.DATABASE_URL ??
     "postgresql://feature_flags:smoke-only@127.0.0.1:5432/feature_flags",
-  AUTH_JWKS_URL: "http://127.0.0.1:3000/api/auth/jwks",
-  AUTH_JWT_ISSUER: "http://127.0.0.1:3000",
+  AUTH_JWKS_URL: process.env.AUTH_JWKS_URL ?? "http://127.0.0.1:3000/api/auth/jwks",
+  AUTH_JWT_ISSUER: process.env.AUTH_JWT_ISSUER ?? "http://127.0.0.1:3000",
   AUTH_JWT_AUDIENCE: "feature-flags-api",
 };
 
@@ -43,14 +45,19 @@ NODE
 (
   cd apps/api
   PORT="$API_PORT" \
-    AUTH_JWKS_URL="http://127.0.0.1:3000/api/auth/jwks" \
-    AUTH_JWT_ISSUER="http://127.0.0.1:3000" \
+    AUTH_JWKS_URL="$API_AUTH_JWKS_URL" \
+    AUTH_JWT_ISSUER="$API_AUTH_JWT_ISSUER" \
     AUTH_JWT_AUDIENCE="feature-flags-api" \
     exec node dist/main.js
 ) >"$API_LOG" 2>&1 &
 api_pid=$!
-(cd apps/web && PORT="$WEB_PORT" exec node node_modules/next/dist/bin/next start \
-  --hostname 127.0.0.1 --port "$WEB_PORT") >"$WEB_LOG" 2>&1 &
+if [[ "${APPROVAL_BROWSER_E2E:-false}" == "true" ]]; then
+  (cd apps/web && NODE_ENV=development NEXT_TELEMETRY_DISABLED=1 exec node node_modules/next/dist/bin/next dev \
+    --hostname 127.0.0.1 --port "$WEB_PORT") >"$WEB_LOG" 2>&1 &
+else
+  (cd apps/web && PORT="$WEB_PORT" exec node node_modules/next/dist/bin/next start \
+    --hostname 127.0.0.1 --port "$WEB_PORT") >"$WEB_LOG" 2>&1 &
+fi
 web_pid=$!
 
 cleanup() {
@@ -65,7 +72,12 @@ wait_for_http() {
   local log="$3"
   local destination="$4"
 
-  for attempt in $(seq 1 45); do
+  local attempts=45
+  if [[ "$url" == *":$WEB_PORT" ]] && [[ "${APPROVAL_BROWSER_E2E:-false}" == "true" ]]; then
+    attempts=120
+  fi
+
+  for attempt in $(seq 1 "$attempts"); do
     if curl --fail --silent "$url" >"$destination"; then
       return 0
     fi
@@ -97,4 +109,8 @@ if [[ "${AUTH_FLOW_INTEGRATION:-false}" == "true" ]]; then
   node apps/web/tooling/auth-flow.integration.mjs
 fi
 
-echo "API auth environment validation, API /health, and web homepage smoke checks passed."
+if [[ "${APPROVAL_BROWSER_E2E:-false}" == "true" ]]; then
+  node apps/web/tooling/approval-dashboard.browser-e2e.mjs
+fi
+
+echo "API auth environment validation, API /health, web homepage smoke, and configured browser checks passed."
