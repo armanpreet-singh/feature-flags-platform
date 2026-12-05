@@ -1,6 +1,6 @@
 # Approval delegation design (APPROVAL-ARCH-001)
 
-**Status:** Accepted design; APPROVAL-API-004 is merged in PR #113; APPROVAL-UI-006 dashboard management is the active implementation chunk.  
+**Status:** Accepted design; APPROVAL-API-004 is merged in PR #113; APPROVAL-UI-006 dashboard management is implemented in PR #115 and awaiting owner review.  
 **Baseline:** main at PR #114 / SEC-008 merge commit `0bfbf97125d801f16f85cde88f853fe0df3ceb85`.  
 **Scope:** Organization-scoped, time-bounded delegation of approval eligibility for future requests. This document records the accepted design and boundaries; the API/data implementation is merged and the dashboard integration is in progress.
 
