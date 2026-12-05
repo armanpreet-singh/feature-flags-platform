@@ -76,23 +76,23 @@ test("the cross-browser approval-policy smoke is wired into the disposable app h
 
 
 test("the cross-browser approval lifecycle smoke is wired into the disposable app harness", () => {
-  assert.match(workflow, /MULTI_BROWSER_APPROVAL_LIFECYCLE_E2E: "true"/);
-  assert.match(smokeRunner, /MULTI_BROWSER_APPROVAL_LIFECYCLE_E2E:-false/);
-  assert.match(smokeRunner, /playwright@1\\.65\\.2/);
-  assert.match(smokeRunner, /multi-browser-approval-lifecycle-smoke\\.mjs/);
-  assert.match(approvalLifecycleRunner, /expectedPlaywrightVersion = "1\\.65\\.2"/);
-  assert.match(approvalLifecycleRunner, /\\{ name: "Chromium", browserType: chromium \\}/);
-  assert.match(approvalLifecycleRunner, /\\{ name: "Firefox", browserType: firefox \\}/);
-  assert.match(approvalLifecycleRunner, /\\{ name: "WebKit", browserType: webkit \\}/);
-  assert.match(approvalLifecycleRunner, /dashboard\\/approvals/);
-  assert.match(approvalLifecycleRunner, /Change request submitted\\./);
-  assert.match(approvalLifecycleRunner, /status, "cancelled"/);
-  assert.match(approvalLifecycleRunner, /decision-recorded/);
-  assert.match(approvalLifecycleRunner, /decided_by/);
-  assert.match(approvalLifecycleRunner, /approval_decision/);
-  assert.match(approvalLifecycleRunner, /readConfiguration\\(pool, fixture\\), false/);
-  assert.match(approvalLifecycleRunner, /readConfiguration\\(pool, fixture\\), true/);
-  assert.match(approvalLifecycleRunner, /pageErrors/);
-  assert.match(approvalLifecycleRunner, /QA-008 cleanup failed/);
-  assert.match(approvalLifecycleRunner, /for \\(const engine of engines\\)/);
+  assert.ok(workflow.includes('MULTI_BROWSER_APPROVAL_LIFECYCLE_E2E: "true"'));
+  assert.ok(smokeRunner.includes("MULTI_BROWSER_APPROVAL_LIFECYCLE_E2E:-false"));
+  assert.ok(smokeRunner.includes("playwright@1.65.2"));
+  assert.ok(smokeRunner.includes("multi-browser-approval-lifecycle-smoke.mjs"));
+  assert.ok(approvalLifecycleRunner.includes('expectedPlaywrightVersion = "1.65.2"'));
+  assert.ok(approvalLifecycleRunner.includes('{ name: "Chromium", browserType: chromium }'));
+  assert.ok(approvalLifecycleRunner.includes('{ name: "Firefox", browserType: firefox }'));
+  assert.ok(approvalLifecycleRunner.includes('{ name: "WebKit", browserType: webkit }'));
+  assert.ok(approvalLifecycleRunner.includes("/dashboard/approvals"));
+  assert.ok(approvalLifecycleRunner.includes("Change request submitted."));
+  assert.ok(approvalLifecycleRunner.includes('assert.equal(cancelledRequest.status, "cancelled")'));
+  assert.ok(approvalLifecycleRunner.includes('assert.equal(approvedRequest.status, "approved")'));
+  assert.ok(approvalLifecycleRunner.includes("decision-recorded"));
+  assert.ok(approvalLifecycleRunner.includes("approval_decision"));
+  assert.ok(approvalLifecycleRunner.includes("readConfiguration(pool, fixture), false"));
+  assert.ok(approvalLifecycleRunner.includes("readConfiguration(pool, fixture), true"));
+  assert.ok(approvalLifecycleRunner.includes("pageErrors"));
+  assert.ok(approvalLifecycleRunner.includes("QA-008 cleanup failed"));
+  assert.ok(approvalLifecycleRunner.includes("for (const engine of engines)"));
 });
