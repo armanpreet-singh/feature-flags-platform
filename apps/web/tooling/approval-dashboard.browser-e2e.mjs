@@ -1,0 +1,453 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { once } from "node:events";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+
+const baseUrl = new URL(process.env.APPROVAL_BROWSER_BASE_URL ?? "http://127.0.0.1:4317");
+assert.equal(baseUrl.protocol, "http:", "Browser E2E must use the disposable local HTTP origin");
+assert.ok(["127.0.0.1", "localhost", "::1"].includes(baseUrl.hostname), "Browser E2E must not navigate to a public host");
+assert.equal(typeof WebSocket, "function", "Node.js must provide the built-in WebSocket client");
+
+function createDevToolsClient(socket) {
+  let nextId = 0;
+  const pending = new Map();
+  const listeners = new Map();
+
+  socket.addEventListener("message", (event) => {
+    let message;
+    try {
+      message = JSON.parse(String(event.data));
+    } catch {
+      return;
+    }
+
+    if (typeof message.id === "number") {
+      const request = pending.get(message.id);
+      if (!request) return;
+      pending.delete(message.id);
+      clearTimeout(request.timeout);
+      if (message.error) {
+        request.reject(new Error("Chrome DevTools command failed: " + request.method));
+      } else {
+        request.resolve(message.result ?? {});
+      }
+      return;
+    }
+
+    if (typeof message.method === "string") {
+      for (const listener of listeners.get(message.method) ?? []) {
+        listener(message.params ?? {});
+      }
+    }
+  });
+
+  socket.addEventListener("close", () => {
+    for (const request of pending.values()) {
+      clearTimeout(request.timeout);
+      request.reject(new Error("Chrome DevTools connection closed"));
+    }
+    pending.clear();
+  });
+
+  return {
+    socket,
+    send(method, params = {}) {
+      const id = ++nextId;
+      return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          pending.delete(id);
+          reject(new Error("Timed out waiting for Chrome DevTools command: " + method));
+        }, 30_000);
+        pending.set(id, { resolve, reject, timeout, method });
+        try {
+          socket.send(JSON.stringify({ id, method, params }));
+        } catch {
+          clearTimeout(timeout);
+          pending.delete(id);
+          reject(new Error("Could not send Chrome DevTools command: " + method));
+        }
+      });
+    },
+    waitForEvent(method, timeoutMs = 45_000) {
+      return new Promise((resolve, reject) => {
+        const handlers = listeners.get(method) ?? new Set();
+        const handler = (params) => {
+          handlers.delete(handler);
+          clearTimeout(timeout);
+          resolve(params);
+        };
+        const timeout = setTimeout(() => {
+          handlers.delete(handler);
+          reject(new Error("Timed out waiting for browser event: " + method));
+        }, timeoutMs);
+        handlers.add(handler);
+        listeners.set(method, handlers);
+      });
+    },
+    async evaluate(expression) {
+      const response = await this.send("Runtime.evaluate", {
+        expression,
+        returnByValue: true,
+        awaitPromise: true,
+        userGesture: true,
+      });
+      if (response.exceptionDetails) {
+        const description = response.exceptionDetails.exception?.description ?? "unknown page exception";
+        throw new Error("Browser page evaluation failed: " + description.slice(0, 500));
+      }
+      return response.result?.value;
+    },
+  };
+}
+
+async function waitFor(condition, label, timeoutMs = 45_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const result = await condition();
+      if (result) return result;
+    } catch {
+      // A navigation can briefly replace the active page execution context.
+    }
+    await delay(150);
+  }
+  throw new Error("Timed out waiting for browser condition: " + label);
+}
+
+async function main() {
+  const chromeExecutable = process.env.CHROME_BIN ?? "google-chrome";
+  const profileDirectory = await mkdtemp(join(tmpdir(), "feature-flags-approval-e2e-"));
+  const chrome = spawn(chromeExecutable, [
+    "--headless=new",
+    "--no-sandbox",
+    "--disable-dev-shm-usage",
+    "--disable-gpu",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-background-networking",
+    "--remote-debugging-port=0",
+    "--remote-allow-origins=*",
+    "--user-data-dir=" + profileDirectory,
+    "about:blank",
+  ], { stdio: "ignore" });
+
+  let client;
+  try {
+    const activePortPath = join(profileDirectory, "DevToolsActivePort");
+    const activePort = await waitFor(async () => {
+      if (chrome.exitCode !== null) throw new Error("Chrome exited before DevTools became ready");
+      try {
+        const lines = (await readFile(activePortPath, "utf8")).trim().split(/\r?\n/);
+        const port = Number(lines[0]);
+        return Number.isInteger(port) && port > 0 ? port : null;
+      } catch {
+        return null;
+      }
+    }, "Chrome DevTools endpoint", 25_000);
+
+    const debugOrigin = "http://127.0.0.1:" + activePort;
+    const targetResponse = await fetch(debugOrigin + "/json/new?about:blank", { method: "PUT" });
+    assert.equal(targetResponse.status, 200, "Chrome did not create a browser tab");
+    const target = await targetResponse.json();
+    assert.equal(typeof target.webSocketDebuggerUrl, "string");
+
+    const socket = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("Timed out connecting to Chrome DevTools")), 10_000);
+      socket.addEventListener("open", () => {
+        clearTimeout(timeout);
+        resolve();
+      }, { once: true });
+      socket.addEventListener("error", () => {
+        clearTimeout(timeout);
+        reject(new Error("Could not connect to Chrome DevTools"));
+      }, { once: true });
+    });
+
+    client = createDevToolsClient(socket);
+    await client.send("Page.enable");
+    await client.send("Runtime.enable");
+
+    const navigate = async (path) => {
+      const loaded = client.waitForEvent("Page.loadEventFired");
+      const result = await client.send("Page.navigate", { url: new URL(path, baseUrl).toString() });
+      if (result.errorText) throw new Error("Browser navigation failed");
+      await loaded;
+      await waitFor(() => client.evaluate("document.readyState === 'complete'"), "document load for " + path);
+    };
+
+    const waitForHydration = async (selector) => {
+      const expression =
+        "(() => {" +
+        "const element = document.querySelector(" + JSON.stringify(selector) + ");" +
+        "return Boolean(element && Object.keys(element).some((key) => key.startsWith('__reactProps$')));" +
+        "})()";
+      await waitFor(
+        () => client.evaluate(expression),
+        "React hydration for " + selector,
+        30_000,
+      );
+    };
+
+    const fill = async (selector, value) => {
+      await waitForHydration(selector);
+      const expression =
+        "(() => {" +
+        "const input = document.querySelector(" + JSON.stringify(selector) + ");" +
+        "if (!(input instanceof HTMLInputElement)) return false;" +
+        "const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;" +
+        "if (!setter) return false;" +
+        "input.focus();" +
+        "setter.call(input, " + JSON.stringify(value) + ");" +
+        "input.dispatchEvent(new Event('input', { bubbles: true }));" +
+        "input.dispatchEvent(new Event('change', { bubbles: true }));" +
+        "return true;" +
+        "})()";
+      assert.equal(await client.evaluate(expression), true, "Expected browser form field was not found");
+    };
+
+    const click = async (selector) => {
+      await waitForHydration(selector);
+      const expression =
+        "(() => { const element = document.querySelector(" + JSON.stringify(selector) +
+        "); if (!element) return false; element.click(); return true; })()";
+      assert.equal(await client.evaluate(expression), true, "Expected browser control was not found");
+    };
+
+    const bodyText = () => client.evaluate("document.body?.innerText ?? ''");
+    const email = "qa-" + randomUUID() + "@example.test";
+    const password = "Browser-E2E-Password-123";
+    const personName = "Approval Browser Owner";
+    const organizationName = "Browser QA " + randomUUID().slice(0, 8);
+    const organizationSlug = "browser-qa-" + randomUUID().slice(0, 10);
+
+    // A fresh browser profile must not have access to a protected approval route.
+    await navigate("/dashboard/approvals");
+    await waitFor(() => client.evaluate("location.pathname === '/sign-in'"), "signed-out approval route redirect");
+    assert.match(
+      await client.evaluate("location.search"),
+      /callbackURL=%2Fdashboard%2Fapprovals/,
+      "The sign-in redirect must retain the protected destination",
+    );
+
+    // Register via the real UI. Registration deliberately does not auto-sign-in.
+    await navigate("/sign-up");
+    await waitFor(
+      () => client.evaluate("document.querySelector('input[name=\"confirmPassword\"]') !== null"),
+      "registration form",
+    );
+    await fill('input[name="name"]', personName);
+    await fill('input[name="email"]', email);
+    await fill('input[name="password"]', password);
+    await fill('input[name="confirmPassword"]', password);
+    await click('form button[type="submit"]');
+    await waitFor(
+      () => client.evaluate("location.pathname === '/sign-in' && new URLSearchParams(location.search).get('registered') === '1'"),
+      "registration confirmation redirect",
+    );
+    assert.match(await bodyText(), /If your registration was accepted/);
+
+    // Register a second test account. It will be an admin member of the new
+    // organization so the real API's quorum validation has another eligible
+    // approver when the owner saves policy. Registration does not change the
+    // browser's signed-out state.
+    const secondaryAdminEmail = "qa-admin-" + randomUUID() + "@example.test";
+    await navigate("/sign-up");
+    await waitFor(
+      () => client.evaluate("document.querySelector('input[name=\"confirmPassword\"]') !== null"),
+      "secondary admin registration form",
+    );
+    await fill('input[name="name"]', "Approval Browser Admin");
+    await fill('input[name="email"]', secondaryAdminEmail);
+    await fill('input[name="password"]', password);
+    await fill('input[name="confirmPassword"]', password);
+    await click('form button[type="submit"]');
+    await waitFor(
+      () => client.evaluate("location.pathname === '/sign-in' && new URLSearchParams(location.search).get('registered') === '1'"),
+      "secondary admin registration confirmation",
+    );
+
+    // Sign in explicitly as the first account and verify the protected profile session from the server.
+    await navigate("/sign-in?callbackURL=%2Fprofile");
+    await fill('input[name="email"]', email);
+    await fill('input[name="password"]', password);
+    await click('form button[type="submit"]');
+    const signInState = await waitFor(
+      async () => {
+        const serialized = await client.evaluate(
+          "JSON.stringify({" +
+          "pathname: location.pathname," +
+          "search: location.search," +
+          "alerts: Array.from(document.querySelectorAll('[role=alert]')).map((node) => node.textContent?.trim()).filter(Boolean)," +
+          "body: document.body?.innerText?.slice(0, 1600) ?? ''" +
+          "})",
+        );
+        const state = JSON.parse(serialized);
+        return state.pathname === "/profile" || state.alerts.length > 0 ? state : null;
+      },
+      "successful sign-in or rendered authentication error",
+      45_000,
+    );
+    assert.equal(
+      signInState.pathname,
+      "/profile",
+      "Browser sign-in did not reach the protected profile: " + JSON.stringify(signInState),
+    );
+    await waitFor(async () => (await bodyText()).includes("Your profile"), "authenticated profile content");
+    assert.ok((await bodyText()).includes(email), "The protected profile did not show the signed-in account");
+
+    // Create and activate an organization through the authenticated browser workflow.
+    await navigate("/organizations");
+    await waitFor(
+      () => client.evaluate("document.querySelector('.organization-create form') !== null"),
+      "organization creation form",
+    );
+    await fill('input[autocomplete="organization"]', organizationName);
+    await fill('input[autocomplete="off"]', organizationSlug);
+    await click('.organization-create button[type="submit"]');
+    await waitFor(
+      async () => (await bodyText()).includes("Organization created. You are its owner."),
+      "organization creation/activation confirmation",
+      50_000,
+    );
+    await waitFor(
+      async () => {
+        const text = await bodyText();
+        return text.includes(organizationName) && text.includes("Active");
+      },
+      "active organization in rendered list",
+    );
+
+    // Seed one additional admin membership in the disposable CI database.
+    // The policy API requires another eligible owner/admin for its quorum;
+    // this is a fixture only and never targets a shared or production database.
+    const organizationId = await client.evaluate(
+      "fetch('/api/organizations', { credentials: 'include' }).then(async (response) => {" +
+      "if (!response.ok) return null;" +
+      "const organizations = await response.json();" +
+      "return organizations.find((organization) => organization.name === " + JSON.stringify(organizationName) + ")?.id ?? null;" +
+      "})",
+    );
+    assert.equal(typeof organizationId, "string", "The newly created organization was not available to the authenticated session");
+
+    const database = new Pool({
+      connectionString: process.env.AUTH_DATABASE_URL,
+      max: 1,
+      connectionTimeoutMillis: 5_000,
+    });
+    try {
+      const secondaryUser = await database.query(
+        'SELECT "id" FROM auth."user" WHERE "email" = $1',
+        [secondaryAdminEmail],
+      );
+      assert.equal(secondaryUser.rowCount, 1, "The secondary admin account was not registered");
+      await database.query(
+        'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
+        [randomUUID(), organizationId, secondaryUser.rows[0].id, "admin"],
+      );
+    } finally {
+      await database.end();
+    }
+
+    // Load the actual approval dashboard and enable delegation through the owner policy.
+    await navigate("/dashboard/approvals");
+    await waitFor(
+      async () => {
+        const text = await bodyText();
+        return text.includes("Approval requests") &&
+          text.includes("Approval policy") &&
+          text.includes("Approval delegations") &&
+          text.includes("Approval inbox");
+      },
+      "authenticated approval dashboard",
+      50_000,
+    );
+
+    assert.equal(
+      await client.evaluate("document.querySelector('input[aria-label=\"Allow approval delegation\"]')?.checked === false"),
+      true,
+      "Delegation must default to disabled for a new organization",
+    );
+    await click('input[aria-label="Allow approval delegation"]');
+    await waitFor(
+      () => client.evaluate("document.querySelector('input[name=\"approvalDelegationEnabled\"]')?.value === 'true'"),
+      "controlled approval delegation policy value",
+    );
+    assert.equal(
+      await client.evaluate("document.querySelector('input[aria-label=\"Allow approval delegation\"]')?.checked === true"),
+      true,
+      "The owner must be able to opt in to approval delegation",
+    );
+    await click('.dashboard-approval-policy-form button[type="submit"]');
+    const policyResult = await waitFor(
+      async () => {
+        const serialized = await client.evaluate(
+          "JSON.stringify({" +
+          "pathname: location.pathname," +
+          "delegationInput: document.querySelector('input[name=\"delegateEmail\"]') !== null," +
+          "policyValue: document.querySelector('input[name=\"approvalDelegationEnabled\"]')?.value ?? null," +
+          "alerts: Array.from(document.querySelectorAll('[role=alert]')).map((node) => node.textContent?.trim()).filter(Boolean)," +
+          "statuses: Array.from(document.querySelectorAll('[role=status]')).map((node) => node.textContent?.trim()).filter(Boolean)," +
+          "body: document.body?.innerText?.slice(0, 2400) ?? ''" +
+          "})",
+        );
+        const state = JSON.parse(serialized);
+        return state.delegationInput || state.alerts.length > 0 || state.statuses.length > 0 ? state : null;
+      },
+      "delegation controls or approval policy result",
+      50_000,
+    );
+    assert.equal(
+      policyResult.delegationInput,
+      true,
+      "Approval delegation opt-in did not reveal the grant form: " + JSON.stringify(policyResult),
+    );
+    assert.ok((await bodyText()).includes("Send delegation request"));
+
+    console.log("Approval dashboard browser E2E passed: signed-out guard, registration/sign-in, organization creation/activation and owner delegation opt-in.");
+  } finally {
+    try {
+      await client?.send("Browser.close");
+    } catch {
+      // Chrome may already have closed the DevTools connection.
+    }
+    client?.socket.close();
+
+    if (chrome.exitCode === null && chrome.signalCode === null) {
+      const exited = once(chrome, "exit").catch(() => []);
+      chrome.kill("SIGTERM");
+      const stopped = await Promise.race([
+        exited.then(() => true),
+        delay(5_000).then(() => false),
+      ]);
+      if (!stopped && chrome.exitCode === null && chrome.signalCode === null) {
+        chrome.kill("SIGKILL");
+        await Promise.race([exited, delay(5_000)]);
+      }
+    }
+
+    try {
+      await rm(profileDirectory, {
+        recursive: true,
+        force: true,
+        maxRetries: 8,
+        retryDelay: 200,
+      });
+    } catch (cleanupError) {
+      console.error(
+        "Chromium temporary profile cleanup failed: " +
+          (cleanupError instanceof Error ? cleanupError.message : "unknown filesystem error"),
+      );
+    }
+  }
+}
+
+main().catch((error) => {
+  console.error(error instanceof Error ? error.message : "Approval dashboard browser E2E failed");
+  process.exitCode = 1;
+});

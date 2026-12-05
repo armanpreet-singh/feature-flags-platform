@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-05
-Status: PR #113 / APPROVAL-API-004 and PR #114 / SEC-008 are merged to `main`. PR #114 merge commit `0bfbf97125d801f16f85cde88f853fe0df3ceb85`; exact PR-head CI [#47483089147](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483089147) and Security [#47483089133](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483089133) passed. Post-merge main CI [#47483620767](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620767) and Security [#47483620782](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620782) passed. SEC-008 updates `cross-spawn` to 7.1.2 and closes the newly surfaced high-severity advisory; one low-severity audit finding remains below the blocking threshold. APPROVAL-UI-006 is implemented in open PR [#115](https://github.com/armanpreet-singh/feature-flags-platform/pull/115), final head `3d03e8c5aaf12291ce85553d68631b9921d068e0`; exact-head CI [#47484516551](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47484516551) passed 60/60 steps and Security [#47484516552](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47484516552) passed. Awaiting owner review; do not merge automatically. Production release readiness remains BLOCKED with 12 open production gates; no production resources or deployment are authorized.
+Status: PR #115 / APPROVAL-UI-006 merged to `main` as `05bd877717a44518ffea252f32b6bcfb24164cf4`. Exact PR-head CI [#47485090548](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47485090548) passed all 60 steps and Security [#47485090523](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47485090523) passed audit/CodeQL. Post-merge `main` CI [#47486900862](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47486900862) and Security [#47486900754](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47486900754) passed. Next bounded quality increment: QA-001 authenticated Chromium browser regression; production release readiness remains BLOCKED with 12 open gates.
 
 ## Delivery rules
 
@@ -687,9 +687,9 @@ Only after the core platform is stable:
 
 ## APPROVAL-UI-006 — authenticated approval delegation dashboard management
 
-- **Status:** Implementation complete — PR [#115](https://github.com/armanpreet-singh/feature-flags-platform/pull/115) is open, mergeable and unmerged for owner review. Branch `feat/approval-ui-006-delegation-management`, base PR #114 merge `0bfbf97125d801f16f85cde88f853fe0df3ceb85`.
-- **Final PR head:** `3d03e8c5aaf12291ce85553d68631b9921d068e0`.
-- **Validation:** Exact-head CI [#47484516551](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47484516551) passed all 60 steps. Security [#47484516552](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47484516552) passed the blocking dependency audit and CodeQL. CI includes web approvals tests, strict TypeScript, application and container builds, API/web container liveness/homepage smoke, Compose and deployment-contract checks.
+- **Status:** Complete — PR [#115](https://github.com/armanpreet-singh/feature-flags-platform/pull/115) merged to `main` as `05bd877717a44518ffea252f32b6bcfb24164cf4` on 2026-12-05.
+- **Final PR head:** `58e3f7058d4046bd6cc3493c4b362579f5ade05d`.
+- **Validation:** Exact-head CI [#47485090548](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47485090548) passed all 60 steps; Security [#47485090523](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47485090523) passed audit and CodeQL. Post-merge CI [#47486900862](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47486900862) and Security [#47486900754](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47486900754) passed.
 - Extends the existing owner-only approval policy form with `approvalDelegationEnabled`, submitting it with the existing quorum and expiry fields.
 - Reuses the existing approval delegation API clients. Owners/admins create a grant by entering the email of an existing active organization member; the server resolves the email against the Better Auth active member list and passes only the resolved subject to the API. It does not create invitations or memberships.
 - Adds tenant-scoped incoming/outgoing history; only the intended delegate sees accept/decline actions, and only the grantor or organization owner sees revoke. Revocation requires confirmation. API remains the final authorization boundary.
@@ -697,3 +697,13 @@ Only after the core platform is stable:
 - Permanent web `test:approvals` covers policy opt-in and validation, member email/duration bounds, server-side resolution, self-delegation rejection, error mapping, transitions, privacy and cache-revalidation failure isolation.
 - **Review automation:** Robin's AI Review did not perform a review because the filtered diff (107,642 characters) exceeded the configured 50,000-character single-shot limit. The cap was not raised; no review threads/findings were posted. This is advisory, separate from passing CI/Security.
 - **Boundaries:** Dashboard/web only. No new API route, role/permission, schema/migration, invitation, notification, escalation, staged groups, conditional routing, production DB, provider, secret or deployment change.
+
+
+## QA-001 — authenticated approval dashboard browser regression
+
+- **Status:** In progress — PR [#116](https://github.com/armanpreet-singh/feature-flags-platform/pull/116) is open on `test/qa-001-approval-dashboard-browser-e2e`, based on PR #115 merge `05bd877717a44518ffea252f32b6bcfb24164cf4`. Exact-head CI/Security validation is pending.
+- Add a dependency-free Chromium browser journey driven through Node.js' built-in WebSocket client and the Chrome DevTools Protocol. Use the Chrome binary already present on the GitHub-hosted Ubuntu runner; do not add Playwright, Selenium, browser packages or runtime dependencies.
+- Exercise a fresh browser's signed-out redirect from `/dashboard/approvals`, account registration, explicit sign-in, protected profile, authenticated organization creation/activation, owner policy rendering and the approval-delegation opt-in transition.
+- Run against the workflow's disposable PostgreSQL database, the real Next.js app and the real local API. Browser-test mode uses the Next.js development server only so the server-side web client can reach the HTTP API over loopback; production build and Docker-container smoke remain separately verified in the same workflow.
+- Keep email delivery in stub mode; the browser journey creates no invitations or delegation grants and sends no email. No production database, Neon, provider, secret or deployment changes.
+- **Acceptance:** Full CI including this browser journey and the existing auth-flow integration, plus Security, must pass on the exact final PR head. This focused Chromium journey is not multi-browser certification or full workflow coverage.

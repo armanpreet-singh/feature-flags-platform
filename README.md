@@ -55,7 +55,7 @@ Management requests use Better Auth-issued EdDSA JWTs. Evaluation and analytics 
 | Persistence | PostgreSQL, Prisma 7, `@prisma/adapter-pg` |
 | SDK | TypeScript, Fetch API, Server-Sent Events |
 | Validation | Zod and shared runtime contracts |
-| CI and testing | GitHub Actions, Node.js test runner, PostgreSQL 18.7 |
+| CI and testing | GitHub Actions, Node.js test runner, PostgreSQL 18.7, Chromium browser smoke |
 | Containers | Docker multi-stage builds |
 
 ## Getting started
@@ -163,7 +163,7 @@ pnpm test:sdk
 pnpm smoke
 ```
 
-Run `pnpm build` before `pnpm smoke`. CI additionally provisions disposable PostgreSQL and runs API, authentication, authorization, audit, evaluation, analytics, experiment, security and application integration suites.
+Run `pnpm build` before `pnpm smoke`. CI additionally provisions disposable PostgreSQL and runs API, authentication, authorization, audit, evaluation, analytics, experiment, security and application integration suites. A focused Chromium journey exercises the authenticated approval dashboard from registration/sign-in through organization activation and owner delegation opt-in; it is not comprehensive multi-browser coverage.
 
 Build the web and API images from the repository root:
 
