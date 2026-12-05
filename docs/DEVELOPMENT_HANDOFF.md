@@ -1100,12 +1100,22 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Coverage:** In Chromium, Firefox and WebKit, the owner submits an enable proposal, cancels it without creating a decision or changing the disabled config, submits a replacement, then a distinct admin approves and persists exactly one approval decision before the config becomes enabled.
 - **Boundaries:** Test harness/CI/docs only. No product permission/route/schema/migration or runtime dependency changes; no Neon/production DB actions, live email, provider/secret changes or deployments.
 
-## QA-009 — current implementation handoff
+## Completed chunk — QA-009 cross-browser project and feature-flag lifecycle
 
-- **Baseline:** `main` at QA-008 merge `98589a7aedf7115352203f6aa72584f709ab2552`.
-- **Branch:** `test/qa-009-cross-browser-project-flag-lifecycle`.
-- **Scope:** Extend the pinned Playwright 1.65.2 browser lane with project/flag UI lifecycle coverage in fresh Chromium, Firefox and WebKit contexts. Retain the existing QA-004 deep Chromium journey and QA-006–QA-008 browser tests.
-- **Assertions:** Each engine creates a project through the dashboard and verifies the persisted organization-scoped name/slug; creates a feature flag and verifies key/name/description; edits name/description and verifies persisted metadata; archives through explicit confirmation and verifies the row/key/archive timestamp remain; attempts to reuse the archived key and verifies a conflict without a duplicate row.
-- **Fixture strategy:** One dedicated owner and organization created through the local UI, with a distinct project/flag per engine. Test data, account and organization remain isolated to disposable CI PostgreSQL; cleanup removes audit rows and tenant fixtures.
-- **Boundaries:** No product routes/permissions/application behavior/schema/migrations/runtime dependencies. Loopback browser/API origins and stub email only; no Neon/production DB operations, live email, provider/secret changes or deployment.
-- **Acceptance:** All three engine journeys and the source/wiring contract, full CI and Security audit/CodeQL must pass on the exact final PR head. Leave the PR open for owner review; do not merge automatically.
+- **PR:** [#124](https://github.com/armanpreet-singh/feature-flags-platform/pull/124), merged 2026-12-05 as `7817ee04d7a0ae5f144dd9be7d11fef8a4e43266`.
+- **Base:** `main` at QA-008 merge `98589a7aedf7115352203f6aa72584f709ab2552`.
+- **Final PR head:** `d8d866f6afda59363fc8883657cef9c1d76b31ca`.
+- **Validation:** Exact-head CI [#47519669282](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47519669282) passed all 65 steps; Security [#47519669280](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47519669280) passed dependency audit/CodeQL. QA-009 project/flag lifecycle passed independently in Chromium, Firefox and WebKit.
+- **Coverage:** In each engine, an owner creates a project and flag through the authenticated dashboard, edits persisted flag metadata, archives the flag, checks retained row/key/archive timestamp and confirms the archived key cannot be reused.
+- **Post-merge note:** Security [#47520435895](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47520435895) passed; post-merge CI [#47520435898](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47520435898) failed in the existing QA-007 policy smoke because the test changed a React-controlled checkbox before client hydration. QA-010 includes a targeted hydration wait and a contract to prevent the race.
+
+## QA-010 — current implementation handoff
+
+- **Baseline:** `main` at QA-009 merge `7817ee04d7a0ae5f144dd9be7d11fef8a4e43266`.
+- **Branch:** `test/qa-010-cross-browser-approval-delegation-lifecycle`.
+- **Scope:** Add a Playwright 1.65.2 cross-browser approval delegation lifecycle smoke for Chromium, Firefox and WebKit. Preserve QA-004 and QA-006–QA-009 journeys.
+- **Assertions:** One owner/admin pair and tenant are created through the UI; the admin membership is seeded only in disposable CI PostgreSQL. Owner enables delegation in the policy and sends a seven-day request by the existing admin's email. Verify the pending grant and creation audit actor. Admin signs in separately and accepts; verify active status, acceptance timestamp and admin audit actor. Owner signs in again and revokes through the confirmation UI; verify revoked status, revocation timestamp, revoked_by and owner audit actor. Verify the incoming delegate cannot see a revoke action.
+- **Regression fix:** Add a network-idle wait after navigating to the owner policy form before changing the controlled delegation checkbox in the existing QA-007 runner. The Node contract asserts this ordering.
+- **Fixture strategy:** Reuse the registered owner/admin and organization across the three engine contexts. Revoke the active grant at the end of each engine so the outgoing/incoming slot constraints permit the next browser's grant. Cleanup removes audit events, grants, policy, organization membership/organization and test users even on failure.
+- **Boundaries:** Test harness, CI wiring and QA documentation only. No product routes/permissions/application behavior/schema/migrations/runtime dependencies. Loopback app/API origins, disposable CI PostgreSQL and stub email only; no Neon/production DB actions, live email, provider/secret changes or deployment.
+- **Acceptance:** All three browser journeys, the source/wiring/hydration contracts, exact-head full CI and Security audit/CodeQL must pass. Keep PR open for review; do not merge automatically.
