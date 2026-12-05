@@ -61,6 +61,8 @@ test("the cross-browser approval-policy smoke is wired into the disposable app h
   assert.match(approvalPolicyRunner, /expectedPolicy/);
   assert.match(approvalPolicyRunner, /if \(accountsRegistered\) return/);
   assert.match(approvalPolicyRunner, /ensureOrganization/);
+  assert.match(approvalPolicyRunner, /organizationCard\.locator\("\.organization-active"\)/);
+  assert.match(approvalPolicyRunner, /if \(!\(await activeBadge\.isVisible\(\)\.catch\(\(\) => false\)\)\)/);
   assert.match(approvalPolicyRunner, /for \(const engine of engines\)/);
   assert.match(approvalPolicyRunner, /cleanupSharedFixtures/);
   assert.match(approvalPolicyRunner, /unchanged\.rows\[0\]/);
