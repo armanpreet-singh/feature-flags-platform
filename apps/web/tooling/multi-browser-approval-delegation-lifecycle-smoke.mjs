@@ -138,14 +138,22 @@ async function ensureOrganization(pool, page) {
 
 async function activateOrganization(page) {
   await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  // The organization card is server-rendered; wait for the client event handler
+  // before clicking its controlled switch button in Firefox/WebKit.
+  await page.waitForLoadState("networkidle");
   const card = page.locator(".organization-card").filter({
     has: page.getByRole("heading", { name: organizationName, exact: true }),
   });
   await card.waitFor({ state: "visible", timeout: 60_000 });
   const activeBadge = card.locator(".organization-active");
   if (!(await activeBadge.isVisible().catch(() => false))) {
-    await card.locator(".organization-switch").waitFor({ state: "visible", timeout: 60_000 });
-    await card.locator(".organization-switch").click();
+    const switchButton = card.locator(".organization-switch");
+    await switchButton.waitFor({ state: "visible", timeout: 60_000 });
+    await switchButton.click();
+    await page.getByText("Active organization updated.", { exact: true }).waitFor({
+      state: "visible",
+      timeout: 30_000,
+    });
   }
   await activeBadge.waitFor({ state: "visible", timeout: 60_000 });
 }
