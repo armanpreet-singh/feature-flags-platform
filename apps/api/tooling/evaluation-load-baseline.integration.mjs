@@ -188,6 +188,9 @@ test("OBS-005 records bounded evaluation HTTP latency and throughput baselines",
   let fixtureSeeded = false;
   let application;
 
+  let operationFailed = false;
+  let operationFailure;
+
   try {
     const versionResult = await pool.query("SHOW server_version");
     const postgresVersion = String(versionResult.rows[0]?.server_version ?? "");
@@ -389,9 +392,73 @@ test("OBS-005 records bounded evaluation HTTP latency and throughput baselines",
           }
           if (cleanupFailed) throw cleanupFailure;
         }
-      } finally {
-        await pool.end();
+      } catch (error) {
+    operationFailed = true;
+    operationFailure = error;
+  }
+
+  try {
+    if (application) await application.close();
+  } catch (error) {
+    if (!operationFailed) {
+      operationFailed = true;
+      operationFailure = error;
+    }
+  }
+
+  if (fixtureSeeded) {
+    let cleanup;
+    try {
+      cleanup = await pool.connect();
+    } catch (error) {
+      if (!operationFailed) {
+        operationFailed = true;
+        operationFailure = error;
+      }
+    }
+
+    if (cleanup) {
+      let transactionFailed = false;
+      let transactionFailure;
+      try {
+        await cleanup.query("BEGIN");
+        await cleanup.query("DELETE FROM public.evaluation_credential WHERE environment_id = $1", [environmentId]);
+        await cleanup.query("DELETE FROM public.flag_environment_config WHERE id = $1", [configId]);
+        await cleanup.query("DELETE FROM public.feature_flag WHERE id = $1", [flagId]);
+        await cleanup.query("DELETE FROM public.environment WHERE id = $1", [environmentId]);
+        await cleanup.query("DELETE FROM public.project WHERE id = $1", [projectId]);
+        await cleanup.query('DELETE FROM auth.organization WHERE "id" = $1', [organizationId]);
+        await cleanup.query("COMMIT");
+      } catch (error) {
+        await cleanup.query("ROLLBACK").catch(() => {});
+        transactionFailed = true;
+        transactionFailure = error;
+      }
+
+      try {
+        cleanup.release();
+      } catch (error) {
+        if (!transactionFailed) {
+          transactionFailed = true;
+          transactionFailure = error;
+        }
+      }
+
+      if (transactionFailed && !operationFailed) {
+        operationFailed = true;
+        operationFailure = transactionFailure;
       }
     }
   }
+
+  try {
+    await pool.end();
+  } catch (error) {
+    if (!operationFailed) {
+      operationFailed = true;
+      operationFailure = error;
+    }
+  }
+
+  if (operationFailed) throw operationFailure;
 });
