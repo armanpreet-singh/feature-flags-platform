@@ -183,7 +183,17 @@ async function main() {
       const expression =
         "(() => {" +
         "const element = document.querySelector(" + JSON.stringify(selector) + ");" +
-        "return Boolean(element && Object.keys(element).some((key) => key.startsWith('__reactProps
+        "return Boolean(element && Object.keys(element).some((key) => key.startsWith('__reactProps$')));" +
+        "})()";
+      await waitFor(
+        () => client.evaluate(expression),
+        "React hydration for " + selector,
+        30_000,
+      );
+    };
+
+    const fill = async (selector, value) => {
+      await waitForHydration(selector);
       const expression =
         "(() => {" +
         "const input = document.querySelector(" + JSON.stringify(selector) + ");" +
