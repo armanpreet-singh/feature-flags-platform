@@ -230,6 +230,9 @@ async function runEngine(name, browserType) {
       approval_delegation_enabled: true,
     };
     await page.locator(".dashboard-approval-policy-form button[type=\"submit\"]").click();
+    // Wait for the server action response before navigating away. The DB commit
+    // may become visible before Next.js finishes its streamed action response.
+    await page.getByText(/Approval policy saved\./).waitFor({ state: "visible", timeout: 30_000 });
     await waitForOwnerPolicy(pool, expectedPolicy);
 
     await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });

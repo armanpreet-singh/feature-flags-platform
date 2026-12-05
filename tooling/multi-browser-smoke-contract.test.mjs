@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [workflow, smokeRunner, browserRunner, approvalPolicyRunner] = await Promise.all([
+const [workflow, smokeRunner, browserRunner, approvalPolicyRunner, approvalLifecycleRunner] = await Promise.all([
   readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
   readFile(new URL("./smoke-apps.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-auth-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-approval-policy-smoke.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/tooling/multi-browser-approval-lifecycle-smoke.mjs", import.meta.url), "utf8"),
 ]);
 
 test("CI installs exact-pinned Playwright binaries for all supported engines", () => {
@@ -61,6 +62,11 @@ test("the cross-browser approval-policy smoke is wired into the disposable app h
   assert.match(approvalPolicyRunner, /approval-requests\/policy/);
   assert.match(approvalPolicyRunner, /writeResponse\.status, 403/);
   assert.match(approvalPolicyRunner, /expectedPolicy/);
+  const policySubmit = approvalPolicyRunner.indexOf('await page.locator(".dashboard-approval-policy-form button[type=');
+  const policyConfirmation = approvalPolicyRunner.indexOf("await page.getByText(/Approval policy saved");
+  const persistedPolicyCheck = approvalPolicyRunner.indexOf("await waitForOwnerPolicy(pool, expectedPolicy);");
+  assert.ok(policySubmit >= 0 && policyConfirmation > policySubmit && persistedPolicyCheck > policyConfirmation,
+    "the policy smoke must await its completed server-action confirmation before leaving the page or checking persistence");
   assert.match(approvalPolicyRunner, /if \(accountsRegistered\) return/);
   assert.match(approvalPolicyRunner, /ensureOrganization/);
   assert.match(approvalPolicyRunner, /organizationCard\.locator\("\.organization-active"\)/);
@@ -71,4 +77,34 @@ test("the cross-browser approval-policy smoke is wired into the disposable app h
   assert.match(approvalPolicyRunner, /unchanged\.rows\[0\]/);
   assert.match(approvalPolicyRunner, /QA-007 cleanup failed/);
   assert.match(approvalPolicyRunner, /pageErrors/);
+});
+
+
+test("the cross-browser approval lifecycle smoke is wired into the disposable app harness", () => {
+  assert.ok(workflow.includes('MULTI_BROWSER_APPROVAL_LIFECYCLE_E2E: "true"'));
+  assert.ok(smokeRunner.includes("MULTI_BROWSER_APPROVAL_LIFECYCLE_E2E:-false"));
+  assert.ok(smokeRunner.includes("playwright@1.65.2"));
+  assert.ok(smokeRunner.includes("multi-browser-approval-lifecycle-smoke.mjs"));
+  assert.ok(approvalLifecycleRunner.includes('expectedPlaywrightVersion = "1.65.2"'));
+  assert.ok(approvalLifecycleRunner.includes('{ name: "Chromium", browserType: chromium }'));
+  assert.ok(approvalLifecycleRunner.includes('{ name: "Firefox", browserType: firefox }'));
+  assert.ok(approvalLifecycleRunner.includes('{ name: "WebKit", browserType: webkit }'));
+  assert.ok(approvalLifecycleRunner.includes("/dashboard/approvals"));
+  assert.ok(approvalLifecycleRunner.includes("nextExpiryDays = expiry === 30 ? 29 : expiry + 1"));
+  assert.ok(approvalLifecycleRunner.includes("Approval policy saved\\."));
+  assert.ok(approvalLifecycleRunner.includes("hasText: /^Change request submitted\\./"));
+  assert.ok(approvalLifecycleRunner.includes('assert.equal(cancelledRequest.status, "cancelled")'));
+  assert.ok(approvalLifecycleRunner.includes('assert.equal(approvedRequest.status, "approved")'));
+  assert.ok(approvalLifecycleRunner.includes("decision-recorded"));
+  assert.ok(approvalLifecycleRunner.includes("approval_decision"));
+  assert.ok(approvalLifecycleRunner.includes("readConfiguration(pool, fixture), false"));
+  assert.ok(approvalLifecycleRunner.includes("readConfiguration(pool, fixture), true"));
+  assert.ok(approvalLifecycleRunner.includes("pageErrors"));
+  assert.ok(approvalLifecycleRunner.includes("QA-008 cleanup failed"));
+  assert.ok(approvalLifecycleRunner.includes("approval decisions"));
+  assert.ok(approvalLifecycleRunner.includes("approval_decision WHERE approval_request_id"));
+  assert.ok(approvalLifecycleRunner.includes("primaryError"));
+  assert.ok(approvalLifecycleRunner.includes("/approve/i"));
+  assert.ok(approvalLifecycleRunner.includes("fixture.flagId.slice(0, 8)"));
+  assert.ok(approvalLifecycleRunner.includes("for (const engine of engines)"));
 });
