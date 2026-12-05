@@ -209,6 +209,9 @@ async function runEngine(name, browserType) {
     await activateOrganization(page, organizationName);
 
     await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    // The policy checkbox is controlled by React state; do not interact with
+    // the server-rendered input until the client event handlers are hydrated.
+    await page.waitForLoadState("networkidle");
     await page.locator(".dashboard-approval-policy").waitFor({ state: "visible", timeout: 60_000 });
     await page.locator(".dashboard-approval-policy-form").waitFor({ state: "visible" });
 
