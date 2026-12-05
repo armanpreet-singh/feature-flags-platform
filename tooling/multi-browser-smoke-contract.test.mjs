@@ -138,7 +138,7 @@ test("the cross-browser project and flag lifecycle smoke is wired into the dispo
   assert.match(projectFlagLifecycleRunner, /pageErrors/);
   assert.match(projectFlagLifecycleRunner, /QA-009 cleanup failed/);
   assert.match(projectFlagLifecycleRunner, /for \(const engine of engines\)/);
-  const projectCreate = projectFlagLifecycleRunner.indexOf('projectForm.locator("button[type="');
+  const projectCreate = projectFlagLifecycleRunner.indexOf("projectForm.locator('button[type=");
   const projectPersist = projectFlagLifecycleRunner.indexOf("const createdProject = await pool.query");
   const flagCreate = projectFlagLifecycleRunner.indexOf("Feature flag created.");
   const flagUpdate = projectFlagLifecycleRunner.indexOf("Feature flag details updated.");
