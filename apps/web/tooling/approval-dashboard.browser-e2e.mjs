@@ -179,7 +179,180 @@ async function main() {
       await waitFor(() => client.evaluate("document.readyState === 'complete'"), "document load for " + path);
     };
 
+    const waitForHydration = async (selector) => {
+      const expression =
+        "(() => {" +
+        "const element = document.querySelector(" + JSON.stringify(selector) + ");" +
+        "return Boolean(element && Object.keys(element).some((key) => key.startsWith('__reactProps
+      const expression =
+        "(() => {" +
+        "const input = document.querySelector(" + JSON.stringify(selector) + ");" +
+        "if (!(input instanceof HTMLInputElement)) return false;" +
+        "const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;" +
+        "if (!setter) return false;" +
+        "input.focus();" +
+        "setter.call(input, " + JSON.stringify(value) + ");" +
+        "input.dispatchEvent(new Event('input', { bubbles: true }));" +
+        "input.dispatchEvent(new Event('change', { bubbles: true }));" +
+        "return true;" +
+        "})()";
+      assert.equal(await client.evaluate(expression), true, "Expected browser form field was not found");
+    };
+
+    const click = async (selector) => {
+      await waitForHydration(selector);
+      const expression =
+        "(() => { const element = document.querySelector(" + JSON.stringify(selector) +
+        "); if (!element) return false; element.click(); return true; })()";
+      assert.equal(await client.evaluate(expression), true, "Expected browser control was not found");
+    };
+
+    const bodyText = () => client.evaluate("document.body?.innerText ?? ''");
+    const email = "qa-" + randomUUID() + "@example.test";
+    const password = "Browser-E2E-Password-123";
+    const personName = "Approval Browser Owner";
+    const organizationName = "Browser QA " + randomUUID().slice(0, 8);
+    const organizationSlug = "browser-qa-" + randomUUID().slice(0, 10);
+
+    // A fresh browser profile must not have access to a protected approval route.
+    await navigate("/dashboard/approvals");
+    await waitFor(() => client.evaluate("location.pathname === '/sign-in'"), "signed-out approval route redirect");
+    assert.match(
+      await client.evaluate("location.search"),
+      /callbackURL=%2Fdashboard%2Fapprovals/,
+      "The sign-in redirect must retain the protected destination",
+    );
+
+    // Register via the actual UI. Registration deliberately does not auto-sign-in.
+    await navigate("/sign-up");
+    await waitFor(
+      () => client.evaluate("document.querySelector('input[name=\"confirmPassword\"]') !== null"),
+      "registration form",
+    );
+    await fill('input[name="name"]', personName);
+    await fill('input[name="email"]', email);
+    await fill('input[name="password"]', password);
+    await fill('input[name="confirmPassword"]', password);
+    await click('form button[type="submit"]');
+    await waitFor(
+      () => client.evaluate("location.pathname === '/sign-in' && new URLSearchParams(location.search).get('registered') === '1'"),
+      "registration confirmation redirect",
+    );
+    assert.match(await bodyText(), /If your registration was accepted/);
+
+    // Sign in, then visit the protected profile using the real session cookie.
+    await navigate("/sign-in?callbackURL=%2Fprofile");
+    await fill('input[name="email"]', email);
+    await fill('input[name="password"]', password);
+    await click('form button[type="submit"]');
+    const signInState = await waitFor(
+      async () => {
+        const serialized = await client.evaluate(
+          "JSON.stringify({" +
+          "pathname: location.pathname," +
+          "search: location.search," +
+          "alerts: Array.from(document.querySelectorAll('[role=alert]')).map((node) => node.textContent?.trim()).filter(Boolean)," +
+          "body: document.body?.innerText?.slice(0, 1600) ?? ''" +
+          "})",
+        );
+        const state = JSON.parse(serialized);
+        return state.pathname === "/profile" || state.alerts.length > 0 ? state : null;
+      },
+      "successful sign-in or rendered authentication error",
+      45_000,
+    );
+    assert.equal(
+      signInState.pathname,
+      "/profile",
+      "Browser sign-in did not reach the protected profile: " + JSON.stringify(signInState),
+    );
+    await waitFor(async () => (await bodyText()).includes("Your profile"), "authenticated profile content");
+    assert.ok((await bodyText()).includes(email), "The protected profile did not show the signed-in account");
+
+    // Create and activate an organization through the authenticated browser workflow.
+    await navigate("/organizations");
+    await waitFor(
+      () => client.evaluate("document.querySelector('.organization-create form') !== null"),
+      "organization creation form",
+    );
+    await fill('input[autocomplete="organization"]', organizationName);
+    await fill('input[autocomplete="off"]', organizationSlug);
+    await click('.organization-create button[type="submit"]');
+    await waitFor(
+      async () => (await bodyText()).includes("Organization created. You are its owner."),
+      "organization creation/activation confirmation",
+      50_000,
+    );
+    await waitFor(
+      async () => {
+        const text = await bodyText();
+        return text.includes(organizationName) && text.includes("Active");
+      },
+      "active organization in rendered list",
+    );
+
+    // Load the real approval dashboard and enable the owner-managed policy.
+    await navigate("/dashboard/approvals");
+    await waitFor(
+      async () => {
+        const text = await bodyText();
+        return text.includes("Approval requests") &&
+          text.includes("Approval policy") &&
+          text.includes("Approval delegations") &&
+          text.includes("Approval inbox");
+      },
+      "authenticated approval dashboard",
+      50_000,
+    );
+
+    assert.equal(
+      await client.evaluate("document.querySelector('input[aria-label=\"Allow approval delegation\"]')?.checked === false"),
+      true,
+      "Delegation must default to disabled for a new organization",
+    );
+
+    await click('input[aria-label="Allow approval delegation"]');
+    assert.equal(
+      await client.evaluate("document.querySelector('input[aria-label=\"Allow approval delegation\"]')?.checked === true"),
+      true,
+      "The owner must be able to opt in to approval delegation",
+    );
+    await click('.dashboard-approval-policy-form button[type="submit"]');
+
+    await waitFor(
+      () => client.evaluate("document.querySelector('input[name=\"delegateEmail\"]') !== null"),
+      "delegation creation controls after policy opt-in",
+      50_000,
+    );
+    assert.ok((await bodyText()).includes("Send delegation request"));
+
+    console.log("Approval dashboard browser E2E passed: signed-out guard, registration/sign-in, organization creation/activation and owner delegation opt-in.");
+  } finally {
+    client?.socket?.close();
+    if (chrome.exitCode === null && chrome.signalCode === null) {
+      const exited = once(chrome, "exit").catch(() => []);
+      chrome.kill("SIGTERM");
+      await Promise.race([exited, delay(5_000)]);
+      if (chrome.exitCode === null && chrome.signalCode === null) chrome.kill("SIGKILL");
+    }
+    await rm(profileDirectory, { recursive: true, force: true });
+  }
+}
+
+main().catch((error) => {
+  console.error(error instanceof Error ? error.message : "Approval dashboard browser E2E failed");
+  process.exitCode = 1;
+});)));" +
+        "})()";
+      await waitFor(
+        () => client.evaluate(expression),
+        "React hydration for " + selector,
+        30_000,
+      );
+    };
+
     const fill = async (selector, value) => {
+      await waitForHydration(selector);
       const expression =
         "(() => {" +
         "const input = document.querySelector(" + JSON.stringify(selector) + ");" +
