@@ -1,7 +1,7 @@
 # Security posture and residual risk register
 
 Last reviewed: 2026-12-05  
-Scope: repository-level security controls through SEC-007, with the newly reported transitive cross-spawn advisory tracked by SEC-008 pending verification.
+Scope: repository-level security controls through SEC-008; the newly reported cross-spawn high-severity advisory is remediated and verified.
 
 ## Assessment boundary
 
@@ -39,8 +39,8 @@ Behavior-level security tests are executed by the normal GitHub Actions workflow
 ## Automated analysis baseline (SEC-006 / SEC-007 / SEC-008)
 
 - CodeQL analyzes JavaScript/TypeScript with the `security-extended` query suite on pull requests, pushes to `main` and weekly. The interpreted-language workflow uses `build-mode: none`; results are uploaded to GitHub code scanning.
-- `pnpm audit --audit-level high` checks the committed workspace lockfile on the same event schedule and remains a **blocking** workflow step. SEC-007 originally scoped the pnpm workspace overrides to `cross-spawn@7.1.0`, `effect@3.22.1` and `minimatch@11.0.8`.
-- The post-merge Security run [#47482185233](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47482185233) on PR #113 merge `e0d31f3fae8085a20164eecb500e17de4785d2ae` exposed newly reported high advisory GHSA-w3gc-668g-rf8f through the `foreground-child>cross-spawn@7.1.0` dependency path. The audit job failed closed; CodeQL succeeded. SEC-008 updates the supported path-specific override and lockfile package resolution/integrity to `cross-spawn@7.1.2`. This remediation is pending exact-head CI and Security verification and must not be described as complete until the blocking audit passes.
+- `pnpm audit --audit-level high` checks the committed workspace lockfile on the same event schedule and remains a **blocking** workflow step. SEC-007 scoped the pnpm workspace overrides to `effect@3.22.1` and `minimatch@11.0.8`; SEC-008 updates the supported `foreground-child>cross-spawn` override and lockfile to `cross-spawn@7.1.2`.
+- Post-merge Security [#47482185233](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47482185233) on PR #113 merge `e0d31f3fae8085a20164eecb500e17de4785d2ae` exposed GHSA-w3gc-668g-rf8f through `foreground-child>cross-spawn@7.1.0`. SEC-008 remediated the affected version range (>=7.0.0 <7.1.1) by pinning 7.1.2. PR-head Security [#47483089133](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483089133) and post-merge main Security [#47483620782](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620782) passed, including the blocking audit and CodeQL. One low-severity audit finding remains below the blocking threshold.
 - Pull-request Dependency Review is **not active**. Its initial CI execution failed because GitHub reports Dependency Review is unsupported while this repository's Dependency Graph is disabled. The job was removed rather than leaving a guaranteed-failing check; enable the Dependency Graph before reintroducing the action.
 - Dependabot proposes weekly GitHub Actions updates. Actions in the security workflow are pinned to full commit SHAs and its configuration is covered by the ordinary CI regression suite.
 
