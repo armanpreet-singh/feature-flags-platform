@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [workflow, smokeRunner, browserRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner] = await Promise.all([
+const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner] = await Promise.all([
   readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
   readFile(new URL("./smoke-apps.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-auth-smoke.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/tooling/approval-dashboard.browser-e2e.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-approval-policy-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-approval-lifecycle-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-project-flag-lifecycle-smoke.mjs", import.meta.url), "utf8"),
@@ -28,6 +29,12 @@ test("the smoke runner keeps the deep Chromium journey and gates the new browser
   assert.match(smokeRunner, /MULTI_BROWSER_E2E:-false/);
   assert.match(smokeRunner, /playwright@1\.65\.2/);
   assert.match(smokeRunner, /multi-browser-auth-smoke\.mjs/);
+});
+
+test("the Chromium approval smoke dispatches browser mouse input for the controlled delegation checkbox", () => {
+  assert.match(approvalDashboardRunner, /element\.scrollIntoView\(\{ block: 'center', inline: 'center' \}\)/);
+  assert.match(approvalDashboardRunner, /Input\.dispatchMouseEvent/);
+  assert.match(approvalDashboardRunner, /await clickCheckbox\('input\[aria-label="Allow approval delegation"\]'\)/);
 });
 
 test("the cross-browser journey checks the protected route and authenticated profile", () => {
