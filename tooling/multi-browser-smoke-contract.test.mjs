@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [workflow, smokeRunner, browserRunner, approvalPolicyRunner, approvalLifecycleRunner] = await Promise.all([
+const [workflow, smokeRunner, browserRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner] = await Promise.all([
   readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
   readFile(new URL("./smoke-apps.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-auth-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-approval-policy-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-approval-lifecycle-smoke.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/tooling/multi-browser-project-flag-lifecycle-smoke.mjs", import.meta.url), "utf8"),
 ]);
 
 test("CI installs exact-pinned Playwright binaries for all supported engines", () => {
@@ -107,4 +108,45 @@ test("the cross-browser approval lifecycle smoke is wired into the disposable ap
   assert.ok(approvalLifecycleRunner.includes("/approve/i"));
   assert.ok(approvalLifecycleRunner.includes("fixture.flagId.slice(0, 8)"));
   assert.ok(approvalLifecycleRunner.includes("for (const engine of engines)"));
+});
+
+
+test("the cross-browser project and flag lifecycle smoke is wired into the disposable app harness", () => {
+  assert.match(workflow, /MULTI_BROWSER_PROJECT_FLAG_E2E: "true"/);
+  assert.match(smokeRunner, /MULTI_BROWSER_PROJECT_FLAG_E2E:-false/);
+  assert.match(smokeRunner, /playwright@1\.65\.2/);
+  assert.match(smokeRunner, /multi-browser-project-flag-lifecycle-smoke\.mjs/);
+  assert.match(projectFlagLifecycleRunner, /expectedPlaywrightVersion = "1\.65\.2"/);
+  assert.match(projectFlagLifecycleRunner, /\{ name: "Chromium", browserType: chromium \}/);
+  assert.match(projectFlagLifecycleRunner, /\{ name: "Firefox", browserType: firefox \}/);
+  assert.match(projectFlagLifecycleRunner, /\{ name: "WebKit", browserType: webkit \}/);
+  assert.match(projectFlagLifecycleRunner, /document\.body\?\.textContent/);
+  assert.match(projectFlagLifecycleRunner, /organization-create form/);
+  assert.match(projectFlagLifecycleRunner, /dashboard-layout aside \.dashboard-create form/);
+  assert.match(projectFlagLifecycleRunner, /flag-create-title/);
+  assert.match(projectFlagLifecycleRunner, /dashboard-flag-edit/);
+  assert.match(projectFlagLifecycleRunner, /dashboard-archive-confirmation/);
+  assert.match(projectFlagLifecycleRunner, /Feature flag created\./);
+  assert.match(projectFlagLifecycleRunner, /Feature flag details updated\./);
+  assert.match(projectFlagLifecycleRunner, /flag-archived/);
+  assert.match(projectFlagLifecycleRunner, /A feature flag with this key already exists in the project\./);
+  assert.match(projectFlagLifecycleRunner, /public\.project WHERE id = \$1 AND organization_id = \$2/);
+  assert.match(projectFlagLifecycleRunner, /public\.feature_flag WHERE project_id = \$1 AND key = \$2/);
+  assert.match(projectFlagLifecycleRunner, /SELECT name, description, archived_at FROM public\.feature_flag/);
+  assert.match(projectFlagLifecycleRunner, /archived_at instanceof Date/);
+  assert.match(projectFlagLifecycleRunner, /COUNT\(\*\)::int AS count FROM public\.feature_flag/);
+  assert.match(projectFlagLifecycleRunner, /pageErrors/);
+  assert.match(projectFlagLifecycleRunner, /QA-009 cleanup failed/);
+  assert.match(projectFlagLifecycleRunner, /for \(const engine of engines\)/);
+  const projectCreate = projectFlagLifecycleRunner.indexOf('projectForm.locator("button[type="');
+  const projectPersist = projectFlagLifecycleRunner.indexOf("const createdProject = await pool.query");
+  const flagCreate = projectFlagLifecycleRunner.indexOf("Feature flag created.");
+  const flagUpdate = projectFlagLifecycleRunner.indexOf("Feature flag details updated.");
+  const flagArchive = projectFlagLifecycleRunner.indexOf("const archivedFlag = await pool.query");
+  const keyReuse = projectFlagLifecycleRunner.indexOf("A feature flag with this key already exists in the project.");
+  assert.ok(
+    projectCreate >= 0 && projectPersist > projectCreate && flagCreate > projectPersist &&
+      flagUpdate > flagCreate && flagArchive > flagUpdate && keyReuse > flagArchive,
+    "the browser smoke must create and verify a project, then create/edit/archive a flag and verify archived-key reservation",
+  );
 });
