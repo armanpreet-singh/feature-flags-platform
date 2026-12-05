@@ -207,7 +207,12 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
   assert.match(approvalDelegationRunner, /SELECT status, duration_days, \(expires_at > NOW\(\)\) AS deadline_future/);
   assert.match(approvalDelegationRunner, /dashboardText/);
   assert.match(approvalDelegationRunner, /revoked_by/);
-  assert.match(approvalDelegationRunner, /QA-010 cleanup failed/);
+  assert.match(approvalDelegationRunner, /QA-011 cleanup failed/);
+  assert.match(approvalDelegationRunner, /function configureEngineFixture\(\)/);
+  assert.ok(approvalDelegationRunner.includes("ownerEmail = `qa-delegation-owner-${suffix}@example.test`"));
+  assert.ok(approvalDelegationRunner.includes("adminEmail = `qa-delegation-admin-${suffix}@example.test`"));
+  assert.ok(approvalDelegationRunner.includes("organizationSlug = `approval-delegation-${suffix.slice(0, 12)}`"));
+  assert.match(approvalDelegationRunner, /configureEngineFixture\(\);[\s\S]*?await runEngine\(engine\.name, engine\.browserType\);[\s\S]*?await cleanupSharedFixtures\(\)/);
   assert.match(approvalDelegationRunner, /pageErrors/);
   assert.match(approvalDelegationRunner, /setTimeout\(resolve, 250\)/, "delegation status polling must be rate-limited");
   assert.match(approvalDelegationRunner, /throw new Error\("Approval delegation did not transition to " \+ expectedStatus\)/, "delegation status polling must fail explicitly at its deadline");

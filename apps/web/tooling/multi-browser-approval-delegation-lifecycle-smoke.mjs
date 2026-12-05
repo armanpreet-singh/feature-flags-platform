@@ -32,17 +32,31 @@ const engines = [
 ];
 
 const password = "Cross-Browser-Delegation-E2E-Password-123";
-const suffix = randomUUID();
-const ownerEmail = "qa-delegation-owner-" + suffix + "@example.test";
-const adminEmail = "qa-delegation-admin-" + suffix + "@example.test";
-const organizationName = "Approval Delegation " + suffix.slice(0, 8);
-const organizationSlug = "approval-delegation-" + suffix.slice(0, 12);
+let ownerEmail = "";
+let adminEmail = "";
+let organizationName = "";
+let organizationSlug = "";
 
 let ownerId = null;
 let adminId = null;
 let organizationId = null;
 let accountsRegistered = false;
 const cleanupErrors = [];
+
+function configureEngineFixture() {
+  // API management read limits are principal-scoped; isolate each browser engine
+  // so one engine cannot consume another engine's approval-read budget.
+  const suffix = randomUUID();
+  ownerEmail = `qa-delegation-owner-${suffix}@example.test`;
+  adminEmail = `qa-delegation-admin-${suffix}@example.test`;
+  organizationName = `Approval Delegation ${suffix.slice(0, 8)}`;
+  organizationSlug = `approval-delegation-${suffix.slice(0, 12)}`;
+  ownerId = null;
+  adminId = null;
+  organizationId = null;
+  accountsRegistered = false;
+  cleanupErrors.length = 0;
+}
 
 function knownWebKitDiagnostic(message) {
   const prefix = "/" + baseUrl.host + "/";
@@ -559,7 +573,7 @@ async function cleanupQuery(pool, description, sql, values) {
   try {
     await pool.query(sql, values);
   } catch (error) {
-    console.error("QA-010 cleanup failed (" + description + "):", error);
+    console.error("QA-011 cleanup failed (" + description + "):", error);
     cleanupErrors.push(description);
   }
 }
@@ -608,6 +622,7 @@ async function cleanupSharedFixtures() {
 let primaryError = null;
 const engineFailures = [];
 for (const engine of engines) {
+  configureEngineFixture();
   try {
     await runEngine(engine.name, engine.browserType);
   } catch (error) {
@@ -616,8 +631,14 @@ for (const engine of engines) {
     try {
       await cleanupFailedEngineDelegation();
     } catch (cleanupError) {
-      engineFailures.push({ engine: engine.name + " cleanup", error: cleanupError });
+      engineFailures.push({ engine: engine.name + " grant cleanup", error: cleanupError });
     }
+  }
+
+  try {
+    await cleanupSharedFixtures();
+  } catch (cleanupError) {
+    engineFailures.push({ engine: engine.name + " fixture cleanup", error: cleanupError });
   }
 }
 if (engineFailures.length > 0) {
@@ -626,16 +647,6 @@ if (engineFailures.length > 0) {
     "Cross-browser approval delegation smoke failed in: " +
       engineFailures.map((failure) => failure.engine).join(", "),
   );
-}
-
-try {
-  await cleanupSharedFixtures();
-} catch (cleanupError) {
-  if (primaryError) {
-    console.error("QA-010 cleanup also failed while preserving the original test failure:", cleanupError);
-  } else {
-    primaryError = cleanupError;
-  }
 }
 
 if (primaryError) throw primaryError;
