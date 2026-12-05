@@ -322,16 +322,38 @@ async function main() {
       "Delegation must default to disabled for a new organization",
     );
     await click('input[aria-label="Allow approval delegation"]');
+    await waitFor(
+      () => client.evaluate("document.querySelector('input[name=\"approvalDelegationEnabled\"]')?.value === 'true'"),
+      "controlled approval delegation policy value",
+    );
     assert.equal(
       await client.evaluate("document.querySelector('input[aria-label=\"Allow approval delegation\"]')?.checked === true"),
       true,
       "The owner must be able to opt in to approval delegation",
     );
     await click('.dashboard-approval-policy-form button[type="submit"]');
-    await waitFor(
-      () => client.evaluate("document.querySelector('input[name=\"delegateEmail\"]') !== null"),
-      "delegation creation controls after policy opt-in",
+    const policyResult = await waitFor(
+      async () => {
+        const serialized = await client.evaluate(
+          "JSON.stringify({" +
+          "pathname: location.pathname," +
+          "delegationInput: document.querySelector('input[name=\"delegateEmail\"]') !== null," +
+          "policyValue: document.querySelector('input[name=\"approvalDelegationEnabled\"]')?.value ?? null," +
+          "alerts: Array.from(document.querySelectorAll('[role=alert]')).map((node) => node.textContent?.trim()).filter(Boolean)," +
+          "statuses: Array.from(document.querySelectorAll('[role=status]')).map((node) => node.textContent?.trim()).filter(Boolean)," +
+          "body: document.body?.innerText?.slice(0, 2400) ?? ''" +
+          "})",
+        );
+        const state = JSON.parse(serialized);
+        return state.delegationInput || state.alerts.length > 0 || state.statuses.length > 0 ? state : null;
+      },
+      "delegation controls or approval policy result",
       50_000,
+    );
+    assert.equal(
+      policyResult.delegationInput,
+      true,
+      "Approval delegation opt-in did not reveal the grant form: " + JSON.stringify(policyResult),
     );
     assert.ok((await bodyText()).includes("Send delegation request"));
 
