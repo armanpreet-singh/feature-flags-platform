@@ -363,3 +363,6 @@ jobs:
 
       - name: Test automated security scanning workflow contract
         run: node --test ./tooling/security-workflow.test.mjs
+
+      - name: Test automated lint configuration contract
+        run: node --test ./tooling/lint-config.test.mjs
