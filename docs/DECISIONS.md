@@ -1189,10 +1189,22 @@ This log distinguishes repository facts, requirements from the project specifica
 
 ## DEC-110 — Refresh the transitive cross-spawn security override (SEC-008)
 
-- **Status:** Accepted for SEC-008, pending exact-head CI and Security verification.
+- **Status:** Implemented — SEC-008 / PR #114 merged as `0bfbf97125d801f16f85cde88f853fe0df3ceb85`; exact-head and post-merge CI/Security passed.
 - **Context:** The blocking post-merge Security run [#47482185233](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47482185233) on PR #113 merge `e0d31f3fae8085a20164eecb500e17de4785d2ae` reported `GHSA-w3gc-668g-rf8f` against the existing transitive `cross-spawn@7.1.0` pin. The advisory identifies versions below 7.1.1 as affected; the blocking `pnpm audit --audit-level high` job failed while CodeQL succeeded.
 - **Decision:** Update the supported pnpm workspace override `foreground-child>cross-spawn` to `7.1.2` and update the lockfile package resolution, integrity and dependency snapshot consistently. Keep `effect@3.22.1`, `minimatch@11.0.8` and the audit threshold unchanged.
 - **Regression coverage:** Extend `tooling/security-workflow.test.mjs` to require the 7.1.2 workspace override, lockfile resolution/integrity and absence of the vulnerable 7.1.0 entry. Keep the audit job blocking.
 - **Boundaries:** Dependency resolution, lockfile, deterministic CI contract and documentation only. No application runtime, schema/migration, production database, provider, secret or deployment change.
-- **Acceptance:** Frozen pnpm install, the security configuration contract, full PR CI and Security audit/CodeQL all pass on the exact final PR head. Do not claim remediation until the registry audit succeeds.
+- **Acceptance:** Frozen install and the security configuration contract passed within PR-head CI [#47483089147](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483089147); Security [#47483089133](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483089133) passed the blocking audit and CodeQL. Post-merge main CI [#47483620767](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620767) and Security [#47483620782](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620782) passed.
 - **References:** GAP-021; `pnpm-workspace.yaml`; `pnpm-lock.yaml`; `tooling/security-workflow.test.mjs`; GHSA-w3gc-668g-rf8f.
+
+
+## DEC-111 — Dashboard management for scoped approval delegation (APPROVAL-UI-006)
+
+- **Status:** Accepted for the APPROVAL-UI-006 dashboard increment.
+- **Context:** PR #113 delivers the tenant-scoped delegation API and PR #112 / DEC-109 accepts the explicit-consent, one-hop, time-bounded delegation model. Users need a secure authenticated interface to manage grants without expanding the authorization surface.
+- **Decision:** Reuse the existing approval policy and delegation endpoints. Add the existing owner-only `approvalDelegationEnabled` policy field to the current quorum/expiry form and submit all three effective values together. Allow owner/admin grant creation only for a current active member of the active organization; the web server resolves the member's email to their verified subject using Better Auth server APIs. Do not create invitations or memberships.
+- **Lifecycle UX:** Show tenant-scoped incoming/outgoing grant history. The intended delegate may accept or decline a pending grant; the grantor or organization owner may revoke pending/active grants. Use the existing API routes as the final authorization boundary and confirm revocation before submission.
+- **Privacy:** Subject fields are compared only on the server to determine the current user's perspective and permitted actions. Return a minimal display model without raw grantor/delegate subjects, emails or organization IDs. Never accept browser-supplied role, organization or actor identity.
+- **Compatibility:** Preserve the existing quorum (1–5) and request expiry (1–30 days) fields and send them alongside the delegation opt-in setting. Policy changes affect only newly created requests and never rewrite existing voter snapshots.
+- **Boundaries:** Dashboard/web only; no new endpoint, permission, schema/migration, notification, external invitation, escalation, staged group, conditional routing, production database, provider, secret or deployment change.
+- **References:** DEC-109; APPROVAL-ARCH-001; APPROVAL-API-004; GAP-018.
