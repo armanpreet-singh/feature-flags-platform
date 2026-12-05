@@ -433,6 +433,20 @@ async function main() {
       "authenticated admin profile",
     );
 
+    await navigate("/organizations");
+    await waitFor(
+      async () => (await bodyText()).includes(organizationName),
+      "admin organization membership",
+    );
+    await click(".organization-switch");
+    await waitFor(
+      async () => {
+        const text = await bodyText();
+        return text.includes(organizationName) && text.includes("Active");
+      },
+      "admin activation of the organization",
+    );
+
     await navigate("/dashboard/approvals");
     await waitFor(
       async () => {
