@@ -7,11 +7,18 @@ import {
   approveApprovalRequestAction,
   rejectApprovalRequestAction,
 } from "@/app/dashboard/actions";
-import { ApprovalCancellationForm, ApprovalPolicyForm } from "@/components/dashboard-forms";
+import {
+  ApprovalCancellationForm,
+  ApprovalDelegationManagement,
+  ApprovalPolicyForm,
+  type ApprovalDelegationDashboardItem,
+} from "@/components/dashboard-forms";
 import {
   FeatureApiError,
   getApprovalPolicyForActiveOrganization,
+  listApprovalDelegationsForActiveOrganization,
   listApprovalRequestsForActiveOrganization,
+  type ApprovalDelegation,
   type ApprovalPolicy,
   type ApprovalRequest,
 } from "@/lib/feature-api";
@@ -244,6 +251,18 @@ export default async function ApprovalDashboardPage({
   );
   if (!activeOrganization) redirect("/organizations");
 
+  let memberRoles: string[] = [];
+  try {
+    const activeMember = await auth.api.getActiveMemberRole({ headers: requestHeaders });
+    memberRoles = activeMember.role.split(",").map((role) => role.trim());
+  } catch {
+    // The API remains the authorization boundary. Missing role context hides
+    // management controls but does not invent permissions for the current user.
+  }
+  const isOrganizationOwner = memberRoles.includes("owner");
+  const canCreateDelegation =
+    isOrganizationOwner || memberRoles.includes("admin");
+
   const params = await searchParams;
   const filters = parseApprovalFilters({
     status: params.status,
@@ -253,6 +272,8 @@ export default async function ApprovalDashboardPage({
   const requestedError = getApprovalErrorNotice(singleValue(params.error));
 
   let policy: ApprovalPolicy | null = null;
+  let delegations: ApprovalDelegationDashboardItem[] = [];
+  let delegationLoadError: string | null = null;
   let requests: ApprovalRequest[] = [];
   let hasMore = false;
   let nextCursor: string | null = null;
@@ -264,11 +285,46 @@ export default async function ApprovalDashboardPage({
     if (error instanceof FeatureApiError && error.status === 401) {
       redirect("/sign-in?callbackURL=%2Fdashboard%2Fapprovals");
     }
-    // Approval policy management/read is owner/admin-only. A member may still
-    // load the inbox because the API filters it to their immutable voter snapshot.
+    // Approval policy management/read is owner-only. Members can still load
+    // their request-scoped inbox and their own delegation records.
     if (!(error instanceof FeatureApiError && error.status === 403)) {
       loadError = getErrorMessage(error);
     }
+  }
+
+  try {
+    const delegationPage = await listApprovalDelegationsForActiveOrganization();
+    delegations = delegationPage.delegations.map((delegation): ApprovalDelegationDashboardItem => {
+      const isGrantor = delegation.delegatorSubject === session.user.id;
+      const isDelegate = delegation.delegateSubject === session.user.id;
+      const isOpen = delegation.status === "pending" || delegation.status === "active";
+      return {
+        id: delegation.id,
+        directionLabel: isGrantor
+          ? "Outgoing delegation"
+          : isDelegate
+            ? "Incoming delegation"
+            : "Organization delegation",
+        summary: isGrantor
+          ? "You delegated approval authority to another organization member."
+          : isDelegate
+            ? "Another organization member delegated approval authority to you."
+            : "A member delegated approval authority within this organization.",
+        status: delegation.status,
+        durationDays: delegation.durationDays,
+        createdAt: delegation.createdAt,
+        expiresAt: delegation.expiresAt,
+        acceptedAt: delegation.acceptedAt,
+        canAccept: delegation.status === "pending" && isDelegate,
+        canDecline: delegation.status === "pending" && isDelegate,
+        canRevoke: isOpen && (isGrantor || isOrganizationOwner),
+      };
+    });
+  } catch (error) {
+    if (error instanceof FeatureApiError && error.status === 401) {
+      redirect("/sign-in?callbackURL=%2Fdashboard%2Fapprovals");
+    }
+    delegationLoadError = "Approval delegations could not be loaded. Refresh and try again.";
   }
 
   if (filters.success && !loadError) {
@@ -330,11 +386,19 @@ export default async function ApprovalDashboardPage({
             keep their saved quorum and expiry deadline.
           </p>
           <ApprovalPolicyForm
+            approvalDelegationEnabled={policy.approvalDelegationEnabled}
             requestExpiryDays={policy.requestExpiryDays}
             requiredApprovals={policy.requiredApprovals}
           />
         </section>
       ) : null}
+
+      <ApprovalDelegationManagement
+        canCreate={canCreateDelegation}
+        delegationEnabled={policy?.approvalDelegationEnabled ?? null}
+        delegations={delegations}
+        loadError={delegationLoadError}
+      />
 
       <section className="dashboard-panel dashboard-approval-inbox" aria-labelledby="approval-inbox-title">
         <div className="dashboard-panel-heading">
