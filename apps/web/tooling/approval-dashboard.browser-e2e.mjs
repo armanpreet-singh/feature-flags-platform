@@ -220,6 +220,24 @@ async function main() {
       assert.equal(await client.evaluate(expression), true, "Expected browser control was not found");
     };
 
+
+    const fillTextarea = async (selector, value) => {
+      await waitForHydration(selector);
+      const expression =
+        "(() => {" +
+        "const input = document.querySelector(" + JSON.stringify(selector) + ");" +
+        "if (!(input instanceof HTMLTextAreaElement)) return false;" +
+        "const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;" +
+        "if (!setter) return false;" +
+        "input.focus();" +
+        "setter.call(input, " + JSON.stringify(value) + ");" +
+        "input.dispatchEvent(new Event('input', { bubbles: true }));" +
+        "input.dispatchEvent(new Event('change', { bubbles: true }));" +
+        "return true;" +
+        "})()";
+      assert.equal(await client.evaluate(expression), true, "Expected browser text area was not found");
+    };
+
     const bodyText = () => client.evaluate("document.body?.innerText ?? ''");
     const email = "qa-" + randomUUID() + "@example.test";
     const password = "Browser-E2E-Password-123";
@@ -336,6 +354,134 @@ async function main() {
     );
     assert.equal(typeof organizationId, "string", "The newly created organization was not available to the authenticated session");
 
+    // Exercise project and flag management through the real dashboard. These
+    // records are created by the UI in disposable CI PostgreSQL, not inserted
+    // by the test, so this covers the actual session-to-API mutation path.
+    fixtureDatabase = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 1,
+      connectionTimeoutMillis: 5_000,
+    });
+    const managedProjectName = "Browser Managed Project " + randomUUID().slice(0, 8);
+    const managedProjectSlug = "browser-managed-" + randomUUID().slice(0, 10);
+    const managedFlagKey = "browser-managed-" + randomUUID().slice(0, 10);
+    const managedFlagInitialName = "Browser-managed flag";
+    const managedFlagUpdatedName = "Browser-managed flag updated";
+    const managedFlagInitialDescription = "Created through the authenticated dashboard browser flow.";
+    const managedFlagUpdatedDescription = "Updated through the authenticated dashboard browser flow.";
+
+    await navigate("/dashboard");
+    await waitFor(
+      () => client.evaluate("document.querySelector('.dashboard-layout aside .dashboard-create form input[name=\\\"name\\\"]') !== null"),
+      "project creation form",
+    );
+    await fill('.dashboard-layout aside .dashboard-create form input[name="name"]', managedProjectName);
+    await fill('.dashboard-layout aside .dashboard-create form input[name="slug"]', managedProjectSlug);
+    await click(".dashboard-layout aside .dashboard-create form button[type=submit]");
+    await waitFor(
+      () => client.evaluate("document.querySelector('.dashboard-layout aside .dashboard-create form [role=status] a') !== null"),
+      "project creation success and open-project link",
+    );
+    const managedProjectHref = await client.evaluate(
+      "document.querySelector('.dashboard-layout aside .dashboard-create form [role=status] a')?.getAttribute('href') ?? null",
+    );
+    assert.equal(typeof managedProjectHref, "string", "Project creation did not return its dashboard link");
+    const managedProjectId = new URL(managedProjectHref, baseUrl).searchParams.get("projectId");
+    assert.equal(typeof managedProjectId, "string", "The created project ID was missing from its dashboard link");
+    const createdProject = await fixtureDatabase.query(
+      "SELECT id, name, slug, archived_at FROM public.project WHERE id = $1 AND organization_id = $2",
+      [managedProjectId, organizationId],
+    );
+    assert.equal(createdProject.rowCount, 1, "The project created through the UI must be persisted for the active organization");
+    assert.equal(createdProject.rows[0].name, managedProjectName);
+    assert.equal(createdProject.rows[0].slug, managedProjectSlug);
+    assert.equal(createdProject.rows[0].archived_at, null, "A newly created project must be active");
+
+    await navigate(managedProjectHref);
+    await waitFor(
+      () => client.evaluate("document.querySelector('section[aria-labelledby=\\\"flag-create-title\\\"] form input[name=\\\"key\\\"]') !== null"),
+      "feature-flag creation form for the new project",
+    );
+    await fill('section[aria-labelledby="flag-create-title"] form input[name="key"]', managedFlagKey);
+    await fill('section[aria-labelledby="flag-create-title"] form input[name="name"]', managedFlagInitialName);
+    await fillTextarea('section[aria-labelledby="flag-create-title"] form textarea[name="description"]', managedFlagInitialDescription);
+    await click('section[aria-labelledby="flag-create-title"] form button[type="submit"]');
+    await waitFor(
+      () => client.evaluate("document.querySelector('section[aria-labelledby=\\\"flag-create-title\\\"] [role=status]')?.textContent?.includes('Feature flag created.') === true"),
+      "feature-flag creation through the dashboard",
+      50_000,
+    );
+    const createdFlag = await fixtureDatabase.query(
+      "SELECT id, key, name, description, archived_at FROM public.feature_flag WHERE project_id = $1 AND key = $2",
+      [managedProjectId, managedFlagKey],
+    );
+    assert.equal(createdFlag.rowCount, 1, "The browser-created flag must be persisted exactly once");
+    const managedFlagId = createdFlag.rows[0].id;
+    assert.equal(createdFlag.rows[0].name, managedFlagInitialName);
+    assert.equal(createdFlag.rows[0].description, managedFlagInitialDescription);
+    assert.equal(createdFlag.rows[0].archived_at, null);
+
+    await click(".dashboard-flag-edit summary");
+    await fill('.dashboard-flag-edit form input[name="name"]', managedFlagUpdatedName);
+    await fillTextarea('.dashboard-flag-edit form textarea[name="description"]', managedFlagUpdatedDescription);
+    await click('.dashboard-flag-edit form button[type="submit"]');
+    await waitFor(
+      () => client.evaluate("document.querySelector('.dashboard-flag-edit [role=status]')?.textContent?.includes('Feature flag details updated.') === true"),
+      "feature-flag metadata update through the dashboard",
+      50_000,
+    );
+    const updatedFlag = await fixtureDatabase.query(
+      "SELECT name, description, archived_at FROM public.feature_flag WHERE id = $1 AND project_id = $2",
+      [managedFlagId, managedProjectId],
+    );
+    assert.equal(updatedFlag.rowCount, 1);
+    assert.equal(updatedFlag.rows[0].name, managedFlagUpdatedName);
+    assert.equal(updatedFlag.rows[0].description, managedFlagUpdatedDescription);
+    assert.equal(updatedFlag.rows[0].archived_at, null, "Editing metadata must not archive the flag");
+
+    await click(".dashboard-archive-form button.dashboard-danger-submit");
+    await waitFor(
+      () => client.evaluate("document.querySelector('.dashboard-archive-confirmation button[type=submit]')?.textContent?.trim() === 'Confirm archive'"),
+      "explicit feature-flag archive confirmation",
+    );
+    assert.equal(
+      await client.evaluate("document.querySelector('.dashboard-archive-confirmation p')?.textContent?.includes(" + JSON.stringify(managedFlagKey) + ") === true"),
+      true,
+      "The archive confirmation must identify the flag key",
+    );
+    await click(".dashboard-archive-confirmation button[type=submit]");
+    await waitFor(
+      () => client.evaluate("new URLSearchParams(location.search).get('notice') === 'flag-archived'"),
+      "feature-flag archive redirect",
+      50_000,
+    );
+    await waitFor(
+      () => client.evaluate("document.querySelector('.dashboard-flag-card') === null"),
+      "archived feature flag removed from active dashboard results",
+    );
+    const archivedFlag = await fixtureDatabase.query(
+      "SELECT id, key, archived_at FROM public.feature_flag WHERE id = $1 AND project_id = $2",
+      [managedFlagId, managedProjectId],
+    );
+    assert.equal(archivedFlag.rowCount, 1, "Archiving must retain the feature-flag row");
+    assert.equal(archivedFlag.rows[0].key, managedFlagKey);
+    assert.ok(archivedFlag.rows[0].archived_at instanceof Date, "Archiving must persist an archive timestamp");
+
+    // Archived keys remain reserved by the project's unique key constraint.
+    await fill('section[aria-labelledby="flag-create-title"] form input[name="key"]', managedFlagKey);
+    await fill('section[aria-labelledby="flag-create-title"] form input[name="name"]', "Attempted key reuse");
+    await click('section[aria-labelledby="flag-create-title"] form button[type="submit"]');
+    await waitFor(
+      () => client.evaluate("document.querySelector('section[aria-labelledby=\\\"flag-create-title\\\"] [role=alert]')?.textContent?.includes('A feature flag with this key already exists in the project.') === true"),
+      "archived feature-flag key remains reserved",
+      50_000,
+    );
+    const retainedFlagCount = await fixtureDatabase.query(
+      "SELECT COUNT(*)::int AS count FROM public.feature_flag WHERE project_id = $1 AND key = $2",
+      [managedProjectId, managedFlagKey],
+    );
+    assert.equal(retainedFlagCount.rows[0].count, 1, "Reusing an archived key must not create a second flag");
+
     const database = new Pool({
       connectionString: process.env.AUTH_DATABASE_URL,
       max: 1,
@@ -365,11 +511,6 @@ async function main() {
     const lifecycleEnvironmentName = "Production";
     const lifecycleEnvironmentKey = "production";
     const lifecycleFlagKey = "qa-approval-" + randomUUID().slice(0, 8);
-    fixtureDatabase = new Pool({
-      connectionString: process.env.DATABASE_URL,
-      max: 1,
-      connectionTimeoutMillis: 5_000,
-    });
     const fixtureConnection = await fixtureDatabase.connect();
     try {
       await fixtureConnection.query("BEGIN");
@@ -620,7 +761,7 @@ async function main() {
     assert.equal(adminView.delegationToggle, false, "An admin must not receive the owner-only delegation opt-in");
     assert.equal(adminView.delegationCreate, true, "An admin should retain the allowed delegation-management controls");
 
-    console.log("Approval dashboard browser E2E passed: authentication, owner policy, requester cancellation without mutation, admin approval with configuration application, and owner/admin policy boundary.");
+    console.log("Browser E2E passed: authentication, organization and project creation, feature-flag create/edit/archive and reserved-key behavior, approval requester cancellation, independent admin approval, and owner/admin policy boundary.");
 
   } finally {
     try {
