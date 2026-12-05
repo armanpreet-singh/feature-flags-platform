@@ -35,4 +35,8 @@ test("the cross-browser journey checks the protected route and authenticated pro
   assert.match(browserRunner, /confirmPassword/);
   assert.match(browserRunner, /url\.pathname === "\/profile"/);
   assert.match(browserRunner, /pageErrors/);
+  assert.ok(
+    (browserRunner.match(/waitForLoadState\("networkidle"\)/g) ?? []).length >= 2,
+    "registration and sign-in forms must wait for client hydration before input",
+  );
 });
