@@ -33,10 +33,10 @@ const engines = [
 
 const password = "Cross-Browser-Approval-E2E-Password-123";
 const suffix = randomUUID();
-const ownerEmail = "qa-approval-owner-" + suffix + "@example.test";
-const adminEmail = "qa-approval-admin-" + suffix + "@example.test";
-const organizationName = "Approval Lifecycle " + suffix.slice(0, 8);
-const organizationSlug = "approval-lifecycle-" + suffix.slice(0, 12);
+const ownerEmail = `qa-approval-owner-${suffix}@example.test`;
+const adminEmail = `qa-approval-admin-${suffix}@example.test`;
+const organizationName = `Approval Lifecycle ${suffix.slice(0, 8)}`;
+const organizationSlug = `approval-lifecycle-${suffix.slice(0, 12)}`;
 
 let ownerId = null;
 let adminId = null;
@@ -45,7 +45,7 @@ let accountsRegistered = false;
 const cleanupErrors = [];
 
 function knownWebKitDiagnostic(message) {
-  const prefix = "/" + baseUrl.host + "/";
+  const prefix = `/${baseUrl.host}/`;
   const suffixText = " due to access control checks.";
   if (!message.startsWith(prefix) || !message.endsWith(suffixText)) return false;
   const resource = message.slice(prefix.length, -suffixText.length);
@@ -69,7 +69,7 @@ async function register(page, name, email) {
     (url) => url.pathname === "/sign-in" && url.searchParams.get("registered") === "1",
     { timeout: 60_000, waitUntil: "domcontentloaded" },
   );
-  assert.match(await page.locator("body").innerText(), /If your registration was accepted/);
+  assert.match((await page.locator("body").textContent()) ?? "", /If your registration was accepted/);
 }
 
 async function signIn(page, email) {
@@ -80,7 +80,7 @@ async function signIn(page, email) {
   await page.locator('input[name="password"]').fill(password);
   await page.locator('form button[type="submit"]').click();
   await page.waitForURL((url) => url.pathname === "/profile", { timeout: 60_000, waitUntil: "domcontentloaded" });
-  await page.waitForFunction((address) => (document.body?.innerText ?? "").includes(address), email, { timeout: 60_000 });
+  await page.waitForFunction((address) => (document.body?.textContent ?? "").includes(address), email, { timeout: 60_000 });
 }
 
 async function activateOrganization(page) {
@@ -122,7 +122,7 @@ async function ensureOrganization(pool, page) {
   await page.locator('input[autocomplete="off"]').fill(organizationSlug);
   await page.locator(".organization-create form button[type=\"submit\"]").click();
   await page.waitForFunction(
-    (expected) => (document.body?.innerText ?? "").includes(expected),
+    (expected) => (document.body?.textContent ?? "").includes(expected),
     "Organization created. You are its owner.",
     { timeout: 60_000 },
   );
@@ -174,11 +174,11 @@ async function seedLifecycleFixture(pool, engineName) {
     projectId: randomUUID(),
     environmentId: randomUUID(),
     flagId: randomUUID(),
-    projectName: "Lifecycle " + engineName + " " + randomUUID().slice(0, 6),
-    projectSlug: "qa008-" + engineName.toLowerCase() + "-" + randomUUID().slice(0, 8),
+    projectName: `Lifecycle ${engineName} ${randomUUID().slice(0, 6)}`,
+    projectSlug: `qa008-${engineName.toLowerCase()}-${randomUUID().slice(0, 8)}`,
     environmentName: "Production",
     environmentKey: "production",
-    flagKey: "qa008-" + engineName.toLowerCase() + "-" + randomUUID().slice(0, 8),
+    flagKey: `qa008-${engineName.toLowerCase()}-${randomUUID().slice(0, 8)}`,
   };
 
   const connection = await pool.connect();
@@ -267,21 +267,21 @@ async function runEngine(name, browserType) {
     await ensureSingleApprovalPolicy(pool, page);
 
     const fixture = await seedLifecycleFixture(pool, name);
-    const dashboardPath = "/dashboard?projectId=" + encodeURIComponent(fixture.projectId);
-    const requestButton = 'button[aria-label="Request enable for ' + fixture.flagKey + " in " + fixture.environmentName + '"]';
+    const dashboardPath = `/dashboard?projectId=${encodeURIComponent(fixture.projectId)}`;
+    const requestButton = `button[aria-label="Request enable for ${fixture.flagKey} in ${fixture.environmentName}"]`;
 
     await page.goto(new URL(dashboardPath, baseUrl).toString(), { waitUntil: "domcontentloaded" });
-    await page.getByRole("heading", { name: fixture.projectName + " flags", exact: true }).waitFor({ state: "visible", timeout: 60_000 });
+    await page.getByRole("heading", { name: `${fixture.projectName} flags`, exact: true }).waitFor({ state: "visible", timeout: 60_000 });
     await page.locator(requestButton).waitFor({ state: "visible", timeout: 60_000 });
     await page.locator(requestButton).click();
     await page.getByText("Change request submitted.", { exact: true }).waitFor({ state: "visible", timeout: 60_000 });
 
     const firstRequest = await readLatestRequest(pool, fixture);
-    assert.equal(firstRequest.status, "pending", name + " first request must begin pending");
-    assert.equal(firstRequest.requested_by, ownerId, name + " first request must identify the owner as requester");
+    assert.equal(firstRequest.status, "pending", `${name} first request must begin pending`);
+    assert.equal(firstRequest.requested_by, ownerId, `${name} first request must identify the owner as requester`);
     assert.equal(firstRequest.required_approvals, 1);
-    assert.equal(firstRequest.requested_state.enabled, true, name + " first request should propose enabling the flag");
-    assert.equal(await readConfiguration(pool, fixture), false, name + " submission must not change the active configuration");
+    assert.equal(firstRequest.requested_state.enabled, true, `${name} first request should propose enabling the flag`);
+    assert.equal(await readConfiguration(pool, fixture), false, `${name} submission must not change the active configuration`);
 
     await page.goto(new URL("/dashboard/approvals?status=pending", baseUrl).toString(), { waitUntil: "domcontentloaded" });
     const requesterCard = page.locator(".dashboard-approval-card").filter({ hasText: "You submitted this request." });
@@ -300,18 +300,18 @@ async function runEngine(name, browserType) {
     assert.equal(cancelledRequest.status, "cancelled");
     assert.equal(cancelledRequest.cancelled_by, ownerId);
     await assertNoDecisions(pool, firstRequest.id);
-    assert.equal(await readConfiguration(pool, fixture), false, name + " cancellation must leave configuration disabled");
+    assert.equal(await readConfiguration(pool, fixture), false, `${name} cancellation must leave configuration disabled`);
 
     await page.goto(new URL(dashboardPath, baseUrl).toString(), { waitUntil: "domcontentloaded" });
     await page.locator(requestButton).waitFor({ state: "visible", timeout: 60_000 });
     await page.locator(requestButton).click();
     await page.getByText("Change request submitted.", { exact: true }).waitFor({ state: "visible", timeout: 60_000 });
     const replacementRequest = await readLatestRequest(pool, fixture);
-    assert.notEqual(replacementRequest.id, firstRequest.id, name + " resubmission must create a new request");
+    assert.notEqual(replacementRequest.id, firstRequest.id, `${name} resubmission must create a new request`);
     assert.equal(replacementRequest.status, "pending");
     assert.equal(replacementRequest.requested_by, ownerId);
     assert.equal(replacementRequest.requested_state.enabled, true);
-    assert.equal(await readConfiguration(pool, fixture), false, name + " replacement request must remain unapplied");
+    assert.equal(await readConfiguration(pool, fixture), false, `${name} replacement request must remain unapplied`);
 
     await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
     await page.getByText(ownerEmail, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
@@ -327,7 +327,7 @@ async function runEngine(name, browserType) {
     await adminCard.waitFor({ state: "visible", timeout: 60_000 });
     const approveButton = adminCard.locator("form button.dashboard-submit");
     await approveButton.waitFor({ state: "visible", timeout: 30_000 });
-    assert.match((await approveButton.innerText()).trim(), /approve/i);
+    assert.match(((await approveButton.textContent()) ?? "").trim(), /approve/i);
     await approveButton.click();
     await page.waitForURL(
       (url) => url.pathname === "/dashboard/approvals" &&
@@ -340,22 +340,22 @@ async function runEngine(name, browserType) {
     assert.equal(approvedRequest.id, replacementRequest.id);
     assert.equal(approvedRequest.status, "approved");
     assert.equal(approvedRequest.requested_by, ownerId);
-    assert.equal(approvedRequest.decided_by, adminId, name + " approval must be recorded by the distinct admin");
+    assert.equal(approvedRequest.decided_by, adminId, `${name} approval must be recorded by the distinct admin`);
     const decision = await pool.query(
       "SELECT actor_id, decision FROM public.approval_decision WHERE approval_request_id = $1",
       [replacementRequest.id],
     );
-    assert.equal(decision.rowCount, 1, name + " must persist exactly one independent approval decision");
+    assert.equal(decision.rowCount, 1, `${name} must persist exactly one independent approval decision`);
     assert.equal(decision.rows[0].actor_id, adminId);
     assert.equal(decision.rows[0].decision, "approved");
-    assert.equal(await readConfiguration(pool, fixture), true, name + " configuration must change only after approval");
+    assert.equal(await readConfiguration(pool, fixture), true, `${name} configuration must change only after approval`);
 
-    assert.deepEqual(pageErrors, [], name + " browser errors: " + pageErrors.join("; "));
+    assert.deepEqual(pageErrors, [], `${name} browser errors: ${pageErrors.join("; ")}`);
     if (ignoredDiagnostics.length > 0) {
       console.log(name + ": ignored " + ignoredDiagnostics.length +
         " narrowly scoped Next.js development-server diagnostic(s)");
     }
-    console.log(name + ": submit, requester cancellation, replacement submission, independent admin approval and persisted configuration passed");
+    console.log(`${name}: submit, requester cancellation, replacement submission, independent admin approval and persisted configuration passed`);
   } finally {
     await pool.end();
     await browser.close();
@@ -366,7 +366,7 @@ async function cleanupQuery(pool, description, sql, values) {
   try {
     await pool.query(sql, values);
   } catch (error) {
-    console.error("QA-008 cleanup failed (" + description + "):", error);
+    console.error(`QA-008 cleanup failed (${description}):`, error);
     cleanupErrors.push(description);
   }
 }
@@ -407,7 +407,7 @@ async function cleanupSharedFixtures() {
     await pool.end();
   }
   if (cleanupErrors.length > 0) {
-    throw new Error("QA-008 cleanup did not complete: " + cleanupErrors.join(", "));
+    throw new Error(`QA-008 cleanup did not complete: ${cleanupErrors.join(", ")}`);
   }
 }
 
@@ -416,16 +416,17 @@ try {
   for (const engine of engines) await runEngine(engine.name, engine.browserType);
 } catch (error) {
   primaryError = error;
-  throw error;
-} finally {
-  try {
-    await cleanupSharedFixtures();
-  } catch (cleanupError) {
-    if (primaryError) {
-      console.error("QA-008 cleanup also failed while preserving the original test failure:", cleanupError);
-    } else {
-      throw cleanupError;
-    }
+}
+
+try {
+  await cleanupSharedFixtures();
+} catch (cleanupError) {
+  if (primaryError) {
+    console.error("QA-008 cleanup also failed while preserving the original test failure:", cleanupError);
+  } else {
+    primaryError = cleanupError;
   }
 }
+
+if (primaryError) throw primaryError;
 console.log("Cross-browser approval request lifecycle passed in Chromium, Firefox and WebKit.");
