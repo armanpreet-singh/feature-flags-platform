@@ -325,7 +325,7 @@ async function runEngine(name, browserType) {
     await signIn(page, adminEmail);
     await activateOrganization(page);
     await page.goto(new URL("/dashboard/approvals?status=pending", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-    const adminCard = page.locator(".dashboard-approval-card").filter({ hasText: fixture.flagKey });
+    const adminCard = page.locator(".dashboard-approval-card").filter({ hasText: fixture.flagId.slice(0, 8) });
     await adminCard.waitFor({ state: "visible", timeout: 60_000 });
     const approveButton = adminCard.locator("form button.dashboard-submit");
     await approveButton.waitFor({ state: "visible", timeout: 30_000 });
