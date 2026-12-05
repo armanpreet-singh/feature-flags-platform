@@ -11,7 +11,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at PR #118 QA-003 merge `34e620918b6bcf4a9ed0f6664058d9ae4e27f614`; current branch `test/qa-004-project-flag-lifecycle-browser` starts directly from that merge. |
+| Branch inspected | `main` at PR #119 QA-004 merge `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e`; current branch `chore/qa-005-lint-baseline` starts directly from that merge. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -24,7 +24,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | QA-001 through QA-003 browser regressions are merged; QA-004 extends Chromium coverage to project and feature-flag lifecycle. Production release readiness remains BLOCKED with 12 open gates. |
+| Current phase | QA-001 through QA-004 browser regressions are merged; QA-005 introduces the repository lint gate. Production release readiness remains BLOCKED with 12 open gates. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -53,13 +53,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | QA-003 — PR #118 merged as `34e620918b6bcf4a9ed0f6664058d9ae4e27f614`; final-head CI #47494945352 passed all 60 steps and Security #47494945298 passed; post-merge CI #47495985887 and Security #47495985860 passed. |
-| Current chunk | QA-004 — project and feature-flag browser lifecycle on `test/qa-004-project-flag-lifecycle-browser`; branch starts at `34e620918b6bcf4a9ed0f6664058d9ae4e27f614`. |
-| Main head | `34e620918b6bcf4a9ed0f6664058d9ae4e27f614` (PR #118 QA-003 merge). Post-merge CI [#47495985887](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47495985887) and Security [#47495985860](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47495985860) passed. |
+| Last completed development chunk | QA-004 — PR #119 merged as `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e`; final-head CI #47497553409 passed all 60 steps, Security #47497553344 passed, Robin #47497553668 reported no issues; post-merge Security #47498235429 passed and main CI #47498235331 was in progress at handoff start. |
+| Current chunk | QA-005 — repository-wide JavaScript/TypeScript lint on `chore/qa-005-lint-baseline`; branch starts at `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e`. |
+| Main head | `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e` (PR #119 QA-004 merge). Post-merge Security [#47498235429](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47498235429) passed; main CI [#47498235331](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47498235331) was still running when QA-005 began. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | PRs #113 APPROVAL-API-004, #114 SEC-008, #115 APPROVAL-UI-006, #116 QA-001, #117 QA-002 and #118 QA-003 are merged. QA-004 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | PRs #113 APPROVAL-API-004, #114 SEC-008, #115 APPROVAL-UI-006, #116 QA-001, #117 QA-002, #118 QA-003 and #119 QA-004 are merged. QA-005 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -79,7 +79,7 @@ The root Node.js/pnpm baseline is declared in `package.json` and `pnpm-lock.yaml
 | Infrastructure | Neon, Docker/Compose, GitHub Actions | Neon development project provisioned; Compose PostgreSQL remains optional; CI uses disposable PostgreSQL. No production deployment setup. |
 | Background work | Redis and BullMQ when a concrete asynchronous workload is introduced | None |
 | Real time | Server-Sent Events first; WebSockets only if justified | None |
-| Testing | Node.js `node:test`, disposable PostgreSQL integration tests and focused Chromium browser E2E | CI runs web/API unit and authorization suites, JWT/JWKS/authentication integration, lifecycle/multi-tenant tests, production builds and container smoke. QA-001 through QA-003 cover authentication, owner/admin policy boundaries and approval cancellation/independent approval. QA-004 adds browser-level project and feature-flag create/edit/archive coverage, including archived-key retention. Multi-browser coverage and lint remain outstanding. |
+| Testing | Node.js `node:test`, disposable PostgreSQL integration tests and focused Chromium browser E2E | CI runs web/API unit and authorization suites, JWT/JWKS/authentication integration, lifecycle/multi-tenant tests, production builds and container smoke. QA-001 through QA-004 cover authentication, owner/admin policy boundaries, approval cancellation/independent approval and project/flag lifecycle in Chromium. QA-005 adds a blocking Biome lint gate for JavaScript/TypeScript sources; multi-browser certification remains outstanding. |
 | Monitoring | Structured logs; opt-in bearer-protected HTTP metrics in progress; OTel tracing/collector deferred pending an export destination; Grafana only if justified | API metrics are disabled by default; no external collector or Grafana deployment |
 | Deployment | Select after repository and hosting requirements are known | Not selected |
 
@@ -1056,12 +1056,20 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Validation:** Final PR head `7f3fc5ce30a8633e1ca692b1c578c0c5a50f093a` passed CI [#47494945352](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47494945352) (60 steps) and Security [#47494945298](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47494945298). Post-merge CI [#47495985887](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47495985887) and Security [#47495985860](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47495985860) passed.
 - **Safety:** Product fixtures and account/membership records stay in disposable CI PostgreSQL. No real email, production DB writes/migrations, providers/secrets or deployments.
 
-## QA-004 — current implementation handoff
+## Completed chunk — QA-004 project and feature-flag browser lifecycle
 
-- **Baseline:** `main` at PR #118 merge `34e620918b6bcf4a9ed0f6664058d9ae4e27f614`.
-- **Branch:** `test/qa-004-project-flag-lifecycle-browser`.
-- **Scope:** Extend the dependency-free Chromium flow so an authenticated owner creates a project, creates and edits a feature flag, archives it through the explicit confirmation control, and then verifies archived-key reuse is rejected.
-- **Assertions:** Database reads verify the UI-created project's organization/name/slug, the flag's initial and updated metadata, and a retained archive timestamp. The active dashboard no longer lists the archived flag; a second create attempt with the same project-scoped key returns the expected conflict and does not add a row.
-- **Environment:** Use only the CI-provisioned disposable PostgreSQL, real local Next.js server and API. Continue running authentication, approval proposal/cancellation/admin approval and role-boundary assertions. Email remains stubbed.
-- **Safety:** No direct SQL insertion of the management project/flag under test; no Neon/production writes/migrations, no permissions/API/schema/product changes, no browser framework/dependency and no deployments.
-- **Acceptance:** Exact-head full CI (Chromium, integration/build/container/Compose/release-contract checks) and Security audit/CodeQL. Do not merge; stop for owner review.
+- **Baseline:** `main` at PR #118 QA-003 merge `34e620918b6bcf4a9ed0f6664058d9ae4e27f614`.
+- **Branch / PR:** `test/qa-004-project-flag-lifecycle-browser`, PR [#119](https://github.com/armanpreet-singh/feature-flags-platform/pull/119), merged to `main` as `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e`.
+- **Scope:** Authenticated browser UI creates project and flag, edits flag metadata, archives with a confirmation, verifies soft-archive persistence and rejects key reuse. Existing QA-001 through QA-003 flows remain in the same Chromium journey.
+- **Validation:** Exact-head CI [#47497553409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47497553409) passed all 60 steps; Security [#47497553344](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47497553344) and Robin [#47497553668](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47497553668) passed. Post-merge Security [#47498235429](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47498235429) passed; post-merge CI [#47498235331](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47498235331) was running at handoff start.
+- **Safety:** Product test records are created only via the browser UI and run against disposable CI PostgreSQL. No Neon/production write/migration, provider, secret or deployment.
+
+## QA-005 — current implementation handoff
+
+- **Baseline:** `main` at PR #119 QA-004 merge `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e`.
+- **Branch:** `chore/qa-005-lint-baseline`.
+- **Scope:** Add a repository-wide JavaScript/TypeScript Biome lint baseline at exact version 2.6.10, make it available as root `pnpm lint`, and enforce it in primary CI.
+- **Configuration:** Lint-only, no source formatting; VCS ignore integration uses `.gitignore`; recommended rules are enabled for tracked JS/TS source files.
+- **Contract test:** `tooling/lint-config.test.mjs` checks the exact CLI pin, Biome config and blocking CI step.
+- **Safety:** No runtime package, application feature, production DB change, migration, provider, secret or deployment. No formatting rollout or cross-browser work in this chunk.
+- **Acceptance:** Run full CI and Security on the final exact PR head; fix any baseline lint diagnostics before requesting review. Leave the PR open.
