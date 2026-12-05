@@ -1256,7 +1256,7 @@ This log distinguishes repository facts, requirements from the project specifica
 
 ## DEC-116 — Establish a pinned repository lint baseline (QA-005)
 
-- **Status:** Accepted for QA-005 on `chore/qa-005-lint-baseline`, based on PR #119 merge `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e`.
+- **Status:** Accepted for QA-005 on `chore/qa-005-lint-baseline`, based on PR #119 merge `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e`. PR #119 final-head CI #47497553409 (60 steps), Security #47497553344, Robin review #47497553668, and post-merge main CI #47498235331 (60 steps) plus Security #47498235429 passed.
 - **Context:** GAP-005 has strict TypeScript, integration tests, build/container smoke, CodeQL and dependency audit, but no repository-wide lint gate. The source includes JavaScript, TypeScript and JSX/TSX across applications, packages and tooling.
 - **Decision:** Use Biome CLI `2.6.10`, exposed through the root `pnpm lint` script via an exact-version `pnpm dlx` invocation. Configure recommended lint rules for workspace JS/TS source files; enable Git ignore integration; disable the formatter to avoid introducing a formatting change in this quality-only increment.
 - **CI:** Run lint as a blocking step in the primary PR and main-push CI workflow. Add a Node built-in test to assert the exact CLI version, lint-only configuration and CI step.
