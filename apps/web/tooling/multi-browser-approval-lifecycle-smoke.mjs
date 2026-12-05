@@ -147,9 +147,12 @@ async function ensureSingleApprovalPolicy(pool, page) {
   await page.locator('select[name="requiredApprovals"]').selectOption("1");
   const expiry = Number(await page.locator('input[name="requestExpiryDays"]').inputValue());
   assert.ok(Number.isInteger(expiry) && expiry >= 1 && expiry <= 30, "Owner approval form must render a valid expiry window");
+  const nextExpiryDays = expiry === 30 ? 29 : expiry + 1;
+  await page.locator('input[name="requestExpiryDays"]').fill(String(nextExpiryDays));
   const delegationToggle = page.locator('input[aria-label="Allow approval delegation"]');
   if (await delegationToggle.isChecked()) await delegationToggle.uncheck();
   await page.locator(".dashboard-approval-policy-form button[type=\"submit\"]").click();
+  await page.getByText(/Approval policy saved\./).waitFor({ state: "visible", timeout: 30_000 });
 
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
@@ -160,7 +163,7 @@ async function ensureSingleApprovalPolicy(pool, page) {
     );
     if (result.rowCount === 1 &&
         result.rows[0].required_approvals === 1 &&
-        result.rows[0].request_expiry_days === expiry &&
+        result.rows[0].request_expiry_days === nextExpiryDays &&
         result.rows[0].approval_delegation_enabled === false) {
       return;
     }
