@@ -55,7 +55,7 @@ Management requests use Better Auth-issued EdDSA JWTs. Evaluation and analytics 
 | Persistence | PostgreSQL, Prisma 7, `@prisma/adapter-pg` |
 | SDK | TypeScript, Fetch API, Server-Sent Events |
 | Validation | Zod and shared runtime contracts |
-| CI and testing | GitHub Actions, Node.js test runner, PostgreSQL 18.7, Chromium browser smoke |
+| CI and testing | GitHub Actions, Node.js test runner, PostgreSQL 18.7, Chromium approval workflow and role-boundary smoke |
 | Containers | Docker multi-stage builds |
 
 ## Getting started
