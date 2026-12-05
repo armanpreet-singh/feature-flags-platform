@@ -59,9 +59,10 @@ test("the cross-browser approval-policy smoke is wired into the disposable app h
   assert.match(approvalPolicyRunner, /approval-requests\/policy/);
   assert.match(approvalPolicyRunner, /writeResponse\.status, 403/);
   assert.match(approvalPolicyRunner, /expectedPolicy/);
-  assert.match(approvalPolicyRunner, /if \(!accountsRegistered\)/);
+  assert.match(approvalPolicyRunner, /if \(accountsRegistered\) return/);
+  assert.match(approvalPolicyRunner, /ensureOrganization/);
   assert.match(approvalPolicyRunner, /for \(const engine of engines\)/);
-  assert.match(approvalPolicyRunner, /cleanupSharedUsers/);
+  assert.match(approvalPolicyRunner, /cleanupSharedFixtures/);
   assert.match(approvalPolicyRunner, /unchanged\.rows\[0\]/);
   assert.match(approvalPolicyRunner, /QA-007 cleanup failed/);
   assert.match(approvalPolicyRunner, /pageErrors/);

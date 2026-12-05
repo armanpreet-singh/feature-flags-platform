@@ -1044,7 +1044,7 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 ## 89. Cross-browser approval-policy authorization smoke (QA-007)
 
 - The CI-only Playwright 1.65.2 harness verifies the owner/admin approval-policy boundary in fresh Chromium, Firefox and WebKit sessions against local loopback web/API services and disposable PostgreSQL.
-- The owner registers, creates and activates an organization through the UI, then saves the owner-only approval policy. A separately registered account receives an admin membership only in the disposable test database.
+- The test registers one owner/admin pair and creates one organization through the UI. The admin membership is seeded only in disposable CI PostgreSQL. The same tenant is retained across all three independent browser contexts; each engine signs in both roles and activates that organization before checking authorization.
 - The admin can reach the approval inbox/delegation-management experience and read the policy API, but the server-rendered owner-only policy panel/form/toggle are absent. A direct policy PATCH using the admin's Better Auth JWT must return 403.
 - The test checks the persisted quorum, expiry and delegation settings after the rejected request to prove authorization failure caused no mutation. The test does not add roles, permissions, endpoints, application logic or database schema.
 - The existing dependency-free Chromium journey remains the deeper approval/request/project/flag lifecycle regression. QA-006 remains the independent cross-browser authenticated-entry smoke.

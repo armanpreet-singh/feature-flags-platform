@@ -9,6 +9,7 @@ const expectedPlaywrightVersion = "1.65.2";
 const baseUrl = new URL(process.env.MULTI_BROWSER_BASE_URL ?? "http://127.0.0.1:4317");
 const apiOrigin = new URL(process.env.FEATURE_FLAGS_API_URL ?? "http://127.0.0.1:4318");
 const databaseUrl = process.env.DATABASE_URL;
+
 for (const [name, url] of [["web", baseUrl], ["API", apiOrigin]]) {
   assert.equal(url.protocol, "http:", name + " smoke origin must use local HTTP");
   assert.ok(["127.0.0.1", "localhost", "::1"].includes(url.hostname), name + " origin must be loopback");
@@ -26,21 +27,28 @@ const manifest = JSON.parse(await readFile(join(playwrightRoot, "package.json"),
 assert.equal(manifest.name, "playwright");
 assert.equal(manifest.version, expectedPlaywrightVersion);
 const { chromium, firefox, webkit } = await import(pathToFileURL(join(playwrightRoot, "index.mjs")).href);
+
 const engines = [
   { name: "Chromium", browserType: chromium },
   { name: "Firefox", browserType: firefox },
   { name: "WebKit", browserType: webkit },
 ];
 
-// Register one owner/admin pair for the smoke run, then authenticate them in
-// each engine's fresh context. This keeps the cross-engine check independent
-// of sign-up rate limits while still exercising real browser sign-in/session.
+// Register one owner/admin pair and create one tenant through the UI. Reuse
+// that tenant in fresh browser contexts so each engine tests the same
+// owner/admin boundary without repeated registration or org lifecycle churn.
 const password = "Cross-Browser-Policy-E2E-Password-123";
 const accountSuffix = randomUUID();
 const ownerEmail = "qa-policy-owner-" + accountSuffix + "@example.test";
 const adminEmail = "qa-policy-admin-" + accountSuffix + "@example.test";
+const organizationSuffix = randomUUID();
+const organizationName = "Policy Boundary " + organizationSuffix.slice(0, 8);
+const organizationSlug = "policy-boundary-" + organizationSuffix.slice(0, 12);
 const sharedUserIds = [];
+let ownerId = null;
+let adminId = null;
 let accountsRegistered = false;
+let organizationId = null;
 
 function knownWebKitDiagnostic(message) {
   const prefix = "/" + baseUrl.host + "/";
@@ -53,7 +61,7 @@ function knownWebKitDiagnostic(message) {
     resource.startsWith("dashboard/approvals?_rsc=");
 }
 
-async function register(page, name, email, password) {
+async function register(page, name, email) {
   await page.goto(new URL("/sign-up", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.locator('input[name="confirmPassword"]').waitFor({ state: "visible" });
   await page.locator('input[name="name"]').fill(name);
@@ -68,7 +76,7 @@ async function register(page, name, email, password) {
   assert.match(await page.locator("body").innerText(), /If your registration was accepted/);
 }
 
-async function signIn(page, email, password) {
+async function signIn(page, email) {
   await page.goto(new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.locator('input[name="email"]').waitFor({ state: "visible" });
   await page.locator('input[name="email"]').fill(email);
@@ -78,7 +86,21 @@ async function signIn(page, email, password) {
   await page.waitForFunction((address) => (document.body?.innerText ?? "").includes(address), email, { timeout: 60_000 });
 }
 
-async function waitForOwnerPolicy(pool, organizationId, expectedPolicy) {
+async function activateOrganization(page, expectedName) {
+  await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.locator(".organization-switch").waitFor({ state: "visible", timeout: 60_000 });
+  await page.locator(".organization-switch").click();
+  await page.waitForFunction(
+    (expected) => {
+      const text = document.body?.innerText ?? "";
+      return text.includes(expected) && text.includes("Active");
+    },
+    expectedName,
+    { timeout: 60_000 },
+  );
+}
+
+async function waitForOwnerPolicy(pool, expectedPolicy) {
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
     const result = await pool.query(
@@ -86,24 +108,75 @@ async function waitForOwnerPolicy(pool, organizationId, expectedPolicy) {
       "FROM public.approval_policy WHERE organization_id = $1",
       [organizationId],
     );
-    if (result.rowCount === 1 && result.rows[0].required_approvals === expectedPolicy.required_approvals &&
+    if (result.rowCount === 1 &&
+        result.rows[0].required_approvals === expectedPolicy.required_approvals &&
         result.rows[0].request_expiry_days === expectedPolicy.request_expiry_days &&
         result.rows[0].approval_delegation_enabled === expectedPolicy.approval_delegation_enabled) {
       return result.rows[0];
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  throw new Error("Owner policy update did not persist expected values");
+  throw new Error("Owner policy update did not persist the values rendered by the form");
 }
 
 async function cleanupQuery(pool, description, sql, values) {
   try {
     await pool.query(sql, values);
   } catch (error) {
-    // Cleanup failure must be visible because leaked tenant fixtures can
-    // contaminate later CI runs or hide an FK/schema regression.
     console.error("QA-007 cleanup failed (" + description + "):", error);
   }
+}
+
+async function ensureAccounts(pool, page) {
+  if (accountsRegistered) return;
+
+  await register(page, "Cross-browser Policy Owner", ownerEmail);
+  const ownerResult = await pool.query(
+    'SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1',
+    [ownerEmail],
+  );
+  assert.equal(ownerResult.rowCount, 1, "Owner test account was not persisted");
+  ownerId = ownerResult.rows[0].id;
+  sharedUserIds.push(ownerId);
+
+  await register(page, "Cross-browser Policy Admin", adminEmail);
+  const adminResult = await pool.query(
+    'SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1',
+    [adminEmail],
+  );
+  assert.equal(adminResult.rowCount, 1, "Admin test account was not persisted");
+  adminId = adminResult.rows[0].id;
+  sharedUserIds.push(adminId);
+  accountsRegistered = true;
+}
+
+async function ensureOrganization(pool, page) {
+  if (organizationId) return;
+
+  await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.locator(".organization-create form").waitFor({ state: "visible" });
+  await page.locator('input[autocomplete="organization"]').fill(organizationName);
+  await page.locator('input[autocomplete="off"]').fill(organizationSlug);
+  await page.locator(".organization-create form button[type=\"submit\"]").click();
+  await page.waitForFunction(
+    (expected) => (document.body?.innerText ?? "").includes(expected),
+    "Organization created. You are its owner.",
+    { timeout: 60_000 },
+  );
+
+  organizationId = await page.evaluate(async (expectedName) => {
+    const response = await fetch("/api/organizations", { credentials: "include" });
+    if (!response.ok) return null;
+    const organizations = await response.json();
+    return organizations.find((item) => item.name === expectedName)?.id ?? null;
+  }, organizationName);
+  assert.equal(typeof organizationId, "string", "Owner-created organization was not returned");
+
+  await pool.query(
+    'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") ' +
+      "VALUES ($1, $2, $3, $4, NOW())",
+    [randomUUID(), organizationId, adminId, "admin"],
+  );
 }
 
 async function runEngine(name, browserType) {
@@ -111,7 +184,7 @@ async function runEngine(name, browserType) {
   const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5_000 });
   const pageErrors = [];
   const ignoredDiagnostics = [];
-  let organizationId = null;
+
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await context.newPage();
@@ -123,99 +196,40 @@ async function runEngine(name, browserType) {
       }
     });
 
-    const suffix = randomUUID();
-    const organizationName = "Policy Boundary " + suffix.slice(0, 8);
-    const organizationSlug = "policy-boundary-" + suffix.slice(0, 12);
-
-    if (!accountsRegistered) {
-      await register(page, "Cross-browser Policy Owner", ownerEmail, password);
-      const ownerUser = await pool.query(
-        'SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1',
-        [ownerEmail],
-      );
-      assert.equal(ownerUser.rowCount, 1, "Owner test account was not persisted");
-      sharedUserIds.push(ownerUser.rows[0].id);
-
-      await register(page, "Cross-browser Policy Admin", adminEmail, password);
-      const adminUser = await pool.query(
-        'SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1',
-        [adminEmail],
-      );
-      assert.equal(adminUser.rowCount, 1, "Admin test account was not persisted");
-      sharedUserIds.push(adminUser.rows[0].id);
-      accountsRegistered = true;
-    }
-    await signIn(page, ownerEmail, password);
-
-    await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-    await page.locator(".organization-create form").waitFor({ state: "visible" });
-    await page.locator('input[autocomplete="organization"]').fill(organizationName);
-    await page.locator('input[autocomplete="off"]').fill(organizationSlug);
-    await page.locator(".organization-create form button[type=\"submit\"]").click();
-    await page.waitForFunction(
-      (expected) => (document.body?.innerText ?? "").includes(expected),
-      "Organization created. You are its owner.",
-      { timeout: 60_000 },
-    );
-
-    organizationId = await page.evaluate(async (expectedName) => {
-      const response = await fetch("/api/organizations", { credentials: "include" });
-      if (!response.ok) return null;
-      const organizations = await response.json();
-      return organizations.find((item) => item.name === expectedName)?.id ?? null;
-    }, organizationName);
-    assert.equal(typeof organizationId, "string", name + " owner-created organization was not returned");
-
-    const adminUser = await pool.query(
-      'SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1',
-      [adminEmail],
-    );
-    assert.equal(adminUser.rowCount, 1, name + " shared admin account was not persisted");
-    const adminUserId = adminUser.rows[0].id;
-    await pool.query(
-      'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
-      [randomUUID(), organizationId, adminUserId, "admin"],
-    );
+    await ensureAccounts(pool, page);
+    await signIn(page, ownerEmail);
+    await ensureOrganization(pool, page);
+    await activateOrganization(page, organizationName);
 
     await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
     await page.locator(".dashboard-approval-policy").waitFor({ state: "visible", timeout: 60_000 });
     await page.locator(".dashboard-approval-policy-form").waitFor({ state: "visible" });
-    // Select the smallest supported quorum so the owner can save with the one
-    // distinct admin account seeded by this test. Derive the expiry value from
-    // the rendered form instead of assuming the product default.
+
+    // Use the supported minimum quorum (one separate admin vote) and advance
+    // the expiry value from the rendered form rather than assuming a default.
     const approvalsSelect = page.locator('select[name="requiredApprovals"]');
     await approvalsSelect.selectOption("1");
     const expiryInput = page.locator('input[name="requestExpiryDays"]');
-    const requestExpiryDays = Number(await expiryInput.inputValue());
-    assert.ok(Number.isInteger(requestExpiryDays) && requestExpiryDays >= 1 && requestExpiryDays <= 30,
+    const currentExpiryDays = Number(await expiryInput.inputValue());
+    assert.ok(Number.isInteger(currentExpiryDays) && currentExpiryDays >= 1 && currentExpiryDays <= 30,
       name + " owner form must render a valid expiry window");
+    const nextExpiryDays = currentExpiryDays === 30 ? 29 : currentExpiryDays + 1;
+    await expiryInput.fill(String(nextExpiryDays));
+    await page.locator('input[aria-label="Allow approval delegation"]').check();
 
-    const delegationToggle = page.locator('input[aria-label="Allow approval delegation"]');
-    await delegationToggle.check();
     const expectedPolicy = {
       required_approvals: 1,
-      request_expiry_days: requestExpiryDays,
+      request_expiry_days: nextExpiryDays,
       approval_delegation_enabled: true,
     };
     await page.locator(".dashboard-approval-policy-form button[type=\"submit\"]").click();
-    await waitForOwnerPolicy(pool, organizationId, expectedPolicy);
+    await waitForOwnerPolicy(pool, expectedPolicy);
 
     await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
     await page.locator("button.auth-submit").click();
     await page.waitForURL((url) => url.pathname === "/sign-in", { timeout: 60_000 });
-    await signIn(page, adminEmail, password);
-
-    await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-    await page.locator(".organization-switch").waitFor({ state: "visible" });
-    await page.locator(".organization-switch").click();
-    await page.waitForFunction(
-      (expected) => {
-        const text = document.body?.innerText ?? "";
-        return text.includes(expected) && text.includes("Active");
-      },
-      organizationName,
-      { timeout: 60_000 },
-    );
+    await signIn(page, adminEmail);
+    await activateOrganization(page, organizationName);
 
     await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => {
@@ -259,14 +273,13 @@ async function runEngine(name, browserType) {
     const readResponse = await fetch(policyUrl, { headers: authHeaders, redirect: "error" });
     assert.equal(readResponse.status, 200, name + " admin should be allowed to read approval policy");
 
+    const attemptedExpiryDays = expectedPolicy.request_expiry_days === 30
+      ? expectedPolicy.request_expiry_days - 1
+      : expectedPolicy.request_expiry_days + 1;
     const writeResponse = await fetch(policyUrl, {
       method: "PATCH",
       headers: { ...authHeaders, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        requestExpiryDays: expectedPolicy.request_expiry_days === 30
-          ? expectedPolicy.request_expiry_days - 1
-          : expectedPolicy.request_expiry_days + 1,
-      }),
+      body: JSON.stringify({ requestExpiryDays: attemptedExpiryDays }),
       redirect: "error",
     });
     assert.equal(writeResponse.status, 403, name + " admin policy PATCH must be denied by the API");
@@ -287,25 +300,26 @@ async function runEngine(name, browserType) {
     }
     console.log(name + ": owner controls, admin UI denial, allowed read, API 403 and unchanged policy passed");
   } finally {
+    await pool.end();
+    await browser.close();
+  }
+}
+
+async function cleanupSharedFixtures() {
+  const pool = new Pool({ connectionString: databaseUrl, max: 1, connectionTimeoutMillis: 5_000 });
+  try {
     if (organizationId) {
       await cleanupQuery(pool, "audit events", "DELETE FROM public.audit_event WHERE organization_id = $1", [organizationId]);
       await cleanupQuery(pool, "approval policy", "DELETE FROM public.approval_policy WHERE organization_id = $1", [organizationId]);
       await cleanupQuery(pool, "organization membership", 'DELETE FROM auth.member WHERE "organizationId" = $1', [organizationId]);
       await cleanupQuery(pool, "organization", 'DELETE FROM auth.organization WHERE "id" = $1', [organizationId]);
     }
-    await pool.end();
-    await browser.close();
-  }
-}
-
-async function cleanupSharedUsers() {
-  if (sharedUserIds.length === 0) return;
-  const pool = new Pool({ connectionString: databaseUrl, max: 1, connectionTimeoutMillis: 5_000 });
-  try {
-    await cleanupQuery(pool, "shared user memberships",
-      'DELETE FROM auth.member WHERE "userId" = ANY($1::text[])', [sharedUserIds]);
-    await cleanupQuery(pool, "shared test users",
-      'DELETE FROM auth."user" WHERE "id" = ANY($1::text[])', [sharedUserIds]);
+    if (sharedUserIds.length > 0) {
+      await cleanupQuery(pool, "shared user memberships",
+        'DELETE FROM auth.member WHERE "userId" = ANY($1::text[])', [sharedUserIds]);
+      await cleanupQuery(pool, "shared test users",
+        'DELETE FROM auth."user" WHERE "id" = ANY($1::text[])', [sharedUserIds]);
+    }
   } finally {
     await pool.end();
   }
@@ -314,6 +328,6 @@ async function cleanupSharedUsers() {
 try {
   for (const engine of engines) await runEngine(engine.name, engine.browserType);
 } finally {
-  await cleanupSharedUsers();
+  await cleanupSharedFixtures();
 }
 console.log("Cross-browser approval-policy role boundary passed in Chromium, Firefox and WebKit.");
