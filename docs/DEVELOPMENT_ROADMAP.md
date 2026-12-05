@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-05
-Status: PR #115 / APPROVAL-UI-006 merged to `main` as `05bd877717a44518ffea252f32b6bcfb24164cf4`. Exact PR-head CI [#47485090548](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47485090548) passed all 60 steps and Security [#47485090523](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47485090523) passed audit/CodeQL. Post-merge `main` CI [#47486900862](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47486900862) and Security [#47486900754](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47486900754) passed. Next bounded quality increment: QA-001 authenticated Chromium browser regression; production release readiness remains BLOCKED with 12 open gates.
+Status: PR #116 / QA-001 merged to `main` as `13dbec2cac4e378b8a08192cdd3f45638104e85c`. Implementation head `69d21cb2f4ab9702d12d98dd465970deb85ef14b` passed complete CI [#47490731249](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47490731249) and Security [#47490731314](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47490731314); post-merge main CI [#47491173360](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47491173360) and Security [#47491173349](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47491173349) passed. Next bounded increment: QA-002 browser verification of owner/admin approval-policy role boundaries; production release readiness remains BLOCKED with 12 open gates.
 
 ## Delivery rules
 
@@ -701,9 +701,18 @@ Only after the core platform is stable:
 
 ## QA-001 — authenticated approval dashboard browser regression
 
-- **Status:** In progress — PR [#116](https://github.com/armanpreet-singh/feature-flags-platform/pull/116) is open on `test/qa-001-approval-dashboard-browser-e2e`, based on PR #115 merge `05bd877717a44518ffea252f32b6bcfb24164cf4`. Exact-head CI/Security validation is pending.
+- **Status:** Complete — PR [#116](https://github.com/armanpreet-singh/feature-flags-platform/pull/116) merged to `main` as `13dbec2cac4e378b8a08192cdd3f45638104e85c` on 2026-12-05. Implementation head `69d21cb2f4ab9702d12d98dd465970deb85ef14b` passed CI [#47490731249](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47490731249) and Security [#47490731314](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47490731314); post-merge main CI [#47491173360](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47491173360) and Security [#47491173349](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47491173349) passed.
 - Add a dependency-free Chromium browser journey driven through Node.js' built-in WebSocket client and the Chrome DevTools Protocol. Use the Chrome binary already present on the GitHub-hosted Ubuntu runner; do not add Playwright, Selenium, browser packages or runtime dependencies.
-- Exercise a fresh browser's signed-out redirect from `/dashboard/approvals`, account registration, explicit sign-in, protected profile, authenticated organization creation/activation, owner policy rendering and the approval-delegation opt-in transition.
+- Exercise a fresh browser's signed-out redirect from `/dashboard/approvals`, owner and secondary-admin registration, explicit owner sign-in, protected profile, organization creation/activation, owner policy rendering and delegation opt-in. Register the second account through the UI and seed its admin membership only in disposable CI PostgreSQL so policy quorum prerequisites are satisfied.
 - Run against the workflow's disposable PostgreSQL database, the real Next.js app and the real local API. Browser-test mode uses the Next.js development server only so the server-side web client can reach the HTTP API over loopback; production build and Docker-container smoke remain separately verified in the same workflow.
-- Keep email delivery in stub mode; the browser journey creates no invitations or delegation grants and sends no email. No production database, Neon, provider, secret or deployment changes.
+- Keep email delivery in stub mode; the admin membership seed is confined to disposable CI PostgreSQL. The browser journey creates no invitations or delegation grants and sends no email. No production database, Neon, provider, secret or deployment changes.
 - **Acceptance:** Full CI including this browser journey and the existing auth-flow integration, plus Security, must pass on the exact final PR head. This focused Chromium journey is not multi-browser certification or full workflow coverage.
+
+
+## QA-002 — authenticated approval policy owner/admin role-denial browser regression
+
+- **Status:** In progress on `test/qa-002-approval-policy-role-denial`, based directly on PR #116 merge `13dbec2cac4e378b8a08192cdd3f45638104e85c`.
+- Extend the existing Chromium journey after the owner enables delegation: sign out the owner, sign in as the seeded organization admin, activate the same organization through the UI, and open the approval dashboard.
+- Assert the admin can reach approval requests/inbox and delegation management while the owner-only policy panel, policy form and delegation opt-in checkbox are not rendered. Allowed admin delegation controls remain available.
+- Use the existing UI, disposable CI PostgreSQL fixture and stub email delivery. No product permission changes, invitations, grants, real email or provider configuration.
+- **Acceptance:** Full CI (browser journey, integration/build/container/Compose/release-contract checks) and Security audit/CodeQL must pass on the exact final PR head.
