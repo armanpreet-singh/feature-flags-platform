@@ -41,10 +41,10 @@ test("Biome lints JavaScript and TypeScript sources without formatting files", a
 
 test("the primary CI workflow runs lint as a blocking check", async () => {
   const workflow = await readRepositoryFile(".github/workflows/ci.yml");
-  const lintStep = workflow.split("- name: Lint workspace JavaScript and TypeScript sources")[1]
-    ?.split("\\n      - name:")[0];
-
-  assert.ok(lintStep, "the lint step must remain present in the primary CI workflow");
+  const lintStepStart = workflow.indexOf("- name: Lint workspace JavaScript and TypeScript sources");
+  assert.notEqual(lintStepStart, -1, "the lint step must remain present in the primary CI workflow");
+  const nextStepStart = workflow.indexOf("\n      - name:", lintStepStart + 1);
+  const lintStep = workflow.slice(lintStepStart, nextStepStart === -1 ? undefined : nextStepStart);
   assert.match(lintStep, /run: pnpm lint/);
   assert.doesNotMatch(lintStep, /continue-on-error/);
 });
