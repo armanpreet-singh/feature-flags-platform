@@ -354,6 +354,54 @@ async function main() {
       await database.end();
     }
 
+    // Prepare a real project/flag/environment in disposable CI PostgreSQL so
+    // the browser can submit configuration proposals through the dashboard UI.
+    const lifecycleProjectId = randomUUID();
+    const lifecycleEnvironmentId = randomUUID();
+    const lifecycleFlagId = randomUUID();
+    const lifecycleProjectName = "Approval Lifecycle " + randomUUID().slice(0, 8);
+    const lifecycleProjectSlug = "qa-approval-" + randomUUID().slice(0, 8);
+    const lifecycleEnvironmentName = "Production";
+    const lifecycleEnvironmentKey = "production";
+    const lifecycleFlagKey = "qa-approval-lifecycle";
+    fixtureDatabase = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 1,
+      connectionTimeoutMillis: 5_000,
+    });
+    const fixtureConnection = await fixtureDatabase.connect();
+    try {
+      await fixtureConnection.query("BEGIN");
+      await fixtureConnection.query(
+        "INSERT INTO public.project (id, organization_id, name, slug, updated_at) VALUES ($1, $2, $3, $4, NOW())",
+        [lifecycleProjectId, organizationId, lifecycleProjectName, lifecycleProjectSlug],
+      );
+      await fixtureConnection.query(
+        "INSERT INTO public.environment (id, project_id, name, key, updated_at) VALUES ($1, $2, $3, $4, NOW())",
+        [lifecycleEnvironmentId, lifecycleProjectId, lifecycleEnvironmentName, lifecycleEnvironmentKey],
+      );
+      await fixtureConnection.query(
+        "INSERT INTO public.feature_flag (id, project_id, key, name, updated_at) VALUES ($1, $2, $3, $4, NOW())",
+        [lifecycleFlagId, lifecycleProjectId, lifecycleFlagKey, "Approval lifecycle browser flag"],
+      );
+      await fixtureConnection.query(
+        "INSERT INTO public.flag_environment_config (id, project_id, flag_id, environment_id, enabled, rollout_percentage, targeting, updated_at) VALUES ($1, $2, $3, $4, FALSE, 100, $5::jsonb, NOW())",
+        [
+          randomUUID(),
+          lifecycleProjectId,
+          lifecycleFlagId,
+          lifecycleEnvironmentId,
+          JSON.stringify({ rules: [], segments: [] }),
+        ],
+      );
+      await fixtureConnection.query("COMMIT");
+    } catch (error) {
+      await fixtureConnection.query("ROLLBACK");
+      throw error;
+    } finally {
+      fixtureConnection.release();
+    }
+
     // Load the actual approval dashboard and enable delegation through the owner policy.
     await navigate("/dashboard/approvals");
     await waitFor(
@@ -409,6 +457,75 @@ async function main() {
     );
     assert.ok((await bodyText()).includes("Send delegation request"));
 
+    // Submit a real configuration proposal through the dashboard. A canceled
+    // request must leave the active configuration unchanged and appear only in
+    // the Cancelled history filter.
+    const lifecycleDashboardPath = "/dashboard?projectId=" + encodeURIComponent(lifecycleProjectId);
+    const requestEnableSelector =
+      'button[aria-label="Request enable for ' + lifecycleFlagKey + " in " + lifecycleEnvironmentName + '"]';
+    await navigate(lifecycleDashboardPath);
+    await waitFor(
+      async () => {
+        const pageText = await bodyText();
+        return pageText.includes(lifecycleProjectName) &&
+          pageText.includes(lifecycleFlagKey) &&
+          pageText.includes(lifecycleEnvironmentName);
+      },
+      "seeded approval lifecycle flag on the dashboard",
+    );
+    await click(requestEnableSelector);
+    await waitFor(
+      async () => (await bodyText()).includes("Change request submitted."),
+      "first configuration proposal submission",
+      50_000,
+    );
+
+    await navigate("/dashboard/approvals");
+    await waitFor(
+      async () =>
+        (await bodyText()).includes("You submitted this request.") &&
+        (await client.evaluate("document.querySelector('.dashboard-approval-card') !== null")),
+      "requester sees their pending approval card",
+    );
+    await click(".dashboard-approval-card button.dashboard-danger-submit");
+    await waitFor(
+      async () => (await bodyText()).includes("Cancel this pending request?"),
+      "requester cancellation confirmation",
+    );
+    await click(".dashboard-approval-cancel-confirmation button.dashboard-danger-submit");
+    await waitFor(
+      async () =>
+        client.evaluate("new URLSearchParams(location.search).get('status') === 'cancelled'") &&
+        (await bodyText()).includes("Cancelled"),
+      "cancelled approval history after requester confirmation",
+      50_000,
+    );
+    assert.equal(
+      await client.evaluate("document.querySelector('.dashboard-approval-card button.dashboard-danger-submit') === null"),
+      true,
+      "A cancelled request must not retain a requester cancellation action",
+    );
+    const cancelledConfiguration = await fixtureDatabase.query(
+      "SELECT enabled FROM public.flag_environment_config WHERE flag_id = $1 AND environment_id = $2",
+      [lifecycleFlagId, lifecycleEnvironmentId],
+    );
+    assert.equal(cancelledConfiguration.rowCount, 1);
+    assert.equal(cancelledConfiguration.rows[0].enabled, false, "Cancellation must not apply the proposed configuration");
+
+    // Submit the same target again, then let the distinct organization admin
+    // approve it. The final vote must apply the proposal transactionally.
+    await navigate(lifecycleDashboardPath);
+    await waitFor(
+      () => client.evaluate("document.querySelector(" + JSON.stringify(requestEnableSelector) + ") !== null"),
+      "request-enable control after cancellation released the pending slot",
+    );
+    await click(requestEnableSelector);
+    await waitFor(
+      async () => (await bodyText()).includes("Change request submitted."),
+      "replacement configuration proposal submission",
+      50_000,
+    );
+
     // The second account is an organization admin. Verify it can reach the
     // request-scoped approval inbox and delegation area, but owner-only policy
     // controls are not rendered for this role.
@@ -458,6 +575,26 @@ async function main() {
       "admin approval inbox and delegation area",
       50_000,
     );
+    assert.equal(
+      await client.evaluate("document.querySelector('.dashboard-approval-card form button.dashboard-submit')?.textContent?.trim() === 'Approve'"),
+      true,
+      "The admin must receive an approval action for another member's pending request",
+    );
+    await click(".dashboard-approval-card form button.dashboard-submit");
+    await waitFor(
+      async () =>
+        new URLSearchParams(await client.evaluate("location.search")).get("notice") === "decision-recorded" &&
+        (await bodyText()).includes("Approved"),
+      "admin approval decision and terminal history",
+      50_000,
+    );
+    const approvedConfiguration = await fixtureDatabase.query(
+      "SELECT enabled FROM public.flag_environment_config WHERE flag_id = $1 AND environment_id = $2",
+      [lifecycleFlagId, lifecycleEnvironmentId],
+    );
+    assert.equal(approvedConfiguration.rowCount, 1);
+    assert.equal(approvedConfiguration.rows[0].enabled, true, "The final independent approval must apply the requested configuration");
+
     const adminControls = await client.evaluate(
       `JSON.stringify({
         policyPanel: document.querySelector(".dashboard-approval-policy") !== null,
@@ -472,7 +609,7 @@ async function main() {
     assert.equal(adminView.delegationToggle, false, "An admin must not receive the owner-only delegation opt-in");
     assert.equal(adminView.delegationCreate, true, "An admin should retain the allowed delegation-management controls");
 
-    console.log("Approval dashboard browser E2E passed: signed-out guard, registration/sign-in, organization activation, owner delegation opt-in, and admin denial of owner-only policy controls.");
+    console.log("Approval dashboard browser E2E passed: authentication, owner policy, requester cancellation without mutation, admin approval with configuration application, and owner/admin policy boundary.");
 
   } finally {
     try {
@@ -481,6 +618,11 @@ async function main() {
       // Chrome may already have closed the DevTools connection.
     }
     client?.socket.close();
+    try {
+      await fixtureDatabase?.end();
+    } catch {
+      // The disposable PostgreSQL service is torn down with the CI job.
+    }
 
     if (chrome.exitCode === null && chrome.signalCode === null) {
       const exited = once(chrome, "exit").catch(() => []);
