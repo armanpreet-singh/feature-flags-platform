@@ -607,3 +607,49 @@ export async function performApprovalDelegationTransition({
   };
   return { status: "success", message: messages[operation] };
 }
+
+
+/**
+ * Produce a minimal, identity-safe view model for one delegation. Raw Better Auth
+ * subjects are used only for server-side comparisons and are never returned.
+ * @param {{
+ *   id: string;
+ *   delegatorSubject: string;
+ *   delegateSubject: string;
+ *   status: "pending" | "active" | "declined" | "revoked" | "expired";
+ *   durationDays: number;
+ *   createdAt: string;
+ *   expiresAt: string;
+ *   acceptedAt: string | null;
+ * }} delegation
+ * @param {string} currentSubject
+ * @param {string} currentRole
+ */
+export function presentApprovalDelegation(delegation, currentSubject, currentRole) {
+  const isGrantor = delegation.delegatorSubject === currentSubject;
+  const isDelegate = delegation.delegateSubject === currentSubject;
+  const isOrganizationOwner = currentRole.split(",").map((role) => role.trim()).includes("owner");
+  const isOpen = delegation.status === "pending" || delegation.status === "active";
+
+  return {
+    id: delegation.id,
+    directionLabel: isGrantor
+      ? "Outgoing delegation"
+      : isDelegate
+        ? "Incoming delegation"
+        : "Organization delegation",
+    summary: isGrantor
+      ? "You delegated approval authority to another organization member."
+      : isDelegate
+        ? "Another organization member delegated approval authority to you."
+        : "A member delegated approval authority within this organization.",
+    status: delegation.status,
+    durationDays: delegation.durationDays,
+    createdAt: delegation.createdAt,
+    expiresAt: delegation.expiresAt,
+    acceptedAt: delegation.acceptedAt,
+    canAccept: delegation.status === "pending" && isDelegate,
+    canDecline: delegation.status === "pending" && isDelegate,
+    canRevoke: isOpen && (isGrantor || isOrganizationOwner),
+  };
+}
