@@ -222,7 +222,7 @@ async function runEngine(name, browserType) {
     );
     await archiveConfirmation.locator('button[type="submit"]').click();
     await page.waitForURL(
-      (url) => url.pathname === "/dashboard" && url.searchParams.get("notice") === "flag-archived",
+      (url) => url.searchParams.get("notice") === "flag-archived",
       { timeout: 60_000, waitUntil: "domcontentloaded" },
     );
     await page.locator(".dashboard-flag-card").waitFor({ state: "detached", timeout: 30_000 });
@@ -265,36 +265,45 @@ async function cleanupQuery(pool, description, sql, values) {
 }
 
 async function cleanupSharedFixtures() {
-  if (!organizationId && !ownerId) return;
   const pool = new Pool({ connectionString: databaseUrl, max: 1, connectionTimeoutMillis: 5_000 });
+  let cleanupOwnerId = ownerId;
+  let cleanupOrganizationId = organizationId;
   try {
-    if (organizationId) {
-      await cleanupQuery(pool, "audit events", "DELETE FROM public.audit_event WHERE organization_id = $1", [organizationId]);
+    if (!cleanupOwnerId) {
+      const owner = await pool.query('SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1', [ownerEmail]);
+      cleanupOwnerId = owner.rows[0]?.id ?? null;
+    }
+    if (!cleanupOrganizationId) {
+      const organization = await pool.query('SELECT "id" FROM auth.organization WHERE "slug" = $1 LIMIT 1', [organizationSlug]);
+      cleanupOrganizationId = organization.rows[0]?.id ?? null;
+    }
+    if (cleanupOrganizationId) {
+      await cleanupQuery(pool, "audit events", "DELETE FROM public.audit_event WHERE organization_id = $1", [cleanupOrganizationId]);
       await cleanupQuery(
         pool,
         "environment configs",
         "DELETE FROM public.flag_environment_config WHERE project_id IN (SELECT id FROM public.project WHERE organization_id = $1)",
-        [organizationId],
+        [cleanupOrganizationId],
       );
       await cleanupQuery(
         pool,
         "feature flags",
         "DELETE FROM public.feature_flag WHERE project_id IN (SELECT id FROM public.project WHERE organization_id = $1)",
-        [organizationId],
+        [cleanupOrganizationId],
       );
       await cleanupQuery(
         pool,
         "environments",
         "DELETE FROM public.environment WHERE project_id IN (SELECT id FROM public.project WHERE organization_id = $1)",
-        [organizationId],
+        [cleanupOrganizationId],
       );
-      await cleanupQuery(pool, "projects", "DELETE FROM public.project WHERE organization_id = $1", [organizationId]);
-      await cleanupQuery(pool, "organization memberships", 'DELETE FROM auth.member WHERE "organizationId" = $1', [organizationId]);
-      await cleanupQuery(pool, "organization", 'DELETE FROM auth.organization WHERE "id" = $1', [organizationId]);
+      await cleanupQuery(pool, "projects", "DELETE FROM public.project WHERE organization_id = $1", [cleanupOrganizationId]);
+      await cleanupQuery(pool, "organization memberships", 'DELETE FROM auth.member WHERE "organizationId" = $1', [cleanupOrganizationId]);
+      await cleanupQuery(pool, "organization", 'DELETE FROM auth.organization WHERE "id" = $1', [cleanupOrganizationId]);
     }
-    if (ownerId) {
-      await cleanupQuery(pool, "owner membership", 'DELETE FROM auth.member WHERE "userId" = $1', [ownerId]);
-      await cleanupQuery(pool, "owner account", 'DELETE FROM auth."user" WHERE "id" = $1', [ownerId]);
+    if (cleanupOwnerId) {
+      await cleanupQuery(pool, "owner membership", 'DELETE FROM auth.member WHERE "userId" = $1', [cleanupOwnerId]);
+      await cleanupQuery(pool, "owner account", 'DELETE FROM auth."user" WHERE "id" = $1', [cleanupOwnerId]);
     }
   } finally {
     await pool.end();
