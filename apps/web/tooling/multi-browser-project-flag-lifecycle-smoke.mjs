@@ -203,7 +203,13 @@ async function runEngine(name, browserType) {
     await editDetails.locator('form input[name="name"]').fill(updatedFlagName);
     await editDetails.locator('form textarea[name="description"]').fill(updatedDescription);
     await editDetails.locator('form button[type="submit"]').click();
-    await editDetails.locator('[role="status"]').filter({ hasText: "Feature flag details updated." }).waitFor({ state: "visible", timeout: 60_000 });
+    // The success status lives inside a collapsed <details> element; observe
+    // its rendered text rather than requiring the collapsed node to be visible.
+    await page.waitForFunction(
+      () => document.querySelector(".dashboard-flag-edit [role=status]")?.textContent?.includes("Feature flag details updated.") === true,
+      null,
+      { timeout: 60_000 },
+    );
 
     const updatedFlag = await pool.query(
       "SELECT name, description, archived_at FROM public.feature_flag WHERE id = $1 AND project_id = $2",
