@@ -4,11 +4,15 @@ import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 
 import {
+  acceptApprovalDelegationAction,
   archiveFlagAction,
   cancelApprovalRequestAction,
+  createApprovalDelegationAction,
+  declineApprovalDelegationAction,
   createFlagAction,
   createProjectAction,
   requestFlagEnvironmentConfigurationAction,
+  revokeApprovalDelegationAction,
   updateApprovalPolicyAction,
   updateFlagAction,
   type DashboardActionState,
@@ -335,15 +339,20 @@ export function ApprovalCancellationForm({
 export function ApprovalPolicyForm({
   requiredApprovals,
   requestExpiryDays,
+  approvalDelegationEnabled,
 }: {
   requiredApprovals: number;
   requestExpiryDays: number;
+  approvalDelegationEnabled: boolean;
 }) {
   const [selectedApprovals, setSelectedApprovals] = useState(
     String(requiredApprovals),
   );
   const [selectedExpiryDays, setSelectedExpiryDays] = useState(
     String(requestExpiryDays),
+  );
+  const [selectedDelegationEnabled, setSelectedDelegationEnabled] = useState(
+    String(approvalDelegationEnabled),
   );
   const [state, formAction, pending] = useActionState(
     updateApprovalPolicyAction,
@@ -353,10 +362,16 @@ export function ApprovalPolicyForm({
   useEffect(() => {
     setSelectedApprovals(String(requiredApprovals));
     setSelectedExpiryDays(String(requestExpiryDays));
-  }, [requiredApprovals, requestExpiryDays]);
+    setSelectedDelegationEnabled(String(approvalDelegationEnabled));
+  }, [requiredApprovals, requestExpiryDays, approvalDelegationEnabled]);
 
   return (
     <form action={formAction} className="dashboard-approval-policy-form">
+      <input
+        name="approvalDelegationEnabled"
+        type="hidden"
+        value={selectedDelegationEnabled}
+      />
       <label className="dashboard-field">
         <span>Required independent approvals</span>
         <select
@@ -395,6 +410,24 @@ export function ApprovalPolicyForm({
         </small>
       </label>
 
+      <label className="dashboard-approval-delegation-toggle">
+        <span>
+          <strong>Allow approval delegation</strong>
+          <small>
+            Organization owners can enable temporary, accepted grants for future
+            approval requests. Existing requests keep their original voter snapshots.
+          </small>
+        </span>
+        <input
+          aria-label="Allow approval delegation"
+          checked={selectedDelegationEnabled === "true"}
+          onChange={(event) =>
+            setSelectedDelegationEnabled(String(event.currentTarget.checked))
+          }
+          type="checkbox"
+        />
+      </label>
+
       {state.status !== "idle" ? (
         <p
           className={state.status === "error" ? "auth-error" : "auth-notice"}
@@ -413,5 +446,278 @@ export function ApprovalPolicyForm({
         {pending ? "Saving policy…" : "Save approval policy"}
       </button>
     </form>
+  );
+}
+
+
+export interface ApprovalDelegationDashboardItem {
+  id: string;
+  directionLabel: string;
+  summary: string;
+  status: "pending" | "active" | "declined" | "revoked" | "expired";
+  durationDays: number;
+  createdAt: string;
+  expiresAt: string;
+  acceptedAt: string | null;
+  canAccept: boolean;
+  canDecline: boolean;
+  canRevoke: boolean;
+}
+
+function formatDelegationDate(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Date unavailable"
+    : date.toLocaleString("en-IN", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "UTC",
+      }) + " UTC";
+}
+
+function ApprovalDelegationCard({
+  delegation,
+}: {
+  delegation: ApprovalDelegationDashboardItem;
+}) {
+  const [acceptState, acceptFormAction, acceptPending] = useActionState(
+    acceptApprovalDelegationAction,
+    initialActionState,
+  );
+  const [declineState, declineFormAction, declinePending] = useActionState(
+    declineApprovalDelegationAction,
+    initialActionState,
+  );
+  const [revokeState, revokeFormAction, revokePending] = useActionState(
+    revokeApprovalDelegationAction,
+    initialActionState,
+  );
+  const [confirmRevoke, setConfirmRevoke] = useState(false);
+
+  return (
+    <article className="dashboard-approval-delegation-card">
+      <div className="dashboard-approval-delegation-heading">
+        <div>
+          <p className="eyebrow">{delegation.directionLabel}</p>
+          <h3>{delegation.summary}</h3>
+        </div>
+        <span className={
+          delegation.status === "active"
+            ? "dashboard-state dashboard-state-enabled"
+            : delegation.status === "pending"
+              ? "dashboard-state dashboard-approval-state-pending"
+              : "dashboard-state"
+        }>
+          {delegation.status === "pending"
+            ? "Pending acceptance"
+            : delegation.status.charAt(0).toUpperCase() + delegation.status.slice(1)}
+        </span>
+      </div>
+
+      <dl className="dashboard-approval-delegation-details">
+        <div>
+          <dt>Duration</dt>
+          <dd>{delegation.durationDays} days</dd>
+        </div>
+        <div>
+          <dt>Created</dt>
+          <dd>{formatDelegationDate(delegation.createdAt)}</dd>
+        </div>
+        <div>
+          <dt>Expires</dt>
+          <dd>{formatDelegationDate(delegation.expiresAt)}</dd>
+        </div>
+        {delegation.acceptedAt ? (
+          <div>
+            <dt>Accepted</dt>
+            <dd>{formatDelegationDate(delegation.acceptedAt)}</dd>
+          </div>
+        ) : null}
+      </dl>
+
+      {delegation.canAccept || delegation.canDecline || delegation.canRevoke ? (
+        <div className="dashboard-approval-delegation-actions">
+          {delegation.canAccept ? (
+            <form action={acceptFormAction}>
+              <input name="delegationId" type="hidden" value={delegation.id} />
+              <button className="dashboard-submit" disabled={acceptPending} type="submit">
+                {acceptPending ? "Accepting…" : "Accept"}
+              </button>
+            </form>
+          ) : null}
+          {delegation.canDecline ? (
+            <form action={declineFormAction}>
+              <input name="delegationId" type="hidden" value={delegation.id} />
+              <button className="dashboard-secondary-submit" disabled={declinePending} type="submit">
+                {declinePending ? "Declining…" : "Decline"}
+              </button>
+            </form>
+          ) : null}
+          {delegation.canRevoke && !confirmRevoke ? (
+            <button
+              className="dashboard-danger-submit"
+              onClick={() => setConfirmRevoke(true)}
+              type="button"
+            >
+              Revoke
+            </button>
+          ) : null}
+          {delegation.canRevoke && confirmRevoke ? (
+            <form action={revokeFormAction} className="dashboard-approval-delegation-confirmation">
+              <input name="delegationId" type="hidden" value={delegation.id} />
+              <p>
+                Revoke this grant? Any delegated vote that has not already been
+                recorded will no longer be authorized.
+              </p>
+              <div>
+                <button
+                  className="dashboard-secondary-submit"
+                  onClick={() => setConfirmRevoke(false)}
+                  type="button"
+                >
+                  Keep delegation
+                </button>
+                <button className="dashboard-danger-submit" disabled={revokePending} type="submit">
+                  {revokePending ? "Revoking…" : "Confirm revocation"}
+                </button>
+              </div>
+            </form>
+          ) : null}
+        </div>
+      ) : null}
+
+      {acceptState.status !== "idle" ? (
+        <p className={acceptState.status === "error" ? "auth-error" : "auth-notice"} role={acceptState.status === "error" ? "alert" : "status"}>
+          {acceptState.message}
+        </p>
+      ) : null}
+      {declineState.status !== "idle" ? (
+        <p className={declineState.status === "error" ? "auth-error" : "auth-notice"} role={declineState.status === "error" ? "alert" : "status"}>
+          {declineState.message}
+        </p>
+      ) : null}
+      {revokeState.status !== "idle" ? (
+        <p className={revokeState.status === "error" ? "auth-error" : "auth-notice"} role={revokeState.status === "error" ? "alert" : "status"}>
+          {revokeState.message}
+        </p>
+      ) : null}
+    </article>
+  );
+}
+
+export function ApprovalDelegationManagement({
+  delegations,
+  canCreate,
+  delegationEnabled,
+  loadError,
+}: {
+  delegations: ApprovalDelegationDashboardItem[];
+  canCreate: boolean;
+  delegationEnabled: boolean | null;
+  loadError: string | null;
+}) {
+  const [createState, createFormAction, createPending] = useActionState(
+    createApprovalDelegationAction,
+    initialActionState,
+  );
+
+  return (
+    <section className="dashboard-panel dashboard-approval-delegations" aria-labelledby="approval-delegations-title">
+      <div className="dashboard-panel-heading">
+        <div>
+          <p className="eyebrow">Organization controls</p>
+          <h2 id="approval-delegations-title">Approval delegations</h2>
+        </div>
+        <span className="dashboard-count" title="Visible delegation records">
+          {delegations.length}
+        </span>
+      </div>
+
+      <p className="dashboard-approval-note">
+        Delegations apply only to requests created while the grant is accepted and
+        active. The delegate votes as themselves. Existing request voter snapshots
+        are never rewritten by later grants.
+      </p>
+
+      {canCreate && delegationEnabled !== false ? (
+        <div className="dashboard-approval-delegation-create">
+          <h3>Create a delegation request</h3>
+          <form action={createFormAction} className="dashboard-form">
+            <label className="dashboard-field">
+              <span>Existing organization member email</span>
+              <input
+                autoComplete="off"
+                maxLength={254}
+                name="delegateEmail"
+                placeholder="member@example.com"
+                required
+                type="email"
+              />
+              <small>
+                Enter the email address of another active member. This does not
+                send an invitation or create a new organization membership.
+              </small>
+            </label>
+            <label className="dashboard-field">
+              <span>Delegation duration (days)</span>
+              <input
+                defaultValue="30"
+                inputMode="numeric"
+                max={30}
+                min={1}
+                name="durationDays"
+                required
+                step={1}
+                type="number"
+              />
+              <small>Choose a whole number from 1 through 30. The recipient must accept.</small>
+            </label>
+            {createState.status !== "idle" ? (
+              <p className={createState.status === "error" ? "auth-error" : "auth-notice"} role={createState.status === "error" ? "alert" : "status"}>
+                {createState.message}
+              </p>
+            ) : null}
+            <button className="dashboard-secondary-submit" disabled={createPending} type="submit">
+              {createPending ? "Sending request…" : "Send delegation request"}
+            </button>
+          </form>
+          {delegationEnabled === null ? (
+            <p className="dashboard-help">
+              An organization owner must enable delegation in the approval policy.
+              The API checks this setting before saving a grant.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {canCreate && delegationEnabled === false ? (
+        <p className="dashboard-approval-note">
+          Delegation is currently disabled. An organization owner can enable it
+          in the approval policy above; existing grants and request snapshots are
+          not rewritten by that setting.
+        </p>
+      ) : null}
+
+      {!canCreate ? (
+        <p className="dashboard-approval-note">
+          Only organization owners and admins can create delegation requests.
+          You can accept, decline or review grants addressed to you.
+        </p>
+      ) : null}
+
+      {loadError ? <p className="auth-error" role="alert">{loadError}</p> : null}
+      {!loadError && delegations.length === 0 ? (
+        <p className="dashboard-analytics-empty">
+          No approval delegations are available for this organization and account.
+        </p>
+      ) : null}
+      {!loadError && delegations.length > 0 ? (
+        <div className="dashboard-approval-delegation-list">
+          {delegations.map((delegation) => (
+            <ApprovalDelegationCard delegation={delegation} key={delegation.id} />
+          ))}
+        </div>
+      ) : null}
+    </section>
   );
 }
