@@ -55,6 +55,8 @@ test("the cross-browser approval-policy smoke is wired into the disposable app h
   assert.match(approvalPolicyRunner, /\{ name: "Firefox", browserType: firefox \}/);
   assert.match(approvalPolicyRunner, /\{ name: "WebKit", browserType: webkit \}/);
   assert.match(approvalPolicyRunner, /dashboard\/approvals/);
+  assert.match(approvalPolicyRunner, /async function signIn\(page, email\)[\s\S]*?await page\.waitForLoadState\("networkidle"\)/);
+  assert.match(approvalPolicyRunner, /async function register\(page, name, email\)[\s\S]*?await page\.waitForLoadState\("networkidle"\)/);
   assert.match(approvalPolicyRunner, /api\/auth\/token/);
   assert.match(approvalPolicyRunner, /approval-requests\/policy/);
   assert.match(approvalPolicyRunner, /writeResponse\.status, 403/);
