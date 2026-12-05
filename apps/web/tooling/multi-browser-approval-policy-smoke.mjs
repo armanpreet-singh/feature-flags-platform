@@ -63,6 +63,7 @@ function knownWebKitDiagnostic(message) {
 
 async function register(page, name, email) {
   await page.goto(new URL("/sign-up", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("networkidle");
   await page.locator('input[name="confirmPassword"]').waitFor({ state: "visible" });
   await page.locator('input[name="name"]').fill(name);
   await page.locator('input[name="email"]').fill(email);
@@ -78,6 +79,7 @@ async function register(page, name, email) {
 
 async function signIn(page, email) {
   await page.goto(new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("networkidle");
   await page.locator('input[name="email"]').waitFor({ state: "visible" });
   await page.locator('input[name="email"]').fill(email);
   await page.locator('input[name="password"]').fill(password);
