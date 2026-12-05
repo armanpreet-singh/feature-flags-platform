@@ -137,6 +137,7 @@ async function main() {
   ], { stdio: "ignore" });
 
   let client;
+  let fixtureDatabase;
   try {
     const activePortPath = join(profileDirectory, "DevToolsActivePort");
     const activePort = await waitFor(async () => {
