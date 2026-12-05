@@ -141,7 +141,10 @@ export function useFeatureFlag(
   useEffect(() => {
     setStored((current) => current.identityKey === identityKey
       ? { ...current, requestKey, isLoading: true, error: null }
-      : initialState);
+      : {
+          identityKey, requestKey, value: defaultValue,
+          isLoading: true, error: null, hasResult: false,
+        });
     return startFeatureFlagEvaluation(
       provider.evaluate,
       { flagKey, context, defaultValue },
