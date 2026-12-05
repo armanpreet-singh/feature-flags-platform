@@ -106,10 +106,23 @@ async function runAuthenticationJourney(name, browserType) {
     await page.locator('input[name="email"]').fill(email);
     await page.locator('input[name="password"]').fill(password);
     await page.locator('form button[type="submit"]').click();
-    await page.waitForURL(
-      (url) => url.pathname === "/profile",
-      { timeout: 60_000, waitUntil: "domcontentloaded" },
-    );
+    try {
+      await page.waitForURL(
+        (url) => url.pathname === "/profile",
+        { timeout: 60_000, waitUntil: "domcontentloaded" },
+      );
+    } catch (error) {
+      console.error(
+        name + " sign-in diagnostics: " + JSON.stringify({
+          url: page.url(),
+          body: (await page.locator("body").innerText()).slice(0, 1_500),
+          pageErrors,
+          requestFailures,
+          authResponses,
+        }),
+      );
+      throw error;
+    }
 
     const profileText = await page.locator("body").innerText();
     assert.match(profileText, /Your profile/);
