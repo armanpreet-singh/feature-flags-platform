@@ -220,6 +220,36 @@ async function main() {
       assert.equal(await client.evaluate(expression), true, "Expected browser control was not found");
     };
 
+    const clickCheckbox = async (selector) => {
+      await waitForHydration(selector);
+      const bounds = await client.evaluate(
+        "(() => {" +
+        "const element = document.querySelector(" + JSON.stringify(selector) + ");" +
+        "if (!(element instanceof HTMLInputElement) || element.type !== 'checkbox') return null;" +
+        "const rect = element.getBoundingClientRect();" +
+        "return rect.width > 0 && rect.height > 0" +
+        " ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }" +
+        " : null;" +
+        "})()",
+      );
+      assert.ok(bounds, "Expected visible browser checkbox was not found");
+      await client.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: bounds.x, y: bounds.y });
+      await client.send("Input.dispatchMouseEvent", {
+        type: "mousePressed",
+        x: bounds.x,
+        y: bounds.y,
+        button: "left",
+        clickCount: 1,
+      });
+      await client.send("Input.dispatchMouseEvent", {
+        type: "mouseReleased",
+        x: bounds.x,
+        y: bounds.y,
+        button: "left",
+        clickCount: 1,
+      });
+    };
+
 
     const fillTextarea = async (selector, value) => {
       await waitForHydration(selector);
@@ -563,7 +593,7 @@ async function main() {
       true,
       "Delegation must default to disabled for a new organization",
     );
-    await click('input[aria-label="Allow approval delegation"]');
+    await clickCheckbox('input[aria-label="Allow approval delegation"]');
     await waitFor(
       () => client.evaluate("document.querySelector('input[name=\"approvalDelegationEnabled\"]')?.value === 'true'"),
       "controlled approval delegation policy value",
