@@ -70,14 +70,28 @@ async function register(page) {
   assert.match((await page.locator("body").textContent()) ?? "", /If your registration was accepted/);
 }
 
-async function signIn(page) {
+async function signIn(page, name, diagnostics) {
   await page.goto(new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("networkidle");
   await page.locator('input[name="email"]').waitFor({ state: "visible" });
   await page.locator('input[name="email"]').fill(ownerEmail);
   await page.locator('input[name="password"]').fill(password);
   await page.locator('form button[type="submit"]').click();
-  await page.waitForURL((url) => url.pathname === "/profile", { timeout: 60_000, waitUntil: "domcontentloaded" });
+  try {
+    await page.waitForURL((url) => url.pathname === "/profile", { timeout: 60_000, waitUntil: "domcontentloaded" });
+  } catch (error) {
+    const body = await page.locator("body").innerText().catch(() => "");
+    console.error(
+      name + " sign-in diagnostics: " + JSON.stringify({
+        url: page.url(),
+        body: body.slice(0, 1_500),
+        pageErrors: diagnostics.pageErrors,
+        requestFailures: diagnostics.requestFailures,
+        authResponses: diagnostics.authResponses,
+      }),
+    );
+    throw error;
+  }
   await page.waitForFunction((address) => (document.body?.textContent ?? "").includes(address), ownerEmail, { timeout: 60_000 });
 }
 
@@ -131,6 +145,8 @@ async function runEngine(name, browserType) {
   const browser = await browserType.launch({ headless: true });
   const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5_000 });
   const pageErrors = [];
+  const requestFailures = [];
+  const authResponses = [];
 
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -140,9 +156,21 @@ async function runEngine(name, browserType) {
         pageErrors.push(error.message);
       }
     });
+    page.on("requestfailed", (request) => {
+      if (request.url().includes("/api/auth/")) {
+        requestFailures.push(
+          request.method() + " " + request.url() + ": " + (request.failure()?.errorText ?? "unknown failure"),
+        );
+      }
+    });
+    page.on("response", (response) => {
+      if (response.url().includes("/api/auth/")) {
+        authResponses.push(response.status() + " " + response.url());
+      }
+    });
 
     await ensureOwner(pool, page);
-    await signIn(page);
+    await signIn(page, name, { pageErrors, requestFailures, authResponses });
     await ensureOrganization(pool, page);
     await activateOrganization(page);
 
