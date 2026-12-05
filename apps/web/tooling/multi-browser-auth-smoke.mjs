@@ -31,6 +31,8 @@ const browserEngines = [
 async function runAuthenticationJourney(name, browserType) {
   const browser = await browserType.launch({ headless: true });
   const pageErrors = [];
+  const requestFailures = [];
+  const authResponses = [];
 
   try {
     const context = await browser.newContext({
@@ -38,6 +40,16 @@ async function runAuthenticationJourney(name, browserType) {
     });
     const page = await context.newPage();
     page.on("pageerror", (error) => pageErrors.push(error.message));
+    page.on("requestfailed", (request) => {
+      requestFailures.push(
+        request.method() + " " + request.url() + ": " + (request.failure()?.errorText ?? "unknown failure"),
+      );
+    });
+    page.on("response", (response) => {
+      if (response.url().includes("/api/auth/")) {
+        authResponses.push(response.status() + " " + response.url());
+      }
+    });
 
     const protectedResponse = await page.goto(
       new URL("/dashboard/approvals", baseUrl).toString(),
@@ -69,10 +81,23 @@ async function runAuthenticationJourney(name, browserType) {
     await page.locator('input[name="password"]').fill(password);
     await page.locator('input[name="confirmPassword"]').fill(password);
     await page.locator('form button[type="submit"]').click();
-    await page.waitForURL(
-      (url) => url.pathname === "/sign-in" && url.searchParams.get("registered") === "1",
-      { timeout: 60_000, waitUntil: "domcontentloaded" },
-    );
+    try {
+      await page.waitForURL(
+        (url) => url.pathname === "/sign-in" && url.searchParams.get("registered") === "1",
+        { timeout: 60_000, waitUntil: "domcontentloaded" },
+      );
+    } catch (error) {
+      console.error(
+        name + " registration diagnostics: " + JSON.stringify({
+          url: page.url(),
+          body: (await page.locator("body").innerText()).slice(0, 1_500),
+          pageErrors,
+          requestFailures,
+          authResponses,
+        }),
+      );
+      throw error;
+    }
     assert.match(await page.locator("body").innerText(), /If your registration was accepted/);
 
     await page.goto(new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString(), {
