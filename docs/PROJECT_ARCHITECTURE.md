@@ -1020,3 +1020,13 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 - Verify that the admin can reach approval requests/inbox and delegation-management UI, while the owner-only policy panel, policy form and delegation opt-in checkbox remain absent. Allowed admin delegation controls remain visible.
 - Reuse QA-001's admin membership seed in disposable CI PostgreSQL; no invitation, email, delegation grant, production database, schema, permission, provider or deployment change is introduced.
 - This is a focused browser-level role-boundary regression, not complete approval-request lifecycle or cross-browser certification.
+
+
+
+## 86. Approval request lifecycle browser regression (QA-003)
+
+- Extend the existing dependency-free Chromium CDP journey. A project, environment, flag and disabled configuration row are inserted as an isolated fixture inside disposable CI PostgreSQL; the test then uses the real Next.js dashboard and NestJS API for proposal submission, requester cancellation and independent approval.
+- First, the owner submits an enable proposal, cancels the pending request through the two-step requester-only confirmation, and verifies the request appears in Cancelled history while the persisted enabled value stays false. The same flag/environment target can then receive a new proposal after the canceled request releases its pending-target uniqueness slot.
+- The browser switches to the separate seeded organization admin. The admin must see the pending request and Approve control, not the owner-only policy controls. After approval, the test reads the disposable database and verifies the persisted configuration is enabled. This proves the configuration did not change on request or cancellation and only changed after the independent approval.
+- Both accounts, organization membership and product fixture rows are created in disposable CI PostgreSQL only. Email delivery remains stubbed. No invitation, delegation grant, schema/migration, permission, API endpoint, production DB action, provider/secret or deployment change is introduced.
+- This is a single Chromium lifecycle regression, not full multi-browser certification. Existing API integration tests remain authoritative for tenant, requester, quorum, transaction and audit invariants.
