@@ -423,6 +423,11 @@ async function runEngine(name, browserType) {
     const replacementGrant = await createPendingDelegation(page, pool);
     const expired = await waitForDelegationStatus(pool, "expired", expiringGrant.id);
     assert.equal(expired.expired_at instanceof Date, true);
+    assert.equal(
+      expired.expires_at instanceof Date,
+      true,
+      "Lazy expiry must preserve the non-null delegation deadline",
+    );
     assert.ok(expired.expires_at.getTime() < Date.now());
     await assertAudit(
       pool,
