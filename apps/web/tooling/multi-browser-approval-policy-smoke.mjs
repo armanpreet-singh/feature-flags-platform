@@ -32,6 +32,16 @@ const engines = [
   { name: "WebKit", browserType: webkit },
 ];
 
+// Register one owner/admin pair for the smoke run, then authenticate them in
+// each engine's fresh context. This keeps the cross-engine check independent
+// of sign-up rate limits while still exercising real browser sign-in/session.
+const password = "Cross-Browser-Policy-E2E-Password-123";
+const accountSuffix = randomUUID();
+const ownerEmail = "qa-policy-owner-" + accountSuffix + "@example.test";
+const adminEmail = "qa-policy-admin-" + accountSuffix + "@example.test";
+const sharedUserIds = [];
+let accountsRegistered = false;
+
 function knownWebKitDiagnostic(message) {
   const prefix = "/" + baseUrl.host + "/";
   const suffix = " due to access control checks.";
@@ -101,7 +111,6 @@ async function runEngine(name, browserType) {
   const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5_000 });
   const pageErrors = [];
   const ignoredDiagnostics = [];
-  const userIds = [];
   let organizationId = null;
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -114,15 +123,28 @@ async function runEngine(name, browserType) {
       }
     });
 
-    const password = "Cross-Browser-Policy-E2E-Password-123";
     const suffix = randomUUID();
-    const ownerEmail = "qa-policy-owner-" + suffix + "@example.test";
-    const adminEmail = "qa-policy-admin-" + suffix + "@example.test";
     const organizationName = "Policy Boundary " + suffix.slice(0, 8);
     const organizationSlug = "policy-boundary-" + suffix.slice(0, 12);
 
-    await register(page, "Cross-browser Policy Owner", ownerEmail, password);
-    await register(page, "Cross-browser Policy Admin", adminEmail, password);
+    if (!accountsRegistered) {
+      await register(page, "Cross-browser Policy Owner", ownerEmail, password);
+      const ownerUser = await pool.query(
+        'SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1',
+        [ownerEmail],
+      );
+      assert.equal(ownerUser.rowCount, 1, "Owner test account was not persisted");
+      sharedUserIds.push(ownerUser.rows[0].id);
+
+      await register(page, "Cross-browser Policy Admin", adminEmail, password);
+      const adminUser = await pool.query(
+        'SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1',
+        [adminEmail],
+      );
+      assert.equal(adminUser.rowCount, 1, "Admin test account was not persisted");
+      sharedUserIds.push(adminUser.rows[0].id);
+      accountsRegistered = true;
+    }
     await signIn(page, ownerEmail, password);
 
     await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
@@ -144,20 +166,12 @@ async function runEngine(name, browserType) {
     }, organizationName);
     assert.equal(typeof organizationId, "string", name + " owner-created organization was not returned");
 
-    const ownerUser = await pool.query(
-      'SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1',
-      [ownerEmail],
-    );
-    assert.equal(ownerUser.rowCount, 1, name + " owner account was not persisted");
-    userIds.push(ownerUser.rows[0].id);
-
     const adminUser = await pool.query(
       'SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1',
       [adminEmail],
     );
-    assert.equal(adminUser.rowCount, 1, name + " admin account was not persisted");
+    assert.equal(adminUser.rowCount, 1, name + " shared admin account was not persisted");
     const adminUserId = adminUser.rows[0].id;
-    userIds.push(adminUserId);
     await pool.query(
       'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
       [randomUUID(), organizationId, adminUserId, "admin"],
@@ -279,14 +293,27 @@ async function runEngine(name, browserType) {
       await cleanupQuery(pool, "organization membership", 'DELETE FROM auth.member WHERE "organizationId" = $1', [organizationId]);
       await cleanupQuery(pool, "organization", 'DELETE FROM auth.organization WHERE "id" = $1', [organizationId]);
     }
-    if (userIds.length > 0) {
-      await cleanupQuery(pool, "user memberships", 'DELETE FROM auth.member WHERE "userId" = ANY($1::text[])', [userIds]);
-      await cleanupQuery(pool, "test users", 'DELETE FROM auth."user" WHERE "id" = ANY($1::text[])', [userIds]);
-    }
     await pool.end();
     await browser.close();
   }
 }
 
-for (const engine of engines) await runEngine(engine.name, engine.browserType);
+async function cleanupSharedUsers() {
+  if (sharedUserIds.length === 0) return;
+  const pool = new Pool({ connectionString: databaseUrl, max: 1, connectionTimeoutMillis: 5_000 });
+  try {
+    await cleanupQuery(pool, "shared user memberships",
+      'DELETE FROM auth.member WHERE "userId" = ANY($1::text[])', [sharedUserIds]);
+    await cleanupQuery(pool, "shared test users",
+      'DELETE FROM auth."user" WHERE "id" = ANY($1::text[])', [sharedUserIds]);
+  } finally {
+    await pool.end();
+  }
+}
+
+try {
+  for (const engine of engines) await runEngine(engine.name, engine.browserType);
+} finally {
+  await cleanupSharedUsers();
+}
 console.log("Cross-browser approval-policy role boundary passed in Chromium, Firefox and WebKit.");
