@@ -11,7 +11,7 @@ test("the workspace exposes a version-pinned Biome lint command", async () => {
   const manifest = JSON.parse(await readRepositoryFile("package.json"));
   assert.equal(
     manifest.scripts?.lint,
-    "pnpm dlx @biomejs/biome@2.6.10 lint --max-diagnostics=1000 .",
+    "pnpm dlx @biomejs/biome@2.6.10 lint .",
   );
 });
 
