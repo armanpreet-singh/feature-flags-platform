@@ -364,35 +364,7 @@ test("OBS-005 records bounded evaluation HTTP latency and throughput baselines",
           "\n\nNo latency threshold is enforced. These measurements describe this CI runner and fixture only.\n",
         "utf8",
       );
-    }
-  } finally {
-    try {
-      if (application) await application.close();
-    } finally {
-      try {
-        if (fixtureSeeded) {
-          const cleanup = await pool.connect();
-          let cleanupFailure: unknown;
-          let cleanupFailed = false;
-          try {
-            await cleanup.query("BEGIN");
-            await cleanup.query("DELETE FROM public.evaluation_credential WHERE environment_id = $1", [environmentId]);
-            await cleanup.query("DELETE FROM public.flag_environment_config WHERE id = $1", [configId]);
-            await cleanup.query("DELETE FROM public.feature_flag WHERE id = $1", [flagId]);
-            await cleanup.query("DELETE FROM public.environment WHERE id = $1", [environmentId]);
-            await cleanup.query("DELETE FROM public.project WHERE id = $1", [projectId]);
-            await cleanup.query('DELETE FROM auth.organization WHERE "id" = $1', [organizationId]);
-            await cleanup.query("COMMIT");
-          } catch (error) {
-            await cleanup.query("ROLLBACK").catch(() => {});
-            cleanupFailure = error;
-            cleanupFailed = true;
-          } finally {
-            cleanup.release();
-          }
-          if (cleanupFailed) throw cleanupFailure;
-        }
-      } catch (error) {
+    }  } catch (error) {
     operationFailed = true;
     operationFailure = error;
   }
@@ -461,4 +433,29 @@ test("OBS-005 records bounded evaluation HTTP latency and throughput baselines",
   }
 
   if (operationFailed) throw operationFailure;
+    } finally {
+      try {
+        if (fixtureSeeded) {
+          const cleanup = await pool.connect();
+          try {
+            await cleanup.query("BEGIN");
+            await cleanup.query("DELETE FROM public.evaluation_credential WHERE environment_id = $1", [environmentId]);
+            await cleanup.query("DELETE FROM public.flag_environment_config WHERE id = $1", [configId]);
+            await cleanup.query("DELETE FROM public.feature_flag WHERE id = $1", [flagId]);
+            await cleanup.query("DELETE FROM public.environment WHERE id = $1", [environmentId]);
+            await cleanup.query("DELETE FROM public.project WHERE id = $1", [projectId]);
+            await cleanup.query('DELETE FROM auth.organization WHERE "id" = $1', [organizationId]);
+            await cleanup.query("COMMIT");
+          } catch (error) {
+            await cleanup.query("ROLLBACK");
+            throw error;
+          } finally {
+            cleanup.release();
+          }
+        }
+      } finally {
+        await pool.end();
+      }
+    }
+  }
 });
