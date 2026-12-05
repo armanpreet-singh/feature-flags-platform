@@ -244,9 +244,9 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
   const replacementCreate = approvalDelegationRunner.indexOf("const replacementGrant = await createPendingDelegation(page, pool)");
   const expiredPersisted = approvalDelegationRunner.indexOf('waitForDelegationStatus(pool, "expired", expiringGrant.id)');
   const expiredAudit = approvalDelegationRunner.indexOf('"approval.delegation.expired"');
-  const ownerExpiryRefresh = approvalDelegationRunner.indexOf('await page.reload({ waitUntil: "domcontentloaded" });', expiredAudit);
+  const ownerExpiryRefresh = approvalDelegationRunner.indexOf('new URL("/dashboard/approvals?delegation-smoke-refresh=" + randomUUID(), baseUrl)');
   const ownerExpiryRefreshHydration = approvalDelegationRunner.indexOf('await page.waitForLoadState("networkidle");', ownerExpiryRefresh);
-  const expiredOutgoing = approvalDelegationRunner.indexOf('findDelegationCard(page, "Outgoing delegation", "Expired")');
+  const replacementOutgoing = approvalDelegationRunner.indexOf('findDelegationCard(page, "Outgoing delegation", "Pending acceptance")', expiredAudit);
   const replacementRevoke = approvalDelegationRunner.indexOf('replacementConfirmation.getByRole("button", { name: "Confirm revocation", exact: true }).click()');
   assert.ok(
     createAction >= 0 && pendingPersisted > createAction && acceptAction > pendingPersisted &&
@@ -255,8 +255,8 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
       forceExpiry > declinedPersisted && expiredIncoming > forceExpiry &&
       replacementCreate > expiredIncoming && expiredPersisted > replacementCreate &&
       expiredAudit > expiredPersisted && ownerExpiryRefresh > expiredAudit &&
-      ownerExpiryRefreshHydration > ownerExpiryRefresh && expiredOutgoing > ownerExpiryRefreshHydration &&
-      replacementRevoke > expiredOutgoing,
+      ownerExpiryRefreshHydration > ownerExpiryRefresh && replacementOutgoing > ownerExpiryRefreshHydration &&
+      replacementRevoke > replacementOutgoing,
     "the browser smoke must verify pending → accepted → revoked, pending → declined, and expired → replacement → revoked in sequence",
   );
 });
