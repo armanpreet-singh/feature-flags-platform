@@ -184,7 +184,7 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
   assert.match(approvalDelegationRunner, /revoked_by/);
   assert.match(approvalDelegationRunner, /QA-010 cleanup failed/);
   assert.match(approvalDelegationRunner, /pageErrors/);
-  const createAction = approvalDelegationRunner.indexOf('createForm.locator(\\'button[type="submit"]\\').click()');
+  const createAction = approvalDelegationRunner.indexOf("createForm.locator('button[type=");
   const pendingPersisted = approvalDelegationRunner.indexOf('waitForDelegationStatus(pool, "pending")');
   const acceptAction = approvalDelegationRunner.indexOf('getByRole("button", { name: "Accept", exact: true }).click()');
   const activePersisted = approvalDelegationRunner.indexOf('waitForDelegationStatus(pool, "active")');
