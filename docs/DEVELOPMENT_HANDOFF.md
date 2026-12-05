@@ -1091,11 +1091,21 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Coverage:** Owner can save owner-only policy controls; admin retains approved inbox/delegation access while owner-only controls are absent. Across Chromium, Firefox and WebKit, admin policy read returned HTTP 200, direct PATCH returned HTTP 403, and persisted policy remained unchanged.
 - **Review follow-up:** Cleanup errors are visible, expected policy values are derived from the form submission, and client auth controls wait for hydration. PR was merged; stale review handoff text was corrected in QA-008 documentation.
 
-## QA-008 — current implementation handoff
+## Completed chunk — QA-008 cross-browser approval request lifecycle smoke
 
-- **Baseline:** `main` at QA-007 merge `7f22f2bc8bf1bfa868256ab42a2c960024c85db7`; post-merge CI [#47512452379](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47512452379) and Security [#47512452332](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47512452332) passed.
-- **Branch:** `test/qa-008-cross-browser-approval-lifecycle`.
-- **Scope:** Pinned Playwright 1.65.2, local loopback API/Next.js harness, one owner/admin pair and one organization created through the UI, and per-engine flag lifecycle fixtures in disposable CI PostgreSQL.
-- **Assertions:** In Chromium, Firefox and WebKit, owner submits an enable proposal; pending request leaves the active config disabled; requester cancellation records cancelled state without a decision and leaves config disabled; replacement submission creates a distinct pending request; separate admin approval records one decision under the admin subject and applies the enabled configuration.
-- **Boundaries:** No product permission/route/schema/migration or runtime dependency changes. No Neon/production DB operations, live email, provider/secret changes or deployments. Email is stubbed and browser/API origins are loopback only.
-- **Acceptance:** Full CI, all three lifecycle journeys and the smoke wiring contract, plus Security audit/CodeQL, must pass on the exact final PR head. Leave the PR open for owner review; do not merge or start another chunk before owner review.
+- **PR:** [#123](https://github.com/armanpreet-singh/feature-flags-platform/pull/123), merged 2026-12-05 as `98589a7aedf7115352203f6aa72584f709ab2552`.
+- **Base:** `main` at QA-007 merge `7f22f2bc8bf1bfa868256ab42a2c960024c85db7`.
+- **Final PR head:** `61f51f109658ad8db2d4000c64532c149d2f67e5`.
+- **Validation:** Exact-head CI [#47517407057](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47517407057) passed all 65 steps; Security [#47517407066](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47517407066) passed dependency audit and CodeQL. Post-merge Security [#47518374435](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47518374435) passed; post-merge CI [#47518374378](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47518374378) was still in progress at QA-009 kickoff.
+- **Coverage:** In Chromium, Firefox and WebKit, the owner submits an enable proposal, cancels it without creating a decision or changing the disabled config, submits a replacement, then a distinct admin approves and persists exactly one approval decision before the config becomes enabled.
+- **Boundaries:** Test harness/CI/docs only. No product permission/route/schema/migration or runtime dependency changes; no Neon/production DB actions, live email, provider/secret changes or deployments.
+
+## QA-009 — current implementation handoff
+
+- **Baseline:** `main` at QA-008 merge `98589a7aedf7115352203f6aa72584f709ab2552`.
+- **Branch:** `test/qa-009-cross-browser-project-flag-lifecycle`.
+- **Scope:** Extend the pinned Playwright 1.65.2 browser lane with project/flag UI lifecycle coverage in fresh Chromium, Firefox and WebKit contexts. Retain the existing QA-004 deep Chromium journey and QA-006–QA-008 browser tests.
+- **Assertions:** Each engine creates a project through the dashboard and verifies the persisted organization-scoped name/slug; creates a feature flag and verifies key/name/description; edits name/description and verifies persisted metadata; archives through explicit confirmation and verifies the row/key/archive timestamp remain; attempts to reuse the archived key and verifies a conflict without a duplicate row.
+- **Fixture strategy:** One dedicated owner and organization created through the local UI, with a distinct project/flag per engine. Test data, account and organization remain isolated to disposable CI PostgreSQL; cleanup removes audit rows and tenant fixtures.
+- **Boundaries:** No product routes/permissions/application behavior/schema/migrations/runtime dependencies. Loopback browser/API origins and stub email only; no Neon/production DB operations, live email, provider/secret changes or deployment.
+- **Acceptance:** All three engine journeys and the source/wiring contract, full CI and Security audit/CodeQL must pass on the exact final PR head. Leave the PR open for owner review; do not merge automatically.
