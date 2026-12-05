@@ -62,6 +62,11 @@ test("the cross-browser approval-policy smoke is wired into the disposable app h
   assert.match(approvalPolicyRunner, /approval-requests\/policy/);
   assert.match(approvalPolicyRunner, /writeResponse\.status, 403/);
   assert.match(approvalPolicyRunner, /expectedPolicy/);
+  const policySubmit = approvalPolicyRunner.indexOf('await page.locator(".dashboard-approval-policy-form button[type=\\\"submit\\\"]").click();');
+  const policyConfirmation = approvalPolicyRunner.indexOf('await page.getByText(/Approval policy saved\\\\./).waitFor({ state: "visible", timeout: 30_000 });');
+  const persistedPolicyCheck = approvalPolicyRunner.indexOf("await waitForOwnerPolicy(pool, expectedPolicy);");
+  assert.ok(policySubmit >= 0 && policyConfirmation > policySubmit && persistedPolicyCheck > policyConfirmation,
+    "the policy smoke must await its completed server-action confirmation before leaving the page or checking persistence");
   assert.match(approvalPolicyRunner, /if \(accountsRegistered\) return/);
   assert.match(approvalPolicyRunner, /ensureOrganization/);
   assert.match(approvalPolicyRunner, /organizationCard\.locator\("\.organization-active"\)/);
