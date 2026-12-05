@@ -73,6 +73,8 @@ async function register(page) {
 async function signIn(page, name, diagnostics) {
   await page.goto(new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("networkidle");
+  // WebKit can report network idle just before the client submit handler is ready.
+  await page.waitForTimeout(500);
   await page.locator('input[name="email"]').waitFor({ state: "visible" });
   await page.locator('input[name="email"]').fill(ownerEmail);
   await page.locator('input[name="password"]').fill(password);
