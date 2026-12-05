@@ -701,7 +701,7 @@ Only after the core platform is stable:
 
 ## QA-001 — authenticated approval dashboard browser regression
 
-- **Status:** In progress on `test/qa-001-approval-dashboard-browser-e2e`, based on PR #115 merge `05bd877717a44518ffea252f32b6bcfb24164cf4`.
+- **Status:** In progress — PR [#116](https://github.com/armanpreet-singh/feature-flags-platform/pull/116) is open on `test/qa-001-approval-dashboard-browser-e2e`, based on PR #115 merge `05bd877717a44518ffea252f32b6bcfb24164cf4`. Exact-head CI/Security validation is pending.
 - Add a dependency-free Chromium browser journey driven through Node.js' built-in WebSocket client and the Chrome DevTools Protocol. Use the Chrome binary already present on the GitHub-hosted Ubuntu runner; do not add Playwright, Selenium, browser packages or runtime dependencies.
 - Exercise a fresh browser's signed-out redirect from `/dashboard/approvals`, account registration, explicit sign-in, protected profile, authenticated organization creation/activation, owner policy rendering and the approval-delegation opt-in transition.
 - Run against the workflow's disposable PostgreSQL database, the real Next.js app and the real local API. Browser-test mode uses the Next.js development server only so the server-side web client can reach the HTTP API over loopback; production build and Docker-container smoke remain separately verified in the same workflow.
