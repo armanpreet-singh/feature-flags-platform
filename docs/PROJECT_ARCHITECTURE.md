@@ -1045,7 +1045,8 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 
 - The root workspace exposes `pnpm lint`, backed by an exact-version Biome CLI invocation (`@biomejs/biome@2.6.10`). The configuration is at the repository root in `biome.json`.
 - The linter scans tracked JavaScript, TypeScript, JSX and TSX source files across apps, packages and tooling. VCS integration honors `.gitignore` so generated output and installed dependency trees are excluded.
-- Biome recommended lint rules are enabled. Formatter execution is disabled: this increment introduces diagnostics only and intentionally does not mass-format the existing codebase.
-- Primary CI executes lint as a blocking step on pull requests and pushes to `main`. A Node built-in contract test protects the exact CLI pin, formatter-off setting and workflow wiring.
+- Biome's recommended lint preset is enabled. Formatter execution is disabled: this increment introduces diagnostics only and intentionally does not mass-format the existing codebase. The single disabled `suspicious/noControlCharactersInRegex` rule conflicts with intentional control-character exclusion patterns; test-local React hook components carry narrow `noComponentHookFactories` suppressions.
+- The hook effect is invalidated by canonical request/identity keys derived from the context fingerprint, not by object-reference identity. Blocking lint findings in JOSE header typing, cleanup error propagation and dashboard ARIA semantics were corrected. The baseline retains 112 advisory style warnings; CI is blocking on errors.
+- Primary CI executes lint as a blocking step on pull requests and pushes to `main`. A Node built-in contract test protects the exact CLI pin, formatter-off setting, explicit regex exception and workflow wiring.
 - The CLI is fetched by exact version through `pnpm dlx`; it is not a workspace dependency and does not change the committed pnpm lockfile. The existing frozen-lockfile installation and high-severity audit remain the controls for workspace dependencies.
 - This is not multi-browser certification or an independent security assessment.
