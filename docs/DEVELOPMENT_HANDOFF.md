@@ -1069,7 +1069,8 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Baseline:** `main` at PR #119 QA-004 merge `02095d601b3dc5ba41bd0b046ef6f31ab3e0587e`.
 - **Branch:** `chore/qa-005-lint-baseline`.
 - **Scope:** Add a repository-wide JavaScript/TypeScript Biome lint baseline at exact version 2.6.10, make it available as root `pnpm lint`, and enforce it in primary CI.
-- **Configuration:** Lint-only, no source formatting; VCS ignore integration uses `.gitignore`; recommended rules are enabled for tracked JS/TS source files.
-- **Contract test:** `tooling/lint-config.test.mjs` checks the exact CLI pin, Biome config and blocking CI step.
-- **Safety:** No runtime package, application feature, production DB change, migration, provider, secret or deployment. No formatting rollout or cross-browser work in this chunk.
-- **Acceptance:** Run full CI and Security on the final exact PR head; fix any baseline lint diagnostics before requesting review. Leave the PR open.
+- **Configuration:** Lint-only, no source formatting; `.gitignore` is respected; the recommended preset covers tracked JS/TS sources. `suspicious/noControlCharactersInRegex` is disabled because these patterns intentionally reject control characters; `noComponentHookFactories` is suppressed only at test-local React hook components. The canonical context fingerprint drives hook effect invalidation, rather than the context object's reference.
+- **Baseline cleanup:** Corrected implicit JOSE header typing, effect dependencies, dashboard accessibility semantics and load-test cleanup failure handling. No formatter fixes are applied. The current lint run reports 112 existing warning-level style diagnostics; they do not fail the gate.
+- **Contract test:** `tooling/lint-config.test.mjs` checks the exact CLI pin, Biome config including narrow exception, and blocking CI step.
+- **Safety:** No runtime package, application feature beyond the lint-found correctness/accessibility fixes, production DB change, migration, provider, secret or deployment. No formatting rollout or cross-browser work in this chunk.
+- **Acceptance:** Full CI and Security must pass on the exact final PR head. Leave the PR open.
