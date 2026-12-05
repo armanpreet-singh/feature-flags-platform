@@ -240,7 +240,27 @@ async function main() {
     await fill('input[name="email"]', email);
     await fill('input[name="password"]', password);
     await click('form button[type="submit"]');
-    await waitFor(() => client.evaluate("location.pathname === '/profile'"), "successful sign-in redirect");
+    const signInState = await waitFor(
+      async () => {
+        const serialized = await client.evaluate(
+          "JSON.stringify({" +
+          "pathname: location.pathname," +
+          "search: location.search," +
+          "alerts: Array.from(document.querySelectorAll('[role=alert]')).map((node) => node.textContent?.trim()).filter(Boolean)," +
+          "body: document.body?.innerText?.slice(0, 1600) ?? ''" +
+          "})",
+        );
+        const state = JSON.parse(serialized);
+        return state.pathname === "/profile" || state.alerts.length > 0 ? state : null;
+      },
+      "successful sign-in or rendered authentication error",
+      45_000,
+    );
+    assert.equal(
+      signInState.pathname,
+      "/profile",
+      "Browser sign-in did not reach the protected profile: " + JSON.stringify(signInState),
+    );
     await waitFor(async () => (await bodyText()).includes("Your profile"), "authenticated profile content");
     assert.ok((await bodyText()).includes(email), "The protected profile did not show the signed-in account");
 
