@@ -438,6 +438,7 @@ export async function performApprovalPolicyUpdate({
  * The email is resolved to a current organization member only on the server.
  * @param {unknown} delegateEmailValue
  * @param {unknown} durationDaysValue
+ * @returns {{success: true; delegateEmail: string; durationDays: number} | {success: false; message: string}}
  */
 export function parseApprovalDelegationCreateInput(delegateEmailValue, durationDaysValue) {
   if (
@@ -497,6 +498,7 @@ export function mapApprovalDelegationCreateError(error, FeatureApiError) {
  *   FeatureApiError: new (...args: any[]) => Error & {status?: number};
  *   revalidate: (path: string) => void;
  * }} dependencies
+ * @returns {Promise<{status: "error"; message: string} | {status: "success"; message: string}>}
  */
 export async function performApprovalDelegationCreate({
   formData,
@@ -575,6 +577,7 @@ export function mapApprovalDelegationTransitionError(error, FeatureApiError, ope
  *   FeatureApiError: new (...args: any[]) => Error & {status?: number};
  *   revalidate: (path: string) => void;
  * }} dependencies
+ * @returns {Promise<{status: "error"; message: string} | {status: "success"; message: string}>}
  */
 export async function performApprovalDelegationTransition({
   delegationId,
