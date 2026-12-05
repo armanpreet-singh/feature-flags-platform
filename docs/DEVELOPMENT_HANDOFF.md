@@ -11,7 +11,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at PR #117 QA-002 merge `c639ff7aad025985c78d1abb0520bc0f0a5dd3cf`; current branch `test/qa-003-approval-request-lifecycle` starts directly from that merge. |
+| Branch inspected | `main` at PR #118 QA-003 merge `34e620918b6bcf4a9ed0f6664058d9ae4e27f614`; current branch `test/qa-004-project-flag-lifecycle-browser` starts directly from that merge. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -24,7 +24,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | QA-001 and QA-002 browser regressions are merged; QA-003 extends Chromium coverage to requester cancellation and independent-admin approval. Production release readiness remains BLOCKED with 12 open gates. |
+| Current phase | QA-001 through QA-003 browser regressions are merged; QA-004 extends Chromium coverage to project and feature-flag lifecycle. Production release readiness remains BLOCKED with 12 open gates. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -53,13 +53,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | QA-002 — PR #117 merged as `c639ff7aad025985c78d1abb0520bc0f0a5dd3cf`; exact-head CI #47493667516 and Security #47493667506 passed; post-merge Security #47494226193 passed and post-merge CI #47494226222 passed all 59 steps. |
-| Current chunk | QA-003 — approval request lifecycle browser regression on `test/qa-003-approval-request-lifecycle`; branch starts at `c639ff7aad025985c78d1abb0520bc0f0a5dd3cf`. |
-| Main head | `c639ff7aad025985c78d1abb0520bc0f0a5dd3cf` (PR #117 QA-002 merge). Post-merge CI [#47494226222](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47494226222) passed all 59 steps; Security [#47494226193](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47494226193) passed the dependency audit and CodeQL. |
+| Last completed development chunk | QA-003 — PR #118 merged as `34e620918b6bcf4a9ed0f6664058d9ae4e27f614`; final-head CI #47494945352 passed all 60 steps and Security #47494945298 passed; post-merge CI #47495985887 and Security #47495985860 passed. |
+| Current chunk | QA-004 — project and feature-flag browser lifecycle on `test/qa-004-project-flag-lifecycle-browser`; branch starts at `34e620918b6bcf4a9ed0f6664058d9ae4e27f614`. |
+| Main head | `34e620918b6bcf4a9ed0f6664058d9ae4e27f614` (PR #118 QA-003 merge). Post-merge CI [#47495985887](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47495985887) and Security [#47495985860](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47495985860) passed. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | PRs #113 APPROVAL-API-004, #114 SEC-008, #115 APPROVAL-UI-006, #116 QA-001 and #117 QA-002 are merged. QA-003 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | PRs #113 APPROVAL-API-004, #114 SEC-008, #115 APPROVAL-UI-006, #116 QA-001, #117 QA-002 and #118 QA-003 are merged. QA-004 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -79,7 +79,7 @@ The root Node.js/pnpm baseline is declared in `package.json` and `pnpm-lock.yaml
 | Infrastructure | Neon, Docker/Compose, GitHub Actions | Neon development project provisioned; Compose PostgreSQL remains optional; CI uses disposable PostgreSQL. No production deployment setup. |
 | Background work | Redis and BullMQ when a concrete asynchronous workload is introduced | None |
 | Real time | Server-Sent Events first; WebSockets only if justified | None |
-| Testing | Node.js `node:test`, disposable PostgreSQL integration tests and focused Chromium browser E2E | CI runs web/API unit and authorization suites, JWT/JWKS/authentication integration, lifecycle/multi-tenant tests, production builds and container smoke. QA-001/QA-002 cover authentication, owner policy opt-in and admin denial of owner-only controls. QA-003 adds requester cancellation and independent-admin approval with persisted configuration assertions. Broader multi-browser coverage and lint remain outstanding. |
+| Testing | Node.js `node:test`, disposable PostgreSQL integration tests and focused Chromium browser E2E | CI runs web/API unit and authorization suites, JWT/JWKS/authentication integration, lifecycle/multi-tenant tests, production builds and container smoke. QA-001 through QA-003 cover authentication, owner/admin policy boundaries and approval cancellation/independent approval. QA-004 adds browser-level project and feature-flag create/edit/archive coverage, including archived-key retention. Multi-browser coverage and lint remain outstanding. |
 | Monitoring | Structured logs; opt-in bearer-protected HTTP metrics in progress; OTel tracing/collector deferred pending an export destination; Grafana only if justified | API metrics are disabled by default; no external collector or Grafana deployment |
 | Deployment | Select after repository and hosting requirements are known | Not selected |
 
@@ -1048,12 +1048,20 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - Final PR head `96bf466af505a3dd285390cc42351424b25c4367` passed CI [#47493667516](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47493667516) and Security [#47493667506](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47493667506). Post-merge CI [#47494226222](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47494226222) and Security [#47494226193](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47494226193) passed.
 - Admin session reaches inbox/delegation controls but does not receive owner-only policy form/panel/toggle. Dashboard only fetches editable policy for verified owners.
 
-## QA-003 — current implementation handoff
+## Completed chunk — QA-003 approval request lifecycle browser regression
 
 - **Baseline:** `main` at PR #117 merge `c639ff7aad025985c78d1abb0520bc0f0a5dd3cf`.
-- **Branch:** `test/qa-003-approval-request-lifecycle`.
-- **Scope:** Extend the dependency-free Chromium journey to exercise the real owner dashboard proposal form, requester-only pending cancellation, terminal cancelled history, pending-target slot release, and independent admin approval of a replacement proposal.
-- **Fixture:** Create one project, environment, flag and disabled config directly only in the disposable CI PostgreSQL transaction; keep the second admin account and membership fixture confined to the same disposable CI database. Drive request, cancellation and approval through actual browser UI and API paths.
-- **Assertions:** Cancellation retains disabled configuration and has no remaining cancel control; a replacement proposal can be created; admin approval changes persisted configuration only after the final approval transaction. Keep QA-002 owner/admin policy-boundary assertions.
-- **Safety:** No Neon/production writes or migrations, email beyond stub mode, invitation, provider/secret changes or deployments. No browser framework or dependency added.
-- **Acceptance:** Exact-head full CI (including Chromium, integration/build/container/Compose/release-contract checks) and Security audit/CodeQL. Do not merge; stop for owner review.
+- **Branch / PR:** `test/qa-003-approval-request-lifecycle`, PR [#118](https://github.com/armanpreet-singh/feature-flags-platform/pull/118), merged to `main` as `34e620918b6bcf4a9ed0f6664058d9ae4e27f614`.
+- **Scope:** Owner submits and cancels a pending enable proposal through the actual UI; the stored configuration remains disabled. A replacement proposal is approved by a separate organization admin, after which the stored configuration becomes enabled. QA-002 owner/admin visibility assertions remain in the journey.
+- **Validation:** Final PR head `7f3fc5ce30a8633e1ca692b1c578c0c5a50f093a` passed CI [#47494945352](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47494945352) (60 steps) and Security [#47494945298](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47494945298). Post-merge CI [#47495985887](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47495985887) and Security [#47495985860](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47495985860) passed.
+- **Safety:** Product fixtures and account/membership records stay in disposable CI PostgreSQL. No real email, production DB writes/migrations, providers/secrets or deployments.
+
+## QA-004 — current implementation handoff
+
+- **Baseline:** `main` at PR #118 merge `34e620918b6bcf4a9ed0f6664058d9ae4e27f614`.
+- **Branch:** `test/qa-004-project-flag-lifecycle-browser`.
+- **Scope:** Extend the dependency-free Chromium flow so an authenticated owner creates a project, creates and edits a feature flag, archives it through the explicit confirmation control, and then verifies archived-key reuse is rejected.
+- **Assertions:** Database reads verify the UI-created project's organization/name/slug, the flag's initial and updated metadata, and a retained archive timestamp. The active dashboard no longer lists the archived flag; a second create attempt with the same project-scoped key returns the expected conflict and does not add a row.
+- **Environment:** Use only the CI-provisioned disposable PostgreSQL, real local Next.js server and API. Continue running authentication, approval proposal/cancellation/admin approval and role-boundary assertions. Email remains stubbed.
+- **Safety:** No direct SQL insertion of the management project/flag under test; no Neon/production writes/migrations, no permissions/API/schema/product changes, no browser framework/dependency and no deployments.
+- **Acceptance:** Exact-head full CI (Chromium, integration/build/container/Compose/release-contract checks) and Security audit/CodeQL. Do not merge; stop for owner review.

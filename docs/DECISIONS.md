@@ -1233,7 +1233,7 @@ This log distinguishes repository facts, requirements from the project specifica
 
 ## DEC-114 — Browser regression for requester cancellation and independent approval (QA-003)
 
-- **Status:** Accepted for QA-003 on `test/qa-003-approval-request-lifecycle`, based on PR #117 merge `c639ff7aad025985c78d1abb0520bc0f0a5dd3cf`.
+- **Status:** Complete — PR #118 merged as `34e620918b6bcf4a9ed0f6664058d9ae4e27f614`. Final-head CI [#47494945352](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47494945352) and Security [#47494945298](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47494945298) passed; post-merge main CI [#47495985887](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47495985887) and Security [#47495985860](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47495985860) passed.
 - **Context:** QA-001 verifies the signed-out/authenticated owner journey and QA-002 verifies the organization-admin policy boundary. GAP-005 and GAP-018 still call for browser-level coverage of the actual approval-request lifecycle.
 - **Decision:** Extend the existing dependency-free Chromium CDP journey rather than add a browser framework. Prepare a project/flag/environment fixture only in disposable CI PostgreSQL; use the real dashboard server action and approval API for both requests, cancellation and approval.
 - **Assertions:** The original requester can cancel their own pending proposal; the cancellation appears in terminal history and never changes active flag configuration. Cancellation releases the pending-target slot so a replacement proposal can be submitted. A separate eligible organization admin can approve that replacement; configuration changes only after the required independent decision is committed.
@@ -1241,3 +1241,14 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Boundaries:** No new API endpoint, permission, schema/migration, browser framework/dependency, invitation, real email, Neon/production database action, provider/secret change or deployment. This is a focused Chromium regression, not full multi-browser coverage.
 - **Acceptance:** Exact-head full CI including the browser journey, integration suites, builds, container/Compose and release-contract checks, plus Security audit/CodeQL.
 - **References:** GAP-005; GAP-018; QA-001; QA-002; `apps/web/tooling/approval-dashboard.browser-e2e.mjs`; `.github/workflows/ci.yml`.
+
+## DEC-115 — Browser regression for project and feature-flag lifecycle (QA-004)
+
+- **Status:** Accepted for QA-004 on `test/qa-004-project-flag-lifecycle-browser`, based on PR #118 merge `34e620918b6bcf4a9ed0f6664058d9ae4e27f614`.
+- **Context:** QA-001 through QA-003 exercise authenticated organization and approval workflows in Chromium, but the primary project/flag dashboard create/edit/archive forms were previously covered by unit/API integration suites rather than the browser.
+- **Decision:** Extend the existing dependency-free Chromium CDP journey. Use the actual dashboard forms, Next.js server actions and authenticated API to create a project and flag, update its display metadata, and archive it through the confirmation UX.
+- **Assertions:** Verify the project and flag persist under the current organization; edited name/description persist; archive removes the flag from active dashboard results but retains its row/key and sets `archived_at`; creating another flag with that archived key returns the existing project-scoped uniqueness conflict and does not add a row.
+- **Environment:** The project/flag tested by this increment must originate from the browser flow. Database reads are permitted only against CI's disposable PostgreSQL service. Existing QA account/member and approval fixtures remain ephemeral; email stays stubbed.
+- **Boundaries:** No new browser framework or dependency, product logic/permission/API/schema change, Neon/production database operation, provider/secret change or deployment. No direct SQL seeding of the management project/flag.
+- **Acceptance:** Exact-head CI including Chromium, database-backed integrations, builds, containers, Compose and release-contract checks, plus Security audit/CodeQL. This is one Chromium journey, not multi-browser certification.
+- **References:** GAP-005; QA-001; QA-002; QA-003; `apps/web/tooling/approval-dashboard.browser-e2e.mjs`; `.github/workflows/ci.yml`.
