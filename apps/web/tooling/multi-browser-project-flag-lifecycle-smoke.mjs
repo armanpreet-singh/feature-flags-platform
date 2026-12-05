@@ -155,6 +155,7 @@ async function runEngine(name, browserType) {
     const updatedDescription = "Updated through the authenticated dashboard browser flow.";
 
     await page.goto(new URL("/dashboard", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle");
     const projectForm = page.locator(".dashboard-layout aside .dashboard-create form");
     await projectForm.waitFor({ state: "visible", timeout: 60_000 });
     await projectForm.locator('input[name="name"]').fill(projectName);
@@ -177,13 +178,15 @@ async function runEngine(name, browserType) {
     assert.equal(createdProject.rows[0].archived_at, null, name + " newly created project must be active");
 
     await page.goto(new URL(projectHref, baseUrl).toString(), { waitUntil: "domcontentloaded" });
-    const createFlagForm = page.locator('section[aria-labelledby="flag-create-title"] form');
+    await page.waitForLoadState("networkidle");
+    const flagCreateSection = page.locator('section[aria-labelledby="flag-create-title"]');
+    const createFlagForm = flagCreateSection.locator("form");
     await createFlagForm.waitFor({ state: "visible", timeout: 60_000 });
     await createFlagForm.locator('input[name="key"]').fill(flagKey);
     await createFlagForm.locator('input[name="name"]').fill(initialFlagName);
     await createFlagForm.locator('textarea[name="description"]').fill(initialDescription);
     await createFlagForm.locator('button[type="submit"]').click();
-    await createFlagForm.locator('[role="status"]').filter({ hasText: "Feature flag created." }).waitFor({ state: "visible", timeout: 60_000 });
+    await flagCreateSection.locator('[role="status"]').filter({ hasText: "Feature flag created." }).waitFor({ state: "visible", timeout: 60_000 });
 
     const createdFlag = await pool.query(
       "SELECT id, key, name, description, archived_at FROM public.feature_flag WHERE project_id = $1 AND key = $2",
@@ -238,7 +241,7 @@ async function runEngine(name, browserType) {
     await createFlagForm.locator('input[name="key"]').fill(flagKey);
     await createFlagForm.locator('input[name="name"]').fill("Attempted key reuse");
     await createFlagForm.locator('button[type="submit"]').click();
-    await createFlagForm.locator('[role="alert"]').filter({
+    await flagCreateSection.locator('[role="alert"]').filter({
       hasText: "A feature flag with this key already exists in the project.",
     }).waitFor({ state: "visible", timeout: 60_000 });
     const retainedFlagCount = await pool.query(
