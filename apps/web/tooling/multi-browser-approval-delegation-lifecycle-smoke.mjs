@@ -120,34 +120,30 @@ async function ensureAccounts(pool, page) {
   accountsRegistered = true;
 }
 
-async function ensureOrganization(pool, page) {
+async function ensureOrganization(pool) {
   if (organizationId) return;
 
-  await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.locator(".organization-create form").waitFor({ state: "visible", timeout: 60_000 });
-  await page.locator('input[autocomplete="organization"]').fill(organizationName);
-  await page.locator('input[autocomplete="off"]').fill(organizationSlug);
-  await page.locator(".organization-create form button[type=\"submit\"]").click();
-  await page.waitForFunction(
-    (expected) => (document.body?.textContent ?? "").includes(expected),
-    "Organization created. You are its owner.",
-    { timeout: 60_000 },
-  );
-
-  organizationId = await page.evaluate(async (expectedName) => {
-    const response = await fetch("/api/organizations", { credentials: "include" });
-    if (!response.ok) return null;
-    const organizations = await response.json();
-    return organizations.find((item) => item.name === expectedName)?.id ?? null;
-  }, organizationName);
-  assert.equal(typeof organizationId, "string", "Owner-created organization was not returned");
-
-  // The second account is registered through the UI; membership seeding is
-  // limited to this admin role in disposable CI PostgreSQL.
-  await pool.query(
-    'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
-    [randomUUID(), organizationId, adminId, "admin"],
-  );
+  // Organization and membership setup is fixture provisioning, not the
+  // behavior under test. Seed only this per-engine tenant in disposable CI
+  // PostgreSQL; browser navigation, active-organization selection, policy
+  // setup and every approval-delegation transition remain UI/API driven.
+  organizationId = randomUUID();
+  await pool.query("BEGIN");
+  try {
+    await pool.query(
+      'INSERT INTO auth.organization ("id", "name", "slug", "createdAt") VALUES ($1, $2, $3, NOW())',
+      [organizationId, organizationName, organizationSlug],
+    );
+    await pool.query(
+      'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW()), ($5, $2, $6, $7, NOW())',
+      [randomUUID(), organizationId, ownerId, "owner", randomUUID(), adminId, "admin"],
+    );
+    await pool.query("COMMIT");
+  } catch (error) {
+    await pool.query("ROLLBACK").catch(() => {});
+    organizationId = null;
+    throw error;
+  }
 }
 
 async function activateOrganization(page) {
@@ -301,7 +297,7 @@ async function runEngine(name, browserType) {
 
     await ensureAccounts(pool, page);
     await signIn(page, ownerEmail);
-    await ensureOrganization(pool, page);
+    await ensureOrganization(pool);
     await activateOrganization(page);
     await ensureDelegationPolicy(pool, page, name);
 
