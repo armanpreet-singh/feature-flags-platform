@@ -22,6 +22,7 @@ test("Biome lints JavaScript and TypeScript sources without formatting files", a
   assert.equal(config.vcs?.clientKind, "git");
   assert.equal(config.vcs?.useIgnoreFile, true);
   assert.equal(config.formatter?.enabled, false);
+  assert.equal(config.javascript?.parser?.unsafeParameterDecoratorsEnabled, true);
   assert.equal(config.linter?.enabled, true);
   assert.equal(config.linter?.rules?.recommended, true);
   assert.deepEqual(
