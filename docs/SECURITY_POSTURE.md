@@ -1,7 +1,7 @@
 # Security posture and residual risk register
 
-Last reviewed: 2026-12-03  
-Scope: repository-level security hardening completed through SEC-004, with SEC-005 regression-coverage controls.
+Last reviewed: 2026-12-05  
+Scope: repository-level security controls through SEC-007, with the newly reported transitive cross-spawn advisory tracked by SEC-008 pending verification.
 
 ## Assessment boundary
 
@@ -36,14 +36,15 @@ Behavior-level security tests are executed by the normal GitHub Actions workflow
 | Bounded JSON request size | **Intentional product constraint.** JSON bodies above 256 KiB are rejected. | Any future bulk-ingestion API needs its own bounded batch/stream contract; do not raise the global limit without route-specific review. |
 | Infrastructure and operations | **Outside this repository-level review.** Runtime edge/TLS configuration, secret-manager policy, database backup/restore, network isolation, alerting and incident response have not been validated by the SEC CI suite. | Verify these in the deployment-readiness and operations workstreams before production exposure. |
 
-## Automated analysis baseline (SEC-006 / SEC-007)
+## Automated analysis baseline (SEC-006 / SEC-007 / SEC-008)
 
 - CodeQL analyzes JavaScript/TypeScript with the `security-extended` query suite on pull requests, pushes to `main` and weekly. The interpreted-language workflow uses `build-mode: none`; results are uploaded to GitHub code scanning.
-- `pnpm audit --audit-level high` checks the committed workspace lockfile on the same event schedule and is a **blocking** workflow step. SEC-007 added supported path-specific pnpm workspace overrides and regenerated the lockfile using Node.js 26.13.1 and pnpm 12.21.0: `cross-spawn@7.1.0`, `effect@3.22.1` and `minimatch@11.0.8`. Both the high-severity audit and a full audit at the low threshold reported “No known vulnerabilities found” in remediation run [#47070979374](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47070979374).
+- `pnpm audit --audit-level high` checks the committed workspace lockfile on the same event schedule and remains a **blocking** workflow step. SEC-007 originally scoped the pnpm workspace overrides to `cross-spawn@7.1.0`, `effect@3.22.1` and `minimatch@11.0.8`.
+- The post-merge Security run [#47482185233](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47482185233) on PR #113 merge `e0d31f3fae8085a20164eecb500e17de4785d2ae` exposed newly reported high advisory GHSA-w3gc-668g-rf8f through the `foreground-child>cross-spawn@7.1.0` dependency path. The audit job failed closed; CodeQL succeeded. SEC-008 updates the supported path-specific override and lockfile package resolution/integrity to `cross-spawn@7.1.2`. This remediation is pending exact-head CI and Security verification and must not be described as complete until the blocking audit passes.
 - Pull-request Dependency Review is **not active**. Its initial CI execution failed because GitHub reports Dependency Review is unsupported while this repository's Dependency Graph is disabled. The job was removed rather than leaving a guaranteed-failing check; enable the Dependency Graph before reintroducing the action.
 - Dependabot proposes weekly GitHub Actions updates. Actions in the security workflow are pinned to full commit SHAs and its configuration is covered by the ordinary CI regression suite.
 
-These checks are supplementary controls, not proof of exploitability or safety. CodeQL can produce false positives/negatives and advisory coverage depends on published database data. `pnpm audit` evaluates the committed workspace snapshot; there is currently no PR dependency-delta review. The remediation run establishes that the current lockfile has no advisories known to the registry at that time, not that future advisories cannot arise. This configuration does not provide DAST, secret scanning, license approval, independent penetration testing, trusted-proxy validation, infrastructure assurance or runtime threat monitoring. A clean result does not close any production release gate.
+These checks are supplementary controls, not proof of exploitability or safety. CodeQL can produce false positives/negatives and advisory coverage depends on published database data. `pnpm audit` evaluates the committed workspace snapshot; there is currently no PR dependency-delta review. A successful remediation audit is a point-in-time result, not a guarantee against future disclosures. This configuration does not provide DAST, secret scanning, license approval, independent penetration testing, trusted-proxy validation, infrastructure assurance or runtime threat monitoring. A clean result does not close any production release gate.
 
 ## Security release gate
 

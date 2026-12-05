@@ -1185,3 +1185,14 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Persistence and audit:** Use `ApprovalDelegation` and `ApprovalRequestApprover`, unique incoming/outgoing indexes, database-enforced organization binding and delegate/actor consistency, and nullable delegation context on `ApprovalDecision`. Audit grant lifecycle transitions and delegated decisions transactionally, identifying the actual delegate actor plus grant/delegator context. No free-form reason is stored in the initial release.
 - **Boundaries:** API/data only in APPROVAL-API-004. Dashboard management, notifications, escalation, staged approver groups and conditional routing are separate chunks. No production/Neon migration or writes, provider/secret changes or deployment.
 - **References:** `docs/APPROVAL_DELEGATION_DESIGN.md`; APPROVAL-ARCH-001; GAP-018; `ApprovalDelegationService`; `ApprovalService`.
+
+
+## DEC-110 — Refresh the transitive cross-spawn security override (SEC-008)
+
+- **Status:** Accepted for SEC-008, pending exact-head CI and Security verification.
+- **Context:** The blocking post-merge Security run [#47482185233](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47482185233) on PR #113 merge `e0d31f3fae8085a20164eecb500e17de4785d2ae` reported `GHSA-w3gc-668g-rf8f` against the existing transitive `cross-spawn@7.1.0` pin. The advisory identifies versions below 7.1.1 as affected; the blocking `pnpm audit --audit-level high` job failed while CodeQL succeeded.
+- **Decision:** Update the supported pnpm workspace override `foreground-child>cross-spawn` to `7.1.2` and update the lockfile package resolution, integrity and dependency snapshot consistently. Keep `effect@3.22.1`, `minimatch@11.0.8` and the audit threshold unchanged.
+- **Regression coverage:** Extend `tooling/security-workflow.test.mjs` to require the 7.1.2 workspace override, lockfile resolution/integrity and absence of the vulnerable 7.1.0 entry. Keep the audit job blocking.
+- **Boundaries:** Dependency resolution, lockfile, deterministic CI contract and documentation only. No application runtime, schema/migration, production database, provider, secret or deployment change.
+- **Acceptance:** Frozen pnpm install, the security configuration contract, full PR CI and Security audit/CodeQL all pass on the exact final PR head. Do not claim remediation until the registry audit succeeds.
+- **References:** GAP-021; `pnpm-workspace.yaml`; `pnpm-lock.yaml`; `tooling/security-workflow.test.mjs`; GHSA-w3gc-668g-rf8f.
