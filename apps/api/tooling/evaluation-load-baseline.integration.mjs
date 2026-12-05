@@ -369,6 +369,8 @@ test("OBS-005 records bounded evaluation HTTP latency and throughput baselines",
       try {
         if (fixtureSeeded) {
           const cleanup = await pool.connect();
+          let cleanupFailure: unknown;
+          let cleanupFailed = false;
           try {
             await cleanup.query("BEGIN");
             await cleanup.query("DELETE FROM public.evaluation_credential WHERE environment_id = $1", [environmentId]);
@@ -379,11 +381,13 @@ test("OBS-005 records bounded evaluation HTTP latency and throughput baselines",
             await cleanup.query('DELETE FROM auth.organization WHERE "id" = $1', [organizationId]);
             await cleanup.query("COMMIT");
           } catch (error) {
-            await cleanup.query("ROLLBACK");
-            throw error;
+            await cleanup.query("ROLLBACK").catch(() => {});
+            cleanupFailure = error;
+            cleanupFailed = true;
           } finally {
             cleanup.release();
           }
+          if (cleanupFailed) throw cleanupFailure;
         }
       } finally {
         await pool.end();
