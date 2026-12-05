@@ -457,7 +457,29 @@ async function runEngine(name, browserType) {
     await page.waitForLoadState("networkidle");
 
     const replacementOutgoing = findDelegationCard(page, "Outgoing delegation", "Pending acceptance");
-    await replacementOutgoing.waitFor({ state: "visible", timeout: 30_000 });
+    const replacementCardVisible = await replacementOutgoing
+      .waitFor({ state: "visible", timeout: 5_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!replacementCardVisible) {
+      const dashboardText = (await page.locator(".dashboard-approval-delegations").innerText()
+        .catch(() => "delegation section missing"))
+        .replaceAll(ownerEmail, "[owner]")
+        .replaceAll(adminEmail, "[delegate]");
+      const persistedRows = await pool.query(
+        "SELECT status, duration_days, (expires_at > NOW()) AS deadline_future " +
+        "FROM public.approval_delegation WHERE organization_id = $1 " +
+        "AND delegator_subject = $2 AND delegate_subject = $3 " +
+        "ORDER BY created_at DESC, id DESC",
+        [organizationId, ownerId, adminId],
+      );
+      throw new Error(name + " owner replacement delegation card missing: " + JSON.stringify({
+        url: new URL(page.url()).pathname,
+        dashboardText,
+        persistedRows: persistedRows.rows,
+        replacementStatus: "pending (verified before dashboard refresh)",
+      }));
+    }
     await replacementOutgoing.getByRole("button", { name: "Revoke", exact: true }).click();
     const replacementConfirmation = replacementOutgoing.locator(".dashboard-approval-delegation-confirmation");
     await replacementConfirmation.waitFor({ state: "visible", timeout: 30_000 });
