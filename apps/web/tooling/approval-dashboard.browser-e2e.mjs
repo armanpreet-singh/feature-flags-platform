@@ -372,7 +372,7 @@ async function main() {
 
     await navigate("/dashboard");
     await waitFor(
-      () => client.evaluate("document.querySelector('.dashboard-layout aside .dashboard-create form input[name=\\\"name\\\"]') !== null"),
+      () => client.evaluate("document.querySelector(" + JSON.stringify('.dashboard-layout aside .dashboard-create form input[name="name"]') + ") !== null"),
       "project creation form",
     );
     await fill('.dashboard-layout aside .dashboard-create form input[name="name"]', managedProjectName);
@@ -399,7 +399,7 @@ async function main() {
 
     await navigate(managedProjectHref);
     await waitFor(
-      () => client.evaluate("document.querySelector('section[aria-labelledby=\\\"flag-create-title\\\"] form input[name=\\\"key\\\"]') !== null"),
+      () => client.evaluate("document.querySelector(" + JSON.stringify('section[aria-labelledby="flag-create-title"] form input[name="key"]') + ") !== null"),
       "feature-flag creation form for the new project",
     );
     await fill('section[aria-labelledby="flag-create-title"] form input[name="key"]', managedFlagKey);
@@ -407,7 +407,7 @@ async function main() {
     await fillTextarea('section[aria-labelledby="flag-create-title"] form textarea[name="description"]', managedFlagInitialDescription);
     await click('section[aria-labelledby="flag-create-title"] form button[type="submit"]');
     await waitFor(
-      () => client.evaluate("document.querySelector('section[aria-labelledby=\\\"flag-create-title\\\"] [role=status]')?.textContent?.includes('Feature flag created.') === true"),
+      () => client.evaluate("document.querySelector(" + JSON.stringify('section[aria-labelledby="flag-create-title"] [role=status]') + ")?.textContent?.includes('Feature flag created.') === true"),
       "feature-flag creation through the dashboard",
       50_000,
     );
@@ -472,7 +472,7 @@ async function main() {
     await fill('section[aria-labelledby="flag-create-title"] form input[name="name"]', "Attempted key reuse");
     await click('section[aria-labelledby="flag-create-title"] form button[type="submit"]');
     await waitFor(
-      () => client.evaluate("document.querySelector('section[aria-labelledby=\\\"flag-create-title\\\"] [role=alert]')?.textContent?.includes('A feature flag with this key already exists in the project.') === true"),
+      () => client.evaluate("document.querySelector(" + JSON.stringify('section[aria-labelledby="flag-create-title"] [role=alert]') + ")?.textContent?.includes('A feature flag with this key already exists in the project.') === true"),
       "archived feature-flag key remains reserved",
       50_000,
     );
