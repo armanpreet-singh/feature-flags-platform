@@ -204,15 +204,9 @@ async function readLatestDelegation(pool) {
 async function waitForDelegationStatus(pool, expectedStatus) {
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
-    const result = await pool.query(
-      "SELECT id, status, duration_days, delegator_subject, delegate_subject, accepted_at, revoked_at, revoked_by, expires_at " +
-      "FROM public.approval_delegation " +
-      "WHERE organization_id = $1 AND delegator_subject = $2 AND delegate_subject = $3 " +
-      "ORDER BY created_at DESC, id DESC LIMIT 1",
-      [organizationId, ownerId, adminId],
-    );
-    if (result.rowCount === 1 && result.rows[0].status === expectedStatus) {
-      return result.rows[0];
+    const delegation = await readLatestDelegation(pool);
+    if (delegation.status === expectedStatus) {
+      return delegation;
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
@@ -241,6 +235,7 @@ async function runEngine(name, browserType) {
   const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5_000 });
   const pageErrors = [];
   const ignoredDiagnostics = [];
+  let primaryError = null;
 
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -342,9 +337,58 @@ async function runEngine(name, browserType) {
         " narrowly scoped Next.js development-server diagnostic(s)");
     }
     console.log(name + ": request, delegate acceptance, owner revocation and audit lifecycle passed");
+  } catch (error) {
+    primaryError = error;
+    throw error;
+  } finally {
+    const cleanupResults = await Promise.allSettled([pool.end(), browser.close()]);
+    const cleanupErrorsForEngine = cleanupResults
+      .filter((result) => result.status === "rejected")
+      .map((result) => result.reason);
+    if (cleanupErrorsForEngine.length > 0) {
+      const cleanupError = new AggregateError(
+        cleanupErrorsForEngine,
+        name + " browser resource cleanup failed",
+      );
+      if (primaryError) {
+        console.error(name + " cleanup also failed while preserving the browser test failure:", cleanupError);
+      } else {
+        throw cleanupError;
+      }
+    }
+  }
+}
+
+async function cleanupFailedEngineDelegation() {
+  if (!organizationId || !ownerId || !adminId) return;
+
+  const pool = new Pool({ connectionString: databaseUrl, max: 1, connectionTimeoutMillis: 5_000 });
+  try {
+    await pool.query("BEGIN");
+    const grants = await pool.query(
+      "SELECT id FROM public.approval_delegation " +
+      "WHERE organization_id = $1 AND delegator_subject = $2 AND delegate_subject = $3",
+      [organizationId, ownerId, adminId],
+    );
+    for (const grant of grants.rows) {
+      await pool.query(
+        "DELETE FROM public.audit_event " +
+        "WHERE organization_id = $1 AND resource_type = 'approval_delegation' AND resource_id = $2",
+        [organizationId, grant.id],
+      );
+      await pool.query(
+        "DELETE FROM public.approval_delegation WHERE id = $1 AND organization_id = $2",
+        [grant.id, organizationId],
+      );
+    }
+    await pool.query("COMMIT");
+  } catch (error) {
+    await pool.query("ROLLBACK").catch((rollbackError) => {
+      console.error("QA-010 failed-engine grant cleanup rollback also failed:", rollbackError);
+    });
+    throw error;
   } finally {
     await pool.end();
-    await browser.close();
   }
 }
 
@@ -399,10 +443,26 @@ async function cleanupSharedFixtures() {
 }
 
 let primaryError = null;
-try {
-  for (const engine of engines) await runEngine(engine.name, engine.browserType);
-} catch (error) {
-  primaryError = error;
+const engineFailures = [];
+for (const engine of engines) {
+  try {
+    await runEngine(engine.name, engine.browserType);
+  } catch (error) {
+    engineFailures.push({ engine: engine.name, error });
+    console.error(engine.name + " approval delegation lifecycle failed; continuing with remaining engines:", error);
+    try {
+      await cleanupFailedEngineDelegation();
+    } catch (cleanupError) {
+      engineFailures.push({ engine: engine.name + " cleanup", error: cleanupError });
+    }
+  }
+}
+if (engineFailures.length > 0) {
+  primaryError = new AggregateError(
+    engineFailures.map((failure) => failure.error),
+    "Cross-browser approval delegation smoke failed in: " +
+      engineFailures.map((failure) => failure.engine).join(", "),
+  );
 }
 
 try {
