@@ -1,6 +1,6 @@
 # Project Architecture
 
-Last updated: 2026-12-04
+Last updated: 2026-12-05
 Status: This document records the platform's implemented architecture and accepted decisions. Per-chunk implementation status is maintained in `DEVELOPMENT_ROADMAP.md`; production release readiness remains BLOCKED with 12 open gates.
 
 ## 1. Architectural goals
@@ -100,7 +100,7 @@ The TypeScript handbook recommends selecting module settings per runtime/bundler
 
 ## 4. Persistent CI
 
-.github/workflows/ci.yml runs on pushes to main and pull requests with read-only contents: read permissions. Checkout and Node setup actions are pinned to reviewed commit SHAs. The workflow verifies Node.js 26.13.1 and pnpm 12.21.0, performs frozen install, provisions disposable PostgreSQL 18.7, migrates Better Auth core/JWT/Organization schema, applies membership constraints, checks schema and exercises account/session/organization-membership/invitation/JWT/JWKS behavior. It then runs root/app typechecks, focused web/API auth and Resend-adapter unit tests, project/environment lifecycle and role integration, signed-EdDSA real HTTP management integration with local JWKS, both builds, app smoke and Compose validation. Invitation integration uses deterministic stub delivery; no real email is sent. Browser coverage, lint, security scanning and deployment verification remain outstanding.
+.github/workflows/ci.yml runs on pushes to main and pull requests with read-only contents: read permissions. Checkout and Node setup actions are pinned to reviewed commit SHAs. The workflow verifies Node.js 26.13.1 and pnpm 12.21.0, performs frozen install, provisions disposable PostgreSQL 18.7, migrates Better Auth core/JWT/Organization schema, applies membership constraints, checks schema and exercises account/session/organization-membership/invitation/JWT/JWKS behavior. It then runs root/app typechecks, focused web/API auth and Resend-adapter unit tests, project/environment lifecycle and role integration, signed-EdDSA real HTTP management integration with local JWKS, both builds, app smoke and Compose validation. Invitation integration uses deterministic stub delivery; no real email is sent. QA-001 adds a bounded Chromium browser journey for the authenticated approvals flow; comprehensive multi-browser coverage and lint remain outstanding. Security scanning and deployment verification are separate CI/release gates.
 
 The first complete application check exposed a working-directory error in the smoke script; it was corrected. The final persistent PR run passed: [CI run #44530956619](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44530956619). The squash-merged main push also passed: [CI run #44532240448](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44532240448).
 
@@ -995,7 +995,7 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 
 ## 83. APPROVAL-UI-006 — authenticated delegation management dashboard
 
-- **Status:** Implemented in PR [#115](https://github.com/armanpreet-singh/feature-flags-platform/pull/115), open for owner review. Final head `3d03e8c5aaf12291ce85553d68631b9921d068e0`; CI [#47484516551](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47484516551) passed 60/60 steps and Security [#47484516552](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47484516552) passed.
+- **Status:** Complete — PR [#115](https://github.com/armanpreet-singh/feature-flags-platform/pull/115) merged to `main` as `05bd877717a44518ffea252f32b6bcfb24164cf4`; final head `58e3f7058d4046bd6cc3493c4b362579f5ade05d`. Exact-head CI [#47485090548](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47485090548) and Security [#47485090523](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47485090523) passed; post-merge CI [#47486900862](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47486900862) and Security [#47486900754](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47486900754) passed.
 - The owner-only policy form includes `approvalDelegationEnabled` and submits it alongside existing quorum and expiry settings through the same owner-authorized API action.
 - Grant creation accepts an email for an existing active organization member. The server derives the current subject and active organization from the validated Better Auth session, verifies the owner/admin membership role, resolves the email from the active organization's member list, and invokes the existing API. No browser-supplied subject, organization or role is trusted, and no invitation is sent.
 - The dashboard consumes existing tenant-scoped delegation routes. It derives incoming/outgoing labels and lifecycle controls on the server. The display model contains no raw member subjects, emails or organization identifiers.
@@ -1004,3 +1004,11 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 - **Boundary:** Web/dashboard only; no new endpoint, permission, schema/migration, notification, invitation, escalation, staged group, conditional routing, production database, provider, secret or deployment.
 - **Review automation:** Robin's single-shot review stopped because the 107,642-character filtered diff exceeded the configured 50,000-character limit; no findings or review threads were produced. The limit was not raised.
 - **References:** DEC-111; DEC-109; GAP-018; APPROVAL-API-004; APPROVAL-UI-006.
+
+
+## 84. Authenticated approval dashboard browser regression (QA-001)
+
+- CI includes a focused Chromium browser journey for the authenticated approval dashboard. It opens a fresh browser, verifies the signed-out redirect, registers and explicitly signs in a new test account, creates and activates an organization, then loads the approval policy/inbox/delegation sections and enables delegation through the owner policy control.
+- The harness uses Node.js' built-in WebSocket client and Chrome DevTools Protocol against the Chrome binary on the GitHub-hosted Ubuntu runner; it introduces no browser framework or runtime dependency.
+- The test uses disposable CI PostgreSQL, the local API and Next.js server, and stub email delivery. The browser-only smoke mode starts Next.js in development mode so its server-side API client can call the loopback HTTP API; normal production build and Docker-container checks remain in place.
+- Coverage is intentionally bounded. It does not replace broader approval-request lifecycle, role-denial, multi-browser, lint or independent security testing.
