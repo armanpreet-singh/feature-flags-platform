@@ -24,7 +24,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | QA-001 through QA-006 are merged. QA-007 implementation is validated at final PR head `46b5a28b3a51e2ae3a5b10fccd5d0050cf608433` in open PR #122; all 64 CI steps and Security audit/CodeQL passed. Await owner review/merge before starting another chunk. Production release readiness remains BLOCKED with 12 open gates. |
+| Current phase | QA-001 through QA-007 are merged. QA-008 is in progress on `test/qa-008-cross-browser-approval-lifecycle`, based on `main` at merge `7f22f2bc8bf1bfa868256ab42a2c960024c85db7`. Production release readiness remains BLOCKED with 12 open gates. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -53,13 +53,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | QA-006 — PR #121 merged as `6d2a7ea2ee282755edcbf6142109d588242a3add`; final-head CI #47504819579 and Security #47504819552 passed; post-merge main CI #47505528514 passed on retry and Security #47505528551 passed audit/CodeQL. |
-| Current chunk | QA-007 — cross-browser approval-policy owner/admin authorization smoke on `test/qa-007-cross-browser-policy-boundary`; branch starts at `6d2a7ea2ee282755edcbf6142109d588242a3add`. |
-| Main head | `6d2a7ea2ee282755edcbf6142109d588242a3add` (PR #121 QA-006 merge). Post-merge CI [#47505528514](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47505528514) and Security [#47505528551](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47505528551) passed. |
+| Last completed development chunk | QA-007 — PR #122 merged as `7f22f2bc8bf1bfa868256ab42a2c960024c85db7`; final-head CI #47511742186 passed all 64 steps, Security #47511742154 passed audit/CodeQL, post-merge CI #47512452379 passed and Security #47512452332 passed. |
+| Current chunk | QA-008 — cross-browser approval request lifecycle smoke on `test/qa-008-cross-browser-approval-lifecycle`; branch starts at `7f22f2bc8bf1bfa868256ab42a2c960024c85db7`. |
+| Main head | `7f22f2bc8bf1bfa868256ab42a2c960024c85db7` (PR #122 QA-007 merge). Post-merge CI [#47512452379](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47512452379) and Security [#47512452332](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47512452332) passed. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | PRs #113–#121, including QA-001 through QA-006, are merged. QA-007 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | PRs #113–#122, including QA-001 through QA-007, are merged. QA-008 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -1082,14 +1082,20 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Coverage:** Pinned Playwright 1.65.2 CI-only smoke across Chromium, Firefox and WebKit checks protected-route redirect/callback preservation, account registration, explicit sign-in and authenticated profile rendering in fresh contexts.
 - **Boundaries:** No workspace runtime dependency/lockfile changes, product/API/permission/schema changes, production DB operation, migration, live email, provider/secret change or deployment.
 
-## QA-007 — implementation handoff; PR open for owner review
+## Completed chunk — QA-007 cross-browser approval-policy owner/admin authorization
 
-- **PR:** [#122](https://github.com/armanpreet-singh/feature-flags-platform/pull/122), branch `test/qa-007-cross-browser-policy-boundary`; open and unmerged.
-- **Baseline:** `main` at PR #121 QA-006 merge `6d2a7ea2ee282755edcbf6142109d588242a3add`; post-merge CI [#47505528514](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47505528514) and Security [#47505528551](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47505528551) passed.
-- **Scope:** CI-only Playwright 1.65.2, local loopback API/Next.js harness and disposable PostgreSQL. Reuse one owner/admin account pair and one organization across fresh Chromium, Firefox and WebKit contexts; seed admin membership only in the disposable CI database.
-- **Assertions:** Owner sees and saves owner-only approval policy controls. Admin retains approval inbox/delegation access but does not receive policy panel/form/toggle. The admin JWT can read policy (HTTP 200), direct policy PATCH is denied (HTTP 403), and persisted quorum/expiry/delegation values remain unchanged. Existing Chromium CDP lifecycle and QA-006 auth-entry coverage remain intact.
-- **Browser evidence:** The implementation run on code head `46b5a28b3a51e2ae3a5b10fccd5d0050cf608433` passed the existing Chromium lifecycle journey, QA-006 authenticated entry in all three engines, and QA-007 owner/admin role assertions in all three engines. Each engine logged owner controls, admin UI denial, allowed read, API 403 and unchanged policy. WebKit's known development-server diagnostics remain narrowly scoped and are logged; other page errors remain failures.
-- **Review feedback addressed:** Cleanup failures are logged rather than silently swallowed. Policy verification compares database state with the values submitted by the test; expiry is derived from the rendered form. Sign-out and auth forms wait for client hydration, and organization activation handles an already-active organization.
-- **Implementation validation:** CI [#47510947653](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47510947653) passed all 64 steps; Security [#47510947616](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47510947616) passed dependency audit and CodeQL. Three documentation updates have since been added to this same PR; use the current PR checks for exact-head validation.
-- **Boundaries:** No product permission/route/schema changes, workspace runtime dependency or lockfile change, Neon/production DB operation/migration, live email, provider/secret change or deployment. Browser/API targets are local loopback, PostgreSQL is disposable, and email is stubbed.
-- **Next step:** Complete exact-head CI/Security validation of the documentation-updated PR, then stop for owner review. Do not merge or stack another chunk without explicit owner action.
+- **PR:** [#122](https://github.com/armanpreet-singh/feature-flags-platform/pull/122), merged 2026-12-05 as `7f22f2bc8bf1bfa868256ab42a2c960024c85db7`.
+- **Base:** `main` at PR #121 QA-006 merge `6d2a7ea2ee282755edcbf6142109d588242a3add`.
+- **Final PR head:** `da6a39998f06dd1ff82e4d5a88d9a002f7bb9b20`.
+- **Validation:** Final-head CI [#47511742186](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47511742186) passed all 64 steps; Security [#47511742154](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47511742154) passed dependency audit/CodeQL. Post-merge CI [#47512452379](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47512452379) and Security [#47512452332](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47512452332) passed.
+- **Coverage:** Owner can save owner-only policy controls; admin retains approved inbox/delegation access while owner-only controls are absent. Across Chromium, Firefox and WebKit, admin policy read returned HTTP 200, direct PATCH returned HTTP 403, and persisted policy remained unchanged.
+- **Review follow-up:** Cleanup errors are visible, expected policy values are derived from the form submission, and client auth controls wait for hydration. PR was merged; stale review handoff text was corrected in QA-008 documentation.
+
+## QA-008 — current implementation handoff
+
+- **Baseline:** `main` at QA-007 merge `7f22f2bc8bf1bfa868256ab42a2c960024c85db7`; post-merge CI [#47512452379](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47512452379) and Security [#47512452332](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47512452332) passed.
+- **Branch:** `test/qa-008-cross-browser-approval-lifecycle`.
+- **Scope:** Pinned Playwright 1.65.2, local loopback API/Next.js harness, one owner/admin pair and one organization created through the UI, and per-engine flag lifecycle fixtures in disposable CI PostgreSQL.
+- **Assertions:** In Chromium, Firefox and WebKit, owner submits an enable proposal; pending request leaves the active config disabled; requester cancellation records cancelled state without a decision and leaves config disabled; replacement submission creates a distinct pending request; separate admin approval records one decision under the admin subject and applies the enabled configuration.
+- **Boundaries:** No product permission/route/schema/migration or runtime dependency changes. No Neon/production DB operations, live email, provider/secret changes or deployments. Email is stubbed and browser/API origins are loopback only.
+- **Acceptance:** Full CI, all three lifecycle journeys and the smoke wiring contract, plus Security audit/CodeQL, must pass on the exact final PR head. Leave the PR open for owner review; do not merge or start another chunk before owner review.
