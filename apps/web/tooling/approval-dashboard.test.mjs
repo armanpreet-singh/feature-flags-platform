@@ -19,6 +19,7 @@ import {
   performApprovalDelegationCreate,
   performApprovalDelegationTransition,
   performApprovalPolicyUpdate,
+  presentApprovalDelegation,
   performFlagConfigurationProposal,
   summarizeApprovalConfiguration,
 } from "../lib/approval-dashboard.mjs";
@@ -785,4 +786,70 @@ test("delegation transition cache revalidation failure does not reverse the API 
   } finally {
     console.error = originalConsoleError;
   }
+});
+
+test("delegation presentation exposes only safe labels and the current user's permitted controls", () => {
+  const delegation = {
+    id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    organizationId: "private-organization-id",
+    delegatorSubject: "private-delegator-subject",
+    delegateSubject: "private-delegate-subject",
+    status: "pending",
+    durationDays: 14,
+    createdAt: "2026-12-01T00:00:00.000Z",
+    expiresAt: "2026-12-15T00:00:00.000Z",
+    acceptedAt: null,
+  };
+
+  const outgoing = presentApprovalDelegation(delegation, "private-delegator-subject", "admin");
+  assert.equal(outgoing.directionLabel, "Outgoing delegation");
+  assert.equal(outgoing.canRevoke, true);
+  assert.equal(outgoing.canAccept, false);
+  assert.equal(outgoing.canDecline, false);
+
+  const incoming = presentApprovalDelegation(delegation, "private-delegate-subject", "member");
+  assert.equal(incoming.directionLabel, "Incoming delegation");
+  assert.equal(incoming.canAccept, true);
+  assert.equal(incoming.canDecline, true);
+  assert.equal(incoming.canRevoke, false);
+
+  const owner = presentApprovalDelegation(delegation, "another-owner", "owner");
+  assert.equal(owner.directionLabel, "Organization delegation");
+  assert.equal(owner.canRevoke, true);
+  assert.equal(owner.canAccept, false);
+  assert.equal(owner.canDecline, false);
+
+  assert.deepEqual(Object.keys(incoming).sort(), [
+    "acceptedAt",
+    "canAccept",
+    "canDecline",
+    "canRevoke",
+    "createdAt",
+    "directionLabel",
+    "durationDays",
+    "expiresAt",
+    "id",
+    "status",
+    "summary",
+  ]);
+  assert.equal(JSON.stringify(incoming).includes("private-delegator-subject"), false);
+  assert.equal(JSON.stringify(incoming).includes("private-delegate-subject"), false);
+  assert.equal(JSON.stringify(incoming).includes("private-organization-id"), false);
+});
+
+test("delegation presentation does not offer lifecycle controls for terminal grants", () => {
+  const terminal = {
+    id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+    delegatorSubject: "grantor",
+    delegateSubject: "delegate",
+    status: "revoked",
+    durationDays: 30,
+    createdAt: "2026-12-01T00:00:00.000Z",
+    expiresAt: "2026-12-31T00:00:00.000Z",
+    acceptedAt: null,
+  };
+  const result = presentApprovalDelegation(terminal, "grantor", "owner");
+  assert.equal(result.canRevoke, false);
+  assert.equal(result.canAccept, false);
+  assert.equal(result.canDecline, false);
 });
