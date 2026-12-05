@@ -1200,11 +1200,11 @@ This log distinguishes repository facts, requirements from the project specifica
 
 ## DEC-111 — Dashboard management for scoped approval delegation (APPROVAL-UI-006)
 
-- **Status:** Accepted for the APPROVAL-UI-006 dashboard increment.
+- **Status:** Implemented in APPROVAL-UI-006 / PR #115; exact-head CI/Security passed, pending owner review.
 - **Context:** PR #113 delivers the tenant-scoped delegation API and PR #112 / DEC-109 accepts the explicit-consent, one-hop, time-bounded delegation model. Users need a secure authenticated interface to manage grants without expanding the authorization surface.
 - **Decision:** Reuse the existing approval policy and delegation endpoints. Add the existing owner-only `approvalDelegationEnabled` policy field to the current quorum/expiry form and submit all three effective values together. Allow owner/admin grant creation only for a current active member of the active organization; the web server resolves the member's email to their verified subject using Better Auth server APIs. Do not create invitations or memberships.
 - **Lifecycle UX:** Show tenant-scoped incoming/outgoing grant history. The intended delegate may accept or decline a pending grant; the grantor or organization owner may revoke pending/active grants. Use the existing API routes as the final authorization boundary and confirm revocation before submission.
 - **Privacy:** Subject fields are compared only on the server to determine the current user's perspective and permitted actions. Return a minimal display model without raw grantor/delegate subjects, emails or organization IDs. Never accept browser-supplied role, organization or actor identity.
 - **Compatibility:** Preserve the existing quorum (1–5) and request expiry (1–30 days) fields and send them alongside the delegation opt-in setting. Policy changes affect only newly created requests and never rewrite existing voter snapshots.
 - **Boundaries:** Dashboard/web only; no new endpoint, permission, schema/migration, notification, external invitation, escalation, staged group, conditional routing, production database, provider, secret or deployment change.
-- **References:** DEC-109; APPROVAL-ARCH-001; APPROVAL-API-004; GAP-018.
+- **References:** DEC-109; APPROVAL-ARCH-001; APPROVAL-API-004; GAP-018; PR #115.
