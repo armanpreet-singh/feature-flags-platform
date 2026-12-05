@@ -1011,7 +1011,7 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 - CI includes a focused Chromium browser journey for the authenticated approval dashboard. It opens a fresh browser, verifies the signed-out redirect, registers and explicitly signs in a new test account, creates and activates an organization, then loads the approval policy/inbox/delegation sections and enables delegation through the owner policy control.
 - The harness uses Node.js' built-in WebSocket client and Chrome DevTools Protocol against the Chrome binary on the GitHub-hosted Ubuntu runner; it introduces no browser framework or runtime dependency.
 - The test uses disposable CI PostgreSQL, the local API and Next.js server, and stub email delivery. The browser-only smoke mode starts Next.js in development mode so its server-side API client can call the loopback HTTP API; normal production build and Docker-container checks remain in place.
-- Coverage is intentionally bounded. QA-001 is one Chromium journey and does not replace broader approval-request lifecycle, multi-browser, lint or independent security testing. QA-002 extends this journey to the organization-admin session and owner-only policy boundary.
+- Coverage is intentionally bounded. QA-001 is one Chromium journey and does not replace broader approval-request lifecycle, multi-browser, lint or independent security testing. QA-002 extends this journey to the organization-admin session and owner-only policy boundary; QA-003 adds requester cancellation and independent admin approval; QA-004 adds project/flag create, update and archive flows.
 
 
 ## 85. Approval policy owner/admin role-denial browser regression (QA-002)
@@ -1030,3 +1030,12 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 - The browser switches to the separate seeded organization admin. The admin must see the pending request and Approve control, not the owner-only policy controls. After approval, the test reads the disposable database and verifies the persisted configuration is enabled. This proves the configuration did not change on request or cancellation and only changed after the independent approval.
 - Both accounts, organization membership and product fixture rows are created in disposable CI PostgreSQL only. Email delivery remains stubbed. No invitation, delegation grant, schema/migration, permission, API endpoint, production DB action, provider/secret or deployment change is introduced.
 - This is a single Chromium lifecycle regression, not full multi-browser certification. Existing API integration tests remain authoritative for tenant, requester, quorum, transaction and audit invariants.
+
+
+## 87. Project and feature-flag lifecycle browser regression (QA-004)
+
+- The existing Chromium CDP journey now creates a management project through the authenticated dashboard UI, then creates a feature flag under that project through the visible form. The test does not insert these project/flag records directly.
+- It updates the flag's display name and description through the inline edit form and verifies the persisted database values. It then opens the archive flow, checks the key-specific confirmation, submits the confirmed archive and verifies the row remains with an archive timestamp while the active dashboard no longer renders the flag.
+- A final browser attempt to create another flag with the archived key must return the project-scoped uniqueness conflict. A database count assertion proves the rejected request did not create a second row.
+- All product data and user/organization fixtures are in disposable CI PostgreSQL. The real local Next.js server and NestJS API execute the mutations. No production DB, migration, product permission/API/schema or provider/deployment change; no browser framework or new dependency.
+- QA-004 extends QA-001/002/003 in the same single-Chromium journey; multi-browser certification and lint remain separate quality work.
