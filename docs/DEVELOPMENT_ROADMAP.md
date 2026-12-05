@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-05
-Status: PR #117 / QA-002 merged to `main` as `c639ff7aad025985c78d1abb0520bc0f0a5dd3cf`. Final PR-head CI [#47493667516](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47493667516) and Security [#47493667506](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47493667506) passed; post-merge Security [#47494226193](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47494226193) passed and post-merge main CI [#47494226222](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47494226222) passed all 59 steps. Next bounded increment: QA-003 approval requester-cancellation and independent-admin decision lifecycle in Chromium; production release readiness remains BLOCKED with 12 open gates.
+Status: PR #118 / QA-003 merged to `main` as `34e620918b6bcf4a9ed0f6664058d9ae4e27f614`. Final PR-head CI [#47494945352](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47494945352) passed all 60 steps and Security [#47494945298](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47494945298) passed audit/CodeQL; post-merge main CI [#47495985887](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47495985887) and Security [#47495985860](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47495985860) passed. Next bounded increment: QA-004 project and feature-flag create/edit/archive browser lifecycle; production release readiness remains BLOCKED with 12 open gates.
 
 ## Delivery rules
 
@@ -719,9 +719,17 @@ Only after the core platform is stable:
 
 ## QA-003 — approval request lifecycle browser regression
 
-- **Status:** In progress on `test/qa-003-approval-request-lifecycle`, based on `main` at PR #117 merge `c639ff7aad025985c78d1abb0520bc0f0a5dd3cf`.
-- Extend the existing Chromium journey to prepare one project/flag/environment fixture in disposable CI PostgreSQL, submit an enable proposal through the real dashboard, cancel it as the original requester and verify the persisted configuration remains disabled.
-- Submit a replacement proposal for the same target after cancellation releases the pending slot. Sign in as the separate seeded organization admin, approve the request through the real inbox and verify the persisted configuration changes only after the independent approval is committed.
-- Preserve QA-002 checks: admin inbox/delegation access remains available while owner-only policy controls stay absent.
-- Keep all database fixtures inside disposable CI PostgreSQL and email delivery stubbed. No invitations, real email, production database/migrations, permission changes, provider/secrets or deployment.
-- **Acceptance:** The complete Chromium lifecycle journey, existing full CI suites/builds/container/Compose/release-contract checks, and Security dependency audit/CodeQL must pass on the exact final PR head. This remains a focused single-browser regression, not full multi-browser certification.
+- **Status:** Complete — PR [#118](https://github.com/armanpreet-singh/feature-flags-platform/pull/118) merged to `main` as `34e620918b6bcf4a9ed0f6664058d9ae4e27f614` on 2026-12-05.
+- **Final PR head:** `7f3fc5ce30a8633e1ca692b1c578c0c5a50f093a`. Exact-head CI [#47494945352](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47494945352) passed all 60 steps and Security [#47494945298](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47494945298) passed dependency audit/CodeQL. Post-merge main CI [#47495985887](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47495985887) and Security [#47495985860](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47495985860) passed.
+- The owner submits an enable proposal through the real dashboard, cancels it as the requester and verifies Cancelled history while the persisted configuration stays disabled.
+- Cancellation releases the pending-target slot; the owner submits a replacement proposal and a separate organization admin approves it through the real inbox. The persisted configuration changes only after approval commits.
+- Retains the QA-002 owner/admin policy-boundary assertions. Project/flag/environment fixtures and account/membership seeds remain isolated to disposable CI PostgreSQL; email remains stubbed. No new dependencies, product permissions, endpoints, schema, provider, secret or deployment changes.
+
+## QA-004 — project and feature-flag browser lifecycle regression
+
+- **Status:** In progress on `test/qa-004-project-flag-lifecycle-browser`, based on `main` at PR #118 merge `34e620918b6bcf4a9ed0f6664058d9ae4e27f614`.
+- Extend the same dependency-free Chromium CDP journey to create a project through the authenticated dashboard, then create and edit a feature flag through the rendered forms and actual Next.js server actions/API.
+- Archive the flag through its explicit confirmation flow. Assert that it disappears from active dashboard results while its database row, key and archive timestamp remain. Attempt to create a second flag with the archived key and verify the API rejects the reuse.
+- Verify project and flag state in the disposable CI PostgreSQL database. Continue to run the existing QA-001/002/003 authentication, owner/admin and approval-lifecycle assertions in the same journey.
+- **Boundaries:** No test-written product fixture for the project/flag under test; those records must be created by the browser UI. Do not add a browser framework/dependency or modify product logic, permissions, routes, schema, provider/secrets or deployment. No Neon/production database writes or migrations; email remains stubbed.
+- **Acceptance:** Full CI including the Chromium management/approval journey, existing integration/build/container/Compose/release-contract checks, and Security dependency audit/CodeQL must pass on the exact final PR head. This remains a focused single-browser regression, not cross-browser certification.
