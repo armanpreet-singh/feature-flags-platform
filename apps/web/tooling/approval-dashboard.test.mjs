@@ -13,6 +13,11 @@ import {
   mapApprovalDashboardError,
   parseApprovalFilters,
   parseApprovalPolicyInput,
+  parseApprovalDelegationCreateInput,
+  mapApprovalDelegationCreateError,
+  mapApprovalDelegationTransitionError,
+  performApprovalDelegationCreate,
+  performApprovalDelegationTransition,
   performApprovalPolicyUpdate,
   performFlagConfigurationProposal,
   summarizeApprovalConfiguration,
@@ -365,72 +370,103 @@ test("cancellation revalidation failure does not reverse a successful API mutati
   }
 });
 
-test("approval policy input accepts quorum 1-5 and request expiry 1-30 days", () => {
+test("approval policy input validates quorum, expiry and delegation opt-in", () => {
   for (const quorum of ["1", "2", "3", "4", "5"]) {
     for (const expiryDays of ["1", "7", "14", "29", "30"]) {
-      assert.deepEqual(parseApprovalPolicyInput(quorum, expiryDays), {
-        success: true,
-        requiredApprovals: Number(quorum),
-        requestExpiryDays: Number(expiryDays),
-      });
+      for (const delegationEnabled of ["true", "false"]) {
+        assert.deepEqual(
+          parseApprovalPolicyInput(quorum, expiryDays, delegationEnabled),
+          {
+            success: true,
+            requiredApprovals: Number(quorum),
+            requestExpiryDays: Number(expiryDays),
+            approvalDelegationEnabled: delegationEnabled === "true",
+          },
+        );
+      }
     }
   }
 
   for (const value of [undefined, null, "", "0", "6", "1.5", "02", " 2", "2 ", 2, ["2"]]) {
-    assert.equal(parseApprovalPolicyInput(value, "7").success, false);
+    assert.equal(parseApprovalPolicyInput(value, "7", "false").success, false);
   }
   for (const value of [undefined, null, "", "0", "31", "1.5", "01", "1e1", " 7", "7 ", 7, ["7"]]) {
-    assert.equal(parseApprovalPolicyInput("2", value).success, false);
+    assert.equal(parseApprovalPolicyInput("2", value, "false").success, false);
+  }
+  for (const value of [undefined, null, "", "1", "0", "yes", true, ["true"]]) {
+    assert.equal(parseApprovalPolicyInput("2", "7", value).success, false);
   }
 });
 
-test("approval policy update validates both fields before calling the API", async () => {
+test("approval policy update validates all fields before calling the API", async () => {
   let calls = 0;
   const updatePolicy = async () => {
     calls += 1;
-    return { requiredApprovals: 2, requestExpiryDays: 14 };
+    return {
+      requiredApprovals: 2,
+      requestExpiryDays: 14,
+      approvalDelegationEnabled: false,
+    };
   };
-  const invalidQuorum = new FormData();
-  invalidQuorum.set("requiredApprovals", "6");
-  invalidQuorum.set("requestExpiryDays", "14");
-  const quorumResult = await performApprovalPolicyUpdate({
-    formData: invalidQuorum,
+  const formData = (quorum, expiryDays, delegationEnabled = "false") => {
+    const data = new FormData();
+    data.set("requiredApprovals", quorum);
+    data.set("requestExpiryDays", expiryDays);
+    data.set("approvalDelegationEnabled", delegationEnabled);
+    return data;
+  };
+
+  const invalidQuorum = await performApprovalPolicyUpdate({
+    formData: formData("6", "14"),
     updatePolicy,
     FeatureApiError: TestFeatureApiError,
     revalidate: () => {},
   });
-  assert.deepEqual(quorumResult, {
+  assert.deepEqual(invalidQuorum, {
     status: "error",
     message: "Choose between one and five required approvals.",
   });
 
-  const invalidExpiry = new FormData();
-  invalidExpiry.set("requiredApprovals", "2");
-  invalidExpiry.set("requestExpiryDays", "31");
-  const expiryResult = await performApprovalPolicyUpdate({
-    formData: invalidExpiry,
+  const invalidExpiry = await performApprovalPolicyUpdate({
+    formData: formData("2", "31"),
     updatePolicy,
     FeatureApiError: TestFeatureApiError,
     revalidate: () => {},
   });
-  assert.deepEqual(expiryResult, {
+  assert.deepEqual(invalidExpiry, {
     status: "error",
     message: "Choose an expiry window from one through thirty days.",
+  });
+
+  const invalidDelegation = await performApprovalPolicyUpdate({
+    formData: formData("2", "14", "yes"),
+    updatePolicy,
+    FeatureApiError: TestFeatureApiError,
+    revalidate: () => {},
+  });
+  assert.deepEqual(invalidDelegation, {
+    status: "error",
+    message: "Choose whether approval delegation is enabled or disabled.",
   });
   assert.equal(calls, 0);
 });
 
-test("approval policy update submits quorum and expiry together and revalidates the inbox", async () => {
+test("approval policy update submits quorum, expiry and delegation opt-in together", async () => {
   const formData = new FormData();
   formData.set("requiredApprovals", "3");
   formData.set("requestExpiryDays", "14");
+  formData.set("approvalDelegationEnabled", "true");
   const calls = [];
   const refreshed = [];
   const result = await performApprovalPolicyUpdate({
     formData,
     updatePolicy: async (...args) => {
       calls.push(args);
-      return { requiredApprovals: 3, requestExpiryDays: 14 };
+      return {
+        requiredApprovals: 3,
+        requestExpiryDays: 14,
+        approvalDelegationEnabled: true,
+      };
     },
     FeatureApiError: TestFeatureApiError,
     revalidate: (path) => refreshed.push(path),
@@ -439,19 +475,21 @@ test("approval policy update submits quorum and expiry together and revalidates 
   assert.deepEqual(calls, [[{
     requiredApprovals: 3,
     requestExpiryDays: 14,
+    approvalDelegationEnabled: true,
   }]]);
   assert.deepEqual(refreshed, ["/dashboard/approvals"]);
   assert.deepEqual(result, {
     status: "success",
-    message: "Approval policy saved. New requests require 3 independent approval(s) and expire after 14 days; existing requests keep their original quorum and expiry deadline.",
-    resourceId: "3:14",
+    message: "Approval policy saved. New requests require 3 independent approval(s), expire after 14 days, and delegation is enabled. Existing requests keep their original quorum, expiry deadline and voter snapshot.",
+    resourceId: "3:14:true",
   });
 });
 
-test("approval policy update explains owner permission and insufficient approver errors", async () => {
+test("approval policy update maps owner permission and invalid policy errors safely", async () => {
   const formData = new FormData();
   formData.set("requiredApprovals", "2");
   formData.set("requestExpiryDays", "14");
+  formData.set("approvalDelegationEnabled", "false");
   const expected = [
     [403, "Only organization owners can change the approval policy."],
     [409, "There are not enough other eligible organization owners or admins for that quorum."],
@@ -475,6 +513,7 @@ test("unexpected approval policy update failures do not leak internal details", 
   const formData = new FormData();
   formData.set("requiredApprovals", "2");
   formData.set("requestExpiryDays", "14");
+  formData.set("approvalDelegationEnabled", "false");
   const result = await performApprovalPolicyUpdate({
     formData,
     updatePolicy: async () => {
@@ -489,17 +528,22 @@ test("unexpected approval policy update failures do not leak internal details", 
   });
 });
 
-test("policy cache revalidation failure does not turn a saved quorum into an error", async () => {
+test("policy cache revalidation failure does not turn a saved policy into an error", async () => {
   const formData = new FormData();
   formData.set("requiredApprovals", "4");
   formData.set("requestExpiryDays", "21");
+  formData.set("approvalDelegationEnabled", "false");
   const logs = [];
   const originalConsoleError = console.error;
   console.error = (...args) => logs.push(args);
   try {
     const result = await performApprovalPolicyUpdate({
       formData,
-      updatePolicy: async () => ({ requiredApprovals: 4, requestExpiryDays: 21 }),
+      updatePolicy: async () => ({
+        requiredApprovals: 4,
+        requestExpiryDays: 21,
+        approvalDelegationEnabled: false,
+      }),
       FeatureApiError: TestFeatureApiError,
       revalidate: () => { throw new Error("cache failure"); },
     });
@@ -510,3 +554,235 @@ test("policy cache revalidation failure does not turn a saved quorum into an err
   }
 });
 
+test("delegation creation input accepts an email and an integer duration from one to thirty days", () => {
+  for (const durationDays of ["1", "7", "14", "30"]) {
+    assert.deepEqual(
+      parseApprovalDelegationCreateInput("  MEMBER@Example.com ", durationDays),
+      {
+        success: true,
+        delegateEmail: "member@example.com",
+        durationDays: Number(durationDays),
+      },
+    );
+  }
+  for (const email of [undefined, null, "", "not-an-email", "two words@example.com", "x".repeat(255) + "@example.com"]) {
+    assert.equal(parseApprovalDelegationCreateInput(email, "30").success, false);
+  }
+  for (const duration of [undefined, null, "", "0", "31", "1.5", "01", "1e1", " 7", "7 ", 7, ["7"]]) {
+    assert.equal(parseApprovalDelegationCreateInput("member@example.com", duration).success, false);
+  }
+});
+
+test("delegation creation rejects invalid form data without resolving a member or calling the API", async () => {
+  let resolutions = 0;
+  let creates = 0;
+  const formData = new FormData();
+  formData.set("delegateEmail", "bad-email");
+  formData.set("durationDays", "30");
+  const result = await performApprovalDelegationCreate({
+    formData,
+    currentSubject: "current-subject",
+    resolveDelegateSubject: async () => {
+      resolutions += 1;
+      return "other-subject";
+    },
+    createDelegation: async () => {
+      creates += 1;
+    },
+    FeatureApiError: TestFeatureApiError,
+    revalidate: () => {},
+  });
+  assert.equal(result.status, "error");
+  assert.equal(resolutions, 0);
+  assert.equal(creates, 0);
+});
+
+test("delegation creation resolves the email server-side, creates a pending grant and refreshes the dashboard", async () => {
+  const formData = new FormData();
+  formData.set("delegateEmail", "MEMBER@example.com");
+  formData.set("durationDays", "14");
+  const resolved = [];
+  const calls = [];
+  const refreshed = [];
+  const result = await performApprovalDelegationCreate({
+    formData,
+    currentSubject: "delegator-subject",
+    resolveDelegateSubject: async (email) => {
+      resolved.push(email);
+      return "delegate-subject";
+    },
+    createDelegation: async (...args) => calls.push(args),
+    FeatureApiError: TestFeatureApiError,
+    revalidate: (path) => refreshed.push(path),
+  });
+
+  assert.deepEqual(resolved, ["member@example.com"]);
+  assert.deepEqual(calls, [[{
+    delegateSubject: "delegate-subject",
+    durationDays: 14,
+  }]]);
+  assert.deepEqual(refreshed, ["/dashboard/approvals"]);
+  assert.deepEqual(result, {
+    status: "success",
+    message: "Delegation request sent. It becomes active only after the selected member accepts.",
+  });
+  assert.equal(JSON.stringify(result).includes("delegate-subject"), false);
+});
+
+test("delegation creation rejects missing members and self-delegation", async () => {
+  const formData = new FormData();
+  formData.set("delegateEmail", "member@example.com");
+  formData.set("durationDays", "30");
+  let creates = 0;
+  const missing = await performApprovalDelegationCreate({
+    formData,
+    currentSubject: "current-subject",
+    resolveDelegateSubject: async () => null,
+    createDelegation: async () => { creates += 1; },
+    FeatureApiError: TestFeatureApiError,
+    revalidate: () => {},
+  });
+  assert.deepEqual(missing, {
+    status: "error",
+    message: "That email does not belong to an active member of this organization.",
+  });
+
+  const self = await performApprovalDelegationCreate({
+    formData,
+    currentSubject: "current-subject",
+    resolveDelegateSubject: async () => "current-subject",
+    createDelegation: async () => { creates += 1; },
+    FeatureApiError: TestFeatureApiError,
+    revalidate: () => {},
+  });
+  assert.deepEqual(self, {
+    status: "error",
+    message: "You cannot delegate approval authority to yourself.",
+  });
+  assert.equal(creates, 0);
+});
+
+test("delegation creation maps authorization, tenant, disabled-policy and slot errors", () => {
+  const expected = [
+    [403, "Only active organization owners and admins can create approval delegations."],
+    [404, "That email does not belong to an active member of this organization."],
+    [409, "Delegation is disabled or an incoming or outgoing delegation slot is already occupied."],
+    [400, "Check the selected member and delegation duration, then try again."],
+  ];
+  for (const [status, message] of expected) {
+    assert.equal(
+      mapApprovalDelegationCreateError(
+        new TestFeatureApiError("private API detail", status),
+        TestFeatureApiError,
+      ),
+      message,
+    );
+  }
+  assert.equal(
+    mapApprovalDelegationCreateError(new Error("private stack"), TestFeatureApiError),
+    "The approval delegation could not be created. Try again.",
+  );
+});
+
+test("delegation create cache revalidation failure does not reverse the committed grant", async () => {
+  const formData = new FormData();
+  formData.set("delegateEmail", "member@example.com");
+  formData.set("durationDays", "30");
+  const logs = [];
+  const originalConsoleError = console.error;
+  console.error = (...args) => logs.push(args);
+  try {
+    const result = await performApprovalDelegationCreate({
+      formData,
+      currentSubject: "delegator",
+      resolveDelegateSubject: async () => "delegate",
+      createDelegation: async () => {},
+      FeatureApiError: TestFeatureApiError,
+      revalidate: () => { throw new Error("cache failure"); },
+    });
+    assert.equal(result.status, "success");
+    assert.equal(logs.length, 1);
+  } finally {
+    console.error = originalConsoleError;
+  }
+});
+
+test("delegation transition validates the identifier before calling the API", async () => {
+  let calls = 0;
+  const result = await performApprovalDelegationTransition({
+    delegationId: "not-a-uuid",
+    operation: "accept",
+    transition: async () => { calls += 1; },
+    FeatureApiError: TestFeatureApiError,
+    revalidate: () => {},
+  });
+  assert.deepEqual(result, {
+    status: "error",
+    message: "The delegation identifier is invalid.",
+  });
+  assert.equal(calls, 0);
+});
+
+test("accept, decline and revoke transitions use the supplied endpoint and refresh the dashboard", async () => {
+  const expected = [
+    ["accept", "Delegation accepted. Eligible future requests may now include you as an approver."],
+    ["decline", "Delegation declined. It will not authorize approval decisions."],
+    ["revoke", "Delegation revoked. Uncast delegated votes are no longer authorized."],
+  ];
+  for (const [operation, message] of expected) {
+    const calls = [];
+    const refreshed = [];
+    const result = await performApprovalDelegationTransition({
+      delegationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      operation,
+      transition: async (...args) => calls.push(args),
+      FeatureApiError: TestFeatureApiError,
+      revalidate: (path) => refreshed.push(path),
+    });
+    assert.deepEqual(calls, [["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]]);
+    assert.deepEqual(refreshed, ["/dashboard/approvals"]);
+    assert.deepEqual(result, { status: "success", message });
+  }
+});
+
+test("delegation transitions map authorization and stale state errors without leaking details", () => {
+  assert.equal(
+    mapApprovalDelegationTransitionError(new TestFeatureApiError("secret", 403), TestFeatureApiError, "revoke"),
+    "Only the grantor or an organization owner can revoke this delegation.",
+  );
+  assert.equal(
+    mapApprovalDelegationTransitionError(new TestFeatureApiError("secret", 403), TestFeatureApiError, "accept"),
+    "Only the intended delegate can change this pending delegation.",
+  );
+  assert.equal(
+    mapApprovalDelegationTransitionError(new TestFeatureApiError("secret", 404), TestFeatureApiError, "decline"),
+    "This delegation is no longer available in the active organization.",
+  );
+  assert.equal(
+    mapApprovalDelegationTransitionError(new TestFeatureApiError("secret", 409), TestFeatureApiError, "accept"),
+    "This delegation is no longer pending or active, or its expiry has passed.",
+  );
+  assert.equal(
+    mapApprovalDelegationTransitionError(new Error("private stack"), TestFeatureApiError, "accept"),
+    "The delegation could not be updated. Refresh and try again.",
+  );
+});
+
+test("delegation transition cache revalidation failure does not reverse the API mutation", async () => {
+  const logs = [];
+  const originalConsoleError = console.error;
+  console.error = (...args) => logs.push(args);
+  try {
+    const result = await performApprovalDelegationTransition({
+      delegationId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      operation: "revoke",
+      transition: async () => {},
+      FeatureApiError: TestFeatureApiError,
+      revalidate: () => { throw new Error("cache failure"); },
+    });
+    assert.equal(result.status, "success");
+    assert.equal(logs.length, 1);
+  } finally {
+    console.error = originalConsoleError;
+  }
+});
