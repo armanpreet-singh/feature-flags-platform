@@ -63,6 +63,9 @@ jobs:
       - name: Install dependencies from the committed lockfile
         run: pnpm install --frozen-lockfile --ignore-scripts
 
+      - name: Lint workspace JavaScript and TypeScript sources
+        run: pnpm lint
+
       - name: Apply the pinned Better Auth schema to isolated PostgreSQL
         env:
           BETTER_AUTH_SECRET: "ci-only-secret-not-used-outside-build-and-smoke-tests-0001"
