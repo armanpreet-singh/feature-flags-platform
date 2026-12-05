@@ -6,12 +6,13 @@ Repository: https://github.com/armanpreet-singh/feature-flags-platform
 
 - PR #113 / APPROVAL-API-004 is merged as `e0d31f3fae8085a20164eecb500e17de4785d2ae`.
 - PR #114 / SEC-008 is merged as `0bfbf97125d801f16f85cde88f853fe0df3ceb85`. PR-head CI [#47483089147](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483089147) and Security [#47483089133](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483089133) passed; post-merge main CI [#47483620767](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620767) and Security [#47483620782](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47483620782) passed. The high-severity `cross-spawn` advisory was remediated by the `7.1.2` pin; one low-severity finding remains below the blocking threshold.
-- **Current chunk:** APPROVAL-UI-006 — authenticated dashboard management for approval delegation.
-- **Current PR:** [#115](https://github.com/armanpreet-singh/feature-flags-platform/pull/115), open, mergeable, unmerged. Branch `feat/approval-ui-006-delegation-management`, base `0bfbf97125d801f16f85cde88f853fe0df3ceb85`, final head `3d03e8c5aaf12291ce85553d68631b9921d068e0`.
-- **Exact-head validation:** CI [#47484516551](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47484516551) passed all 60 steps, including web approvals tests, strict TypeScript, application/container builds and smoke/liveness checks. Security [#47484516552](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47484516552) passed dependency audit and CodeQL.
+- **Current chunk:** QA-001 — authenticated approval dashboard browser regression, on branch `test/qa-001-approval-dashboard-browser-e2e`, based on PR #115 merge `05bd877717a44518ffea252f32b6bcfb24164cf4`.
+- **Current PR:** PR #115 / APPROVAL-UI-006 is merged; QA-001 is being prepared for review and has not yet opened a PR.
+- **PR #115 exact-head validation:** CI [#47485090548](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47485090548) passed all 60 steps and Security [#47485090523](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47485090523) passed audit/CodeQL. Post-merge `main` CI [#47486900862](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47486900862) and Security [#47486900754](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47486900754) passed.
 - **Review automation:** Robin's PR review did not run because the 107,642-character filtered diff exceeds the configured 50,000-character single-shot limit with agent mode off. The cap was not raised; no findings or review threads were produced. Advisory only.
 - **Implementation:** owner-only opt-in in the existing quorum/expiry policy form; grant creation to an existing member by email resolved server-side from the verified active organization; privacy-safe incoming/outgoing grant history; intended-delegate accept/decline; grantor/owner revoke with confirmation. No new API endpoint, role/permission or database schema.
-- Do not merge unless explicitly instructed. No Neon/production DB migrations or writes, deployments, provider resources or secret changes. Production readiness remains blocked by 12 open gates.
+- **Main baseline:** `05bd877717a44518ffea252f32b6bcfb24164cf4` (PR #115 merge). Post-merge CI/Security both passed.
+- **Guardrails:** Do not merge unless explicitly instructed.
 
 ## Read before changing anything
 
@@ -371,3 +372,12 @@ Base: `main` at `8f59fc83e5d6f4217e66d2d5abbc2456687bd1af`; post-merge CI [#4518
 - Keep PostgreSQL authoritative and begin ANALYTICS-004 with bounded database-native rollups.
 - Revisit BullMQ only when measured aggregation/backfill latency, throughput, or independent retry/backpressure makes background work necessary. At that point use transactional outbox, deterministic job identity, idempotent consumers and bounded retries.
 - Review PR #59 records this decision. After it is merged/approved, ANALYTICS-004 is next.
+
+
+## QA-001 current chunk
+
+- Use the dependency-free Chromium DevTools Protocol regression at `apps/web/tooling/approval-dashboard.browser-e2e.mjs`.
+- It exercises signed-out approval-route redirect, account registration/sign-in, protected profile, organization creation/activation, policy opt-in and delegation management controls.
+- CI runs this through `pnpm smoke` with `APPROVAL_BROWSER_E2E=true`, disposable PostgreSQL, local loopback API/JWKS origins and stub email delivery. The smoke script uses Next.js dev mode only for this browser run; production build/container checks remain separate.
+- No browser framework or workspace dependency is added. Do not add provider, secret, production DB, migration, or deployment changes.
+- The exact QA-001 PR head must pass full CI and Security before the PR is considered ready; never merge automatically.
