@@ -983,3 +983,11 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 - Grant state changes, lazy expiry audit, delegated decisions, quorum checks, configuration application and audit writes run within bounded serializable transactions. Refresh publication remains after-commit and best-effort as in the existing workflow.
 - **Boundaries:** API/data only. No dashboard grant UI, notifications, escalation, staged groups or conditional routing. Migration validation runs in disposable PostgreSQL CI; no Neon/production migration or write, provider change, secret or deployment.
 - **References:** DEC-109; GAP-018; `docs/APPROVAL_DELEGATION_DESIGN.md`; APPROVAL-API-004.
+
+
+## 82. SEC-008 — refresh the transitive cross-spawn override
+
+- The post-merge Security workflow on PR #113 merge `e0d31f3fae8085a20164eecb500e17de4785d2ae` reported high advisory GHSA-w3gc-668g-rf8f through `foreground-child>cross-spawn@7.1.0`. The blocking dependency audit failed and CodeQL passed.
+- SEC-008 updates the supported pnpm workspace override and lockfile resolution to `cross-spawn@7.1.2`; the existing `effect@3.22.1` and `minimatch@11.0.8` pins remain unchanged. Regression coverage asserts the patched package version and lockfile integrity.
+- **Status:** remediation changes are on `sec/sec-008-cross-spawn-advisory`; frozen install, full CI and Security must pass on the final PR head before this advisory is considered closed.
+- **References:** DEC-110; GAP-021; `tooling/security-workflow.test.mjs`.
