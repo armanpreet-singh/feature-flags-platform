@@ -184,6 +184,13 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
   assert.match(approvalDelegationRunner, /revoked_by/);
   assert.match(approvalDelegationRunner, /QA-010 cleanup failed/);
   assert.match(approvalDelegationRunner, /pageErrors/);
+  assert.match(approvalDelegationRunner, /async function readLatestDelegation\(pool\)/);
+  assert.match(approvalDelegationRunner, /const delegation = await readLatestDelegation\(pool\)/);
+  assert.match(approvalDelegationRunner, /Promise\.allSettled\(\[pool\.end\(\), browser\.close\(\)\]\)/);
+  assert.match(approvalDelegationRunner, /async function cleanupFailedEngineDelegation\(\)/);
+  assert.match(approvalDelegationRunner, /const engineFailures = \[\]/);
+  assert.match(approvalDelegationRunner, /continuing with remaining engines/);
+  assert.match(approvalDelegationRunner, /Cross-browser approval delegation smoke failed in/);
   assert.match(approvalDelegationRunner, /function findDelegationCard\(page, direction, status\)/);
   assert.match(approvalDelegationRunner, /findDelegationCard\(page, "Outgoing delegation", "Pending acceptance"\)/);
   assert.match(approvalDelegationRunner, /findDelegationCard\(page, "Incoming delegation", "Pending acceptance"\)/);
