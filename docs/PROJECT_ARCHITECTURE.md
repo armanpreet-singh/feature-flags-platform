@@ -1011,7 +1011,7 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 - CI includes a focused Chromium browser journey for the authenticated approval dashboard. It opens a fresh browser, verifies the signed-out redirect, registers and explicitly signs in a new test account, creates and activates an organization, then loads the approval policy/inbox/delegation sections and enables delegation through the owner policy control.
 - The harness uses Node.js' built-in WebSocket client and Chrome DevTools Protocol against the Chrome binary on the GitHub-hosted Ubuntu runner; it introduces no browser framework or runtime dependency.
 - The test uses disposable CI PostgreSQL, the local API and Next.js server, and stub email delivery. The browser-only smoke mode starts Next.js in development mode so its server-side API client can call the loopback HTTP API; normal production build and Docker-container checks remain in place.
-- Coverage is intentionally bounded. QA-001 is one Chromium journey and does not replace broader approval-request lifecycle, multi-browser, lint or independent security testing. QA-002 extends this journey to the organization-admin session and owner-only policy boundary; QA-003 adds requester cancellation and independent admin approval; QA-004 adds project/flag create, update and archive flows.
+- Coverage is intentionally bounded. QA-001 is one Chromium journey and does not replace broader approval-request lifecycle, multi-browser or independent security testing. QA-002 extends this journey to the organization-admin session and owner-only policy boundary; QA-003 adds requester cancellation and independent admin approval; QA-004 adds project/flag create, update and archive flows. QA-005 introduces the separate repository JavaScript/TypeScript lint gate.
 
 
 ## 85. Approval policy owner/admin role-denial browser regression (QA-002)
@@ -1039,3 +1039,13 @@ CodeQL results are uploaded to GitHub code scanning. The lockfile audit blocks h
 - A final browser attempt to create another flag with the archived key must return the project-scoped uniqueness conflict. A database count assertion proves the rejected request did not create a second row.
 - All product data and user/organization fixtures are in disposable CI PostgreSQL. The real local Next.js server and NestJS API execute the mutations. No production DB, migration, product permission/API/schema or provider/deployment change; no browser framework or new dependency.
 - QA-004 extends QA-001/002/003 in the same single-Chromium journey; multi-browser certification and lint remain separate quality work.
+
+
+## 88. Repository JavaScript/TypeScript lint gate (QA-005)
+
+- The root workspace exposes `pnpm lint`, backed by an exact-version Biome CLI invocation (`@biomejs/biome@2.6.10`). The configuration is at the repository root in `biome.json`.
+- The linter scans tracked JavaScript, TypeScript, JSX and TSX source files across apps, packages and tooling. VCS integration honors `.gitignore` so generated output and installed dependency trees are excluded.
+- Biome recommended lint rules are enabled. Formatter execution is disabled: this increment introduces diagnostics only and intentionally does not mass-format the existing codebase.
+- Primary CI executes lint as a blocking step on pull requests and pushes to `main`. A Node built-in contract test protects the exact CLI pin, formatter-off setting and workflow wiring.
+- The CLI is fetched by exact version through `pnpm dlx`; it is not a workspace dependency and does not change the committed pnpm lockfile. The existing frozen-lockfile installation and high-severity audit remain the controls for workspace dependencies.
+- This is not multi-browser certification or an independent security assessment.
