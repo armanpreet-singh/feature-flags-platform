@@ -303,6 +303,7 @@ jobs:
           APPROVAL_BROWSER_E2E: "true"
           MULTI_BROWSER_E2E: "true"
           MULTI_BROWSER_APPROVAL_POLICY_E2E: "true"
+          MULTI_BROWSER_APPROVAL_LIFECYCLE_E2E: "true"
           AUTH_TEST_BASE_URL: "http://127.0.0.1:4317"
           ORGANIZATION_INVITATION_EMAIL_MODE: "stub"
         run: pnpm smoke
