@@ -188,6 +188,16 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
   assert.match(approvalDelegationRunner, /approval\.delegation\.created/);
   assert.match(approvalDelegationRunner, /approval\.delegation\.accepted/);
   assert.match(approvalDelegationRunner, /approval\.delegation\.revoked/);
+  assert.match(approvalDelegationRunner, /approval\.delegation\.declined/);
+  assert.match(approvalDelegationRunner, /approval\.delegation\.expired/);
+  assert.match(approvalDelegationRunner, /declined_at/);
+  assert.match(approvalDelegationRunner, /expired_at/);
+  assert.match(approvalDelegationRunner, /approval-delegation-expiry/);
+  assert.match(approvalDelegationRunner, /function createPendingDelegation\(page, pool\)/);
+  assert.match(approvalDelegationRunner, /INTERVAL '1 millisecond'/);
+  assert.match(approvalDelegationRunner, /findDelegationCard\(page, "Incoming delegation", "Declined"\)/);
+  assert.match(approvalDelegationRunner, /findDelegationCard\(page, "Incoming delegation", "Expired"\)/);
+  assert.match(approvalDelegationRunner, /findDelegationCard\(page, "Outgoing delegation", "Expired"\)/);
   assert.match(approvalDelegationRunner, /revoked_by/);
   assert.match(approvalDelegationRunner, /QA-010 cleanup failed/);
   assert.match(approvalDelegationRunner, /pageErrors/);
@@ -210,9 +220,21 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
   const activePersisted = approvalDelegationRunner.indexOf('waitForDelegationStatus(pool, "active")');
   const revokeAction = approvalDelegationRunner.indexOf('getByRole("button", { name: "Confirm revocation", exact: true }).click()');
   const revokedPersisted = approvalDelegationRunner.indexOf('waitForDelegationStatus(pool, "revoked")');
+  const declineAction = approvalDelegationRunner.indexOf('getByRole("button", { name: "Decline", exact: true }).click()');
+  const declinedPersisted = approvalDelegationRunner.indexOf('waitForDelegationStatus(pool, "declined", declineGrant.id)');
+  const forceExpiry = approvalDelegationRunner.indexOf("SET expires_at = created_at + INTERVAL '1 millisecond'");
+  const expiredIncoming = approvalDelegationRunner.indexOf('findDelegationCard(page, "Incoming delegation", "Expired")');
+  const replacementCreate = approvalDelegationRunner.indexOf("const replacementGrant = await createPendingDelegation(page, pool)");
+  const expiredPersisted = approvalDelegationRunner.indexOf('waitForDelegationStatus(pool, "expired", expiringGrant.id)');
+  const expiredAudit = approvalDelegationRunner.indexOf('"approval.delegation.expired"');
+  const replacementRevoke = approvalDelegationRunner.indexOf('replacementConfirmation.getByRole("button", { name: "Confirm revocation", exact: true }).click()');
   assert.ok(
     createAction >= 0 && pendingPersisted > createAction && acceptAction > pendingPersisted &&
-      activePersisted > acceptAction && revokeAction > activePersisted && revokedPersisted > revokeAction,
-    "the browser smoke must verify persisted pending → accepted → revoked delegation transitions in sequence",
+      activePersisted > acceptAction && revokeAction > activePersisted && revokedPersisted > revokeAction &&
+      declineAction > revokedPersisted && declinedPersisted > declineAction &&
+      forceExpiry > declinedPersisted && expiredIncoming > forceExpiry &&
+      replacementCreate > expiredIncoming && expiredPersisted > replacementCreate &&
+      expiredAudit > expiredPersisted && replacementRevoke > expiredAudit,
+    "the browser smoke must verify pending → accepted → revoked, pending → declined, and expired → replacement → revoked in sequence",
   );
 });
