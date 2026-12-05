@@ -50,14 +50,16 @@ test('GAP-021 scoped overrides and the regenerated lockfile retain patched depen
   assert.match(workspace, /@prisma\/config>effect.*3\.22\.1/);
   assert.match(workspace, /@nestjs\/cli>minimatch.*11\.0\.8/);
 
-  assert.match(lockfile, /cross-spawn@7\.1\.2/);\n  assert.match(lockfile, /foreground-child>cross-spawn: 7\\.1\\.2/);\n  assert.match(lockfile, /cross-spawn: 7\\.1\\.2/);\n  assert.match(lockfile, /sha512-8BPK2r\\+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG\\+HPdMSVpe\\+k\\/s96\\+AtDEOgPg==/);
+  assert.match(lockfile, /cross-spawn@7\.1\.2/);
+  assert.match(lockfile, /foreground-child>cross-spawn: 7\.1\.2/);
+  assert.match(lockfile, /cross-spawn: 7\.1\.2/);
+  assert.ok(lockfile.includes('sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg=='));
   assert.match(lockfile, /effect@3\.22\.1/);
   assert.match(lockfile, /minimatch@11\.0\.8/);
   assert.doesNotMatch(lockfile, /cross-spawn@7\.0\.6|cross-spawn@7\.1\.0|cross-spawn: 7\.1\.0/);
   assert.doesNotMatch(lockfile, /effect@3\.20\.0/);
   assert.doesNotMatch(lockfile, /minimatch@11\.0\.5|minimatch@11\.0\.7/);
 });
-
 test('workspace dependency audit runs at a high-severity threshold using the pinned toolchain', async () => {
   const workflow = await readRepositoryFile('.github/workflows/security.yml');
 
