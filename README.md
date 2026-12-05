@@ -163,7 +163,7 @@ pnpm test:sdk
 pnpm smoke
 ```
 
-Run `pnpm build` before `pnpm smoke`. CI additionally provisions disposable PostgreSQL and runs API, authentication, authorization, audit, evaluation, analytics, experiment, security and application integration suites. A focused Chromium journey exercises the authenticated approval dashboard from registration/sign-in through organization activation and owner delegation opt-in; it is not comprehensive multi-browser coverage.
+Run `pnpm build` before `pnpm smoke`. CI additionally provisions disposable PostgreSQL and runs API, authentication, authorization, audit, evaluation, analytics, experiment, security and application integration suites. A focused dependency-free Chromium journey exercises owner/admin policy boundaries, requester cancellation without applying configuration, and independent admin approval before configuration is applied; it is not comprehensive multi-browser coverage.
 
 Build the web and API images from the repository root:
 
