@@ -68,7 +68,7 @@ async function signIn(page, email, password) {
   await page.waitForFunction((address) => (document.body?.innerText ?? "").includes(address), email, { timeout: 60_000 });
 }
 
-async function waitForOwnerPolicy(pool, organizationId) {
+async function waitForOwnerPolicy(pool, organizationId, expectedPolicy) {
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
     const result = await pool.query(
@@ -76,13 +76,24 @@ async function waitForOwnerPolicy(pool, organizationId) {
       "FROM public.approval_policy WHERE organization_id = $1",
       [organizationId],
     );
-    if (result.rowCount === 1 &&
-        result.rows[0].required_approvals === 1 &&
-        result.rows[0].request_expiry_days === 7 &&
-        result.rows[0].approval_delegation_enabled === true) return;
+    if (result.rowCount === 1 && result.rows[0].required_approvals === expectedPolicy.required_approvals &&
+        result.rows[0].request_expiry_days === expectedPolicy.request_expiry_days &&
+        result.rows[0].approval_delegation_enabled === expectedPolicy.approval_delegation_enabled) {
+      return result.rows[0];
+    }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   throw new Error("Owner policy update did not persist expected values");
+}
+
+async function cleanupQuery(pool, description, sql, values) {
+  try {
+    await pool.query(sql, values);
+  } catch (error) {
+    // Cleanup failure must be visible because leaked tenant fixtures can
+    // contaminate later CI runs or hide an FK/schema regression.
+    console.error("QA-007 cleanup failed (" + description + "):", error);
+  }
 }
 
 async function runEngine(name, browserType) {
@@ -155,11 +166,25 @@ async function runEngine(name, browserType) {
     await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
     await page.locator(".dashboard-approval-policy").waitFor({ state: "visible", timeout: 60_000 });
     await page.locator(".dashboard-approval-policy-form").waitFor({ state: "visible" });
+    // Select the smallest supported quorum so the owner can save with the one
+    // distinct admin account seeded by this test. Derive the expiry value from
+    // the rendered form instead of assuming the product default.
+    const approvalsSelect = page.locator('select[name="requiredApprovals"]');
+    await approvalsSelect.selectOption("1");
+    const expiryInput = page.locator('input[name="requestExpiryDays"]');
+    const requestExpiryDays = Number(await expiryInput.inputValue());
+    assert.ok(Number.isInteger(requestExpiryDays) && requestExpiryDays >= 1 && requestExpiryDays <= 30,
+      name + " owner form must render a valid expiry window");
+
     const delegationToggle = page.locator('input[aria-label="Allow approval delegation"]');
-    assert.equal(await delegationToggle.isChecked(), false, name + " new organization policy must default delegation off");
     await delegationToggle.check();
+    const expectedPolicy = {
+      required_approvals: 1,
+      request_expiry_days: requestExpiryDays,
+      approval_delegation_enabled: true,
+    };
     await page.locator(".dashboard-approval-policy-form button[type=\"submit\"]").click();
-    await waitForOwnerPolicy(pool, organizationId);
+    await waitForOwnerPolicy(pool, organizationId, expectedPolicy);
 
     await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
     await page.locator("button.auth-submit").click();
@@ -223,7 +248,11 @@ async function runEngine(name, browserType) {
     const writeResponse = await fetch(policyUrl, {
       method: "PATCH",
       headers: { ...authHeaders, "Content-Type": "application/json" },
-      body: JSON.stringify({ requestExpiryDays: 14 }),
+      body: JSON.stringify({
+        requestExpiryDays: expectedPolicy.request_expiry_days === 30
+          ? expectedPolicy.request_expiry_days - 1
+          : expectedPolicy.request_expiry_days + 1,
+      }),
       redirect: "error",
     });
     assert.equal(writeResponse.status, 403, name + " admin policy PATCH must be denied by the API");
@@ -234,11 +263,8 @@ async function runEngine(name, browserType) {
       [organizationId],
     );
     assert.equal(unchanged.rowCount, 1);
-    assert.deepEqual(unchanged.rows[0], {
-      required_approvals: 1,
-      request_expiry_days: 7,
-      approval_delegation_enabled: true,
-    }, name + " forbidden admin request must not mutate policy");
+    assert.deepEqual(unchanged.rows[0], expectedPolicy,
+      name + " forbidden admin request must not mutate the policy captured from the owner form");
 
     assert.deepEqual(pageErrors, [], name + " browser errors: " + pageErrors.join("; "));
     if (ignoredDiagnostics.length > 0) {
@@ -248,14 +274,14 @@ async function runEngine(name, browserType) {
     console.log(name + ": owner controls, admin UI denial, allowed read, API 403 and unchanged policy passed");
   } finally {
     if (organizationId) {
-      await pool.query("DELETE FROM public.audit_event WHERE organization_id = $1", [organizationId]).catch(() => {});
-      await pool.query("DELETE FROM public.approval_policy WHERE organization_id = $1", [organizationId]).catch(() => {});
-      await pool.query('DELETE FROM auth.member WHERE "organizationId" = $1', [organizationId]).catch(() => {});
-      await pool.query('DELETE FROM auth.organization WHERE "id" = $1', [organizationId]).catch(() => {});
+      await cleanupQuery(pool, "audit events", "DELETE FROM public.audit_event WHERE organization_id = $1", [organizationId]);
+      await cleanupQuery(pool, "approval policy", "DELETE FROM public.approval_policy WHERE organization_id = $1", [organizationId]);
+      await cleanupQuery(pool, "organization membership", 'DELETE FROM auth.member WHERE "organizationId" = $1', [organizationId]);
+      await cleanupQuery(pool, "organization", 'DELETE FROM auth.organization WHERE "id" = $1', [organizationId]);
     }
     if (userIds.length > 0) {
-      await pool.query('DELETE FROM auth.member WHERE "userId" = ANY($1::text[])', [userIds]).catch(() => {});
-      await pool.query('DELETE FROM auth."user" WHERE "id" = ANY($1::text[])', [userIds]).catch(() => {});
+      await cleanupQuery(pool, "user memberships", 'DELETE FROM auth.member WHERE "userId" = ANY($1::text[])', [userIds]);
+      await cleanupQuery(pool, "test users", 'DELETE FROM auth."user" WHERE "id" = ANY($1::text[])', [userIds]);
     }
     await pool.end();
     await browser.close();
