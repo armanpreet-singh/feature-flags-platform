@@ -54,7 +54,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
 | Last completed development chunk | APPROVAL-UI-006 — PR #115 merged as `05bd877717a44518ffea252f32b6bcfb24164cf4`; exact-head CI #47485090548 and Security #47485090523 passed, as did post-merge main CI #47486900862 and Security #47486900754. |
-| Current chunk | QA-001 — authenticated approval dashboard browser regression on `test/qa-001-approval-dashboard-browser-e2e`; no PR opened yet. |
+| Current chunk | QA-001 — authenticated approval dashboard browser regression; PR [#116](https://github.com/armanpreet-singh/feature-flags-platform/pull/116) open, exact-head validation pending. Branch `test/qa-001-approval-dashboard-browser-e2e`. |
 | Main head | `05bd877717a44518ffea252f32b6bcfb24164cf4` (PR #115 APPROVAL-UI-006 merge). Post-merge CI [#47486900862](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47486900862) and Security [#47486900754](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47486900754) passed. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
@@ -1035,7 +1035,7 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 ## QA-001 — current implementation handoff
 
 - **Baseline:** `main` at `05bd877717a44518ffea252f32b6bcfb24164cf4`, PR #115 merge.
-- **Branch:** `test/qa-001-approval-dashboard-browser-e2e`.
+- **Branch / PR:** `test/qa-001-approval-dashboard-browser-e2e`, PR [#116](https://github.com/armanpreet-singh/feature-flags-platform/pull/116) open; base `main` at `05bd877717a44518ffea252f32b6bcfb24164cf4`.
 - **Scope:** A dependency-free Chromium/Chrome DevTools Protocol journey covers signed-out approval-route protection, registration, sign-in, protected profile, authenticated organization creation/activation and owner-managed delegation opt-in.
 - **CI wiring:** `pnpm smoke` starts the real API plus a local Next.js development server only when `APPROVAL_BROWSER_E2E=true`; the workflow supplies local Better Auth/JWKS/API origins, isolated PostgreSQL and stub email delivery. Existing production builds and Docker image smoke tests remain in the same workflow.
 - **Safety:** no real email, invitations, delegation grants, Neon/production database writes, migrations, provider/secret changes or deployments.
