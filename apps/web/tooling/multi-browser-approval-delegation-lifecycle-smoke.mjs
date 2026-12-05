@@ -198,6 +198,15 @@ async function ensureDelegationPolicy(pool, page, engineName) {
 }
 
 async function readLatestDelegation(pool, delegationId = null) {
+  if (delegationId !== null) {
+    assert.equal(typeof delegationId, "string", "Expected a persisted delegation UUID");
+    assert.match(
+      delegationId,
+      /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i,
+      "Expected delegation id to be a UUID from the disposable test fixture",
+    );
+  }
+
   const result = await pool.query(
     `SELECT id, status, duration_days, delegator_subject, delegate_subject, accepted_at, declined_at,
       revoked_at, revoked_by, expired_at, expires_at
