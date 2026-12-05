@@ -128,6 +128,7 @@ test("the cross-browser project and flag lifecycle smoke is wired into the dispo
   assert.match(projectFlagLifecycleRunner, /dashboard-archive-confirmation/);
   assert.match(projectFlagLifecycleRunner, /Feature flag created\./);
   assert.match(projectFlagLifecycleRunner, /Feature flag details updated\./);
+  assert.match(projectFlagLifecycleRunner, /page\.waitForFunction\([\s\S]*?document\.querySelector\("\.dashboard-flag-edit \[role=status\]"\)/);
   assert.match(projectFlagLifecycleRunner, /flag-archived/);
   assert.match(projectFlagLifecycleRunner, /A feature flag with this key already exists in the project\./);
   assert.match(projectFlagLifecycleRunner, /public\.project WHERE id = \$1 AND organization_id = \$2/);
