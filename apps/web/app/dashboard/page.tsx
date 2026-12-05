@@ -95,10 +95,10 @@ function FlagCard({
                 environmentName={configuration.environment.name}
                 enabled={configuration.enabled}
               />
-            </section>
+            </div>
           ))
         )}
-      </div>
+      </section>
 
       <p className="dashboard-approval-note">
         Environment changes are proposals, not immediate toggles. The current
