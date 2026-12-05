@@ -1,6 +1,6 @@
 # Architecture and Engineering Decisions
 
-Last updated: 2026-12-04
+Last updated: 2026-12-05
 
 This log distinguishes repository facts, requirements from the project specification, provisional architecture proposals and decisions still needing approval. A target technology listed here is not evidence that it has been installed.
 
@@ -1200,7 +1200,7 @@ This log distinguishes repository facts, requirements from the project specifica
 
 ## DEC-111 — Dashboard management for scoped approval delegation (APPROVAL-UI-006)
 
-- **Status:** Implemented in APPROVAL-UI-006 / PR #115; exact-head CI/Security passed, pending owner review.
+- **Status:** Complete — PR #115 merged as `05bd877717a44518ffea252f32b6bcfb24164cf4`; exact-head CI/Security and post-merge CI/Security passed.
 - **Context:** PR #113 delivers the tenant-scoped delegation API and PR #112 / DEC-109 accepts the explicit-consent, one-hop, time-bounded delegation model. Users need a secure authenticated interface to manage grants without expanding the authorization surface.
 - **Decision:** Reuse the existing approval policy and delegation endpoints. Add the existing owner-only `approvalDelegationEnabled` policy field to the current quorum/expiry form and submit all three effective values together. Allow owner/admin grant creation only for a current active member of the active organization; the web server resolves the member's email to their verified subject using Better Auth server APIs. Do not create invitations or memberships.
 - **Lifecycle UX:** Show tenant-scoped incoming/outgoing grant history. The intended delegate may accept or decline a pending grant; the grantor or organization owner may revoke pending/active grants. Use the existing API routes as the final authorization boundary and confirm revocation before submission.
@@ -1208,3 +1208,14 @@ This log distinguishes repository facts, requirements from the project specifica
 - **Compatibility:** Preserve the existing quorum (1–5) and request expiry (1–30 days) fields and send them alongside the delegation opt-in setting. Policy changes affect only newly created requests and never rewrite existing voter snapshots.
 - **Boundaries:** Dashboard/web only; no new endpoint, permission, schema/migration, notification, external invitation, escalation, staged group, conditional routing, production database, provider, secret or deployment change.
 - **References:** DEC-109; APPROVAL-ARCH-001; APPROVAL-API-004; GAP-018; PR #115.
+
+
+## DEC-112 — Dependency-free Chromium regression for authenticated approval UI (QA-001)
+
+- **Status:** Implementation in progress on `test/qa-001-approval-dashboard-browser-e2e`, based on PR #115 merge `05bd877717a44518ffea252f32b6bcfb24164cf4`.
+- **Context:** The approval dashboard gained an authenticated organization workflow, but CI previously covered helper/server integration without exercising actual browser interactions. GAP-005 calls for incremental browser/E2E coverage while avoiding an unnecessary dependency addition.
+- **Decision:** Use the Chrome binary supplied by the GitHub-hosted Ubuntu runner and Node.js' built-in WebSocket implementation to drive the Chrome DevTools Protocol. Do not add Playwright, Selenium, a runtime package or a second lockfile solely for this bounded flow.
+- **Coverage:** Start with signed-out route protection, registration without automatic sign-in, explicit sign-in, protected profile access, authenticated organization creation/activation and owner-only delegation opt-in. Assert that delegation starts disabled and grant-creation controls appear only after the owner updates policy.
+- **Test environment:** Use disposable CI PostgreSQL, the actual Next.js and API services, local loopback Better Auth/JWKS/API origins and stub email delivery. Run Next.js in development mode only for this browser test so its server-side API client can call the loopback HTTP API; production build and Docker image checks remain separately in CI.
+- **Boundaries:** Do not create invitations or delegation grants, send real email, access Neon/production databases, run production migrations, configure providers/secrets or deploy. The initial Chromium journey is not full cross-browser certification and does not close the need for broader workflow coverage or lint.
+- **References:** GAP-005; QA-001; `.github/workflows/ci.yml`; `tooling/smoke-apps.sh`; `apps/web/tooling/approval-dashboard.browser-e2e.mjs`.
