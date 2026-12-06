@@ -391,9 +391,9 @@ async function runEngine(name, browserType) {
     await signIn(page, adminEmail);
     await activateOrganization(page);
     await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-    const rejectionAdminCard = page.locator(".dashboard-approval-card").filter({
-      hasText: fixture.flagId.slice(0, 8),
-    });
+    const rejectionAdminCard = page.locator(".dashboard-approval-card")
+      .filter({ hasText: fixture.flagId.slice(0, 8) })
+      .filter({ has: page.getByText("Pending", { exact: true }) });
     await rejectionAdminCard.waitFor({ state: "visible", timeout: 60_000 });
     const rejectButton = rejectionAdminCard.locator("form button.dashboard-danger-submit");
     await rejectButton.waitFor({ state: "visible", timeout: 30_000 });

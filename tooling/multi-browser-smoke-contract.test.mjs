@@ -136,6 +136,7 @@ test("the cross-browser approval lifecycle smoke is wired into the disposable ap
   const rejectionPendingPersisted = approvalLifecycleRunner.indexOf("const rejectionRequest = await readLatestRequest(pool, fixture)");
   const rejectionAdminSignIn = approvalLifecycleRunner.indexOf("await signIn(page, adminEmail);", rejectionPendingPersisted);
   const rejectionAction = approvalLifecycleRunner.indexOf("await rejectButton.click()");
+  assert.ok(approvalLifecycleRunner.includes('has: page.getByText("Pending", { exact: true })'));
   const rejectedFilter = approvalLifecycleRunner.indexOf('new URL("/dashboard/approvals?status=rejected", baseUrl)');
   const rejectedStatePersisted = approvalLifecycleRunner.indexOf('assert.equal(rejectedRequest.status, "rejected")');
   const rejectionDecisionPersisted = approvalLifecycleRunner.indexOf('assert.equal(rejectionDecision.rows[0].decision, "rejected")');
