@@ -475,3 +475,51 @@ test("cross-browser revocation retains a previously committed delegated vote and
   assert.match(scenario, /committedDecisionsAfterRevocation\.length, 2/);
   assert.match(scenario, /QA-015 approved disable must remain applied \(enabled=false\)/);
 });
+
+test("cross-browser quorum journey denies an uncast delegated vote after grant expiry", () => {
+  const phase5 = approvalQuorumRunner.indexOf("// QA-016 phase 5:");
+  const expiryPhase = approvalQuorumRunner.indexOf("// QA-018 phase 1:");
+  const expiryComplete = approvalQuorumRunner.indexOf(
+    'console.log(name + ": expired delegation blocked its uncast vote',
+    expiryPhase,
+  );
+  assert.ok(phase5 >= 0 && expiryPhase > phase5 && expiryComplete > expiryPhase,
+    "QA-018 must run after the revocation journey and remain a bounded browser phase");
+  const scenario = approvalQuorumRunner.slice(expiryPhase, expiryComplete);
+  for (const expected of [
+    "createDelegationForMember(page, pool)",
+    'waitForDelegatedGrant(pool, expiryDelegation.id, "active")',
+    "expiredVoteSnapshotResult",
+    'expiredDelegateSnapshot?.source, "delegated"',
+    "expiredDelegateSnapshot?.delegation_id, expiryDelegation.id",
+    "UPDATE public.approval_delegation SET expires_at = created_at + INTERVAL '1 millisecond'",
+    'activeButExpiredGrant.rows[0]?.status, "active"',
+    "activeButExpiredGrant.rows[0]?.deadline_due, true",
+    'url.searchParams.get("error") === "forbidden"',
+    "Your organization role cannot perform that approval action.",
+    "deniedExpiredVoteAudit.rowCount, 0",
+    "snapshotAfterExpiredVoteDenial.rows, expiredVoteSnapshot",
+    'waitForDelegatedGrant(pool, expiryDelegation.id, "expired")',
+    "approval.delegation.expired",
+    "approval-delegation-expiry",
+    "the grantor retains direct approval authority after grant expiry",
+    "direct quorum completion must preserve the original delegated snapshot",
+    "only the two direct votes may complete quorum and apply the proposed disable",
+  ]) {
+    assert.ok(scenario.includes(expected), "QA-018 browser coverage must retain: " + expected);
+  }
+  assert.ok(scenario.includes("readDecisions(pool, expiredVoteSubmitted.id)).length, 0"),
+    "expired delegated vote must not create a decision");
+  assert.ok(scenario.includes("readConfiguration(pool, expiredVoteFixture), true"),
+    "expired delegated vote must not apply the pending configuration");
+  assert.ok(scenario.includes("expiredVoteDecisions.some((row) => row.actor_id === delegateId), false"),
+    "only the direct approvers may appear in the completed decisions");
+  const activeBeforeVote = scenario.indexOf("activeButExpiredGrant");
+  const deniedVote = scenario.indexOf('url.searchParams.get("error") === "forbidden"');
+  const lazyExpiry = scenario.indexOf('waitForDelegatedGrant(pool, expiryDelegation.id, "expired")');
+  const firstDirectVote = scenario.indexOf("the grantor retains direct approval authority after grant expiry");
+  const finalDirectVote = scenario.indexOf("only the two direct votes may complete quorum and apply the proposed disable");
+  assert.ok(activeBeforeVote >= 0 && deniedVote > activeBeforeVote && lazyExpiry > deniedVote &&
+    firstDirectVote > lazyExpiry && finalDirectVote > firstDirectVote,
+    "QA-018 must prove the DB deadline denies first, lazy expiry is audited, and direct quorum completes afterward");
+});
