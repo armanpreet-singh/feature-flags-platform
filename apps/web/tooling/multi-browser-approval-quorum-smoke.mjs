@@ -543,7 +543,7 @@ async function runEngine(name, browserType) {
       name + " one recorded approval must leave the enabled configuration unchanged");
 
     const dueExpiry = await pool.query(
-      "UPDATE public.approval_request SET expires_at = clock_timestamp() - INTERVAL '1 second' " +
+      "UPDATE public.approval_request SET expires_at = created_at + INTERVAL '1 millisecond' " +
       "WHERE id = $1 AND organization_id = $2 AND status = 'pending' RETURNING id",
       [expirySubmitted.id, organizationId],
     );
