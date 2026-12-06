@@ -777,14 +777,14 @@ async function runEngine(name, browserType) {
     await signOut(page, firstAdminEmail);
     await signIn(page, delegateEmail);
     await activateOrganization(page);
-    await page.goto(new URL("/dashboard/approvals?status=pending", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
     let delegatedCard = approvalCard(page, delegatedFixture, "Pending");
     await delegatedCard.waitFor({ state: "visible", timeout: 60_000 });
     await delegatedCard.getByText("0 of 2 required approvals", { exact: true }).waitFor({ state: "visible" });
     await delegatedCard.getByRole("button", { name: "Approve", exact: true }).click();
     await page.waitForURL((url) =>
       url.pathname === "/dashboard/approvals" &&
-      url.searchParams.get("status") === "pending" &&
+      url.searchParams.get("status") === "all" &&
       url.searchParams.get("notice") === "decision-recorded",
     { timeout: 60_000, waitUntil: "domcontentloaded" });
     delegatedCard = approvalCard(page, delegatedFixture, "Pending");
@@ -809,14 +809,14 @@ async function runEngine(name, browserType) {
     await signOut(page, delegateEmail);
     await signIn(page, ownerEmail);
     await activateOrganization(page);
-    await page.goto(new URL("/dashboard/approvals?status=pending", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
     delegatedCard = approvalCard(page, delegatedFixture, "Pending");
     await delegatedCard.waitFor({ state: "visible", timeout: 60_000 });
     await delegatedCard.getByText("1 of 2 required approvals", { exact: true }).waitFor({ state: "visible" });
     await delegatedCard.getByRole("button", { name: "Approve", exact: true }).click();
     await page.waitForURL((url) =>
       url.pathname === "/dashboard/approvals" &&
-      url.searchParams.get("status") === "pending" &&
+      url.searchParams.get("status") === "all" &&
       url.searchParams.get("notice") === "decision-recorded",
     { timeout: 60_000, waitUntil: "domcontentloaded" });
 
