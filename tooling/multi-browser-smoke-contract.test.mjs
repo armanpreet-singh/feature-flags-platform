@@ -32,6 +32,16 @@ test("the smoke runner keeps the deep Chromium journey and gates the new browser
   assert.match(smokeRunner, /multi-browser-auth-smoke\.mjs/);
 });
 
+test("authenticated browser smoke enables the integrated Next.js development server", () => {
+  const serverSelection = smokeRunner.indexOf('if [[ "${APPROVAL_BROWSER_E2E:-false}" == "true" ]]');
+  const devStart = smokeRunner.indexOf("next dev", serverSelection);
+  const productionStart = smokeRunner.indexOf("next start", serverSelection);
+  assert.ok(serverSelection >= 0 && devStart > serverSelection && productionStart > devStart);
+  const elseIndex = smokeRunner.indexOf("\nelse\n", serverSelection);
+  assert.ok(elseIndex >= 0 && elseIndex < productionStart,
+    "the auth integration and browser journeys must share the same hydrated app server mode");
+});
+
 test("the Chromium approval smoke dispatches browser mouse input for the controlled delegation checkbox", () => {
   assert.match(approvalDashboardRunner, /element\.scrollIntoView\(\{ block: 'center', inline: 'center' \}\)/);
   assert.match(approvalDashboardRunner, /Input\.dispatchMouseEvent/);
@@ -436,7 +446,7 @@ test("the cross-browser quorum journey proves live revocation blocks an uncast d
   );
   const scenarioStart = phasePositions[0];
   const scenarioEnd = approvalQuorumRunner.indexOf(
-    'console.log(name + ": live delegation revocation blocked the uncast delegate vote',
+    'console.log(`${name}: live delegation revocation blocked the uncast delegate vote',
     scenarioStart,
   );
   assert.ok(scenarioEnd > scenarioStart, "the QA-016 scenario must be bounded by its completion assertion");
@@ -474,4 +484,95 @@ test("cross-browser revocation retains a previously committed delegated vote and
   assert.match(scenario, /ORDER BY id/);
   assert.match(scenario, /committedDecisionsAfterRevocation\.length, 2/);
   assert.match(scenario, /QA-015 approved disable must remain applied \(enabled=false\)/);
+});
+
+test("quorum browser harness verifies server-side sign-in and recovers one transient owner-policy render", () => {
+  const signInStart = approvalQuorumRunner.indexOf("async function signIn(page, email) {");
+  const signInEnd = approvalQuorumRunner.indexOf("async function signOut(", signInStart);
+  const signIn = approvalQuorumRunner.slice(signInStart, signInEnd);
+  assert.ok(signInStart >= 0 && signInEnd > signInStart);
+  assert.ok(signIn.includes('window.location.pathname === "/profile" && body.includes(address)'));
+  assert.ok(signIn.includes("async function fillAndSubmit()"));
+  assert.ok(signIn.includes('submit?.disabled && submit.textContent?.includes("Please wait")'));
+  assert.ok(signIn.includes("if (!submitState && new URL(page.url()).pathname === \"/sign-in\")"));
+  assert.ok(signIn.includes("Sign-in form submit handler did not activate"));
+  assert.ok(signIn.includes("const profileUrl = new URL(\"/profile\", baseUrl).toString()"));
+  assert.ok(signIn.includes('waitForLoadState("networkidle", { timeout: 5_000 })'));
+  assert.ok(signIn.includes('await page.goto(profileUrl, { waitUntil: "domcontentloaded" })'));
+  assert.ok(!signIn.includes("page.request.get(profileUrl)"),
+    "sign-in must verify the authenticated profile in the browser rather than relying on a separate response body");
+  const policyWaitStart = approvalQuorumRunner.indexOf("async function waitForOwnerPolicyForm(page) {");
+  const policyWaitEnd = approvalQuorumRunner.indexOf("async function saveQuorumPolicy(", policyWaitStart);
+  const policyWait = approvalQuorumRunner.slice(policyWaitStart, policyWaitEnd);
+  assert.ok(policyWaitStart >= 0 && policyWaitEnd > policyWaitStart);
+  assert.ok(policyWait.includes('policyForm.waitFor({ state: "visible", timeout: 30_000 })'));
+  assert.ok(policyWait.includes('page.reload({ waitUntil: "domcontentloaded" })'));
+  assert.ok(policyWait.includes("Owner approval policy form remained absent"));
+});
+
+test("QA-018 preserves the owner session through replacement-grant expiry and direct quorum completion", () => {
+  const expiryPhase = approvalQuorumRunner.indexOf("// QA-018 phase 1:");
+  const replacement = approvalQuorumRunner.indexOf("const replacementExpiryDelegation = await createDelegationForMember(page, pool)", expiryPhase);
+  const ownerCompletion = approvalQuorumRunner.indexOf("The original request's two direct approvers can still complete its unchanged quorum.", replacement);
+  assert.ok(expiryPhase >= 0 && replacement > expiryPhase && ownerCompletion > replacement);
+  const replacementHandoff = approvalQuorumRunner.slice(expiryPhase, replacement);
+  const completionHandoff = approvalQuorumRunner.slice(ownerCompletion, ownerCompletion + 450);
+  assert.ok(replacementHandoff.includes("openAsForQA016(delegateEmail, ownerEmail)"),
+    "the delegate must sign out before the owner creates the replacement grant");
+  assert.ok(completionHandoff.includes("openAsForQA016(ownerEmail, ownerEmail)"),
+    "the owner session must be retained when the owner casts the first direct vote");
+});
+
+test("cross-browser quorum journey denies an uncast delegated vote after grant expiry", () => {
+  const phase5 = approvalQuorumRunner.indexOf("// QA-016 phase 5:");
+  const expiryPhase = approvalQuorumRunner.indexOf("// QA-018 phase 1:");
+  const expiryComplete = approvalQuorumRunner.indexOf(
+    'console.log(`${name}: expired delegation blocked its uncast vote',
+    expiryPhase,
+  );
+  assert.ok(phase5 >= 0 && expiryPhase > phase5 && expiryComplete > expiryPhase,
+    "QA-018 must run after the revocation journey and remain a bounded browser phase");
+  const scenario = approvalQuorumRunner.slice(expiryPhase, expiryComplete);
+  for (const expected of [
+    "createDelegationForMember(page, pool)",
+    "const replacementExpiryDelegation = await createDelegationForMember(page, pool)",
+    'waitForDelegatedGrant(pool, expiryDelegation.id, "active")',
+    "expiredVoteSnapshotResult",
+    'expiredDelegateSnapshot?.source, "delegated"',
+    "expiredDelegateSnapshot?.delegation_id, expiryDelegation.id",
+    "UPDATE public.approval_delegation SET expires_at = created_at + INTERVAL '1 millisecond'",
+    'activeButExpiredGrant.rows[0]?.status, "active"',
+    "activeButExpiredGrant.rows[0]?.deadline_due, true",
+    "grantAfterDeniedVote",
+    'grantAfterDeniedVote.rows[0]?.status, "active"',
+    "grantAfterDeniedVote.rows[0]?.deadline_due, true",
+    'url.searchParams.get("error") === "forbidden"',
+    "Your organization role cannot perform that approval action.",
+    "deniedExpiredVoteAudit.rowCount, 0",
+    "snapshotAfterExpiredVoteDenial.rows, expiredVoteSnapshot",
+    'waitForDelegatedGrant(pool, expiryDelegation.id, "expired")',
+    "approval.delegation.expired",
+    "approval-delegation-expiry",
+    'assertDelegationAudit(pool, replacementExpiryDelegation.id, "approval.delegation.created", ownerId)',
+    "the grantor retains direct approval authority after grant expiry",
+    "direct quorum completion must preserve the original delegated snapshot",
+    "only the two direct votes may complete quorum and apply the proposed disable",
+  ]) {
+    assert.ok(scenario.includes(expected), `QA-018 browser coverage must retain: ${expected}`);
+  }
+  assert.ok(scenario.includes("readDecisions(pool, expiredVoteSubmitted.id)).length, 0"),
+    "expired delegated vote must not create a decision");
+  assert.ok(scenario.includes("readConfiguration(pool, expiredVoteFixture), true"),
+    "expired delegated vote must not apply the pending configuration");
+  assert.ok(scenario.includes("expiredVoteDecisions.some((row) => row.actor_id === delegateId), false"),
+    "only the direct approvers may appear in the completed decisions");
+  const activeBeforeVote = scenario.indexOf("activeButExpiredGrant");
+  const deniedVote = scenario.indexOf('url.searchParams.get("error") === "forbidden"');
+  const replacementGrantCreation = scenario.indexOf("const replacementExpiryDelegation = await createDelegationForMember(page, pool)");
+  const lazyExpiry = scenario.indexOf('waitForDelegatedGrant(pool, expiryDelegation.id, "expired")');
+  const firstDirectVote = scenario.indexOf("the grantor retains direct approval authority after grant expiry");
+  const finalDirectVote = scenario.indexOf("only the two direct votes may complete quorum and apply the proposed disable");
+  assert.ok(activeBeforeVote >= 0 && deniedVote > activeBeforeVote && replacementGrantCreation > deniedVote &&
+    lazyExpiry > replacementGrantCreation && firstDirectVote > lazyExpiry && finalDirectVote > firstDirectVote,
+    "QA-018 must prove the DB deadline denies first, lazy expiry is audited, and direct quorum completes afterward");
 });

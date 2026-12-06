@@ -103,14 +103,83 @@ async function readUserId(pool, email, description) {
 }
 
 async function signIn(page, email) {
-  await page.goto(new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("networkidle");
-  await page.locator('input[name="email"]').waitFor({ state: "visible" });
-  await page.locator('input[name="email"]').fill(email);
-  await page.locator('input[name="password"]').fill(password);
-  await page.locator('form button[type="submit"]').click();
-  await page.waitForURL((url) => url.pathname === "/profile", { timeout: 60_000, waitUntil: "domcontentloaded" });
-  await page.waitForFunction((address) => (document.body?.textContent ?? "").includes(address), email, { timeout: 60_000 });
+  const signInUrl = new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString();
+  const profileUrl = new URL("/profile", baseUrl).toString();
+  await page.goto(signInUrl, { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("load");
+
+  async function fillAndSubmit() {
+    await page.locator('input[name="email"]').waitFor({ state: "visible" });
+    await page.locator('input[name="email"]').fill(email);
+    await page.locator('input[name="password"]').fill(password);
+    await page.locator('form button[type="submit"]').click();
+
+    // The React handler sets pending=true before issuing the Better Auth request.
+    // A visible-but-not-yet-hydrated form can otherwise perform a native GET submit
+    // and silently return to /sign-in in WebKit.
+    return page.waitForFunction((address) => {
+      const body = document.body?.textContent ?? "";
+      if (window.location.pathname === "/profile") return "profile-navigation";
+      if (body.includes(address) && window.location.pathname === "/profile") return "profile";
+      if (document.querySelector('.auth-error[role="alert"]')?.textContent?.trim()) return "error";
+      const submit = document.querySelector("button.auth-submit");
+      if (submit?.disabled && submit.textContent?.includes("Please wait")) return "pending";
+      return null;
+    }, email, { timeout: 5_000 }).catch(() => null);
+  }
+
+  let submitState = await fillAndSubmit();
+  if (!submitState && new URL(page.url()).pathname === "/sign-in") {
+    // Retry once after a fresh document load when the first click did not reach
+    // the hydrated React submit handler. This is a test-harness recovery only.
+    await page.goto(signInUrl, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("load");
+    submitState = await fillAndSubmit();
+  }
+  assert.ok(submitState,
+    "Sign-in form submit handler did not activate for " + email +
+    "; page remained at " + page.url());
+
+  let clientNavigationError = null;
+  try {
+    // Checking pathname alone can observe Next's history update before its RSC
+    // navigation has completed; wait for the authenticated identity as well.
+    await page.waitForFunction((address) => {
+      const body = document.body?.textContent ?? "";
+      if (window.location.pathname === "/profile" && body.includes(address)) return true;
+      return window.location.pathname === "/sign-in" &&
+        Boolean(document.querySelector('.auth-error[role="alert"]')?.textContent?.trim());
+    }, email, { timeout: 15_000 });
+  } catch (error) {
+    clientNavigationError = error;
+  }
+
+  if (clientNavigationError) {
+    // A failed Next.js RSC fetch can leave WebKit on the sign-in document even
+    // after Better Auth has issued a valid session cookie. Let remaining work
+    // settle, then verify the session through a full document navigation.
+    await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
+    const browserProfileText = (await page.locator("body").textContent().catch(() => "")) ?? "";
+    if (new URL(page.url()).pathname !== "/profile" || !browserProfileText.includes(email)) {
+      await page.goto(profileUrl, { waitUntil: "domcontentloaded" });
+    }
+  }
+
+  if (new URL(page.url()).pathname === "/sign-in") {
+    const signInError = await page.locator('.auth-error[role="alert"]').textContent().catch(() => null);
+    const pageText = ((await page.locator("body").textContent().catch(() => "")) ?? "")
+      .replace(/\\s+/g, " ")
+      .slice(0, 500);
+    throw new Error(
+      "Sign-in did not reach the authenticated profile for " + email +
+      "; returned to " + page.url() + ". " +
+      (signInError?.trim() || "No form error was rendered. Page text: " + pageText),
+    );
+  }
+
+  assert.equal(new URL(page.url()).pathname, "/profile",
+    "Sign-in must reach the authenticated profile for " + email + "; landed on " + page.url());
+  await page.getByText(email, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
 }
 
 async function signOut(page, email) {
@@ -161,7 +230,7 @@ async function ensureOrganization(pool) {
 async function activateOrganization(page) {
   await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   // The switch is client-controlled; wait for hydration before using it in Firefox/WebKit.
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   const card = page.locator(".organization-card").filter({
     has: page.getByRole("heading", { name: organizationName, exact: true }),
   });
@@ -198,11 +267,41 @@ async function waitForPolicy(pool, expectedRequiredApprovals, expectedDelegation
   });
 }
 
+async function waitForOwnerPolicyForm(page) {
+  const policyForm = page.locator(".dashboard-approval-policy-form");
+  try {
+    await policyForm.waitFor({ state: "visible", timeout: 30_000 });
+    return policyForm;
+  } catch (firstError) {
+    const firstPageText = (await page.locator("body").innerText().catch(() => ""))
+      .replace(/\s+/g, " ")
+      .slice(0, 1_000);
+    console.warn(
+      "Owner approval policy form was absent after navigation to " + page.url() +
+      "; retrying once with a full server navigation. Page text: " + firstPageText,
+    );
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("load");
+    try {
+      await policyForm.waitFor({ state: "visible", timeout: 30_000 });
+      return policyForm;
+    } catch (retryError) {
+      const finalPageText = (await page.locator("body").innerText().catch(() => ""))
+        .replace(/\s+/g, " ")
+        .slice(0, 1_000);
+      throw new Error(
+        "Owner approval policy form remained absent after one full reload at " +
+        page.url() + ". Page text: " + finalPageText,
+        { cause: retryError ?? firstError },
+      );
+    }
+  }
+}
+
 async function saveQuorumPolicy(pool, page, requiredApprovals) {
   await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("networkidle");
-  const policyForm = page.locator(".dashboard-approval-policy-form");
-  await policyForm.waitFor({ state: "visible", timeout: 60_000 });
+  await page.waitForLoadState("load");
+  const policyForm = await waitForOwnerPolicyForm(page);
   await policyForm.locator('select[name="requiredApprovals"]').selectOption(String(requiredApprovals));
   const delegationToggle = policyForm.locator('input[aria-label="Allow approval delegation"]');
   await delegationToggle.waitFor({ state: "visible", timeout: 30_000 });
@@ -215,9 +314,8 @@ async function saveQuorumPolicy(pool, page, requiredApprovals) {
 
 async function saveDelegatedQuorumPolicy(pool, page, requiredApprovals) {
   await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("networkidle");
-  const policyForm = page.locator(".dashboard-approval-policy-form");
-  await policyForm.waitFor({ state: "visible", timeout: 60_000 });
+  await page.waitForLoadState("load");
+  const policyForm = await waitForOwnerPolicyForm(page);
   await policyForm.locator('select[name="requiredApprovals"]').selectOption(String(requiredApprovals));
   const delegationToggle = policyForm.locator('input[aria-label="Allow approval delegation"]');
   await delegationToggle.waitFor({ state: "visible", timeout: 30_000 });
@@ -407,8 +505,7 @@ async function waitForDelegatedGrant(pool, delegationId, expectedStatus) {
   return waitForCondition({
     read: async () => {
       const result = await pool.query(
-        "SELECT id, status, accepted_at, revoked_at FROM public.approval_delegation " +
-        "WHERE id = $1 AND organization_id = $2",
+        `SELECT id, status, accepted_at, revoked_at, expired_at, expires_at FROM public.approval_delegation WHERE id = $1 AND organization_id = $2`,
         [delegationId, organizationId],
       );
       return result.rows[0] ?? null;
@@ -505,8 +602,17 @@ async function runEngine(name, browserType) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await context.newPage();
     page.on("pageerror", (error) => {
-      if (name === "WebKit" && knownWebKitDiagnostic(error.message)) ignoredDiagnostics.push(error.message);
-      else pageErrors.push(error.message);
+      if (name === "WebKit" && knownWebKitDiagnostic(error.message)) {
+        ignoredDiagnostics.push(error.message);
+      } else {
+        pageErrors.push(error.message);
+        console.error(`${name}: uncaught browser error: ${error.message}`);
+      }
+    });
+    page.on("console", (message) => {
+      if (message.type() === "error") {
+        console.error(`${name}: browser console error: ${message.text()}`);
+      }
     });
 
     await ensureAccounts(pool, page);
@@ -521,6 +627,7 @@ async function runEngine(name, browserType) {
       }
       await activateOrganization(page);
       await page.goto(new URL(path, baseUrl).toString(), { waitUntil: "domcontentloaded" });
+      await page.waitForLoadState("load");
     }
 
     await saveQuorumPolicy(pool, page, 2);
@@ -791,7 +898,7 @@ async function runEngine(name, browserType) {
     await signIn(page, delegateEmail);
     await activateOrganization(page);
     await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-    await page.waitForLoadState("networkidle");
+    await page.waitForLoadState("load");
     const pendingGrantCard = approvalCard(page, pendingDelegationFixture, "Pending");
     assert.equal(await pendingGrantCard.count(), 0,
       name + " a member with a pending, unaccepted grant must not see the approval request");
@@ -810,7 +917,7 @@ async function runEngine(name, browserType) {
 
     // Acceptance is forward-only: it must not retrofit the already-snapshotted pending request.
     await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-    await page.waitForLoadState("networkidle");
+    await page.waitForLoadState("load");
     assert.equal(await pendingGrantCard.count(), 0,
       name + " accepting a grant must not retroactively add the member to an existing request");
     assert.deepEqual(await readSnapshot(pool, pendingGrantRequest.id), pendingGrantSnapshot);
@@ -1133,7 +1240,218 @@ async function runEngine(name, browserType) {
     await openAsForQA016(secondAdminEmail, ownerEmail);
     await saveQuorumPolicy(pool, page, 2);
 
-    console.log(name + ": live delegation revocation blocked the uncast delegate vote; direct voters completed the unchanged quorum");
+    // QA-018 phase 1: an accepted grant expires after a pending request snapshots the delegate.
+    await saveDelegatedQuorumPolicy(pool, page, 2);
+    const expiryDelegation = await createDelegationForMember(page, pool);
+    await assertDelegationAudit(pool, expiryDelegation.id, "approval.delegation.created", ownerId);
+
+    await signOut(page, ownerEmail);
+    await signIn(page, delegateEmail);
+    await activateOrganization(page);
+    await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("load");
+    const pendingExpiryDelegation = page.locator(".dashboard-approval-delegation-card")
+      .filter({ has: page.getByText("Incoming delegation", { exact: true }) })
+      .filter({ has: page.getByText("Pending acceptance", { exact: true }) });
+    await pendingExpiryDelegation.waitFor({ state: "visible", timeout: 60_000 });
+    await pendingExpiryDelegation.getByRole("button", { name: "Accept", exact: true }).click();
+    await page.getByText(/Delegation accepted\./).waitFor({ state: "visible", timeout: 60_000 });
+    const acceptedExpiryDelegation = await waitForDelegatedGrant(pool, expiryDelegation.id, "active");
+    assert.ok(acceptedExpiryDelegation.accepted_at instanceof Date);
+    await assertDelegationAudit(pool, expiryDelegation.id, "approval.delegation.accepted", delegateId);
+
+    await signOut(page, delegateEmail);
+    await signIn(page, ownerEmail);
+    await activateOrganization(page);
+    const expiredVoteFixture = await seedFixture(pool, name.toLowerCase() + "-expired-delegation-vote");
+    await signOut(page, ownerEmail);
+    await signIn(page, firstAdminEmail);
+    await activateOrganization(page);
+    const expiredVoteDashboardPath = "/dashboard?projectId=" + encodeURIComponent(expiredVoteFixture.projectId);
+    await page.goto(new URL(expiredVoteDashboardPath, baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    const expiredVoteDisableButton = page.getByRole("button", {
+      name: "Request disable for " + expiredVoteFixture.flagKey + " in " + expiredVoteFixture.environmentName,
+      exact: true,
+    });
+    await expiredVoteDisableButton.waitFor({ state: "visible", timeout: 60_000 });
+    await expiredVoteDisableButton.click();
+    await page.locator(".dashboard-config-request [role=status]").filter({
+      hasText: /^Change request submitted\./,
+    }).waitFor({ state: "visible", timeout: 60_000 });
+
+    const expiredVoteSubmitted = await readRequest(pool, expiredVoteFixture);
+    assert.equal(expiredVoteSubmitted.status, "pending");
+    assert.equal(expiredVoteSubmitted.requested_by, firstAdminId);
+    assert.equal(expiredVoteSubmitted.required_approvals, 2);
+    const expiredVoteSnapshotResult = await pool.query(
+      "SELECT approver_subject, source, delegator_subject, delegation_id " +
+      "FROM public.approval_request_approver WHERE approval_request_id = $1 ORDER BY approver_subject",
+      [expiredVoteSubmitted.id],
+    );
+    const expiredVoteSnapshot = expiredVoteSnapshotResult.rows.map((row) => ({ ...row }));
+    assert.deepStrictEqual(
+      new Set(expiredVoteSnapshot.map((row) => row.approver_subject)),
+      new Set([ownerId, secondAdminId, delegateId]),
+    );
+    const expiredDelegateSnapshot = expiredVoteSnapshot.find((row) => row.approver_subject === delegateId);
+    assert.equal(expiredDelegateSnapshot?.source, "delegated");
+    assert.equal(expiredDelegateSnapshot?.delegator_subject, ownerId);
+    assert.equal(expiredDelegateSnapshot?.delegation_id, expiryDelegation.id);
+    assert.equal(await readConfiguration(pool, expiredVoteFixture), true,
+      name + " request created with an accepted delegation must not apply the proposed disable");
+
+    // Load the delegate's pending card before moving the grant deadline into the past.
+    await signOut(page, firstAdminEmail);
+    await signIn(page, delegateEmail);
+    await activateOrganization(page);
+    await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("load");
+    const expiredDelegatedVoteCard = approvalCard(page, expiredVoteFixture, "Pending");
+    await expiredDelegatedVoteCard.waitFor({ state: "visible", timeout: 60_000 });
+    await expiredDelegatedVoteCard.getByText("0 of 2 required approvals", { exact: true })
+      .waitFor({ state: "visible", timeout: 60_000 });
+    await expiredDelegatedVoteCard.getByRole("button", { name: "Approve", exact: true }).waitFor({ state: "visible" });
+
+    // Test-only: expire the accepted grant in disposable CI PostgreSQL while leaving its status active.
+    const forcedDelegationExpiry = await pool.query(
+      "UPDATE public.approval_delegation SET expires_at = created_at + INTERVAL '1 millisecond' " +
+      "WHERE id = $1 AND organization_id = $2 AND status = 'active' " +
+      "AND created_at + INTERVAL '1 millisecond' <= clock_timestamp() RETURNING expires_at",
+      [expiryDelegation.id, organizationId],
+    );
+    assert.equal(forcedDelegationExpiry.rowCount, 1,
+      name + " accepted disposable grant must be moved past its database-clock deadline");
+    assert.ok(forcedDelegationExpiry.rows[0].expires_at instanceof Date);
+    assert.ok(forcedDelegationExpiry.rows[0].expires_at.getTime() < Date.now());
+    const activeButExpiredGrant = await pool.query(
+      "SELECT status, expires_at <= clock_timestamp() AS deadline_due FROM public.approval_delegation " +
+      "WHERE id = $1 AND organization_id = $2",
+      [expiryDelegation.id, organizationId],
+    );
+    assert.equal(activeButExpiredGrant.rows[0]?.status, "active",
+      name + " vote must be denied by the deadline check before the lazy status transition");
+    assert.equal(activeButExpiredGrant.rows[0]?.deadline_due, true);
+
+    // The already-rendered vote now reaches the API's unexpired-grant predicate and must fail closed.
+    await expiredDelegatedVoteCard.getByRole("button", { name: "Approve", exact: true }).click();
+    await page.waitForURL((url) =>
+      url.pathname === "/dashboard/approvals" &&
+      url.searchParams.get("error") === "forbidden",
+    { timeout: 60_000, waitUntil: "domcontentloaded" });
+    await page.getByText("Your organization role cannot perform that approval action.", { exact: true })
+      .waitFor({ state: "visible", timeout: 30_000 });
+    const grantAfterDeniedVote = await pool.query(
+      "SELECT status, expires_at <= clock_timestamp() AS deadline_due FROM public.approval_delegation " +
+      "WHERE id = $1 AND organization_id = $2",
+      [expiryDelegation.id, organizationId],
+    );
+    assert.equal(grantAfterDeniedVote.rows[0]?.status, "active",
+      name + " a denied expired-delegate vote must not trigger the lazy grant-status transition");
+    assert.equal(grantAfterDeniedVote.rows[0]?.deadline_due, true);
+    const deniedExpiredVoteRequest = await readRequest(pool, expiredVoteFixture);
+    assert.equal(deniedExpiredVoteRequest.status, "pending",
+      name + " an expired delegated vote must not transition the pending request");
+    assert.equal((await readDecisions(pool, expiredVoteSubmitted.id)).length, 0,
+      name + " an expired delegated vote must not insert an approval decision");
+    assert.equal(await readConfiguration(pool, expiredVoteFixture), true,
+      name + " an expired delegated vote must not apply the proposed disable");
+    const deniedExpiredVoteAudit = await pool.query(
+      "SELECT id FROM public.audit_event WHERE organization_id = $1 " +
+      "AND resource_type = 'approval_request' AND resource_id = $2 " +
+      "AND action = 'approval.vote_recorded' AND actor_id = $3",
+      [organizationId, expiredVoteSubmitted.id, delegateId],
+    );
+    assert.equal(deniedExpiredVoteAudit.rowCount, 0,
+      name + " an expired delegated-vote attempt must not emit a vote-recorded audit event");
+    const snapshotAfterExpiredVoteDenial = await pool.query(
+      "SELECT approver_subject, source, delegator_subject, delegation_id " +
+      "FROM public.approval_request_approver WHERE approval_request_id = $1 ORDER BY approver_subject",
+      [expiredVoteSubmitted.id],
+    );
+    assert.deepStrictEqual(snapshotAfterExpiredVoteDenial.rows, expiredVoteSnapshot,
+      name + " grant expiry must not rewrite the request-time delegated voter snapshot");
+
+    // The delegate's list view shows the elapsed deadline, but persistence/audit is lazy
+    // and runs on grant mutations. Verify the display, then create a replacement grant
+    // for the same subjects to invoke the existing expireRelated transaction path.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("load");
+    const expiredIncomingDelegation = page.locator(".dashboard-approval-delegation-card")
+      .filter({ has: page.getByText("Incoming delegation", { exact: true }) })
+      .filter({ has: page.getByText("Expired", { exact: true }) });
+    await expiredIncomingDelegation.waitFor({ state: "visible", timeout: 60_000 });
+    await openAsForQA016(delegateEmail, ownerEmail);
+    const replacementExpiryDelegation = await createDelegationForMember(page, pool);
+    await assertDelegationAudit(pool, replacementExpiryDelegation.id, "approval.delegation.created", ownerId);
+    const expiredDelegation = await waitForDelegatedGrant(pool, expiryDelegation.id, "expired");
+    assert.ok(expiredDelegation.expired_at instanceof Date);
+    const delegationExpiryAudit = await pool.query(
+      "SELECT actor_type, actor_id, action FROM public.audit_event " +
+      "WHERE organization_id = $1 AND resource_type = 'approval_delegation' " +
+      "AND resource_id = $2 AND action = 'approval.delegation.expired' ORDER BY id",
+      [organizationId, expiryDelegation.id],
+    );
+    assert.equal(delegationExpiryAudit.rowCount, 1,
+      name + " lazy expiry must write exactly one delegation-expired audit event");
+    assert.equal(delegationExpiryAudit.rows[0].actor_type, "service");
+    assert.equal(delegationExpiryAudit.rows[0].actor_id, "approval-delegation-expiry");
+
+    // The original request's two direct approvers can still complete its unchanged quorum.
+    await openAsForQA016(ownerEmail, ownerEmail);
+    let expiredVoteCard = approvalCard(page, expiredVoteFixture, "Pending");
+    await expiredVoteCard.waitFor({ state: "visible", timeout: 60_000 });
+    await expiredVoteCard.getByRole("button", { name: "Approve", exact: true }).click();
+    await page.waitForURL((url) =>
+      url.pathname === "/dashboard/approvals" &&
+      url.searchParams.get("status") === "all" &&
+      url.searchParams.get("notice") === "decision-recorded",
+    { timeout: 60_000, waitUntil: "domcontentloaded" });
+    assert.deepStrictEqual(await readDecisions(pool, expiredVoteSubmitted.id), [
+      { actor_id: ownerId, decision: "approved" },
+    ], name + " the grantor retains direct approval authority after grant expiry");
+    assert.equal(await readConfiguration(pool, expiredVoteFixture), true,
+      name + " one direct vote must leave the two-vote request pending");
+
+    await openAsForQA016(ownerEmail, secondAdminEmail);
+    expiredVoteCard = approvalCard(page, expiredVoteFixture, "Pending");
+    await expiredVoteCard.waitFor({ state: "visible", timeout: 60_000 });
+    await expiredVoteCard.getByRole("button", { name: "Approve", exact: true }).click();
+    await page.waitForURL((url) =>
+      url.pathname === "/dashboard/approvals" &&
+      url.searchParams.get("status") === "all" &&
+      url.searchParams.get("notice") === "decision-recorded",
+    { timeout: 60_000, waitUntil: "domcontentloaded" });
+    const expiredVoteApprovedCard = approvalCard(page, expiredVoteFixture, "Approved");
+    await expiredVoteApprovedCard.waitFor({ state: "visible", timeout: 60_000 });
+    await expiredVoteApprovedCard.getByText("2 of 2 required approvals", { exact: true })
+      .waitFor({ state: "visible", timeout: 60_000 });
+    const expiredVoteCompleted = await readRequest(pool, expiredVoteFixture);
+    assert.equal(expiredVoteCompleted.status, "approved");
+    assert.equal(expiredVoteCompleted.decided_by, secondAdminId);
+    assert.deepStrictEqual(
+      (await pool.query(
+        "SELECT approver_subject, source, delegator_subject, delegation_id " +
+        "FROM public.approval_request_approver WHERE approval_request_id = $1 ORDER BY approver_subject",
+        [expiredVoteSubmitted.id],
+      )).rows,
+      expiredVoteSnapshot,
+      name + " direct quorum completion must preserve the original delegated snapshot",
+    );
+    const expiredVoteDecisions = await readDecisions(pool, expiredVoteSubmitted.id);
+    assert.equal(expiredVoteDecisions.length, 2);
+    assert.deepStrictEqual(
+      new Set(expiredVoteDecisions.map((row) => row.actor_id)),
+      new Set([ownerId, secondAdminId]),
+    );
+    assert.equal(expiredVoteDecisions.some((row) => row.actor_id === delegateId), false);
+    assert.equal(await readConfiguration(pool, expiredVoteFixture), false,
+      name + " only the two direct votes may complete quorum and apply the proposed disable");
+
+    await openAsForQA016(secondAdminEmail, ownerEmail);
+    await saveQuorumPolicy(pool, page, 2);
+    console.log(`${name}: expired delegation blocked its uncast vote; immutable snapshot retained and direct voters completed quorum`);
+
+    console.log(`${name}: live delegation revocation blocked the uncast delegate vote; direct voters completed the unchanged quorum`);
 
     assert.deepEqual(pageErrors, [], name + " browser errors: " + pageErrors.join("; "));
     if (ignoredDiagnostics.length > 0) {
