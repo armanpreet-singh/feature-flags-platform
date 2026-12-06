@@ -62,6 +62,13 @@ function configureEngineFixture() {
 }
 
 function knownWebKitDiagnostic(message) {
+  // WebKit can surface a failed Turbopack dev HMR-client chunk as a page error
+  // during a long-lived dev-server session; application-route chunk failures remain fatal.
+  if (
+    message.startsWith("ChunkLoadError: Failed to load chunk /_next/static/chunks/%5Bturbopack%5D_browser_dev_hmr-client_hmr-client_ts_") &&
+    message.includes(" from module [turbopack]/browser/dev/hmr-client/hmr-client.ts")
+  ) return true;
+
   const prefix = `/${baseUrl.host}/`;
   const suffix = " due to access control checks.";
   if (!message.startsWith(prefix) || !message.endsWith(suffix)) return false;
