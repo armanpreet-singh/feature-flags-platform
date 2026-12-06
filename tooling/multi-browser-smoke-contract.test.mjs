@@ -111,6 +111,15 @@ test("the cross-browser approval lifecycle smoke is wired into the disposable ap
   assert.ok(approvalLifecycleRunner.includes("hasText: /^Change request submitted\\./"));
   assert.ok(approvalLifecycleRunner.includes('assert.equal(cancelledRequest.status, "cancelled")'));
   assert.ok(approvalLifecycleRunner.includes('assert.equal(approvedRequest.status, "approved")'));
+  assert.ok(approvalLifecycleRunner.includes('assert.equal(rejectionRequest.requested_state.enabled, false)'));
+  assert.ok(approvalLifecycleRunner.includes('assert.equal(rejectedRequest.status, "rejected")'));
+  assert.ok(approvalLifecycleRunner.includes('assert.equal(rejectedRequest.decided_by, adminId'));
+  assert.ok(approvalLifecycleRunner.includes('assert.equal(rejectionDecision.rows[0].decision, "rejected")'));
+  assert.ok(approvalLifecycleRunner.includes('action = \'approval.rejected\''));
+  assert.ok(approvalLifecycleRunner.includes('rejectionAudit.rows[0].actor_id, adminId'));
+  assert.ok(approvalLifecycleRunner.includes('status=rejected'));
+  assert.ok(approvalLifecycleRunner.includes('getByRole("button", { name: "Reject", exact: true }).count(), 0'));
+  assert.ok(approvalLifecycleRunner.includes("rejection must leave the previously approved configuration enabled"));
   assert.ok(approvalLifecycleRunner.includes("decision-recorded"));
   assert.ok(approvalLifecycleRunner.includes("approval_decision"));
   assert.ok(approvalLifecycleRunner.includes("readConfiguration(pool, fixture), false"));

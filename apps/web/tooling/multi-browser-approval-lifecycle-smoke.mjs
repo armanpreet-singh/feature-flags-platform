@@ -353,11 +353,102 @@ async function runEngine(name, browserType) {
     assert.equal(decision.rows[0].decision, "approved");
     assert.equal(await readConfiguration(pool, fixture), true, `${name} configuration must change only after approval`);
 
+    // The distinct admin must reject a second proposal to disable the already-enabled flag.
+    await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.getByText(adminEmail, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
+    await page.waitForLoadState("networkidle");
+    await page.locator("button.auth-submit").waitFor({ state: "visible" });
+    await page.locator("button.auth-submit").click();
+    await page.waitForURL((url) => url.pathname === "/sign-in", { timeout: 60_000, waitUntil: "domcontentloaded" });
+
+    await signIn(page, ownerEmail);
+    await activateOrganization(page);
+    await page.goto(new URL(dashboardPath, baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    const disableRequestButton = \`button[aria-label="Request disable for \${fixture.flagKey} in \${fixture.environmentName}"]\`;
+    await page.locator(disableRequestButton).waitFor({ state: "visible", timeout: 60_000 });
+    await page.locator(disableRequestButton).click();
+    await page.locator(".dashboard-config-request [role=status]").filter({
+      hasText: /^Change request submitted\\./,
+    }).waitFor({ state: "visible", timeout: 60_000 });
+
+    const rejectionRequest = await readLatestRequest(pool, fixture);
+    assert.notEqual(rejectionRequest.id, approvedRequest.id);
+    assert.equal(rejectionRequest.status, "pending");
+    assert.equal(rejectionRequest.requested_by, ownerId);
+    assert.equal(rejectionRequest.requested_state.enabled, false);
+    assert.equal(
+      await readConfiguration(pool, fixture),
+      true,
+      \`\${name} disable proposal must not change the enabled configuration before a decision\`,
+    );
+
+    await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.getByText(ownerEmail, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
+    await page.waitForLoadState("networkidle");
+    await page.locator("button.auth-submit").waitFor({ state: "visible" });
+    await page.locator("button.auth-submit").click();
+    await page.waitForURL((url) => url.pathname === "/sign-in", { timeout: 60_000, waitUntil: "domcontentloaded" });
+
+    await signIn(page, adminEmail);
+    await activateOrganization(page);
+    await page.goto(new URL("/dashboard/approvals?status=pending", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    const rejectionAdminCard = page.locator(".dashboard-approval-card").filter({
+      hasText: fixture.flagId.slice(0, 8),
+    });
+    await rejectionAdminCard.waitFor({ state: "visible", timeout: 60_000 });
+    const rejectButton = rejectionAdminCard.locator("form button.dashboard-danger-submit");
+    await rejectButton.waitFor({ state: "visible", timeout: 30_000 });
+    await rejectButton.click();
+    await page.waitForURL(
+      (url) => url.pathname === "/dashboard/approvals" &&
+        url.searchParams.get("notice") === "decision-recorded",
+      { timeout: 60_000, waitUntil: "domcontentloaded" },
+    );
+
+    await page.goto(new URL("/dashboard/approvals?status=rejected", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    const rejectedCard = page.locator(".dashboard-approval-card")
+      .filter({ hasText: fixture.flagId.slice(0, 8) })
+      .filter({ has: page.getByText("Rejected", { exact: true }) });
+    await rejectedCard.waitFor({ state: "visible", timeout: 60_000 });
+    await rejectedCard.getByText("Decided", { exact: true }).waitFor({ state: "visible" });
+    assert.equal(await rejectedCard.getByRole("button", { name: "Approve", exact: true }).count(), 0);
+    assert.equal(await rejectedCard.getByRole("button", { name: "Reject", exact: true }).count(), 0);
+    assert.equal(await rejectedCard.getByRole("button", { name: "Cancel request", exact: true }).count(), 0);
+
+    const rejectedRequest = await readLatestRequest(pool, fixture);
+    assert.equal(rejectedRequest.id, rejectionRequest.id);
+    assert.equal(rejectedRequest.status, "rejected");
+    assert.equal(rejectedRequest.requested_by, ownerId);
+    assert.equal(rejectedRequest.decided_by, adminId, \`\${name} rejection must be recorded by the distinct admin\`);
+    const rejectionDecision = await pool.query(
+      "SELECT actor_id, decision FROM public.approval_decision WHERE approval_request_id = $1",
+      [rejectionRequest.id],
+    );
+    assert.equal(rejectionDecision.rowCount, 1, \`\${name} must persist exactly one rejection decision\`);
+    assert.equal(rejectionDecision.rows[0].actor_id, adminId);
+    assert.equal(rejectionDecision.rows[0].decision, "rejected");
+    const rejectionAudit = await pool.query(
+      "SELECT actor_type, actor_id, action FROM public.audit_event " +
+      "WHERE organization_id = $1 AND resource_type = 'approval_request' " +
+      "AND resource_id = $2 AND action = 'approval.rejected'",
+      [organizationId, rejectionRequest.id],
+    );
+    assert.equal(rejectionAudit.rowCount, 1, \`\${name} rejection must write one audit event\`);
+    assert.equal(rejectionAudit.rows[0].actor_type, "user");
+    assert.equal(rejectionAudit.rows[0].actor_id, adminId);
+    assert.equal(rejectionAudit.rows[0].action, "approval.rejected");
+    assert.equal(
+      await readConfiguration(pool, fixture),
+      true,
+      \`\${name} rejection must leave the previously approved configuration enabled\`,
+    );
+
+
     assert.deepEqual(pageErrors, [], `${name} browser errors: ${pageErrors.join("; ")}`);
     if (ignoredDiagnostics.length > 0) {
       console.log(`${name}: ignored ${ignoredDiagnostics.length} narrowly scoped Next.js development-server diagnostic(s)`);
     }
-    console.log(`${name}: submit, requester cancellation, replacement submission, independent admin approval and persisted configuration passed`);
+    console.log(`${name}: submit, requester cancellation, independent approval, independent rejection and persisted configuration outcomes passed`);
   } finally {
     await pool.end();
     await browser.close();
