@@ -125,6 +125,10 @@ if [[ "${MULTI_BROWSER_APPROVAL_LIFECYCLE_E2E:-false}" == "true" ]]; then
   npx --yes --package=playwright@1.65.2 -c 'PLAYWRIGHT_CLI="$(command -v playwright)" node apps/web/tooling/multi-browser-approval-lifecycle-smoke.mjs'
 fi
 
+if [[ "${MULTI_BROWSER_APPROVAL_QUORUM_E2E:-false}" == "true" ]]; then
+  npx --yes --package=playwright@1.65.2 -c 'PLAYWRIGHT_CLI="$(command -v playwright)" node apps/web/tooling/multi-browser-approval-quorum-smoke.mjs'
+fi
+
 if [[ "${MULTI_BROWSER_PROJECT_FLAG_E2E:-false}" == "true" ]]; then
   npx --yes --package=playwright@1.65.2 -c 'PLAYWRIGHT_CLI="$(command -v playwright)" node apps/web/tooling/multi-browser-project-flag-lifecycle-smoke.mjs'
 fi
