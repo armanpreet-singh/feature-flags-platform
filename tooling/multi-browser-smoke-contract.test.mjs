@@ -492,11 +492,13 @@ test("quorum browser harness verifies server-side sign-in and recovers one trans
   const signIn = approvalQuorumRunner.slice(signInStart, signInEnd);
   assert.ok(signInStart >= 0 && signInEnd > signInStart);
   assert.ok(signIn.includes('window.location.pathname === "/profile" && body.includes(address)'));
+  assert.ok(signIn.includes("async function fillAndSubmit()"));
+  assert.ok(signIn.includes('submit?.disabled && submit.textContent?.includes("Please wait")'));
+  assert.ok(signIn.includes("if (!submitState && new URL(page.url()).pathname === \"/sign-in\")"));
+  assert.ok(signIn.includes("Sign-in form submit handler did not activate"));
   assert.ok(signIn.includes("const profileUrl = new URL(\"/profile\", baseUrl).toString()"));
   assert.ok(signIn.includes('waitForLoadState("networkidle", { timeout: 5_000 })'));
   assert.ok(signIn.includes('await page.goto(profileUrl, { waitUntil: "domcontentloaded" })'));
-  assert.ok(signIn.includes("if (new URL(page.url()).pathname !== \"/profile\" || !browserProfileText.includes(email))"),
-    "the full-document fallback must run only when the authenticated profile is still absent");
   assert.ok(!signIn.includes("page.request.get(profileUrl)"),
     "sign-in must verify the authenticated profile in the browser rather than relying on a separate response body");
   const policyWaitStart = approvalQuorumRunner.indexOf("async function waitForOwnerPolicyForm(page) {");
