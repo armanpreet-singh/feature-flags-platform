@@ -364,11 +364,11 @@ async function runEngine(name, browserType) {
     await signIn(page, ownerEmail);
     await activateOrganization(page);
     await page.goto(new URL(dashboardPath, baseUrl).toString(), { waitUntil: "domcontentloaded" });
-    const disableRequestButton = \`button[aria-label="Request disable for \${fixture.flagKey} in \${fixture.environmentName}"]\`;
+    const disableRequestButton = `button[aria-label="Request disable for ${fixture.flagKey} in ${fixture.environmentName}"]`;
     await page.locator(disableRequestButton).waitFor({ state: "visible", timeout: 60_000 });
     await page.locator(disableRequestButton).click();
     await page.locator(".dashboard-config-request [role=status]").filter({
-      hasText: /^Change request submitted\\./,
+      hasText: /^Change request submitted\./,
     }).waitFor({ state: "visible", timeout: 60_000 });
 
     const rejectionRequest = await readLatestRequest(pool, fixture);
@@ -379,7 +379,7 @@ async function runEngine(name, browserType) {
     assert.equal(
       await readConfiguration(pool, fixture),
       true,
-      \`\${name} disable proposal must not change the enabled configuration before a decision\`,
+      `${name} disable proposal must not change the enabled configuration before a decision`,
     );
 
     await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
@@ -419,12 +419,12 @@ async function runEngine(name, browserType) {
     assert.equal(rejectedRequest.id, rejectionRequest.id);
     assert.equal(rejectedRequest.status, "rejected");
     assert.equal(rejectedRequest.requested_by, ownerId);
-    assert.equal(rejectedRequest.decided_by, adminId, \`\${name} rejection must be recorded by the distinct admin\`);
+    assert.equal(rejectedRequest.decided_by, adminId, `${name} rejection must be recorded by the distinct admin`);
     const rejectionDecision = await pool.query(
       "SELECT actor_id, decision FROM public.approval_decision WHERE approval_request_id = $1",
       [rejectionRequest.id],
     );
-    assert.equal(rejectionDecision.rowCount, 1, \`\${name} must persist exactly one rejection decision\`);
+    assert.equal(rejectionDecision.rowCount, 1, `${name} must persist exactly one rejection decision`);
     assert.equal(rejectionDecision.rows[0].actor_id, adminId);
     assert.equal(rejectionDecision.rows[0].decision, "rejected");
     const rejectionAudit = await pool.query(
@@ -433,14 +433,14 @@ async function runEngine(name, browserType) {
       "AND resource_id = $2 AND action = 'approval.rejected'",
       [organizationId, rejectionRequest.id],
     );
-    assert.equal(rejectionAudit.rowCount, 1, \`\${name} rejection must write one audit event\`);
+    assert.equal(rejectionAudit.rowCount, 1, `${name} rejection must write one audit event`);
     assert.equal(rejectionAudit.rows[0].actor_type, "user");
     assert.equal(rejectionAudit.rows[0].actor_id, adminId);
     assert.equal(rejectionAudit.rows[0].action, "approval.rejected");
     assert.equal(
       await readConfiguration(pool, fixture),
       true,
-      \`\${name} rejection must leave the previously approved configuration enabled\`,
+      `${name} rejection must leave the previously approved configuration enabled`,
     );
 
 
