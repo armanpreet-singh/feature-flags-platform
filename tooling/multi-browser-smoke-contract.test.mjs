@@ -209,6 +209,31 @@ test("the cross-browser approval quorum smoke is wired into the disposable app h
   assert.ok(approvalQuorumRunner.includes("QA-013 cleanup failed"));
 });
 
+test("cross-browser approval request expiry preserves history and hides terminal actions", () => {
+  assert.ok(approvalQuorumRunner.includes("const expiryFixture = await seedFixture(pool, name.toLowerCase() + \"-expiry\")"));
+  assert.ok(approvalQuorumRunner.includes("async function waitForRequestStatus(pool, fixture, expectedStatus, timeoutMs = 90_000)"));
+  assert.ok(approvalQuorumRunner.includes("clock_timestamp() - INTERVAL '1 second'"));
+  assert.ok(approvalQuorumRunner.includes('await waitForRequestStatus(pool, expiryFixture, "expired")'));
+  assert.ok(approvalQuorumRunner.includes('new URL("/dashboard/approvals?status=expired", baseUrl)'));
+  assert.ok(approvalQuorumRunner.includes("This request expired before a decision"));
+  assert.ok(approvalQuorumRunner.includes('"approval.expired"'));
+  assert.ok(approvalQuorumRunner.includes('"approval-expiry-sweeper"'));
+  assert.ok(approvalQuorumRunner.includes("expiry must preserve the original two-admin voter snapshot"));
+  assert.ok(approvalQuorumRunner.includes("expiry must retain the first admin vote"));
+  assert.ok(approvalQuorumRunner.includes("request expiry must never apply the proposed disable"));
+  const submitted = approvalQuorumRunner.indexOf("const expirySubmitted = await readRequest(pool, expiryFixture)");
+  const firstVote = approvalQuorumRunner.indexOf("readDecisions(pool, expirySubmitted.id)");
+  const forceExpiry = approvalQuorumRunner.indexOf("clock_timestamp() - INTERVAL '1 second'");
+  const expiredState = approvalQuorumRunner.indexOf('await waitForRequestStatus(pool, expiryFixture, "expired")');
+  const expiredFilter = approvalQuorumRunner.indexOf('new URL("/dashboard/approvals?status=expired", baseUrl)');
+  const expiryAudit = approvalQuorumRunner.indexOf('action = \\'approval.expired\\'');
+  assert.ok(
+    submitted >= 0 && firstVote > submitted && forceExpiry > firstVote &&
+      expiredState > forceExpiry && expiredFilter > expiredState && expiryAudit > expiredFilter,
+    "the browser journey must record one vote, age the disposable request, wait for the real expiry sweeper, and inspect expired history/audit attribution",
+  );
+});
+
 test("the cross-browser project and flag lifecycle smoke is wired into the disposable app harness", () => {
   assert.match(workflow, /MULTI_BROWSER_PROJECT_FLAG_E2E: "true"/);
   assert.match(smokeRunner, /MULTI_BROWSER_PROJECT_FLAG_E2E:-false/);
