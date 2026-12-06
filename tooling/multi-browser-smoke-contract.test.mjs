@@ -467,9 +467,11 @@ test("cross-browser revocation retains a previously committed delegated vote and
     "QA-017 must verify committed-vote preservation after revocation and before the uncast-vote denial");
   const scenario = approvalQuorumRunner.slice(committedVotePhase, phase3);
   assert.match(scenario, /previouslyApprovedDelegatedRequest\.status, "approved"/);
-  assert.match(scenario, /committedSnapshotAfterRevocation\.rows, delegatedSnapshotResult\.rows/);
-  assert.match(scenario, /committedDecisionAfterRevocation\.rows, delegatedDecisionResult\.rows/);
-  assert.match(scenario, /committedVoteAuditAfterRevocation\.rows, delegatedVoteAudit\.rows/);
+  assert.match(scenario, /committedRequestId, delegatedSubmitted\.id/);
+  assert.match(scenario, /assert\.deepStrictEqual\(committedSnapshotAfterRevocation\.rows, delegatedSnapshotResult\.rows/);
+  assert.match(scenario, /assert\.deepStrictEqual\(committedDecisionAfterRevocation\.rows, delegatedDecisionResult\.rows/);
+  assert.match(scenario, /assert\.deepStrictEqual\(committedVoteAuditAfterRevocation\.rows, delegatedVoteAudit\.rows/);
+  assert.match(scenario, /ORDER BY id/);
   assert.match(scenario, /committedDecisionsAfterRevocation\.length, 2/);
-  assert.match(scenario, /readConfiguration\(pool, delegatedFixture\), false/);
+  assert.match(scenario, /QA-015 approved disable must remain applied \(enabled=false\)/);
 });
