@@ -129,6 +129,9 @@ test("the cross-browser approval lifecycle smoke is wired into the disposable ap
   assert.ok(approvalLifecycleRunner.includes("assert.equal(rejectionRequest.decided_at, null)"));
   assert.ok(approvalLifecycleRunner.includes("rejectedRequest.decided_at instanceof Date"));
   assert.ok(approvalLifecycleRunner.includes("rejection must leave the previously approved configuration enabled"));
+  assert.ok(approvalLifecycleRunner.includes('status") === "all"'));
+  assert.ok(approvalLifecycleRunner.includes('name: "Rejected", exact: true'));
+  assert.ok(approvalLifecycleRunner.includes('"/dashboard/approvals?status=rejected"'));
   const rejectionSubmit = approvalLifecycleRunner.indexOf("const disableRequestButton =");
   const rejectionPendingPersisted = approvalLifecycleRunner.indexOf("const rejectionRequest = await readLatestRequest(pool, fixture)");
   const rejectionAdminSignIn = approvalLifecycleRunner.indexOf("await signIn(page, adminEmail);", rejectionPendingPersisted);

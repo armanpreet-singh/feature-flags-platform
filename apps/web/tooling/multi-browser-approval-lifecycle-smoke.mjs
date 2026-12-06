@@ -390,7 +390,7 @@ async function runEngine(name, browserType) {
 
     await signIn(page, adminEmail);
     await activateOrganization(page);
-    await page.goto(new URL("/dashboard/approvals?status=pending", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
     const rejectionAdminCard = page.locator(".dashboard-approval-card").filter({
       hasText: fixture.flagId.slice(0, 8),
     });
@@ -400,11 +400,16 @@ async function runEngine(name, browserType) {
     await rejectButton.click();
     await page.waitForURL(
       (url) => url.pathname === "/dashboard/approvals" &&
+        url.searchParams.get("status") === "all" &&
         url.searchParams.get("notice") === "decision-recorded",
       { timeout: 60_000, waitUntil: "domcontentloaded" },
     );
 
-    await page.goto(new URL("/dashboard/approvals?status=rejected", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    const rejectedFilterLink = page.getByRole("link", { name: "Rejected", exact: true });
+    assert.equal(
+      await rejectedFilterLink.getAttribute("href"),
+      "/dashboard/approvals?status=rejected",
+    );
     const rejectedCard = page.locator(".dashboard-approval-card")
       .filter({ hasText: fixture.flagId.slice(0, 8) })
       .filter({ has: page.getByText("Rejected", { exact: true }) });
