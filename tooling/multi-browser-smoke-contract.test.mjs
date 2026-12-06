@@ -480,7 +480,7 @@ test("cross-browser quorum journey denies an uncast delegated vote after grant e
   const phase5 = approvalQuorumRunner.indexOf("// QA-016 phase 5:");
   const expiryPhase = approvalQuorumRunner.indexOf("// QA-018 phase 1:");
   const expiryComplete = approvalQuorumRunner.indexOf(
-    'console.log(name + ": expired delegation blocked its uncast vote',
+    'console.log(`${name}: expired delegation blocked its uncast vote',
     expiryPhase,
   );
   assert.ok(phase5 >= 0 && expiryPhase > phase5 && expiryComplete > expiryPhase,
@@ -488,6 +488,7 @@ test("cross-browser quorum journey denies an uncast delegated vote after grant e
   const scenario = approvalQuorumRunner.slice(expiryPhase, expiryComplete);
   for (const expected of [
     "createDelegationForMember(page, pool)",
+    "const replacementExpiryDelegation = await createDelegationForMember(page, pool)",
     'waitForDelegatedGrant(pool, expiryDelegation.id, "active")',
     "expiredVoteSnapshotResult",
     'expiredDelegateSnapshot?.source, "delegated"',
@@ -502,11 +503,12 @@ test("cross-browser quorum journey denies an uncast delegated vote after grant e
     'waitForDelegatedGrant(pool, expiryDelegation.id, "expired")',
     "approval.delegation.expired",
     "approval-delegation-expiry",
+    'assertDelegationAudit(pool, replacementExpiryDelegation.id, "approval.delegation.created", ownerId)',
     "the grantor retains direct approval authority after grant expiry",
     "direct quorum completion must preserve the original delegated snapshot",
     "only the two direct votes may complete quorum and apply the proposed disable",
   ]) {
-    assert.ok(scenario.includes(expected), "QA-018 browser coverage must retain: " + expected);
+    assert.ok(scenario.includes(expected), `QA-018 browser coverage must retain: ${expected}`);
   }
   assert.ok(scenario.includes("readDecisions(pool, expiredVoteSubmitted.id)).length, 0"),
     "expired delegated vote must not create a decision");
@@ -516,10 +518,11 @@ test("cross-browser quorum journey denies an uncast delegated vote after grant e
     "only the direct approvers may appear in the completed decisions");
   const activeBeforeVote = scenario.indexOf("activeButExpiredGrant");
   const deniedVote = scenario.indexOf('url.searchParams.get("error") === "forbidden"');
+  const replacementGrantCreation = scenario.indexOf("const replacementExpiryDelegation = await createDelegationForMember(page, pool)");
   const lazyExpiry = scenario.indexOf('waitForDelegatedGrant(pool, expiryDelegation.id, "expired")');
   const firstDirectVote = scenario.indexOf("the grantor retains direct approval authority after grant expiry");
   const finalDirectVote = scenario.indexOf("only the two direct votes may complete quorum and apply the proposed disable");
-  assert.ok(activeBeforeVote >= 0 && deniedVote > activeBeforeVote && lazyExpiry > deniedVote &&
-    firstDirectVote > lazyExpiry && finalDirectVote > firstDirectVote,
+  assert.ok(activeBeforeVote >= 0 && deniedVote > activeBeforeVote && replacementGrantCreation > deniedVote &&
+    lazyExpiry > replacementGrantCreation && firstDirectVote > lazyExpiry && finalDirectVote > firstDirectVote,
     "QA-018 must prove the DB deadline denies first, lazy expiry is audited, and direct quorum completes afterward");
 });
