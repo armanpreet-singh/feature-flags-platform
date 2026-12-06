@@ -418,3 +418,44 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
     "the browser smoke must verify pending → accepted → revoked, pending → declined, and expired → replacement → revoked in sequence",
   );
 });
+
+test("the cross-browser quorum journey proves live revocation blocks an uncast delegated vote", () => {
+  const phaseMarkers = [
+    "// QA-016 phase 1:",
+    "// QA-016 phase 2:",
+    "// QA-016 phase 3:",
+    "// QA-016 phase 4:",
+    "// QA-016 phase 5:",
+  ];
+  const phasePositions = phaseMarkers.map((marker) => approvalQuorumRunner.indexOf(marker));
+  assert.ok(
+    phasePositions.every((position, index) =>
+      position >= 0 && (index === 0 || position > phasePositions[index - 1]),
+    ),
+    "the QA-016 browser journey must retain its ordered, explicit lifecycle phase markers",
+  );
+  const scenarioStart = phasePositions[0];
+  const scenarioEnd = approvalQuorumRunner.indexOf(
+    'console.log(name + ": live delegation revocation blocked the uncast delegate vote',
+    scenarioStart,
+  );
+  assert.ok(scenarioEnd > scenarioStart, "the QA-016 scenario must be bounded by its completion assertion");
+  const scenario = approvalQuorumRunner.slice(scenarioStart, scenarioEnd);
+  assert.match(scenario, /waitForDelegatedGrant\(pool, delegation\.id, "revoked"\)/);
+  assert.match(scenario, /assertDelegationAudit\(pool, delegation\.id, "approval\.delegation\.revoked", ownerId\)/);
+  assert.match(scenario, /snapshotAfterRevocation\.rows, snapshotBeforeRevocation/);
+  assert.match(scenario, /url\.searchParams\.get\("error"\) === "forbidden"/);
+  assert.match(scenario, /new Set\(\[ownerId, secondAdminId\]\)/);
+  assert.match(scenario, /revokedDecisions\.some\(\(row\) => row\.actor_id === delegateId\), false/);
+});
+test("the quorum smoke narrowly filters the WebKit Turbopack dev HMR client chunk diagnostic", () => {
+  const helperStart = approvalQuorumRunner.indexOf("function knownWebKitDiagnostic(message) {");
+  const helperEnd = approvalQuorumRunner.indexOf("\n}\n\nasync function register", helperStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart, "the WebKit diagnostic filter must remain a bounded helper");
+  const helper = approvalQuorumRunner.slice(helperStart, helperEnd);
+  assert.match(helper, /message\.startsWith\("ChunkLoadError: Failed to load chunk \/_next\/static\/chunks\/%5Bturbopack%5D_browser_dev_hmr-client_hmr-client_ts_"/);
+  assert.match(helper, /message\.includes\(" from module \[turbopack\]\/browser\/dev\/hmr-client\/hmr-client\.ts"\)/);
+  assert.match(helper, /return false/);
+  assert.match(helper, /resource\.startsWith\("dashboard\/approvals\?_rsc="/);
+});
+

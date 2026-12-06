@@ -11,7 +11,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at QA-014 PR #132 merge `c6a3e6fae2270054fb574e32812892b90b5a2dff`; current work is on `test/qa-015-cross-browser-delegated-voting`. |
+| Branch inspected | `main` at QA-015 PR #134 merge `791afb51b29863c95801d7334ba92a7cab0f4018`; current work is on `test/qa-016-cross-browser-revoked-delegate-vote`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -24,7 +24,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | QA-001 through QA-014 are merged. QA-015 cross-browser delegated-vote coverage is in progress. Production release readiness remains BLOCKED with 12 open gates. |
+| Current phase | QA-001 through QA-015 are merged. QA-016 cross-browser live revocation of uncast delegated votes is in progress. Production release readiness remains BLOCKED with 12 open gates. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -53,13 +53,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | QA-014 — PR #132 merged to `main` as `c6a3e6fae2270054fb574e32812892b90b5a2dff`; final PR head `7bbd82e842ebc30e40b01cbb87e97b1bd453833d` passed exact-head CI #694, Security #267 and Robin #193; all 11 inline review threads were resolved. Post-merge main CI #695 and Security #268 both passed on the merge commit. |
-| Current chunk | QA-015 — cross-browser delegated approval voting on `test/qa-015-cross-browser-delegated-voting`, based on QA-014 merge `c6a3e6fae2270054fb574e32812892b90b5a2dff`. |
-| Main head | `c6a3e6fae2270054fb574e32812892b90b5a2dff` (PR #132 QA-014 merge). Post-merge main CI [#695](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47629157779) and Security [#268](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47629157719) passed. |
+| Last completed development chunk | QA-015 — PR #134 merged to `main` as `791afb51b29863c95801d7334ba92a7cab0f4018`; final PR head `df471442e1560b62e75bf9ab666c80f2ac685288` passed exact-head CI #703 and Security #275. Post-merge main CI #705 passed all 65 steps and Security #278 passed dependency audit/CodeQL. All 20 inline review threads were resolved. Robin #202 did not complete because the provider hit its 8,192-token output ceiling; no new findings were posted. |
+| Current chunk | QA-016 — cross-browser live revocation of an uncast delegated vote on `test/qa-016-cross-browser-revoked-delegate-vote`, based on QA-015 merge `791afb51b29863c95801d7334ba92a7cab0f4018`. |
+| Main head | `791afb51b29863c95801d7334ba92a7cab0f4018` (PR #134 QA-015 merge). Post-merge main CI [#705](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47634189032) passed all 65 steps and Security [#278](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47634189110) passed dependency audit/CodeQL. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | QA-001 through QA-014 are merged. QA-015 delegated approval voting browser coverage is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | QA-001 through QA-015 are merged. QA-016 cross-browser revoked-delegate vote coverage is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -1155,12 +1155,21 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Coverage:** The Chromium, Firefox and WebKit journey verifies first-vote pending state, the real API expiry scheduler, retained quorum/snapshot/vote history, service audit attribution, terminal-action suppression and unchanged configuration.
 - **Boundaries:** Browser runner, source contract and QA docs only. No API runtime, permission, route, schema, migration or dependency change. Loopback app/API, disposable CI PostgreSQL and stub email only; no Neon/production DB writes/migrations, live email, provider/secret changes or deployments.
 
-## QA-015 — current implementation handoff: cross-browser delegated approval voting
+## Completed chunk — QA-015 cross-browser delegated approval voting and actor attribution
 
 - **Baseline:** `main` at QA-014 PR #132 merge `c6a3e6fae2270054fb574e32812892b90b5a2dff`.
-- **Branch:** `test/qa-015-cross-browser-delegated-voting`.
-- **Gap:** API integration already verifies delegated voter snapshots, member access to the exact pending request, delegate actor/delegation metadata, duplicate-vote rejection and immediate revocation enforcement. The browser delegation suite covers grant creation/acceptance/revocation/decline/expiry but does not make a delegated member vote on a pending approval through the dashboard.
-- **Journey:** In Chromium, Firefox and WebKit, register an additional member in disposable CI, set quorum two and enable delegation via the owner dashboard, create and accept an owner-to-member grant through the UI, then have a separate admin submit an enabled-to-disabled proposal. Verify the immutable request snapshot includes direct owner/admin voters plus the delegated member, with the grant ID and delegator subject. The member votes through the dashboard (1 of 2; config unchanged), and the owner supplies the second direct vote (approved at 2 of 2; config changes only after quorum).
-- **Attribution:** Verify the persisted decision uses the member's own subject and retains delegation/delegator context; verify `approval.vote_recorded` identifies the member as the user actor and records `decisionSource=delegated` with the delegator subject.
-- **Acceptance:** Exact-head full CI, Security dependency audit/CodeQL and Robin review; all previous QA browser/source contracts remain green.
-- **Boundaries:** Browser runner, existing source/wiring contract, CI lint input and QA docs only. No product runtime/permissions/routes/schema/migration/dependency changes. Loopback app/API, disposable CI PostgreSQL and stub email only; no Neon/production DB writes/migrations, live email, provider/secret changes or deployments.
+- **Branch / PR:** `test/qa-015-cross-browser-delegated-voting`, PR [#134](https://github.com/armanpreet-singh/feature-flags-platform/pull/134), merged to `main` on 2026-12-06 as `791afb51b29863c95801d7334ba92a7cab0f4018`.
+- **Final PR head:** `df471442e1560b62e75bf9ab666c80f2ac685288`.
+- **Validation:** Exact-head CI [#703](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47633189998) and Security [#275](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47633190030) passed. Post-merge main CI [#705](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47634189032) passed all 65 steps; Security [#278](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47634189110) passed dependency audit and CodeQL. All 20 inline review threads were resolved. Robin [#202](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47633190250) did not complete because the review provider returned an incomplete response at its 8,192-token output ceiling; no new findings were posted.
+- **Coverage:** Chromium, Firefox and WebKit verify pending grants do not authorize pre-acceptance requests, acceptance is forward-only, a delegate casts a real dashboard vote, the request remains pending at 1 of 2, actual delegate identity and delegation context are persisted/audited, and the distinct grantor vote completes quorum before configuration changes.
+- **Boundaries:** Browser runner, existing source/wiring contract, CI lint input and QA docs only. No product runtime, permission, route, schema/migration or runtime dependency changes. Loopback app/API, disposable CI PostgreSQL and stub email only; no Neon/production DB writes or migrations, live email, provider/secret changes or deployments.
+
+## QA-016 — current implementation handoff: cross-browser live revocation of uncast delegated votes
+
+- **Baseline:** `main` at QA-015 PR #134 merge `791afb51b29863c95801d7334ba92a7cab0f4018`.
+- **Branch:** `test/qa-016-cross-browser-revoked-delegate-vote`.
+- **Gap:** The accepted delegation design requires revocation to invalidate uncast delegated votes immediately without deleting or rewriting request-time voter snapshots. API integration verifies the authorization guard, but the three-engine dashboard journey did not yet prove this behavior end-to-end.
+- **Journey:** In Chromium, Firefox and WebKit, reuse the existing UI-accepted owner-to-member grant, submit a separate two-vote request whose immutable snapshot includes owner and second admin as direct voters plus the delegate, then revoke the grant through the owner's dashboard before the delegate votes.
+- **Assertions:** Persisted grant state is revoked with owner revoker attribution and an `approval.delegation.revoked` user audit event. The pending request retains the exact original voter snapshot and remains visible to the delegate, but the delegate's attempted dashboard vote is denied and surfaced as the forbidden-action notice; no approval decision, vote-recorded audit event or configuration change is written. The existing API integration separately asserts HTTP 403 for the revoked delegated vote. The owner and second admin can still complete the original two-vote quorum; the delegate is absent from decisions and configuration changes only after those two direct votes.
+- **Acceptance:** Revocation-before-vote, immutable snapshot retention, denied delegated action and valid direct-voter quorum completion pass in Chromium, Firefox and WebKit. QA-001–QA-015 browser/source-contract coverage remains green; exact-head CI and Security dependency audit/CodeQL pass.
+- **Boundaries:** Browser runner, source/wiring contract and QA documentation only. No product runtime, API, permission, route, schema/migration or runtime dependency changes. Loopback app/API, disposable CI PostgreSQL and stub email only; no Neon/production DB writes or migrations, live email, provider/secret changes or deployments.
