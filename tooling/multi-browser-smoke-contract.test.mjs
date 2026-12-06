@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner] = await Promise.all([
+const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner] = await Promise.all([
   readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
   readFile(new URL("./smoke-apps.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-auth-smoke.mjs", import.meta.url), "utf8"),
@@ -11,6 +11,7 @@ const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPo
   readFile(new URL("../apps/web/tooling/multi-browser-approval-lifecycle-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-project-flag-lifecycle-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-approval-delegation-lifecycle-smoke.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/tooling/multi-browser-approval-quorum-smoke.mjs", import.meta.url), "utf8"),
 ]);
 
 test("CI installs exact-pinned Playwright binaries for all supported engines", () => {
@@ -165,6 +166,48 @@ test("the cross-browser approval lifecycle smoke is wired into the disposable ap
   assert.ok(approvalLifecycleRunner.includes("for (const engine of engines)"));
 });
 
+
+test("the cross-browser approval quorum smoke is wired into the disposable app harness", () => {
+  assert.ok(workflow.includes('MULTI_BROWSER_APPROVAL_QUORUM_E2E: "true"'));
+  assert.ok(smokeRunner.includes("MULTI_BROWSER_APPROVAL_QUORUM_E2E:-false"));
+  assert.ok(smokeRunner.includes("multi-browser-approval-quorum-smoke.mjs"));
+  assert.ok(approvalQuorumRunner.includes('expectedPlaywrightVersion = "1.65.2"'));
+  assert.ok(approvalQuorumRunner.includes('{ name: "Chromium", browserType: chromium }'));
+  assert.ok(approvalQuorumRunner.includes('{ name: "Firefox", browserType: firefox }'));
+  assert.ok(approvalQuorumRunner.includes('{ name: "WebKit", browserType: webkit }'));
+  assert.ok(approvalQuorumRunner.includes('INSERT INTO auth.member'));
+  assert.ok(approvalQuorumRunner.includes("Cross-browser Quorum Admin One"));
+  assert.ok(approvalQuorumRunner.includes("Cross-browser Quorum Admin Two"));
+  assert.ok(approvalQuorumRunner.includes("await saveQuorumPolicy(pool, page, 2)"));
+  assert.ok(approvalQuorumRunner.includes("await saveQuorumPolicy(pool, page, 1)"));
+  assert.ok(approvalQuorumRunner.includes("assert.equal(submitted.required_approvals, 2)"));
+  assert.ok(approvalQuorumRunner.includes("0 of 2 required approvals"));
+  assert.ok(approvalQuorumRunner.includes("1 of 2 required approvals"));
+  assert.ok(approvalQuorumRunner.includes("2 of 2 required approvals"));
+  assert.ok(approvalQuorumRunner.includes("existing request must retain its original two-vote quorum"));
+  assert.ok(approvalQuorumRunner.includes("existing voter snapshot must remain unchanged"));
+  assert.ok(approvalQuorumRunner.includes("assert.equal(afterFirstVote.status, \"pending\")"));
+  assert.ok(approvalQuorumRunner.includes("assert.equal(completed.status, \"approved\")"));
+  assert.ok(approvalQuorumRunner.includes("new Set([firstAdminId, secondAdminId])"));
+  assert.ok(approvalQuorumRunner.includes("approval.vote_recorded"));
+  assert.ok(approvalQuorumRunner.includes("approval.approved"));
+  assert.ok(approvalQuorumRunner.includes("configuration must change only after the second distinct admin vote"));
+  const submitted = approvalQuorumRunner.indexOf("const submitted = await readRequest(pool, fixture)");
+  const firstVoteAction = approvalQuorumRunner.indexOf('getByRole("button", { name: "Approve", exact: true }).click()');
+  const firstVotePersisted = approvalQuorumRunner.indexOf("const afterFirstVote = await readRequest(pool, fixture)");
+  const policyReduced = approvalQuorumRunner.indexOf("await saveQuorumPolicy(pool, page, 1)");
+  const secondVoteAction = approvalQuorumRunner.lastIndexOf('getByRole("button", { name: "Approve", exact: true }).click()');
+  const quorumCompleted = approvalQuorumRunner.indexOf("const completed = await readRequest(pool, fixture)");
+  const appliedConfiguration = approvalQuorumRunner.indexOf("configuration must change only after the second distinct admin vote");
+  assert.ok(
+    submitted >= 0 && firstVoteAction > submitted && firstVotePersisted > firstVoteAction &&
+      policyReduced > firstVotePersisted && secondVoteAction > policyReduced &&
+      quorumCompleted > secondVoteAction && appliedConfiguration > quorumCompleted,
+    "the browser journey must show one vote pending, preserve the captured quorum through a policy reduction, then apply only after the second distinct admin vote",
+  );
+  assert.ok(approvalQuorumRunner.includes("pageErrors"));
+  assert.ok(approvalQuorumRunner.includes("QA-013 cleanup failed"));
+});
 
 test("the cross-browser project and flag lifecycle smoke is wired into the disposable app harness", () => {
   assert.match(workflow, /MULTI_BROWSER_PROJECT_FLAG_E2E: "true"/);
