@@ -140,10 +140,14 @@ async function signIn(page, email) {
   }
 
   if (new URL(page.url()).pathname === "/sign-in") {
-    const signInError = page.locator('.auth-error[role="alert"]');
+    const signInError = await page.locator('.auth-error[role="alert"]').textContent().catch(() => null);
+    const pageText = ((await page.locator("body").textContent().catch(() => "")) ?? "")
+      .replace(/\\s+/g, " ")
+      .slice(0, 500);
     throw new Error(
-      "Sign-in was rejected for " + email + ": " +
-      ((await signInError.textContent()) ?? "unknown authentication error"),
+      "Sign-in did not reach the authenticated profile for " + email +
+      "; returned to " + page.url() + ". " +
+      (signInError?.trim() || "No form error was rendered. Page text: " + pageText),
     );
   }
 
@@ -1370,7 +1374,7 @@ async function runEngine(name, browserType) {
     assert.equal(delegationExpiryAudit.rows[0].actor_id, "approval-delegation-expiry");
 
     // The original request's two direct approvers can still complete its unchanged quorum.
-    await openAsForQA016(delegateEmail, ownerEmail);
+    await openAsForQA016(ownerEmail, ownerEmail);
     let expiredVoteCard = approvalCard(page, expiredVoteFixture, "Pending");
     await expiredVoteCard.waitFor({ state: "visible", timeout: 60_000 });
     await expiredVoteCard.getByRole("button", { name: "Approve", exact: true }).click();
