@@ -249,6 +249,29 @@ test("cross-browser approval request expiry preserves history and hides terminal
   );
 });
 
+test("cross-browser delegated approval phase markers retain the lifecycle order", () => {
+  // The browser smoke itself provides behavioral coverage; these stable phase markers
+  // guard only the intended ordering, not selectors, local variable names or SQL formatting.
+  const markers = [
+    "// QA-015 phase 1: create a request before the grant is accepted.",
+    "// QA-015 phase 2: inspect the delegate inbox before accepting the pending grant.",
+    "// QA-015 phase 3: create the delegated-vote request only after the grant is active.",
+    "// QA-015 phase 3a: the accepted delegate records the first approval vote.",
+    "// QA-015 phase 3b: the grantor supplies the second, distinct quorum vote.",
+    "// QA-015 phase 4: restore opt-in so the per-engine fixture is ready for later scenarios.",
+  ];
+  const positions = markers.map((marker) => approvalQuorumRunner.indexOf(marker));
+  assert.ok(positions.every((position) => position >= 0), "all QA-015 lifecycle phase markers must be present");
+  assert.ok(
+    positions.every((position, index) => index === 0 || position > positions[index - 1]),
+    "QA-015 must keep pre-acceptance checks, grant acceptance, delegated first vote, grantor second vote and policy reset in order",
+  );
+  const scenarioStart = positions[0];
+  const scenarioEnd = approvalQuorumRunner.indexOf("\n    assert.deepEqual(pageErrors", scenarioStart);
+  assert.ok(scenarioEnd > positions[positions.length - 1],
+    "the QA-015 scenario boundary must include all lifecycle phases and end before generic browser cleanup assertions");
+});
+
 test("the cross-browser project and flag lifecycle smoke is wired into the disposable app harness", () => {
   assert.match(workflow, /MULTI_BROWSER_PROJECT_FLAG_E2E: "true"/);
   assert.match(smokeRunner, /MULTI_BROWSER_PROJECT_FLAG_E2E:-false/);
