@@ -448,6 +448,6 @@ test("the cross-browser quorum journey proves live revocation blocks an uncast d
   assert.match(scenario, /Your organization role cannot perform that approval action\./);
   assert.match(scenario, /new Set\(\[ownerId, secondAdminId\]\)/);
   assert.match(scenario, /revokedDecisions\.some\(\(row\) => row\.actor_id === delegateId\), false/);
-  assert.match(scenario, /saveDelegatedQuorumPolicy\\(pool, page, 2\\)/);
-  assert.match(scenario, /saveQuorumPolicy\\(pool, page, 2\\)/);
+  assert.match(scenario, /saveDelegatedQuorumPolicy\(pool, page, 2\)/);
+  assert.match(scenario, /saveQuorumPolicy\(pool, page, 2\)/);
 });
