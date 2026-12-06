@@ -211,8 +211,8 @@ test("the cross-browser approval quorum smoke is wired into the disposable app h
 
 test("cross-browser approval request expiry preserves history and hides terminal actions", () => {
   assert.ok(approvalQuorumRunner.includes("const expiryFixture = await seedFixture(pool, name.toLowerCase() + \"-expiry\")"));
-  assert.ok(approvalQuorumRunner.includes("async function waitForRequestStatus(pool, fixture, expectedStatus, timeoutMs = 90_000)"));
-  assert.ok(approvalQuorumRunner.includes("created_at + INTERVAL '1 millisecond'"));
+  assert.ok(approvalQuorumRunner.includes("async function waitForRequestPastCreationGrace(pool, requestId, timeoutMs = 30_000)"));
+  assert.ok(approvalQuorumRunner.includes("created_at + INTERVAL '5 seconds'"));
   assert.ok(approvalQuorumRunner.includes('await waitForRequestStatus(pool, expiryFixture, "expired")'));
   assert.ok(approvalQuorumRunner.includes('new URL("/dashboard/approvals?status=expired", baseUrl)'));
   assert.ok(approvalQuorumRunner.includes("This request expired before a decision"));
@@ -223,12 +223,16 @@ test("cross-browser approval request expiry preserves history and hides terminal
   assert.ok(approvalQuorumRunner.includes("request expiry must never apply the proposed disable"));
   const submitted = approvalQuorumRunner.indexOf("const expirySubmitted = await readRequest(pool, expiryFixture)");
   const firstVote = approvalQuorumRunner.indexOf("readDecisions(pool, expirySubmitted.id)");
-  const forceExpiry = approvalQuorumRunner.indexOf("created_at + INTERVAL '1 millisecond'");
+  const graceElapsed = approvalQuorumRunner.indexOf("await waitForRequestPastCreationGrace(pool, expirySubmitted.id)");
+  const forceExpiry = approvalQuorumRunner.indexOf("created_at + INTERVAL '5 seconds'");
   const expiredState = approvalQuorumRunner.indexOf('await waitForRequestStatus(pool, expiryFixture, "expired")');
   const expiredFilter = approvalQuorumRunner.indexOf('new URL("/dashboard/approvals?status=expired", baseUrl)');
   const expiryAudit = approvalQuorumRunner.indexOf("action = 'approval.expired'");
+  // Intentional lifecycle-order guard: update this contract alongside runner refactors.
+  // The runner is an executable browser smoke, so this permanent contract pins the
+  // key state transitions without importing and launching browser engines in node:test.
   assert.ok(
-    submitted >= 0 && firstVote > submitted && forceExpiry > firstVote &&
+    submitted >= 0 && firstVote > submitted && graceElapsed > firstVote && forceExpiry > graceElapsed &&
       expiredState > forceExpiry && expiredFilter > expiredState && expiryAudit > expiredFilter,
     "the browser journey must record one vote, age the disposable request, wait for the real expiry sweeper, and inspect expired history/audit attribution",
   );
