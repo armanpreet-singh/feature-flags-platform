@@ -493,16 +493,12 @@ test("quorum browser harness verifies server-side sign-in and recovers one trans
   assert.ok(signInStart >= 0 && signInEnd > signInStart);
   assert.ok(signIn.includes('window.location.pathname === "/profile" && body.includes(address)'));
   assert.ok(signIn.includes("const profileUrl = new URL(\"/profile\", baseUrl).toString()"));
-  assert.ok(signIn.includes("page.request.get(profileUrl)"));
-  assert.ok(signIn.includes("Fresh server-rendered profile response"));
-  assert.ok(signIn.includes('pathname, "/profile"'));
   assert.ok(signIn.includes('waitForLoadState("networkidle", { timeout: 5_000 })'));
-  const serverSessionCheck = signIn.indexOf("const serverProfileResponse = await page.request.get(profileUrl)");
-  const fallbackNavigation = signIn.indexOf('await page.goto(profileUrl, { waitUntil: "domcontentloaded" })');
-  assert.ok(serverSessionCheck >= 0 && fallbackNavigation > serverSessionCheck,
-    "the full-document fallback must follow an independent authenticated server-session check");
+  assert.ok(signIn.includes('await page.goto(profileUrl, { waitUntil: "domcontentloaded" })'));
   assert.ok(signIn.includes("if (new URL(page.url()).pathname !== \"/profile\" || !browserProfileText.includes(email))"),
-    "the fallback must only navigate when the authenticated profile is still absent");
+    "the full-document fallback must run only when the authenticated profile is still absent");
+  assert.ok(!signIn.includes("page.request.get(profileUrl)"),
+    "sign-in must verify the authenticated profile in the browser rather than relying on a separate response body");
   const policyWaitStart = approvalQuorumRunner.indexOf("async function waitForOwnerPolicyForm(page) {");
   const policyWaitEnd = approvalQuorumRunner.indexOf("async function saveQuorumPolicy(", policyWaitStart);
   const policyWait = approvalQuorumRunner.slice(policyWaitStart, policyWaitEnd);
@@ -510,6 +506,15 @@ test("quorum browser harness verifies server-side sign-in and recovers one trans
   assert.ok(policyWait.includes('policyForm.waitFor({ state: "visible", timeout: 30_000 })'));
   assert.ok(policyWait.includes('page.reload({ waitUntil: "domcontentloaded" })'));
   assert.ok(policyWait.includes("Owner approval policy form remained absent"));
+});
+
+test("QA-018 signs back into the owner account before completing the original quorum", () => {
+  const expiryPhase = approvalQuorumRunner.indexOf("// QA-018 phase 1:");
+  const ownerCompletion = approvalQuorumRunner.indexOf("The original request's two direct approvers can still complete its unchanged quorum.", expiryPhase);
+  assert.ok(expiryPhase >= 0 && ownerCompletion > expiryPhase);
+  const handoff = approvalQuorumRunner.slice(ownerCompletion, ownerCompletion + 500);
+  assert.ok(handoff.includes("openAsForQA016(delegateEmail, ownerEmail)"),
+    "the expired-delegation journey must switch from the delegate back to the owner before the direct vote");
 });
 
 test("cross-browser quorum journey denies an uncast delegated vote after grant expiry", () => {
