@@ -924,7 +924,7 @@ async function runEngine(name, browserType) {
       "SELECT actor_type, actor_id, metadata->>'decisionSource' AS decision_source, " +
       "metadata->>'delegatorSubject' AS delegator_subject FROM public.audit_event " +
       "WHERE organization_id = $1 AND resource_type = 'approval_request' AND resource_id = $2 " +
-      "AND action = 'approval.vote_recorded' AND actor_id = $3",
+      "AND action = 'approval.vote_recorded' AND actor_id = $3 ORDER BY id",
       [organizationId, delegatedSubmitted.id, delegateId],
     );
     assert.equal(delegatedVoteAudit.rowCount, 1);
