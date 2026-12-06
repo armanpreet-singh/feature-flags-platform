@@ -407,7 +407,7 @@ async function waitForDelegatedGrant(pool, delegationId, expectedStatus) {
   return waitForCondition({
     read: async () => {
       const result = await pool.query(
-        "SELECT id, status, accepted_at, revoked_at FROM public.approval_delegation " +
+        "SELECT id, status, accepted_at, revoked_at, expired_at, expires_at FROM public.approval_delegation " +
         "WHERE id = $1 AND organization_id = $2",
         [delegationId, organizationId],
       );
@@ -1148,7 +1148,7 @@ async function runEngine(name, browserType) {
       .filter({ has: page.getByText("Pending acceptance", { exact: true }) });
     await pendingExpiryDelegation.waitFor({ state: "visible", timeout: 60_000 });
     await pendingExpiryDelegation.getByRole("button", { name: "Accept", exact: true }).click();
-    await page.getByText(/Delegation accepted\\./).waitFor({ state: "visible", timeout: 60_000 });
+    await page.getByText(/Delegation accepted\./).waitFor({ state: "visible", timeout: 60_000 });
     const acceptedExpiryDelegation = await waitForDelegatedGrant(pool, expiryDelegation.id, "active");
     assert.ok(acceptedExpiryDelegation.accepted_at instanceof Date);
     await assertDelegationAudit(pool, expiryDelegation.id, "approval.delegation.accepted", delegateId);
@@ -1169,7 +1169,7 @@ async function runEngine(name, browserType) {
     await expiredVoteDisableButton.waitFor({ state: "visible", timeout: 60_000 });
     await expiredVoteDisableButton.click();
     await page.locator(".dashboard-config-request [role=status]").filter({
-      hasText: /^Change request submitted\\./,
+      hasText: /^Change request submitted\./,
     }).waitFor({ state: "visible", timeout: 60_000 });
 
     const expiredVoteSubmitted = await readRequest(pool, expiredVoteFixture);
