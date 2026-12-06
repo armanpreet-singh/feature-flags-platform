@@ -491,11 +491,12 @@ test("quorum browser harness verifies server-side sign-in and recovers one trans
   const signInEnd = approvalQuorumRunner.indexOf("async function signOut(", signInStart);
   const signIn = approvalQuorumRunner.slice(signInStart, signInEnd);
   assert.ok(signInStart >= 0 && signInEnd > signInStart);
-  assert.ok(signIn.includes("button.disabled"));
-  assert.ok(signIn.includes('new URL("/profile", baseUrl)'));
-  assert.match(signIn, /await page\.waitForLoadState\("networkidle"\);\s+await page\.goto\(new URL\("\/profile"/);
+  assert.ok(signIn.includes('window.location.pathname === "/profile" && body.includes(address)'));
+  assert.ok(signIn.includes('page.request.get(new URL("/profile", baseUrl).toString())'));
+  assert.ok(signIn.includes("Fresh server-rendered profile response"));
   assert.ok(signIn.includes('pathname, "/profile"'));
-  assert.ok(signIn.includes("Sign-in must establish a server-readable session"));
+  assert.ok(!signIn.includes('page.goto(new URL("/profile", baseUrl)'),
+    "sign-in must not interrupt a pending client-side profile navigation with a second page.goto");
   const policyWaitStart = approvalQuorumRunner.indexOf("async function waitForOwnerPolicyForm(page) {");
   const policyWaitEnd = approvalQuorumRunner.indexOf("async function saveQuorumPolicy(", policyWaitStart);
   const policyWait = approvalQuorumRunner.slice(policyWaitStart, policyWaitEnd);
