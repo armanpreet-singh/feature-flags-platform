@@ -32,13 +32,13 @@ test("the smoke runner keeps the deep Chromium journey and gates the new browser
   assert.match(smokeRunner, /multi-browser-auth-smoke\.mjs/);
 });
 
-test("long-lived browser journeys use the prebuilt production web server by default", () => {
-  const serverSelection = smokeRunner.indexOf('if [[ "${APPROVAL_BROWSER_E2E_DEV_SERVER:-false}" == "true" ]]');
-  const productionStart = smokeRunner.indexOf("next start", serverSelection);
+test("authenticated browser smoke enables the integrated Next.js development server", () => {
+  const serverSelection = smokeRunner.indexOf('if [[ "${APPROVAL_BROWSER_E2E:-false}" == "true" ]]');
   const devStart = smokeRunner.indexOf("next dev", serverSelection);
-  assert.ok(serverSelection >= 0 && productionStart > serverSelection && devStart > serverSelection);
+  const productionStart = smokeRunner.indexOf("next start", serverSelection);
+  assert.ok(serverSelection >= 0 && devStart > serverSelection && productionStart > devStart);
   assert.ok(smokeRunner.indexOf("else", serverSelection) < productionStart,
-    "the default branch must run the already-built production app and avoid long-lived HMR sessions");
+    "the auth integration and browser journeys must share the same hydrated app server mode");
 });
 
 test("the Chromium approval smoke dispatches browser mouse input for the controlled delegation checkbox", () => {
