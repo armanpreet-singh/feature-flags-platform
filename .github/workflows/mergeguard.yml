@@ -96,13 +96,13 @@ jobs:
                   check.status === 'completed' && check.conclusion === 'success'
                 );
                 const failed = checks.some(check =>
-                  check.status === 'completed' && check.conclusion !== 'success'
+                  check.status === 'completed' && !['success', 'neutral', 'skipped'].includes(check.conclusion)
                 ) || statuses.some(status =>
                   status.state === 'failure' || status.state === 'error'
                 );
                 if (failed) break;
                 if (checks.length && hasActionsCheck &&
-                    checks.every(check => check.status === 'completed' && check.conclusion === 'success') &&
+                    checks.every(check => check.status === 'completed' && ['success', 'neutral', 'skipped'].includes(check.conclusion)) &&
                     statuses.every(status => status.state === 'success')) {
                   ready = true;
                   break;
