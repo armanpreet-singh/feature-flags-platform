@@ -407,8 +407,7 @@ async function waitForDelegatedGrant(pool, delegationId, expectedStatus) {
   return waitForCondition({
     read: async () => {
       const result = await pool.query(
-        "SELECT id, status, accepted_at, revoked_at, expired_at, expires_at FROM public.approval_delegation " +
-        "WHERE id = $1 AND organization_id = $2",
+        `SELECT id, status, accepted_at, revoked_at, expired_at, expires_at FROM public.approval_delegation WHERE id = $1 AND organization_id = $2`,
         [delegationId, organizationId],
       );
       return result.rows[0] ?? null;
