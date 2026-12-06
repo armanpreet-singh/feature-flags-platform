@@ -249,6 +249,43 @@ test("cross-browser approval request expiry preserves history and hides terminal
   );
 });
 
+test("cross-browser delegated approval votes preserve delegation snapshots and actual actor attribution", () => {
+  const scenarioStart = approvalQuorumRunner.indexOf(
+    "// QA-015: exercise a delegated approval vote through the real dashboard in each browser engine.",
+  );
+  assert.ok(scenarioStart > 0, "the QA-015 delegated approval journey must be present");
+  const delegatedScenario = approvalQuorumRunner.slice(scenarioStart);
+  assert.ok(delegatedScenario.includes("qa-quorum-delegate-"));
+  assert.ok(delegatedScenario.includes("'member', NOW()"));
+  assert.ok(delegatedScenario.includes("saveDelegatedQuorumPolicy(pool, page, 2)"));
+  assert.ok(delegatedScenario.includes("approval.delegation.created"));
+  assert.ok(delegatedScenario.includes("approval.delegation.accepted"));
+  assert.ok(delegatedScenario.includes('source === "delegated"'));
+  assert.ok(delegatedScenario.includes("memberSnapshot?.delegator_subject"));
+  assert.ok(delegatedScenario.includes("memberSnapshot?.delegation_id"));
+  assert.ok(delegatedScenario.includes("assert.equal(delegatedSubmitted.requested_by, firstAdminId"));
+  assert.ok(delegatedScenario.includes('await delegatedCard.getByRole("button", { name: "Approve", exact: true }).click()'));
+  assert.ok(delegatedScenario.includes("delegatedDecisionResult.rows[0].actor_id"));
+  assert.ok(delegatedScenario.includes("delegatedDecisionResult.rows[0].delegation_id"));
+  assert.ok(delegatedScenario.includes("delegatedDecisionResult.rows[0].delegator_subject"));
+  assert.ok(delegatedScenario.includes('metadata->>\'decisionSource\' AS decision_source'));
+  assert.ok(delegatedScenario.includes('delegatedVoteAudit.rows[0].decision_source, "delegated"'));
+  assert.ok(delegatedScenario.includes("delegatedCompleted.decided_by, ownerId"));
+  assert.ok(delegatedScenario.includes("proposed disable must apply only after the delegate and distinct owner votes complete quorum"));
+
+  const grantCreated = delegatedScenario.indexOf("const delegation = await createDelegationForMember(page, pool)");
+  const grantAccepted = delegatedScenario.indexOf('waitForDelegatedGrant(pool, delegation.id, "active")');
+  const requestSubmitted = delegatedScenario.indexOf("const delegatedSubmitted = await readRequest(pool, delegatedFixture)");
+  const delegatedVote = delegatedScenario.indexOf('await delegatedCard.getByRole("button", { name: "Approve", exact: true }).click()');
+  const ownerVote = delegatedScenario.indexOf('await delegatedCard.getByRole("button", { name: "Approve", exact: true }).click()', delegatedVote + 1);
+  const completion = delegatedScenario.indexOf("const delegatedCompleted = await readRequest(pool, delegatedFixture)");
+  assert.ok(
+    grantCreated >= 0 && grantAccepted > grantCreated && requestSubmitted > grantAccepted &&
+      delegatedVote > requestSubmitted && ownerVote > delegatedVote && completion > ownerVote,
+    "the browser journey must create/accept the grant, submit independently, record the delegate vote, then complete quorum with the grantor",
+  );
+});
+
 test("the cross-browser project and flag lifecycle smoke is wired into the disposable app harness", () => {
   assert.match(workflow, /MULTI_BROWSER_PROJECT_FLAG_E2E: "true"/);
   assert.match(smokeRunner, /MULTI_BROWSER_PROJECT_FLAG_E2E:-false/);
