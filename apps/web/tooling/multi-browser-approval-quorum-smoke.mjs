@@ -207,6 +207,7 @@ async function saveDelegatedQuorumPolicy(pool, page, requiredApprovals) {
   await policyForm.waitFor({ state: "visible", timeout: 60_000 });
   await policyForm.locator('select[name="requiredApprovals"]').selectOption(String(requiredApprovals));
   const delegationToggle = policyForm.locator('input[aria-label="Allow approval delegation"]');
+  await delegationToggle.waitFor({ state: "visible", timeout: 30_000 });
   if (!(await delegationToggle.isChecked())) await delegationToggle.check();
   await page.waitForFunction(
     () => document.querySelector('input[name="approvalDelegationEnabled"]')?.value === "true",
@@ -762,7 +763,11 @@ async function runEngine(name, browserType) {
       "FROM public.approval_request_approver WHERE approval_request_id = $1 ORDER BY approver_subject",
       [delegatedSubmitted.id],
     );
-    assert.equal(delegatedSnapshotResult.rowCount, 3);
+    const snapshotSubjects = new Set(delegatedSnapshotResult.rows.map((row) => row.approver_subject));
+    assert.deepEqual(snapshotSubjects, new Set([ownerId, secondAdminId, delegateId]),
+      name + " request must snapshot the expected direct and delegated approver identities, excluding its requester");
+    assert.equal(snapshotSubjects.size, delegatedSnapshotResult.rows.length,
+      name + " voter snapshot must not contain duplicate human subjects");
     const ownerSnapshot = delegatedSnapshotResult.rows.find((row) => row.approver_subject === ownerId);
     const secondAdminSnapshot = delegatedSnapshotResult.rows.find((row) => row.approver_subject === secondAdminId);
     const memberSnapshot = delegatedSnapshotResult.rows.find((row) => row.approver_subject === delegateId);
