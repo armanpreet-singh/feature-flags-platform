@@ -924,7 +924,7 @@ async function runEngine(name, browserType) {
       "SELECT actor_type, actor_id, metadata->>'decisionSource' AS decision_source, " +
       "metadata->>'delegatorSubject' AS delegator_subject FROM public.audit_event " +
       "WHERE organization_id = $1 AND resource_type = 'approval_request' AND resource_id = $2 " +
-      "AND action = 'approval.vote_recorded' AND actor_id = $3",
+      "AND action = 'approval.vote_recorded' AND actor_id = $3 ORDER BY id",
       [organizationId, delegatedSubmitted.id, delegateId],
     );
     assert.equal(delegatedVoteAudit.rowCount, 1);
@@ -1001,6 +1001,47 @@ async function runEngine(name, browserType) {
     assert.ok(revokedGrantRow.rows[0].revoked_at instanceof Date);
     assert.equal(revokedGrantRow.rows[0].revoked_by, ownerId);
     await assertDelegationAudit(pool, delegation.id, "approval.delegation.revoked", ownerId);
+
+    // QA-017 phase 1: revocation must not erase or rewrite a delegated vote committed before revocation.
+    const previouslyApprovedDelegatedRequest = await readRequest(pool, delegatedFixture);
+    assert.equal(previouslyApprovedDelegatedRequest.status, "approved");
+    assert.equal(previouslyApprovedDelegatedRequest.decided_by, ownerId);
+    const committedRequestId = previouslyApprovedDelegatedRequest.id;
+    assert.equal(committedRequestId, delegatedSubmitted.id,
+      `${name} the earlier approved request must be the same request that captured the delegated vote`);
+    const committedSnapshotAfterRevocation = await pool.query(
+      "SELECT approver_subject, source, delegator_subject, delegation_id " +
+      "FROM public.approval_request_approver WHERE approval_request_id = $1 ORDER BY approver_subject",
+      [committedRequestId],
+    );
+    assert.deepStrictEqual(committedSnapshotAfterRevocation.rows, delegatedSnapshotResult.rows,
+      `${name} revocation must preserve the earlier completed request's original voter snapshot`);
+    const committedDecisionAfterRevocation = await pool.query(
+      "SELECT actor_id, decision, delegation_id, delegator_subject FROM public.approval_decision " +
+      "WHERE approval_request_id = $1 AND actor_id = $2",
+      [committedRequestId, delegateId],
+    );
+    assert.deepStrictEqual(committedDecisionAfterRevocation.rows, delegatedDecisionResult.rows,
+      `${name} revocation must not delete or rewrite the delegate's already-committed decision`);
+    const committedDecisionsAfterRevocation = await readDecisions(pool, delegatedSubmitted.id);
+    assert.equal(committedDecisionsAfterRevocation.length, 2);
+    assert.deepEqual(
+      new Set(committedDecisionsAfterRevocation.map((row) => row.actor_id)),
+      new Set([delegateId, ownerId]),
+    );
+    assert.ok(committedDecisionsAfterRevocation.every((row) => row.decision === "approved"));
+    const committedVoteAuditAfterRevocation = await pool.query(
+      "SELECT actor_type, actor_id, metadata->>'decisionSource' AS decision_source, " +
+      "metadata->>'delegatorSubject' AS delegator_subject FROM public.audit_event " +
+      "WHERE organization_id = $1 AND resource_type = 'approval_request' AND resource_id = $2 " +
+      "AND action = 'approval.vote_recorded' AND actor_id = $3 ORDER BY id",
+      [organizationId, committedRequestId, delegateId],
+    );
+    assert.deepStrictEqual(committedVoteAuditAfterRevocation.rows, delegatedVoteAudit.rows,
+      `${name} revocation must retain the original delegated-vote audit attribution`);
+    assert.equal(await readConfiguration(pool, delegatedFixture), false,
+      `${name} the QA-015 approved disable must remain applied (enabled=false) after revocation`);
+    console.log(`${name}: revocation preserved the previously committed delegated vote, snapshot and audit`);
 
     // QA-016 phase 3: the snapshot remains visible, but the revoked delegate's uncast vote is denied.
     const snapshotAfterRevocation = await pool.query(

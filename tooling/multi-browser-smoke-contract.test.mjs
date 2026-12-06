@@ -459,3 +459,19 @@ test("the quorum smoke narrowly filters the WebKit Turbopack dev HMR client chun
   assert.match(helper, /resource\.startsWith\("dashboard\/approvals\?_rsc="/);
 });
 
+test("cross-browser revocation retains a previously committed delegated vote and audit", () => {
+  const phase2 = approvalQuorumRunner.indexOf("// QA-016 phase 2:");
+  const committedVotePhase = approvalQuorumRunner.indexOf("// QA-017 phase 1:", phase2);
+  const phase3 = approvalQuorumRunner.indexOf("// QA-016 phase 3:", committedVotePhase);
+  assert.ok(phase2 >= 0 && committedVotePhase > phase2 && phase3 > committedVotePhase,
+    "QA-017 must verify committed-vote preservation after revocation and before the uncast-vote denial");
+  const scenario = approvalQuorumRunner.slice(committedVotePhase, phase3);
+  assert.match(scenario, /previouslyApprovedDelegatedRequest\.status, "approved"/);
+  assert.match(scenario, /committedRequestId, delegatedSubmitted\.id/);
+  assert.match(scenario, /assert\.deepStrictEqual\(committedSnapshotAfterRevocation\.rows, delegatedSnapshotResult\.rows/);
+  assert.match(scenario, /assert\.deepStrictEqual\(committedDecisionAfterRevocation\.rows, delegatedDecisionResult\.rows/);
+  assert.match(scenario, /assert\.deepStrictEqual\(committedVoteAuditAfterRevocation\.rows, delegatedVoteAudit\.rows/);
+  assert.match(scenario, /ORDER BY id/);
+  assert.match(scenario, /committedDecisionsAfterRevocation\.length, 2/);
+  assert.match(scenario, /QA-015 approved disable must remain applied \(enabled=false\)/);
+});
