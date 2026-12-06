@@ -199,6 +199,7 @@ async function saveQuorumPolicy(pool, page, requiredApprovals) {
   await policyForm.locator('select[name="requiredApprovals"]').selectOption(String(requiredApprovals));
   const delegationToggle = policyForm.locator('input[aria-label="Allow approval delegation"]');
   await delegationToggle.waitFor({ state: "visible", timeout: 30_000 });
+  // Policy restoration always returns delegation opt-in to its default disabled state.
   if (await delegationToggle.isChecked()) await delegationToggle.uncheck();
   await policyForm.locator('button[type="submit"]').click();
   await page.getByText(/Approval policy saved\./).waitFor({ state: "visible", timeout: 30_000 });
@@ -1086,11 +1087,9 @@ async function runEngine(name, browserType) {
       name + " only the two distinct direct votes may complete quorum and apply the proposed disable");
 
     // QA-016 phase 5: disable opt-in again so each engine ends with the default policy.
-    await signOut(page, secondAdminEmail);
-    await signIn(page, ownerEmail);
-    await activateOrganization(page);
+    // saveQuorumPolicy idempotently unchecks the delegation toggle and waits for the persisted disabled value.
+    await openAsForQA016(ownerEmail);
     await saveQuorumPolicy(pool, page, 2);
-    await waitForPolicy(pool, 2, false);
 
     console.log(name + ": live delegation revocation blocked the uncast delegate vote; direct voters completed the unchanged quorum");
 
