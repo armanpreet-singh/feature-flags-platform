@@ -1256,13 +1256,18 @@ async function runEngine(name, browserType) {
     assert.deepStrictEqual(snapshotAfterExpiredVoteDenial.rows, expiredVoteSnapshot,
       name + " grant expiry must not rewrite the request-time delegated voter snapshot");
 
-    // Refresh the delegate dashboard so the existing lazy expiry path persists status and service audit.
+    // The delegate's list view shows the elapsed deadline, but persistence/audit is lazy
+    // and runs on grant mutations. Verify the display, then create a replacement grant
+    // for the same subjects to invoke the existing expireRelated transaction path.
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForLoadState("networkidle");
     const expiredIncomingDelegation = page.locator(".dashboard-approval-delegation-card")
       .filter({ has: page.getByText("Incoming delegation", { exact: true }) })
       .filter({ has: page.getByText("Expired", { exact: true }) });
     await expiredIncomingDelegation.waitFor({ state: "visible", timeout: 60_000 });
+    await openAsForQA016(delegateEmail, ownerEmail);
+    const replacementExpiryDelegation = await createDelegationForMember(page, pool);
+    await assertDelegationAudit(pool, replacementExpiryDelegation.id, "approval.delegation.created", ownerId);
     const expiredDelegation = await waitForDelegatedGrant(pool, expiryDelegation.id, "expired");
     assert.ok(expiredDelegation.expired_at instanceof Date);
     const delegationExpiryAudit = await pool.query(
@@ -1277,7 +1282,7 @@ async function runEngine(name, browserType) {
     assert.equal(delegationExpiryAudit.rows[0].actor_id, "approval-delegation-expiry");
 
     // The original request's two direct approvers can still complete its unchanged quorum.
-    await openAsForQA016(delegateEmail, ownerEmail);
+    await openAsForQA016(ownerEmail, ownerEmail);
     let expiredVoteCard = approvalCard(page, expiredVoteFixture, "Pending");
     await expiredVoteCard.waitFor({ state: "visible", timeout: 60_000 });
     await expiredVoteCard.getByRole("button", { name: "Approve", exact: true }).click();
@@ -1329,9 +1334,9 @@ async function runEngine(name, browserType) {
 
     await openAsForQA016(secondAdminEmail, ownerEmail);
     await saveQuorumPolicy(pool, page, 2);
-    console.log(name + ": expired delegation blocked its uncast vote; immutable snapshot retained and direct voters completed quorum");
+    console.log(`${name}: expired delegation blocked its uncast vote; immutable snapshot retained and direct voters completed quorum`);
 
-    console.log(name + ": live delegation revocation blocked the uncast delegate vote; direct voters completed the unchanged quorum");
+    console.log(`${name}: live delegation revocation blocked the uncast delegate vote; direct voters completed the unchanged quorum`);
 
     assert.deepEqual(pageErrors, [], name + " browser errors: " + pageErrors.join("; "));
     if (ignoredDiagnostics.length > 0) {
