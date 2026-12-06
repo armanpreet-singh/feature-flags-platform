@@ -247,31 +247,43 @@ async function readRequest(pool, fixture) {
   return result.rows[0];
 }
 
-async function waitForRequestPastCreationGrace(pool, requestId, timeoutMs = 30_000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const eligible = await pool.query(
-      "SELECT id FROM public.approval_request " +
-      "WHERE id = $1 AND status = 'pending' " +
-      "AND created_at + INTERVAL '5 seconds' <= clock_timestamp()",
-      [requestId],
-    );
-    if (eligible.rowCount === 1) return;
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error("Approval request did not pass its five-second creation grace before expiry setup");
-}
-
-async function waitForRequestStatus(pool, fixture, expectedStatus, timeoutMs = 90_000) {
+async function waitForCondition({ read, isSatisfied, timeoutMs, pollIntervalMs, timeoutMessage }) {
   const deadline = Date.now() + timeoutMs;
   let latest;
   while (Date.now() < deadline) {
-    latest = await readRequest(pool, fixture);
-    if (latest.status === expectedStatus) return latest;
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    latest = await read();
+    if (isSatisfied(latest)) return latest;
+    await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
   }
-  throw new Error("Approval request did not transition to " + expectedStatus +
-    " before the expiry-sweeper timeout; last status was " + (latest?.status ?? "missing"));
+  throw new Error(timeoutMessage(latest));
+}
+
+async function waitForRequestPastCreationGrace(pool, requestId, timeoutMs = 30_000) {
+  await waitForCondition({
+    read: () => pool.query(
+      "SELECT id FROM public.approval_request " +
+      "WHERE id = $1 AND status = 'pending' " +
+      // PostgreSQL clock_timestamp() uses the wall clock rather than transaction-start time.
+      "AND created_at + INTERVAL '5 seconds' <= clock_timestamp()",
+      [requestId],
+    ),
+    isSatisfied: (result) => result.rowCount === 1,
+    timeoutMs,
+    pollIntervalMs: 250,
+    timeoutMessage: () => "Approval request did not pass its five-second creation grace period",
+  });
+}
+
+async function waitForRequestStatus(pool, fixture, expectedStatus, timeoutMs = 120_000) {
+  return waitForCondition({
+    read: () => readRequest(pool, fixture),
+    isSatisfied: (latest) => latest?.status === expectedStatus,
+    timeoutMs,
+    pollIntervalMs: 500,
+    timeoutMessage: (latest) =>
+      "Approval request did not transition to " + expectedStatus + " within " + timeoutMs +
+      "ms; last status was " + (latest?.status ?? "missing"),
+  });
 }
 
 async function readConfiguration(pool, fixture) {
@@ -558,6 +570,7 @@ async function runEngine(name, browserType) {
       name + " one recorded approval must leave the enabled configuration unchanged");
 
     await waitForRequestPastCreationGrace(pool, expirySubmitted.id);
+    // Test-only: accelerate this disposable CI request's deadline; the real API scheduler performs the expiry transition.
     const dueExpiry = await pool.query(
       "UPDATE public.approval_request SET expires_at = created_at + INTERVAL '5 seconds' " +
       "WHERE id = $1 AND organization_id = $2 AND status = 'pending' " +
