@@ -171,20 +171,24 @@ async function activateOrganization(page) {
 }
 
 async function waitForPolicy(pool, expectedRequiredApprovals, expectedDelegationEnabled = false) {
-  const deadline = Date.now() + 30_000;
-  while (Date.now() < deadline) {
-    const result = await pool.query(
-      "SELECT required_approvals, approval_delegation_enabled FROM public.approval_policy WHERE organization_id = $1",
-      [organizationId],
-    );
-    if (result.rowCount === 1 &&
-        result.rows[0].required_approvals === expectedRequiredApprovals &&
-        result.rows[0].approval_delegation_enabled === expectedDelegationEnabled) {
-      return result.rows[0];
-    }
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error("Owner approval policy did not persist quorum " + expectedRequiredApprovals);
+  return waitForCondition({
+    read: async () => {
+      const result = await pool.query(
+        "SELECT required_approvals, approval_delegation_enabled FROM public.approval_policy WHERE organization_id = $1",
+        [organizationId],
+      );
+      return result.rows[0] ?? null;
+    },
+    isSatisfied: (latest) =>
+      latest?.required_approvals === expectedRequiredApprovals &&
+      latest?.approval_delegation_enabled === expectedDelegationEnabled,
+    timeoutMs: 30_000,
+    pollIntervalMs: 250,
+    timeoutMessage: (latest) =>
+      "Owner approval policy did not persist quorum " + expectedRequiredApprovals +
+      " with delegation " + expectedDelegationEnabled + "; last observed " +
+      (latest ? JSON.stringify(latest) : "missing"),
+  });
 }
 
 async function saveQuorumPolicy(pool, page, requiredApprovals) {
@@ -194,7 +198,8 @@ async function saveQuorumPolicy(pool, page, requiredApprovals) {
   await policyForm.waitFor({ state: "visible", timeout: 60_000 });
   await policyForm.locator('select[name="requiredApprovals"]').selectOption(String(requiredApprovals));
   const delegationToggle = policyForm.locator('input[aria-label="Allow approval delegation"]');
-  if (await delegationToggle.isChecked()) await delegationToggle.uncheck();
+  await delegationToggle.waitFor({ state: "visible", timeout: 30_000 });
+  await delegationToggle.uncheck();
   await policyForm.locator('button[type="submit"]').click();
   await page.getByText(/Approval policy saved\./).waitFor({ state: "visible", timeout: 30_000 });
   await waitForPolicy(pool, requiredApprovals);
@@ -382,24 +387,22 @@ function approvalCard(page, fixture, status) {
 }
 
 async function waitForDelegatedGrant(pool, delegationId, expectedStatus) {
-  const deadline = Date.now() + 30_000;
-  let lastStatus = "missing";
-  while (Date.now() < deadline) {
-    const result = await pool.query(
-      "SELECT id, status, accepted_at, revoked_at FROM public.approval_delegation " +
-      "WHERE id = $1 AND organization_id = $2",
-      [delegationId, organizationId],
-    );
-    if (result.rowCount === 1) {
-      lastStatus = result.rows[0].status;
-      if (lastStatus === expectedStatus) return result.rows[0];
-    }
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error(
-    "Approval delegation " + delegationId + " did not reach " + expectedStatus +
-    " (last observed: " + lastStatus + ")",
-  );
+  return waitForCondition({
+    read: async () => {
+      const result = await pool.query(
+        "SELECT id, status, accepted_at, revoked_at FROM public.approval_delegation " +
+        "WHERE id = $1 AND organization_id = $2",
+        [delegationId, organizationId],
+      );
+      return result.rows[0] ?? null;
+    },
+    isSatisfied: (latest) => latest?.status === expectedStatus,
+    timeoutMs: 30_000,
+    pollIntervalMs: 250,
+    timeoutMessage: (latest) =>
+      "Approval delegation " + delegationId + " did not reach " + expectedStatus +
+      " (last observed: " + (latest?.status ?? "missing") + ")",
+  });
 }
 
 async function assertDelegationAudit(pool, delegationId, action, actorId) {
