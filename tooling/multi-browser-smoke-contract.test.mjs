@@ -508,13 +508,17 @@ test("quorum browser harness verifies server-side sign-in and recovers one trans
   assert.ok(policyWait.includes("Owner approval policy form remained absent"));
 });
 
-test("QA-018 signs back into the owner account before completing the original quorum", () => {
+test("QA-018 preserves the owner session through replacement-grant expiry and direct quorum completion", () => {
   const expiryPhase = approvalQuorumRunner.indexOf("// QA-018 phase 1:");
-  const ownerCompletion = approvalQuorumRunner.indexOf("The original request's two direct approvers can still complete its unchanged quorum.", expiryPhase);
-  assert.ok(expiryPhase >= 0 && ownerCompletion > expiryPhase);
-  const handoff = approvalQuorumRunner.slice(ownerCompletion, ownerCompletion + 500);
-  assert.ok(handoff.includes("openAsForQA016(delegateEmail, ownerEmail)"),
-    "the expired-delegation journey must switch from the delegate back to the owner before the direct vote");
+  const replacement = approvalQuorumRunner.indexOf("const replacementExpiryDelegation = await createDelegationForMember(page, pool)", expiryPhase);
+  const ownerCompletion = approvalQuorumRunner.indexOf("The original request's two direct approvers can still complete its unchanged quorum.", replacement);
+  assert.ok(expiryPhase >= 0 && replacement > expiryPhase && ownerCompletion > replacement);
+  const replacementHandoff = approvalQuorumRunner.slice(expiryPhase, replacement);
+  const completionHandoff = approvalQuorumRunner.slice(ownerCompletion, ownerCompletion + 450);
+  assert.ok(replacementHandoff.includes("openAsForQA016(delegateEmail, ownerEmail)"),
+    "the delegate must sign out before the owner creates the replacement grant");
+  assert.ok(completionHandoff.includes("openAsForQA016(ownerEmail, ownerEmail)"),
+    "the owner session must be retained when the owner casts the first direct vote");
 });
 
 test("cross-browser quorum journey denies an uncast delegated vote after grant expiry", () => {
