@@ -32,7 +32,7 @@ OpenRouter's free models currently have a shared daily request limit (documented
 
 ## Privacy and review scope
 
-Robin is configured with `agent-mode: off` and a 50,000-character diff limit. This keeps the review to a single-pass diff review and avoids sending a repository snapshot or unrelated files. **The pull-request diff is still sent to OpenRouter and the model provider it selects.** Review the provider's current privacy/data-retention terms before enabling this for sensitive code. Do not include secrets or production data in source diffs.
+Robin is configured with `agent-mode: off` and a 70,000-character diff limit. This keeps the review to a single-pass diff review and avoids sending a repository snapshot or unrelated files. **The pull-request diff is still sent to OpenRouter and the model provider it selects.** Review the provider's current privacy/data-retention terms before enabling this for sensitive code. Do not include secrets or production data in source diffs.
 
 ## Existing checks
 
