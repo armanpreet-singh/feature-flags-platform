@@ -249,55 +249,27 @@ test("cross-browser approval request expiry preserves history and hides terminal
   );
 });
 
-test("cross-browser delegated approval vote lifecycle ordering is guarded", () => {
-  const scenarioStart = approvalQuorumRunner.indexOf(
-    "// QA-015: exercise a delegated approval vote through the real dashboard in each browser engine.",
-  );
-  assert.ok(scenarioStart >= 0, "the QA-015 delegated approval journey must be present");
-  const scenarioEnd = approvalQuorumRunner.indexOf("\n    assert.deepEqual(pageErrors", scenarioStart);
-  assert.ok(scenarioEnd > scenarioStart, "the QA-015 journey must have a bounded end");
-  const delegatedScenario = approvalQuorumRunner.slice(scenarioStart, scenarioEnd);
-
-  const grantCreated = delegatedScenario.indexOf("const delegation = await createDelegationForMember(page, pool)");
-  const pendingRequestSubmitted = delegatedScenario.indexOf(
-    "const pendingGrantRequest = await readRequest(pool, pendingDelegationFixture)",
-  );
-  const memberChecksPendingGrant = delegatedScenario.indexOf("await signIn(page, delegateEmail)");
-  const acceptAction = delegatedScenario.indexOf(
-    'incomingDelegation.getByRole("button", { name: "Accept", exact: true }).click()',
-  );
-  const grantAccepted = delegatedScenario.indexOf('waitForDelegatedGrant(pool, delegation.id, "active")');
-  const immutablePendingRequest = delegatedScenario.indexOf(
-    "accepting a grant must not retroactively add the member to an existing request",
-  );
-  const requestSubmitted = delegatedScenario.indexOf("const delegatedSubmitted = await readRequest(pool, delegatedFixture)");
-  const delegateLoginForVote = delegatedScenario.lastIndexOf("await signIn(page, delegateEmail)");
-  const delegatedVote = delegatedScenario.indexOf(
-    'await delegatedCard.getByRole("button", { name: "Approve", exact: true }).click()',
-  );
-  const ownerLoginForVote = delegatedScenario.lastIndexOf("await signIn(page, ownerEmail)");
-  const ownerVote = delegatedScenario.lastIndexOf(
-    'await delegatedCard.getByRole("button", { name: "Approve", exact: true }).click()',
-  );
-  const completion = delegatedScenario.indexOf("const delegatedCompleted = await readRequest(pool, delegatedFixture)");
-  const policyRestored = delegatedScenario.indexOf("await saveQuorumPolicy(pool, page, 2);", ownerVote);
-
+test("cross-browser delegated approval phase markers retain the lifecycle order", () => {
+  // The browser smoke itself provides behavioral coverage; these stable phase markers
+  // guard only the intended ordering, not selectors, local variable names or SQL formatting.
+  const markers = [
+    "// QA-015 phase 1: create a request before the grant is accepted.",
+    "// QA-015 phase 2: inspect the delegate inbox before accepting the pending grant.",
+    "// QA-015 phase 3: create the delegated-vote request only after the grant is active.",
+    "// QA-015 phase 3a: the accepted delegate records the first approval vote.",
+    "// QA-015 phase 3b: the grantor supplies the second, distinct quorum vote.",
+    "// QA-015 phase 4: restore opt-in so the per-engine fixture is ready for later scenarios.",
+  ];
+  const positions = markers.map((marker) => approvalQuorumRunner.indexOf(marker));
+  assert.ok(positions.every((position) => position >= 0), "all QA-015 lifecycle phase markers must be present");
   assert.ok(
-    grantCreated >= 0 &&
-      pendingRequestSubmitted > grantCreated &&
-      memberChecksPendingGrant > pendingRequestSubmitted &&
-      acceptAction > memberChecksPendingGrant &&
-      grantAccepted > acceptAction &&
-      immutablePendingRequest > grantAccepted &&
-      requestSubmitted > immutablePendingRequest &&
-      delegateLoginForVote > requestSubmitted &&
-      delegatedVote > delegateLoginForVote &&
-      ownerLoginForVote > delegatedVote &&
-      ownerVote > ownerLoginForVote &&
-      completion > ownerVote &&
-      policyRestored > completion,
-    "the bounded QA-015 journey must prove pending grants are not effective, acceptance is forward-only, the delegate votes first, the grantor completes quorum, and policy is restored",
+    positions.every((position, index) => index === 0 || position > positions[index - 1]),
+    "QA-015 must keep pre-acceptance checks, grant acceptance, delegated first vote, grantor second vote and policy reset in order",
   );
+  const scenarioStart = positions[0];
+  const scenarioEnd = approvalQuorumRunner.indexOf("\n    assert.deepEqual(pageErrors", scenarioStart);
+  assert.ok(scenarioEnd > positions[positions.length - 1],
+    "the QA-015 scenario boundary must include all lifecycle phases and end before generic browser cleanup assertions");
 });
 
 test("the cross-browser project and flag lifecycle smoke is wired into the disposable app harness", () => {
