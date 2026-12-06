@@ -37,7 +37,8 @@ test("authenticated browser smoke enables the integrated Next.js development ser
   const devStart = smokeRunner.indexOf("next dev", serverSelection);
   const productionStart = smokeRunner.indexOf("next start", serverSelection);
   assert.ok(serverSelection >= 0 && devStart > serverSelection && productionStart > devStart);
-  assert.ok(smokeRunner.indexOf("else", serverSelection) < productionStart,
+  const elseIndex = smokeRunner.indexOf("else {", serverSelection);
+  assert.ok(elseIndex >= 0 && elseIndex < productionStart,
     "the auth integration and browser journeys must share the same hydrated app server mode");
 });
 
@@ -445,7 +446,7 @@ test("the cross-browser quorum journey proves live revocation blocks an uncast d
   );
   const scenarioStart = phasePositions[0];
   const scenarioEnd = approvalQuorumRunner.indexOf(
-    'console.log(name + ": live delegation revocation blocked the uncast delegate vote',
+    'console.log(`${name}: live delegation revocation blocked the uncast delegate vote',
     scenarioStart,
   );
   assert.ok(scenarioEnd > scenarioStart, "the QA-016 scenario must be bounded by its completion assertion");
@@ -505,6 +506,9 @@ test("cross-browser quorum journey denies an uncast delegated vote after grant e
     "UPDATE public.approval_delegation SET expires_at = created_at + INTERVAL '1 millisecond'",
     'activeButExpiredGrant.rows[0]?.status, "active"',
     "activeButExpiredGrant.rows[0]?.deadline_due, true",
+    "grantAfterDeniedVote",
+    'grantAfterDeniedVote.rows[0]?.status, "active"',
+    "grantAfterDeniedVote.rows[0]?.deadline_due, true",
     'url.searchParams.get("error") === "forbidden"',
     "Your organization role cannot perform that approval action.",
     "deniedExpiredVoteAudit.rowCount, 0",
