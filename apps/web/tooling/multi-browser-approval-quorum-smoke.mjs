@@ -486,10 +486,6 @@ async function runEngine(name, browserType) {
   }
 }
 
-async function cleanupFailedEngine() {
-  // Shared database cleanup below also covers partial registration and setup.
-}
-
 const engineFailures = [];
 for (const engine of engines) {
   configureEngineFixture();
