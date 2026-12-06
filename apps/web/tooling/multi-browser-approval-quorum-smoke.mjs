@@ -250,12 +250,23 @@ async function readRequest(pool, fixture) {
 async function waitForCondition({ read, isSatisfied, timeoutMs, pollIntervalMs, timeoutMessage }) {
   const deadline = Date.now() + timeoutMs;
   let latest;
+  let latestReadError;
   while (Date.now() < deadline) {
-    latest = await read();
+    try {
+      latest = await read();
+      latestReadError = undefined;
+    } catch (error) {
+      // Retry transient database-read failures within the same bounded polling window.
+      latestReadError = error;
+      await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+      continue;
+    }
     if (isSatisfied(latest)) return latest;
     await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
   }
-  throw new Error(timeoutMessage(latest));
+  const timeoutError = new Error(timeoutMessage(latest));
+  if (latestReadError) timeoutError.cause = latestReadError;
+  throw timeoutError;
 }
 
 async function waitForRequestPastCreationGrace(pool, requestId, timeoutMs = 30_000) {
@@ -540,8 +551,14 @@ async function runEngine(name, browserType) {
     assert.equal(expirySubmitted.decided_by, null);
     assert.equal(expirySubmitted.decided_at, null);
     assert.ok(expirySubmitted.expires_at instanceof Date);
-    assert.ok(expirySubmitted.expires_at.getTime() > Date.now(),
-      name + " new approval request must initially have a future expiry deadline");
+    const initialDeadline = await pool.query(
+      "SELECT expires_at > clock_timestamp() AS is_future FROM public.approval_request " +
+      "WHERE id = $1 AND organization_id = $2",
+      [expirySubmitted.id, organizationId],
+    );
+    assert.equal(initialDeadline.rowCount, 1);
+    assert.equal(initialDeadline.rows[0].is_future, true,
+      name + " new approval request must initially have a future deadline according to PostgreSQL");
     const expirySnapshot = await readSnapshot(pool, expirySubmitted.id);
     assert.equal(expirySnapshot.length, 2);
     assert.deepEqual(new Set(expirySnapshot.map((row) => row.approver_subject)), new Set([firstAdminId, secondAdminId]));
