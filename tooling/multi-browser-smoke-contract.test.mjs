@@ -118,7 +118,16 @@ test("the cross-browser approval lifecycle smoke is wired into the disposable ap
   assert.ok(approvalLifecycleRunner.includes('action = \'approval.rejected\''));
   assert.ok(approvalLifecycleRunner.includes('rejectionAudit.rows[0].actor_id, adminId'));
   assert.ok(approvalLifecycleRunner.includes('status=rejected'));
+  assert.ok(approvalLifecycleRunner.includes('getByRole("button", { name: "Approve", exact: true }).count(), 0'));
   assert.ok(approvalLifecycleRunner.includes('getByRole("button", { name: "Reject", exact: true }).count(), 0'));
+  assert.ok(approvalLifecycleRunner.includes('getByRole("button", { name: "Cancel request", exact: true }).count(), 0'));
+  assert.ok(approvalLifecycleRunner.includes("async function signOut(page, email)"));
+  assert.ok(approvalLifecycleRunner.includes("await signOut(page, ownerEmail);"));
+  assert.ok(approvalLifecycleRunner.includes("await signOut(page, adminEmail);"));
+  assert.ok(approvalLifecycleRunner.includes("page.getByRole(\"button\", {"));
+  assert.ok(approvalLifecycleRunner.includes("assert.equal(rejectionRequest.decided_by, null)"));
+  assert.ok(approvalLifecycleRunner.includes("assert.equal(rejectionRequest.decided_at, null)"));
+  assert.ok(approvalLifecycleRunner.includes("rejectedRequest.decided_at instanceof Date"));
   assert.ok(approvalLifecycleRunner.includes("rejection must leave the previously approved configuration enabled"));
   const rejectionSubmit = approvalLifecycleRunner.indexOf("const disableRequestButton =");
   const rejectionPendingPersisted = approvalLifecycleRunner.indexOf("const rejectionRequest = await readLatestRequest(pool, fixture)");

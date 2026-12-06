@@ -83,6 +83,15 @@ async function signIn(page, email) {
   await page.waitForFunction((address) => (document.body?.textContent ?? "").includes(address), email, { timeout: 60_000 });
 }
 
+async function signOut(page, email) {
+  await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.getByText(email, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
+  await page.waitForLoadState("networkidle");
+  await page.locator("button.auth-submit").waitFor({ state: "visible" });
+  await page.locator("button.auth-submit").click();
+  await page.waitForURL((url) => url.pathname === "/sign-in", { timeout: 60_000, waitUntil: "domcontentloaded" });
+}
+
 async function activateOrganization(page) {
   await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   const organizationCard = page.locator(".organization-card").filter({
@@ -228,7 +237,7 @@ async function readConfiguration(pool, fixture) {
 
 async function readLatestRequest(pool, fixture) {
   const result = await pool.query(
-    "SELECT id, requested_by, decided_by, cancelled_by, status, required_approvals, requested_state " +
+    "SELECT id, requested_by, decided_by, decided_at, cancelled_by, status, required_approvals, requested_state " +
     "FROM public.approval_request " +
     "WHERE organization_id = $1 AND project_id = $2 AND flag_id = $3 AND environment_id = $4 " +
     "ORDER BY created_at DESC, id DESC LIMIT 1",
@@ -316,12 +325,7 @@ async function runEngine(name, browserType) {
     assert.equal(replacementRequest.requested_state.enabled, true);
     assert.equal(await readConfiguration(pool, fixture), false, `${name} replacement request must remain unapplied`);
 
-    await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-    await page.getByText(ownerEmail, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
-    await page.waitForLoadState("networkidle");
-    await page.locator("button.auth-submit").waitFor({ state: "visible" });
-    await page.locator("button.auth-submit").click();
-    await page.waitForURL((url) => url.pathname === "/sign-in", { timeout: 60_000, waitUntil: "domcontentloaded" });
+    await signOut(page, ownerEmail);
 
     await signIn(page, adminEmail);
     await activateOrganization(page);
@@ -354,19 +358,17 @@ async function runEngine(name, browserType) {
     assert.equal(await readConfiguration(pool, fixture), true, `${name} configuration must change only after approval`);
 
     // The distinct admin must reject a second proposal to disable the already-enabled flag.
-    await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-    await page.getByText(adminEmail, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
-    await page.waitForLoadState("networkidle");
-    await page.locator("button.auth-submit").waitFor({ state: "visible" });
-    await page.locator("button.auth-submit").click();
-    await page.waitForURL((url) => url.pathname === "/sign-in", { timeout: 60_000, waitUntil: "domcontentloaded" });
+    await signOut(page, adminEmail);
 
     await signIn(page, ownerEmail);
     await activateOrganization(page);
     await page.goto(new URL(dashboardPath, baseUrl).toString(), { waitUntil: "domcontentloaded" });
-    const disableRequestButton = `button[aria-label="Request disable for ${fixture.flagKey} in ${fixture.environmentName}"]`;
-    await page.locator(disableRequestButton).waitFor({ state: "visible", timeout: 60_000 });
-    await page.locator(disableRequestButton).click();
+    const disableRequestButton = page.getByRole("button", {
+      name: `Request disable for ${fixture.flagKey} in ${fixture.environmentName}`,
+      exact: true,
+    });
+    await disableRequestButton.waitFor({ state: "visible", timeout: 60_000 });
+    await disableRequestButton.click();
     await page.locator(".dashboard-config-request [role=status]").filter({
       hasText: /^Change request submitted\./,
     }).waitFor({ state: "visible", timeout: 60_000 });
@@ -376,18 +378,15 @@ async function runEngine(name, browserType) {
     assert.equal(rejectionRequest.status, "pending");
     assert.equal(rejectionRequest.requested_by, ownerId);
     assert.equal(rejectionRequest.requested_state.enabled, false);
+    assert.equal(rejectionRequest.decided_by, null);
+    assert.equal(rejectionRequest.decided_at, null);
     assert.equal(
       await readConfiguration(pool, fixture),
       true,
       `${name} disable proposal must not change the enabled configuration before a decision`,
     );
 
-    await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-    await page.getByText(ownerEmail, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
-    await page.waitForLoadState("networkidle");
-    await page.locator("button.auth-submit").waitFor({ state: "visible" });
-    await page.locator("button.auth-submit").click();
-    await page.waitForURL((url) => url.pathname === "/sign-in", { timeout: 60_000, waitUntil: "domcontentloaded" });
+    await signOut(page, ownerEmail);
 
     await signIn(page, adminEmail);
     await activateOrganization(page);
@@ -420,6 +419,7 @@ async function runEngine(name, browserType) {
     assert.equal(rejectedRequest.status, "rejected");
     assert.equal(rejectedRequest.requested_by, ownerId);
     assert.equal(rejectedRequest.decided_by, adminId, `${name} rejection must be recorded by the distinct admin`);
+    assert.equal(rejectedRequest.decided_at instanceof Date, true);
     const rejectionDecision = await pool.query(
       "SELECT actor_id, decision FROM public.approval_decision WHERE approval_request_id = $1",
       [rejectionRequest.id],
@@ -448,7 +448,7 @@ async function runEngine(name, browserType) {
     if (ignoredDiagnostics.length > 0) {
       console.log(`${name}: ignored ${ignoredDiagnostics.length} narrowly scoped Next.js development-server diagnostic(s)`);
     }
-    console.log(`${name}: submit, requester cancellation, independent approval, independent rejection and persisted configuration outcomes passed`);
+    console.log(`${name}: submit, requester cancellation, replacement submission, independent approval, independent rejection and persisted configuration outcomes passed`);
   } finally {
     await pool.end();
     await browser.close();
