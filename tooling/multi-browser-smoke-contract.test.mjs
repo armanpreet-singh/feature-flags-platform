@@ -486,6 +486,24 @@ test("cross-browser revocation retains a previously committed delegated vote and
   assert.match(scenario, /QA-015 approved disable must remain applied \(enabled=false\)/);
 });
 
+test("quorum browser harness verifies server-side sign-in and recovers one transient owner-policy render", () => {
+  const signInStart = approvalQuorumRunner.indexOf("async function signIn(page, email) {");
+  const signInEnd = approvalQuorumRunner.indexOf("async function signOut(", signInStart);
+  const signIn = approvalQuorumRunner.slice(signInStart, signInEnd);
+  assert.ok(signInStart >= 0 && signInEnd > signInStart);
+  assert.ok(signIn.includes("button.disabled"));
+  assert.ok(signIn.includes('new URL("/profile", baseUrl)'));
+  assert.ok(signIn.includes('pathname, "/profile"'));
+  assert.ok(signIn.includes("Sign-in must establish a server-readable session"));
+  const policyWaitStart = approvalQuorumRunner.indexOf("async function waitForOwnerPolicyForm(page) {");
+  const policyWaitEnd = approvalQuorumRunner.indexOf("async function saveQuorumPolicy(", policyWaitStart);
+  const policyWait = approvalQuorumRunner.slice(policyWaitStart, policyWaitEnd);
+  assert.ok(policyWaitStart >= 0 && policyWaitEnd > policyWaitStart);
+  assert.ok(policyWait.includes('policyForm.waitFor({ state: "visible", timeout: 30_000 })'));
+  assert.ok(policyWait.includes('page.reload({ waitUntil: "domcontentloaded" })'));
+  assert.ok(policyWait.includes("Owner approval policy form remained absent"));
+});
+
 test("cross-browser quorum journey denies an uncast delegated vote after grant expiry", () => {
   const phase5 = approvalQuorumRunner.indexOf("// QA-016 phase 5:");
   const expiryPhase = approvalQuorumRunner.indexOf("// QA-018 phase 1:");
