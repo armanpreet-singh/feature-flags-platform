@@ -418,3 +418,35 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
     "the browser smoke must verify pending → accepted → revoked, pending → declined, and expired → replacement → revoked in sequence",
   );
 });
+
+test("the cross-browser quorum journey proves live revocation blocks an uncast delegated vote", () => {
+  const phaseMarkers = [
+    "// QA-016 phase 1:",
+    "// QA-016 phase 2:",
+    "// QA-016 phase 3:",
+    "// QA-016 phase 4:",
+    "// QA-016 phase 5:",
+  ];
+  const phasePositions = phaseMarkers.map((marker) => approvalQuorumRunner.indexOf(marker));
+  assert.ok(
+    phasePositions.every((position, index) =>
+      position >= 0 && (index === 0 || position > phasePositions[index - 1]),
+    ),
+    "the QA-016 browser journey must retain its ordered, explicit lifecycle phase markers",
+  );
+  const scenarioStart = phasePositions[0];
+  const scenarioEnd = approvalQuorumRunner.indexOf(
+    'console.log(name + ": live delegation revocation blocked the uncast delegate vote',
+    scenarioStart,
+  );
+  assert.ok(scenarioEnd > scenarioStart, "the QA-016 scenario must be bounded by its completion assertion");
+  const scenario = approvalQuorumRunner.slice(scenarioStart, scenarioEnd);
+  assert.match(scenario, /waitForDelegatedGrant\(pool, delegation\.id, "revoked"\)/);
+  assert.match(scenario, /assertDelegationAudit\(pool, delegation\.id, "approval\.delegation\.revoked", ownerId\)/);
+  assert.match(scenario, /snapshotAfterRevocation\.rows, snapshotBeforeRevocation/);
+  assert.match(scenario, /url\.searchParams\.get\("error"\) === "forbidden"/);
+  assert.match(scenario, /Your organization role cannot perform that approval action\./);
+  assert.match(scenario, /new Set\(\[ownerId, secondAdminId\]\)/);
+  assert.match(scenario, /revokedDecisions\.some\(\(row\) => row\.actor_id === delegateId\), false/);
+  assert.match(scenario, /approvalDelegationEnabled/);
+});
