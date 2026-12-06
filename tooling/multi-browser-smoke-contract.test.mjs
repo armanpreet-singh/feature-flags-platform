@@ -216,7 +216,7 @@ test("cross-browser approval request expiry preserves history and hides terminal
   assert.ok(approvalQuorumRunner.includes('await waitForRequestStatus(pool, expiryFixture, "expired")'));
   assert.ok(approvalQuorumRunner.includes('new URL("/dashboard/approvals?status=expired", baseUrl)'));
   assert.ok(approvalQuorumRunner.includes("This request expired before a decision"));
-  assert.ok(approvalQuorumRunner.includes('"approval.expired"'));
+  assert.ok(approvalQuorumRunner.includes("action = 'approval.expired'"));
   assert.ok(approvalQuorumRunner.includes('"approval-expiry-sweeper"'));
   assert.ok(approvalQuorumRunner.includes("expiry must preserve the original two-admin voter snapshot"));
   assert.ok(approvalQuorumRunner.includes("expiry must retain the first admin vote"));
@@ -226,7 +226,7 @@ test("cross-browser approval request expiry preserves history and hides terminal
   const forceExpiry = approvalQuorumRunner.indexOf("clock_timestamp() - INTERVAL '1 second'");
   const expiredState = approvalQuorumRunner.indexOf('await waitForRequestStatus(pool, expiryFixture, "expired")');
   const expiredFilter = approvalQuorumRunner.indexOf('new URL("/dashboard/approvals?status=expired", baseUrl)');
-  const expiryAudit = approvalQuorumRunner.indexOf('action = \\'approval.expired\\'');
+  const expiryAudit = approvalQuorumRunner.indexOf("action = 'approval.expired'");
   assert.ok(
     submitted >= 0 && firstVote > submitted && forceExpiry > firstVote &&
       expiredState > forceExpiry && expiredFilter > expiredState && expiryAudit > expiredFilter,
