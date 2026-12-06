@@ -212,7 +212,7 @@ test("the cross-browser approval quorum smoke is wired into the disposable app h
 test("cross-browser approval request expiry preserves history and hides terminal actions", () => {
   assert.ok(approvalQuorumRunner.includes("const expiryFixture = await seedFixture(pool, name.toLowerCase() + \"-expiry\")"));
   assert.ok(approvalQuorumRunner.includes("async function waitForRequestStatus(pool, fixture, expectedStatus, timeoutMs = 90_000)"));
-  assert.ok(approvalQuorumRunner.includes("clock_timestamp() - INTERVAL '1 second'"));
+  assert.ok(approvalQuorumRunner.includes("created_at + INTERVAL '1 millisecond'"));
   assert.ok(approvalQuorumRunner.includes('await waitForRequestStatus(pool, expiryFixture, "expired")'));
   assert.ok(approvalQuorumRunner.includes('new URL("/dashboard/approvals?status=expired", baseUrl)'));
   assert.ok(approvalQuorumRunner.includes("This request expired before a decision"));
