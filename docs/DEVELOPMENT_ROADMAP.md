@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-06
-Status: QA-011 / PR #128 merged to `main` on 2026-12-05 as `e9b3aa9c8f693b1396f19208d040ba7013bb2a3c`. Exact-head CI [#47542258376](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47542258376) passed all 65 steps; Security [#47542258367](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47542258367) passed dependency audit and CodeQL. Post-merge main CI [#47543515091](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47543515091) and Security [#47543515103](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47543515103) also passed. QA-012 adds cross-browser approval-request rejection coverage. Production release readiness remains BLOCKED with 12 open gates.
+Status: QA-012 / PR #129 merged to main on 2026-12-06 as `5333705c703306653250c6f63ea51003f399992d`. Final PR head `4bb9d783b7706094582ceeef6a5cc380a25927ba`: exact-head CI [#673](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47611817656) passed all 61 steps; Security [#246](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47611817616) passed dependency audit and CodeQL. Post-merge main CI [#674](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47612942976) was still running at the browser smoke step at QA-013 kickoff; post-merge Security [#247](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47612943007) passed audit and CodeQL. QA-013 adds cross-browser two-admin approval quorum and immutable request-snapshot coverage. Production release readiness remains BLOCKED with 12 open gates.
 
 ## Delivery rules
 
@@ -800,9 +800,19 @@ Only after the core platform is stable:
 
 ## QA-012 — cross-browser approval request rejection lifecycle smoke
 
-- **Status:** In progress on `test/qa-012-cross-browser-approval-rejection`, based on QA-011 merge `e9b3aa9c8f693b1396f19208d040ba7013bb2a3c`.
-- Extend the existing pinned Playwright 1.65.2 approval lifecycle runner in Chromium, Firefox and WebKit. Preserve submit → requester cancellation → replacement submission → independent admin approval.
-- After the approval enables the flag, have the owner submit a second proposal to disable it. Verify the request remains pending and the active configuration stays enabled until a decision is made.
-- Switch to a distinct organization admin and reject through the actual dashboard action. Verify the Rejected history filter and terminal card, with no Approve, Reject or Cancel action. Assert persisted `rejected`, `decided_by`, exactly one `approval_decision` with `decision='rejected'` attributed to the admin, one `approval.rejected` audit event attributed to that user, and unchanged enabled configuration.
+- **Status:** Complete — PR [#129](https://github.com/armanpreet-singh/feature-flags-platform/pull/129) merged to main on 2026-12-06 as `5333705c703306653250c6f63ea51003f399992d`.
+- **Final PR head:** `4bb9d783b7706094582ceeef6a5cc380a25927ba`.
+- **Validation:** Exact-head CI [#673](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47611817656) passed all 61 steps; Security [#246](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47611817616) passed dependency audit and CodeQL. Post-merge main CI [#674](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47612942976) was in progress at the browser smoke step at QA-013 kickoff; post-merge Security [#247](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47612943007) passed both audit and CodeQL.
+- Across Chromium, Firefox and WebKit, preserve submit → requester cancellation → replacement submission → distinct-admin approval, then submit a second disable proposal and reject it through the dashboard. Verify the pending and rejected states, decision timestamp and admin actor, one rejected decision, one `approval.rejected` audit event, terminal controls absent, rejected-filter link and unchanged enabled configuration.
 - **Boundaries:** Browser test runner, source/wiring contract and QA docs only. No product runtime/permission/route/schema/migration/dependency changes. Loopback app/API, disposable CI PostgreSQL and stub email only; no Neon/production DB writes or migrations, live email, provider/secret changes or deployment.
-- **Acceptance:** The rejection journey passes in Chromium, Firefox and WebKit; all existing QA-001–QA-011 browser and source-contract checks remain green; exact-head CI and Security audit/CodeQL pass.
+
+## QA-013 — cross-browser two-admin approval quorum lifecycle smoke
+
+- **Status:** In progress on `test/qa-013-cross-browser-approval-quorum`, based on QA-012 merge `5333705c703306653250c6f63ea51003f399992d`.
+- Add a separate pinned Playwright 1.65.2 runner for Chromium, Firefox and WebKit. Use per-engine owner and two distinct admin principals; seed each organization, memberships and flag fixtures only in disposable CI PostgreSQL.
+- Set owner-managed quorum to two, submit a disable proposal for an already-enabled flag and verify both admins are captured in the immutable voter snapshot while the configuration remains enabled.
+- Have the first admin approve through the dashboard. Verify the request stays pending at 1 of 2, with one persisted vote and no configuration change.
+- Lower the policy to one as the owner while the request is pending. Verify the existing request retains its captured quorum of two, the original voter snapshot and first vote.
+- Have the second distinct admin approve through the dashboard. Verify approved at 2 of 2, exactly two distinct decisions and vote audit events, completion audit attributed to the second admin, terminal controls absent, and configuration changes only after the second vote.
+- **Boundaries:** Browser runner, smoke wiring, source/wiring contract and QA docs only. No product runtime/permission/route/schema/migration/runtime dependency changes. Loopback app/API, disposable CI PostgreSQL and stub email only; no Neon/production DB writes or migrations, live email, provider/secret changes or deployments.
+- **Acceptance:** The two-admin quorum and immutable policy-snapshot journey passes in Chromium, Firefox and WebKit; all existing QA-001–QA-012 browser and source-contract checks remain green; exact-head CI and Security audit/CodeQL pass.
