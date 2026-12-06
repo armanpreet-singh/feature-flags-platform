@@ -11,7 +11,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at QA-011 PR #128 merge `e9b3aa9c8f693b1396f19208d040ba7013bb2a3c`; current work is on `test/qa-012-cross-browser-approval-rejection`. |
+| Branch inspected | `main` at QA-012 PR #129 merge `5333705c703306653250c6f63ea51003f399992d`; current work is on `test/qa-013-cross-browser-approval-quorum`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -24,7 +24,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | QA-001 through QA-010 are merged. QA-011 cross-browser delegation decline/expiry coverage is in progress. Production release readiness remains BLOCKED with 12 open gates. |
+| Current phase | QA-001 through QA-012 are merged. QA-013 cross-browser two-admin quorum coverage is in progress. Production release readiness remains BLOCKED with 12 open gates. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -53,13 +53,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | QA-011 — PR #128 merged to `main` as `e9b3aa9c8f693b1396f19208d040ba7013bb2a3c`; exact-head CI #667 passed all 65 steps and Security #240 passed dependency audit/CodeQL. Post-merge CI #668 and Security #241 also passed. |
-| Current chunk | QA-012 — cross-browser approval request rejection lifecycle smoke on `test/qa-012-cross-browser-approval-rejection`, based on `main` at `e9b3aa9c8f693b1396f19208d040ba7013bb2a3c`. |
-| Main head | `e9b3aa9c8f693b1396f19208d040ba7013bb2a3c` (PR #128 QA-011 merge). PR-head CI [#47542258376](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47542258376), Security [#47542258367](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47542258367), post-merge CI [#47543515091](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47543515091) and Security [#47543515103](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47543515103) passed. |
+| Last completed development chunk | QA-012 — PR #129 merged to `main` as `5333705c703306653250c6f63ea51003f399992d`; final PR head `4bb9d783b7706094582ceeef6a5cc380a25927ba` passed exact-head CI #673 (all 61 steps) and Security #246 (dependency audit and CodeQL). Post-merge main CI #674 was running at the browser-smoke step at QA-013 kickoff; Security #247 passed both checks. |
+| Current chunk | QA-013 — cross-browser two-admin approval quorum lifecycle smoke on `test/qa-013-cross-browser-approval-quorum`, based on QA-012 merge `5333705c703306653250c6f63ea51003f399992d`. |
+| Main head | `5333705c703306653250c6f63ea51003f399992d` (PR #129 QA-012 merge). Exact-head CI [#47611817656](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47611817656) passed all 61 steps; Security [#47611817616](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47611817616) passed audit/CodeQL. Post-merge CI [#47612942976](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47612942976) was in progress at browser smoke; post-merge Security [#47612943007](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47612943007) passed. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | QA-001 through QA-011 are merged. QA-012 rejection coverage is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | QA-001 through QA-012 are merged. QA-013 two-admin approval quorum browser coverage is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -79,7 +79,7 @@ The root Node.js/pnpm baseline is declared in `package.json` and `pnpm-lock.yaml
 | Infrastructure | Neon, Docker/Compose, GitHub Actions | Neon development project provisioned; Compose PostgreSQL remains optional; CI uses disposable PostgreSQL. No production deployment setup. |
 | Background work | Redis and BullMQ when a concrete asynchronous workload is introduced | None |
 | Real time | Server-Sent Events first; WebSockets only if justified | None |
-| Testing | Node.js `node:test`, disposable PostgreSQL integration tests and focused Chromium browser E2E | CI runs web/API unit and authorization suites, JWT/JWKS/authentication integration, lifecycle/multi-tenant tests, production builds and container smoke. QA-001 through QA-004 cover authentication, owner/admin policy boundaries, approval cancellation/independent approval and project/flag lifecycle in Chromium. QA-005 adds a blocking Biome lint gate for JavaScript/TypeScript sources; multi-browser certification remains outstanding. |
+| Testing | Node.js `node:test`, disposable PostgreSQL integration tests and browser E2E | CI runs focused API/web tests, authorization and lifecycle integration, builds, HTTP smoke, Chromium and pinned Playwright 1.65.2 Chromium/Firefox/WebKit journeys. QA-001–QA-004 cover authentication, policy boundaries, approval lifecycle and project/flag UI; QA-005 adds Biome; QA-006–QA-012 extend cross-browser auth, policy, approval, project/flag, delegation and rejection coverage. QA-013 adds two-admin quorum and immutable request-snapshot browser coverage. |
 | Monitoring | Structured logs; opt-in bearer-protected HTTP metrics in progress; OTel tracing/collector deferred pending an export destination; Grafana only if justified | API metrics are disabled by default; no external collector or Grafana deployment |
 | Deployment | Select after repository and hosting requirements are known | Not selected |
 
@@ -1128,11 +1128,20 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Reliability:** Each engine receives isolated owner/admin users; organization and memberships are seeded transactionally in disposable CI PostgreSQL with one checked-out connection. Browser authentication, active-org selection, policy management and delegation transitions remain real UI/API interactions.
 - **Boundaries:** Test harness, source contract and QA docs only. No product runtime, permissions, routes, schema/migration or runtime dependency changes. No Neon/production DB operations, live email, provider/secret changes or deployments.
 
-## QA-012 — current implementation handoff: cross-browser approval rejection
+## Completed chunk — QA-012 cross-browser approval request rejection
 
-- **Baseline:** `main` at QA-011 PR #128 merge `e9b3aa9c8f693b1396f19208d040ba7013bb2a3c`.
-- **Branch:** `test/qa-012-cross-browser-approval-rejection`.
-- **Scope:** Extend the already-wired `multi-browser-approval-lifecycle-smoke.mjs` so each of Chromium, Firefox and WebKit verifies an independent admin rejects a second approval request after a distinct request has been approved.
-- **Journey:** Owner proposes disabling the already-enabled flag; assert pending state and unchanged enabled configuration. A separate admin uses the real Reject action; assert Rejected history, terminal UI without decision/cancel controls, `approval_request.status='rejected'`, `decided_by` equal to admin, exactly one rejected decision by that admin, one `approval.rejected` audit event attributed to the admin, and unchanged active configuration.
-- **Validation:** Existing `MULTI_BROWSER_APPROVAL_LIFECYCLE_E2E` CI wiring and source-contract suite remain in place. Exact final PR-head CI (all workflow steps) and Security dependency audit/CodeQL are required.
-- **Boundaries:** Test runner, source/wiring contract and QA docs only. No product runtime/authorization/schema/migration/dependency changes; no Neon/production database writes, live email, provider/secret changes or deployments.
+- **PR:** [#129](https://github.com/armanpreet-singh/feature-flags-platform/pull/129), merged to `main` on 2026-12-06 as `5333705c703306653250c6f63ea51003f399992d`.
+- **Base:** QA-011 merge `e9b3aa9c8f693b1396f19208d040ba7013bb2a3c`.
+- **Final PR head:** `4bb9d783b7706094582ceeef6a5cc380a25927ba`.
+- **Validation:** Exact-head CI [#673](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47611817656) passed all 61 steps; Security [#246](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47611817616) passed dependency audit and CodeQL. Post-merge main CI [#674](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47612942976) was still running at the browser smoke step at QA-013 kickoff; post-merge Security [#247](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47612943007) passed audit and CodeQL.
+- **Coverage:** Chromium, Firefox and WebKit verified submit → requester cancellation → replacement submission → independent admin approval, then owner disable proposal → distinct-admin rejection. Persisted pending/rejected state, decider/timestamp, one rejection decision, admin audit actor, terminal UI controls, Rejected filter link and unchanged enabled configuration are asserted.
+- **Boundaries:** Browser runner, source/wiring contract and QA docs only. No product runtime, permissions, routes, schema/migration or dependency changes. No Neon/production DB operations, live email, provider/secret changes or deployments.
+
+## QA-013 — current implementation handoff: cross-browser two-admin approval quorum
+
+- **Baseline:** `main` at QA-012 PR #129 merge `5333705c703306653250c6f63ea51003f399992d`.
+- **Branch:** `test/qa-013-cross-browser-approval-quorum`.
+- **Scope:** Add a separately wired, pinned Playwright 1.65.2 runner for Chromium, Firefox and WebKit to cover a two-admin approval quorum in the actual dashboard.
+- **Journey:** Each engine registers an owner and two distinct admin principals; per-engine organization, memberships and flag fixtures are seeded only in disposable CI PostgreSQL. Owner sets quorum two and submits a disable proposal for an already-enabled flag. Verify the immutable voter snapshot contains both admins, pending request and unchanged configuration. First admin approves; request remains pending at 1 of 2. Owner lowers future quorum to one; existing request retains its two-vote snapshot and first vote. Second admin approves; request becomes approved at 2 of 2, decisions and vote audit events identify both distinct admins, completion audit identifies the second admin, terminal controls disappear, and only then does configuration change.
+- **Validation:** `MULTI_BROWSER_APPROVAL_QUORUM_E2E` is wired into the blocking CI smoke job and the source-contract test. Exact-head full CI and Security dependency audit/CodeQL must pass.
+- **Boundaries:** Browser runner, smoke wiring, source/wiring contract and QA docs only. No product runtime/authorization/route/schema/migration/runtime dependency changes. Loopback app/API, disposable CI PostgreSQL and stub email only; no Neon/production DB writes or migrations, live email, provider/secret changes or deployments.
