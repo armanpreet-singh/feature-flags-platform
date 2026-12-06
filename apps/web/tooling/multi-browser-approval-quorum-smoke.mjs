@@ -109,8 +109,30 @@ async function signIn(page, email) {
   await page.locator('input[name="email"]').fill(email);
   await page.locator('input[name="password"]').fill(password);
   await page.locator('form button[type="submit"]').click();
-  await page.waitForURL((url) => url.pathname === "/profile", { timeout: 60_000, waitUntil: "domcontentloaded" });
-  await page.waitForFunction((address) => (document.body?.textContent ?? "").includes(address), email, { timeout: 60_000 });
+  // Wait for the client action to finish, but do not depend on Next's RSC
+  // client-side redirect: a failed dev-server RSC fetch can leave WebKit on
+  // the sign-in page even after the auth cookie was set successfully.
+  await page.waitForFunction(() => {
+    if (window.location.pathname === "/profile") return true;
+    const button = document.querySelector('form button[type="submit"]');
+    return button instanceof HTMLButtonElement && button.disabled;
+  }, null, { timeout: 60_000 });
+  await page.waitForFunction(() => {
+    if (window.location.pathname === "/profile") return true;
+    const button = document.querySelector('form button[type="submit"]');
+    return button instanceof HTMLButtonElement && !button.disabled;
+  }, null, { timeout: 60_000 });
+  const signInError = page.locator('.auth-error[role="alert"]');
+  if (new URL(page.url()).pathname === "/sign-in" && await signInError.isVisible().catch(() => false)) {
+    throw new Error("Sign-in was rejected for " + email + ": " + ((await signInError.textContent()) ?? "unknown authentication error"));
+  }
+  // Validate the persisted session through a full server navigation. This
+  // avoids accepting a client-only route transition whose RSC payload failed.
+  await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("load");
+  assert.equal(new URL(page.url()).pathname, "/profile",
+    "Sign-in must establish a server-readable session for " + email + "; landed on " + page.url());
+  await page.getByText(email, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
 }
 
 async function signOut(page, email) {
@@ -198,11 +220,41 @@ async function waitForPolicy(pool, expectedRequiredApprovals, expectedDelegation
   });
 }
 
+async function waitForOwnerPolicyForm(page) {
+  const policyForm = page.locator(".dashboard-approval-policy-form");
+  try {
+    await policyForm.waitFor({ state: "visible", timeout: 30_000 });
+    return policyForm;
+  } catch (firstError) {
+    const firstPageText = (await page.locator("body").innerText().catch(() => ""))
+      .replace(/\\s+/g, " ")
+      .slice(0, 1_000);
+    console.warn(
+      "Owner approval policy form was absent after navigation to " + page.url() +
+      "; retrying once with a full server navigation. Page text: " + firstPageText,
+    );
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("load");
+    try {
+      await policyForm.waitFor({ state: "visible", timeout: 30_000 });
+      return policyForm;
+    } catch (retryError) {
+      const finalPageText = (await page.locator("body").innerText().catch(() => ""))
+        .replace(/\\s+/g, " ")
+        .slice(0, 1_000);
+      throw new Error(
+        "Owner approval policy form remained absent after one full reload at " +
+        page.url() + ". Page text: " + finalPageText,
+        { cause: retryError ?? firstError },
+      );
+    }
+  }
+}
+
 async function saveQuorumPolicy(pool, page, requiredApprovals) {
   await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("load");
-  const policyForm = page.locator(".dashboard-approval-policy-form");
-  await policyForm.waitFor({ state: "visible", timeout: 60_000 });
+  const policyForm = await waitForOwnerPolicyForm(page);
   await policyForm.locator('select[name="requiredApprovals"]').selectOption(String(requiredApprovals));
   const delegationToggle = policyForm.locator('input[aria-label="Allow approval delegation"]');
   await delegationToggle.waitFor({ state: "visible", timeout: 30_000 });
@@ -216,8 +268,7 @@ async function saveQuorumPolicy(pool, page, requiredApprovals) {
 async function saveDelegatedQuorumPolicy(pool, page, requiredApprovals) {
   await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("load");
-  const policyForm = page.locator(".dashboard-approval-policy-form");
-  await policyForm.waitFor({ state: "visible", timeout: 60_000 });
+  const policyForm = await waitForOwnerPolicyForm(page);
   await policyForm.locator('select[name="requiredApprovals"]').selectOption(String(requiredApprovals));
   const delegationToggle = policyForm.locator('input[aria-label="Allow approval delegation"]');
   await delegationToggle.waitFor({ state: "visible", timeout: 30_000 });
