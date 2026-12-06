@@ -215,9 +215,13 @@ test("the cross-browser approval quorum smoke is wired into the disposable app h
 test("cross-browser approval request expiry preserves history and hides terminal actions", () => {
   assert.ok(approvalQuorumRunner.includes("const expiryFixture = await seedFixture(pool, name.toLowerCase() + \"-expiry\")"));
   assert.ok(approvalQuorumRunner.includes("async function waitForCondition({ read, isSatisfied, timeoutMs, pollIntervalMs, timeoutMessage })"));
+  assert.ok(approvalQuorumRunner.includes("latestReadError = error"));
+  assert.ok(approvalQuorumRunner.includes("timeoutError.cause = latestReadError"));
   assert.ok(approvalQuorumRunner.includes("async function waitForRequestPastCreationGrace(pool, requestId, timeoutMs = 30_000)"));
   assert.ok(approvalQuorumRunner.includes("async function waitForRequestStatus(pool, fixture, expectedStatus, timeoutMs = 120_000)"));
   assert.ok(approvalQuorumRunner.includes("created_at + INTERVAL '5 seconds'"));
+  assert.ok(approvalQuorumRunner.includes("SELECT expires_at > clock_timestamp() AS is_future FROM public.approval_request"));
+  assert.ok(!approvalQuorumRunner.includes("expirySubmitted.expires_at.getTime() > Date.now()"));
   assert.ok(approvalQuorumRunner.includes("PostgreSQL clock_timestamp() uses the wall clock rather than transaction-start time."));
   assert.ok(approvalQuorumRunner.includes("Test-only: accelerate this disposable CI request's deadline"));
   assert.ok(approvalQuorumRunner.includes('await waitForRequestStatus(pool, expiryFixture, "expired")'));
