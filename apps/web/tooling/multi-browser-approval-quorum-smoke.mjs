@@ -34,11 +34,13 @@ const password = "Cross-Browser-Quorum-E2E-Password-123";
 let ownerEmail = "";
 let firstAdminEmail = "";
 let secondAdminEmail = "";
+let delegateEmail = "";
 let organizationName = "";
 let organizationSlug = "";
 let ownerId = null;
 let firstAdminId = null;
 let secondAdminId = null;
+let delegateId = null;
 let organizationId = null;
 const cleanupErrors = [];
 
@@ -48,11 +50,13 @@ function configureEngineFixture() {
   ownerEmail = `qa-quorum-owner-${suffix}@example.test`;
   firstAdminEmail = `qa-quorum-admin-one-${suffix}@example.test`;
   secondAdminEmail = `qa-quorum-admin-two-${suffix}@example.test`;
+  delegateEmail = `qa-quorum-delegate-${suffix}@example.test`;
   organizationName = `Approval Quorum ${suffix.slice(0, 8)}`;
   organizationSlug = `approval-quorum-${suffix.slice(0, 12)}`;
   ownerId = null;
   firstAdminId = null;
   secondAdminId = null;
+  delegateId = null;
   organizationId = null;
   cleanupErrors.length = 0;
 }
@@ -118,6 +122,8 @@ async function ensureAccounts(pool, page) {
   firstAdminId = await readUserId(pool, firstAdminEmail, "First admin");
   await register(page, "Cross-browser Quorum Admin Two", secondAdminEmail);
   secondAdminId = await readUserId(pool, secondAdminEmail, "Second admin");
+  await register(page, "Cross-browser Quorum Delegate Member", delegateEmail);
+  delegateId = await readUserId(pool, delegateEmail, "Delegate member");
 }
 
 async function ensureOrganization(pool) {
@@ -131,8 +137,9 @@ async function ensureOrganization(pool) {
     );
     await client.query(
       'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") ' +
-      "VALUES ($1, $2, $3, 'owner', NOW()), ($4, $2, $5, 'admin', NOW()), ($6, $2, $7, 'admin', NOW())",
-      [randomUUID(), organizationId, ownerId, randomUUID(), firstAdminId, randomUUID(), secondAdminId],
+      "VALUES ($1, $2, $3, 'owner', NOW()), ($4, $2, $5, 'admin', NOW()), " +
+      "($6, $2, $7, 'admin', NOW()), ($8, $2, $9, 'member', NOW())",
+      [randomUUID(), organizationId, ownerId, randomUUID(), firstAdminId, randomUUID(), secondAdminId, randomUUID(), delegateId],
     );
     await client.query("COMMIT");
   } catch (error) {
@@ -163,7 +170,7 @@ async function activateOrganization(page) {
   await activeBadge.waitFor({ state: "visible", timeout: 60_000 });
 }
 
-async function waitForPolicy(pool, expectedRequiredApprovals) {
+async function waitForPolicy(pool, expectedRequiredApprovals, expectedDelegationEnabled = false) {
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
     const result = await pool.query(
@@ -172,7 +179,7 @@ async function waitForPolicy(pool, expectedRequiredApprovals) {
     );
     if (result.rowCount === 1 &&
         result.rows[0].required_approvals === expectedRequiredApprovals &&
-        result.rows[0].approval_delegation_enabled === false) {
+        result.rows[0].approval_delegation_enabled === expectedDelegationEnabled) {
       return result.rows[0];
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
@@ -191,6 +198,47 @@ async function saveQuorumPolicy(pool, page, requiredApprovals) {
   await policyForm.locator('button[type="submit"]').click();
   await page.getByText(/Approval policy saved\./).waitFor({ state: "visible", timeout: 30_000 });
   await waitForPolicy(pool, requiredApprovals);
+}
+
+async function saveDelegatedQuorumPolicy(pool, page, requiredApprovals) {
+  await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("networkidle");
+  const policyForm = page.locator(".dashboard-approval-policy-form");
+  await policyForm.waitFor({ state: "visible", timeout: 60_000 });
+  await policyForm.locator('select[name="requiredApprovals"]').selectOption(String(requiredApprovals));
+  const delegationToggle = policyForm.locator('input[aria-label="Allow approval delegation"]');
+  if (!(await delegationToggle.isChecked())) await delegationToggle.check();
+  await page.waitForFunction(
+    () => document.querySelector('input[name="approvalDelegationEnabled"]')?.value === "true",
+    null,
+    { timeout: 30_000 },
+  );
+  await policyForm.locator('button[type="submit"]').click();
+  await page.getByText(/Approval policy saved\./).waitFor({ state: "visible", timeout: 30_000 });
+  await waitForPolicy(pool, requiredApprovals, true);
+}
+
+async function createDelegationForMember(page, pool) {
+  const delegationSection = page.locator(".dashboard-approval-delegations");
+  const createForm = delegationSection.locator(".dashboard-approval-delegation-create form");
+  await createForm.locator('input[name="delegateEmail"]').fill(delegateEmail);
+  await createForm.locator('input[name="durationDays"]').fill("7");
+  await createForm.locator('button[type="submit"]').click();
+  await delegationSection.locator('[role="status"]').filter({
+    hasText: "Delegation request sent. It becomes active only after the selected member accepts.",
+  }).waitFor({ state: "visible", timeout: 60_000 });
+  const result = await pool.query(
+    "SELECT id, status, duration_days, delegator_subject, delegate_subject, accepted_at " +
+    "FROM public.approval_delegation WHERE organization_id = $1 " +
+    "AND delegator_subject = $2 AND delegate_subject = $3 ORDER BY created_at DESC, id DESC LIMIT 1",
+    [organizationId, ownerId, delegateId],
+  );
+  assert.equal(result.rowCount, 1, "Owner-created delegate grant must persist");
+  assert.equal(result.rows[0].status, "pending");
+  assert.equal(result.rows[0].duration_days, 7);
+  assert.equal(result.rows[0].delegator_subject, ownerId);
+  assert.equal(result.rows[0].delegate_subject, delegateId);
+  return result.rows[0];
 }
 
 async function seedFixture(pool, engineName) {
@@ -330,6 +378,32 @@ function approvalCard(page, fixture, status) {
     .filter({ has: page.getByText(status, { exact: true }) });
 }
 
+async function waitForDelegatedGrant(pool, delegationId, expectedStatus) {
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    const result = await pool.query(
+      "SELECT id, status, accepted_at, revoked_at FROM public.approval_delegation " +
+      "WHERE id = $1 AND organization_id = $2",
+      [delegationId, organizationId],
+    );
+    if (result.rowCount === 1 && result.rows[0].status === expectedStatus) return result.rows[0];
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error("Approval delegation did not transition to " + expectedStatus);
+}
+
+async function assertDelegationAudit(pool, delegationId, action, actorId) {
+  const result = await pool.query(
+    "SELECT actor_type, actor_id, action FROM public.audit_event " +
+    "WHERE organization_id = $1 AND resource_type = 'approval_delegation' " +
+    "AND resource_id = $2 AND action = $3",
+    [organizationId, delegationId, action],
+  );
+  assert.equal(result.rowCount, 1, "Expected one " + action + " audit event");
+  assert.equal(result.rows[0].actor_type, "user");
+  assert.equal(result.rows[0].actor_id, actorId);
+}
+
 async function cleanupQuery(pool, description, sql, values) {
   try {
     await pool.query(sql, values);
@@ -371,7 +445,7 @@ async function cleanupSharedFixtures() {
       await cleanupQuery(pool, "organization", 'DELETE FROM auth.organization WHERE "id" = $1', [organizationId]);
     }
     const ids = [];
-    for (const email of [ownerEmail, firstAdminEmail, secondAdminEmail]) {
+    for (const email of [ownerEmail, firstAdminEmail, secondAdminEmail, delegateEmail]) {
       const user = await pool.query('SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1', [email]);
       if (user.rows[0]?.id) ids.push(user.rows[0].id);
     }
@@ -638,6 +712,149 @@ async function runEngine(name, browserType) {
     assert.equal(expiryAudit.rows[0].after_state.approvalsRequired, 2);
     assert.equal(await readConfiguration(pool, expiryFixture), true,
       name + " request expiry must never apply the proposed disable");
+
+    // QA-015: exercise a delegated approval vote through the real dashboard in each browser engine.
+    await signOut(page, firstAdminEmail);
+    await signIn(page, ownerEmail);
+    await activateOrganization(page);
+    await saveDelegatedQuorumPolicy(pool, page, 2);
+    const delegation = await createDelegationForMember(page, pool);
+    await assertDelegationAudit(pool, delegation.id, "approval.delegation.created", ownerId);
+
+    await signOut(page, ownerEmail);
+    await signIn(page, delegateEmail);
+    await activateOrganization(page);
+    await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle");
+    const incomingDelegation = page.locator(".dashboard-approval-delegation-card")
+      .filter({ has: page.getByText("Incoming delegation", { exact: true }) })
+      .filter({ has: page.getByText("Pending acceptance", { exact: true }) });
+    await incomingDelegation.waitFor({ state: "visible", timeout: 60_000 });
+    await incomingDelegation.getByRole("button", { name: "Accept", exact: true }).click();
+    await page.getByText(/Delegation accepted\./).waitFor({ state: "visible", timeout: 60_000 });
+    const acceptedGrant = await waitForDelegatedGrant(pool, delegation.id, "active");
+    assert.ok(acceptedGrant.accepted_at instanceof Date);
+    await assertDelegationAudit(pool, delegation.id, "approval.delegation.accepted", delegateId);
+
+    const delegatedFixture = await seedFixture(pool, name.toLowerCase() + "-delegated");
+    await signOut(page, delegateEmail);
+    await signIn(page, firstAdminEmail);
+    await activateOrganization(page);
+    const delegatedDashboardPath = "/dashboard?projectId=" + encodeURIComponent(delegatedFixture.projectId);
+    await page.goto(new URL(delegatedDashboardPath, baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    const delegatedDisableButton = page.getByRole("button", {
+      name: "Request disable for " + delegatedFixture.flagKey + " in " + delegatedFixture.environmentName,
+      exact: true,
+    });
+    await delegatedDisableButton.waitFor({ state: "visible", timeout: 60_000 });
+    await delegatedDisableButton.click();
+    await page.locator(".dashboard-config-request [role=status]").filter({
+      hasText: /^Change request submitted\./,
+    }).waitFor({ state: "visible", timeout: 60_000 });
+
+    const delegatedSubmitted = await readRequest(pool, delegatedFixture);
+    assert.equal(delegatedSubmitted.status, "pending");
+    assert.equal(delegatedSubmitted.requested_by, firstAdminId,
+      name + " independent admin must submit the proposal so the grantor remains an eligible direct voter");
+    assert.equal(delegatedSubmitted.required_approvals, 2);
+    const delegatedSnapshotResult = await pool.query(
+      "SELECT approver_subject, source, delegator_subject, delegation_id " +
+      "FROM public.approval_request_approver WHERE approval_request_id = $1 ORDER BY approver_subject",
+      [delegatedSubmitted.id],
+    );
+    assert.equal(delegatedSnapshotResult.rowCount, 3);
+    const ownerSnapshot = delegatedSnapshotResult.rows.find((row) => row.approver_subject === ownerId);
+    const secondAdminSnapshot = delegatedSnapshotResult.rows.find((row) => row.approver_subject === secondAdminId);
+    const memberSnapshot = delegatedSnapshotResult.rows.find((row) => row.approver_subject === delegateId);
+    assert.equal(ownerSnapshot?.source, "direct");
+    assert.equal(secondAdminSnapshot?.source, "direct");
+    assert.equal(memberSnapshot?.source, "delegated");
+    assert.equal(memberSnapshot?.delegator_subject, ownerId);
+    assert.equal(memberSnapshot?.delegation_id, delegation.id);
+    assert.equal(await readConfiguration(pool, delegatedFixture), true,
+      name + " proposed disable must remain unapplied before delegated quorum votes");
+
+    await signOut(page, firstAdminEmail);
+    await signIn(page, delegateEmail);
+    await activateOrganization(page);
+    await page.goto(new URL("/dashboard/approvals?status=pending", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    let delegatedCard = approvalCard(page, delegatedFixture, "Pending");
+    await delegatedCard.waitFor({ state: "visible", timeout: 60_000 });
+    await delegatedCard.getByText("0 of 2 required approvals", { exact: true }).waitFor({ state: "visible" });
+    await delegatedCard.getByRole("button", { name: "Approve", exact: true }).click();
+    await page.waitForURL((url) =>
+      url.pathname === "/dashboard/approvals" &&
+      url.searchParams.get("status") === "pending" &&
+      url.searchParams.get("notice") === "decision-recorded",
+    { timeout: 60_000, waitUntil: "domcontentloaded" });
+    delegatedCard = approvalCard(page, delegatedFixture, "Pending");
+    await delegatedCard.getByText("1 of 2 required approvals", { exact: true })
+      .waitFor({ state: "visible", timeout: 60_000 });
+    assert.equal(await readConfiguration(pool, delegatedFixture), true,
+      name + " one delegated vote must leave the active configuration unchanged");
+    const delegatedDecisionResult = await pool.query(
+      "SELECT actor_id, decision, delegation_id, delegator_subject " +
+      "FROM public.approval_decision WHERE approval_request_id = $1 AND actor_id = $2",
+      [delegatedSubmitted.id, delegateId],
+    );
+    assert.equal(delegatedDecisionResult.rowCount, 1);
+    assert.equal(delegatedDecisionResult.rows[0].decision, "approved");
+    assert.equal(delegatedDecisionResult.rows[0].delegation_id, delegation.id);
+    assert.equal(delegatedDecisionResult.rows[0].delegator_subject, ownerId);
+    assert.deepEqual(await readDecisions(pool, delegatedSubmitted.id), [
+      { actor_id: delegateId, decision: "approved" },
+    ], name + " delegated vote must be recorded under the delegate's own human identity");
+
+    const duplicateVote = await page.request.post(
+      new URL("/organizations/" + organizationId + "/approval-requests/" + delegatedSubmitted.id + "/approve", baseUrl).toString(),
+    );
+    assert.notEqual(duplicateVote.status(), 200);
+    assert.equal(duplicateVote.status(), 409,
+      name + " the same delegate must not contribute a second vote to the request");
+    assert.equal(await pool.query(
+      "SELECT id FROM public.approval_decision WHERE approval_request_id = $1 AND actor_id = $2",
+      [delegatedSubmitted.id, delegateId],
+    ).then((result) => result.rowCount), 1);
+
+    await signOut(page, delegateEmail);
+    await signIn(page, ownerEmail);
+    await activateOrganization(page);
+    await page.goto(new URL("/dashboard/approvals?status=pending", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    delegatedCard = approvalCard(page, delegatedFixture, "Pending");
+    await delegatedCard.waitFor({ state: "visible", timeout: 60_000 });
+    await delegatedCard.getByText("1 of 2 required approvals", { exact: true }).waitFor({ state: "visible" });
+    await delegatedCard.getByRole("button", { name: "Approve", exact: true }).click();
+    await page.waitForURL((url) =>
+      url.pathname === "/dashboard/approvals" &&
+      url.searchParams.get("status") === "pending" &&
+      url.searchParams.get("notice") === "decision-recorded",
+    { timeout: 60_000, waitUntil: "domcontentloaded" });
+
+    const delegatedApprovedCard = approvalCard(page, delegatedFixture, "Approved");
+    await delegatedApprovedCard.waitFor({ state: "visible", timeout: 60_000 });
+    await delegatedApprovedCard.getByText("2 of 2 required approvals", { exact: true }).waitFor({ state: "visible" });
+    assert.equal(await delegatedApprovedCard.getByRole("button", { name: "Approve", exact: true }).count(), 0);
+    assert.equal(await delegatedApprovedCard.getByRole("button", { name: "Reject", exact: true }).count(), 0);
+    const delegatedCompleted = await readRequest(pool, delegatedFixture);
+    assert.equal(delegatedCompleted.status, "approved");
+    assert.equal(delegatedCompleted.decided_by, ownerId);
+    assert.deepEqual(new Set((await readDecisions(pool, delegatedSubmitted.id)).map((row) => row.actor_id)),
+      new Set([delegateId, ownerId]));
+    const delegatedVoteAudit = await pool.query(
+      "SELECT actor_type, actor_id, metadata->>'decisionSource' AS decision_source, " +
+      "metadata->>'delegatorSubject' AS delegator_subject FROM public.audit_event " +
+      "WHERE organization_id = $1 AND resource_type = 'approval_request' AND resource_id = $2 " +
+      "AND action = 'approval.vote_recorded' AND actor_id = $3",
+      [organizationId, delegatedSubmitted.id, delegateId],
+    );
+    assert.equal(delegatedVoteAudit.rowCount, 1);
+    assert.equal(delegatedVoteAudit.rows[0].actor_type, "user");
+    assert.equal(delegatedVoteAudit.rows[0].decision_source, "delegated");
+    assert.equal(delegatedVoteAudit.rows[0].delegator_subject, ownerId);
+    assert.equal(await readConfiguration(pool, delegatedFixture), false,
+      name + " proposed disable must apply only after the delegate and distinct owner votes complete quorum");
+
+    console.log(name + ": delegated approval, immutable delegation snapshot, actor attribution and one-human-one-vote passed");
 
     assert.deepEqual(pageErrors, [], name + " browser errors: " + pageErrors.join("; "));
     if (ignoredDiagnostics.length > 0) {
