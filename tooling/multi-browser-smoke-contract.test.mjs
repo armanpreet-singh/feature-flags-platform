@@ -492,11 +492,17 @@ test("quorum browser harness verifies server-side sign-in and recovers one trans
   const signIn = approvalQuorumRunner.slice(signInStart, signInEnd);
   assert.ok(signInStart >= 0 && signInEnd > signInStart);
   assert.ok(signIn.includes('window.location.pathname === "/profile" && body.includes(address)'));
-  assert.ok(signIn.includes('page.request.get(new URL("/profile", baseUrl).toString())'));
+  assert.ok(signIn.includes("const profileUrl = new URL(\"/profile\", baseUrl).toString()"));
+  assert.ok(signIn.includes("page.request.get(profileUrl)"));
   assert.ok(signIn.includes("Fresh server-rendered profile response"));
   assert.ok(signIn.includes('pathname, "/profile"'));
-  assert.ok(!signIn.includes('page.goto(new URL("/profile", baseUrl)'),
-    "sign-in must not interrupt a pending client-side profile navigation with a second page.goto");
+  assert.ok(signIn.includes('waitForLoadState("networkidle", { timeout: 5_000 })'));
+  const serverSessionCheck = signIn.indexOf("const serverProfileResponse = await page.request.get(profileUrl)");
+  const fallbackNavigation = signIn.indexOf('await page.goto(profileUrl, { waitUntil: "domcontentloaded" })');
+  assert.ok(serverSessionCheck >= 0 && fallbackNavigation > serverSessionCheck,
+    "the full-document fallback must follow an independent authenticated server-session check");
+  assert.ok(signIn.includes("if (new URL(page.url()).pathname !== \"/profile\" || !browserProfileText.includes(email))"),
+    "the fallback must only navigate when the authenticated profile is still absent");
   const policyWaitStart = approvalQuorumRunner.indexOf("async function waitForOwnerPolicyForm(page) {");
   const policyWaitEnd = approvalQuorumRunner.indexOf("async function saveQuorumPolicy(", policyWaitStart);
   const policyWait = approvalQuorumRunner.slice(policyWaitStart, policyWaitEnd);
