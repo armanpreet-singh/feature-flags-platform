@@ -224,7 +224,7 @@ test("cross-browser approval request expiry preserves history and hides terminal
   const submitted = approvalQuorumRunner.indexOf("const expirySubmitted = await readRequest(pool, expiryFixture)");
   const firstVote = approvalQuorumRunner.indexOf("readDecisions(pool, expirySubmitted.id)");
   const graceElapsed = approvalQuorumRunner.indexOf("await waitForRequestPastCreationGrace(pool, expirySubmitted.id)");
-  const forceExpiry = approvalQuorumRunner.indexOf("created_at + INTERVAL '5 seconds'");
+  const forceExpiry = approvalQuorumRunner.indexOf("UPDATE public.approval_request SET expires_at = created_at + INTERVAL '5 seconds'");
   const expiredState = approvalQuorumRunner.indexOf('await waitForRequestStatus(pool, expiryFixture, "expired")');
   const expiredFilter = approvalQuorumRunner.indexOf('new URL("/dashboard/approvals?status=expired", baseUrl)');
   const expiryAudit = approvalQuorumRunner.indexOf("action = 'approval.expired'");
