@@ -247,6 +247,21 @@ async function readRequest(pool, fixture) {
   return result.rows[0];
 }
 
+async function waitForRequestPastCreationGrace(pool, requestId, timeoutMs = 30_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const eligible = await pool.query(
+      "SELECT id FROM public.approval_request " +
+      "WHERE id = $1 AND status = 'pending' " +
+      "AND created_at + INTERVAL '5 seconds' <= clock_timestamp()",
+      [requestId],
+    );
+    if (eligible.rowCount === 1) return;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error("Approval request did not pass its five-second creation grace before expiry setup");
+}
+
 async function waitForRequestStatus(pool, fixture, expectedStatus, timeoutMs = 90_000) {
   const deadline = Date.now() + timeoutMs;
   let latest;
@@ -542,9 +557,11 @@ async function runEngine(name, browserType) {
     assert.equal(await readConfiguration(pool, expiryFixture), true,
       name + " one recorded approval must leave the enabled configuration unchanged");
 
+    await waitForRequestPastCreationGrace(pool, expirySubmitted.id);
     const dueExpiry = await pool.query(
-      "UPDATE public.approval_request SET expires_at = created_at + INTERVAL '1 millisecond' " +
-      "WHERE id = $1 AND organization_id = $2 AND status = 'pending' RETURNING id",
+      "UPDATE public.approval_request SET expires_at = created_at + INTERVAL '5 seconds' " +
+      "WHERE id = $1 AND organization_id = $2 AND status = 'pending' " +
+      "AND created_at + INTERVAL '5 seconds' <= clock_timestamp() RETURNING id",
       [expirySubmitted.id, organizationId],
     );
     assert.equal(dueExpiry.rowCount, 1, name + " disposable CI request must be made due while still pending");
