@@ -383,23 +383,30 @@ function approvalCard(page, fixture, status) {
 
 async function waitForDelegatedGrant(pool, delegationId, expectedStatus) {
   const deadline = Date.now() + 30_000;
+  let lastStatus = "missing";
   while (Date.now() < deadline) {
     const result = await pool.query(
       "SELECT id, status, accepted_at, revoked_at FROM public.approval_delegation " +
       "WHERE id = $1 AND organization_id = $2",
       [delegationId, organizationId],
     );
-    if (result.rowCount === 1 && result.rows[0].status === expectedStatus) return result.rows[0];
+    if (result.rowCount === 1) {
+      lastStatus = result.rows[0].status;
+      if (lastStatus === expectedStatus) return result.rows[0];
+    }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  throw new Error("Approval delegation did not transition to " + expectedStatus);
+  throw new Error(
+    "Approval delegation " + delegationId + " did not reach " + expectedStatus +
+    " (last observed: " + lastStatus + ")",
+  );
 }
 
 async function assertDelegationAudit(pool, delegationId, action, actorId) {
   const result = await pool.query(
     "SELECT actor_type, actor_id, action FROM public.audit_event " +
     "WHERE organization_id = $1 AND resource_type = 'approval_delegation' " +
-    "AND resource_id = $2 AND action = $3",
+    "AND resource_id = $2 AND action = $3 AND actor_type = 'user'",
     [organizationId, delegationId, action],
   );
   assert.ok(result.rowCount >= 1, "Expected at least one " + action + " audit event");
@@ -727,20 +734,59 @@ async function runEngine(name, browserType) {
     const delegation = await createDelegationForMember(page, pool);
     await assertDelegationAudit(pool, delegation.id, "approval.delegation.created", ownerId);
 
+    // A request submitted while the grant is pending must not snapshot the delegate.
+    const pendingDelegationFixture = await seedFixture(pool, name.toLowerCase() + "-pending-grant");
     await signOut(page, ownerEmail);
+    await signIn(page, firstAdminEmail);
+    await activateOrganization(page);
+    const pendingGrantDashboardPath = "/dashboard?projectId=" + encodeURIComponent(pendingDelegationFixture.projectId);
+    await page.goto(new URL(pendingGrantDashboardPath, baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    const pendingGrantDisableButton = page.getByRole("button", {
+      name: "Request disable for " + pendingDelegationFixture.flagKey + " in " + pendingDelegationFixture.environmentName,
+      exact: true,
+    });
+    await pendingGrantDisableButton.waitFor({ state: "visible", timeout: 60_000 });
+    await pendingGrantDisableButton.click();
+    await page.locator(".dashboard-config-request [role=status]").filter({
+      hasText: /^Change request submitted\./,
+    }).waitFor({ state: "visible", timeout: 60_000 });
+    const pendingGrantRequest = await readRequest(pool, pendingDelegationFixture);
+    assert.equal(pendingGrantRequest.status, "pending");
+    assert.equal(pendingGrantRequest.requested_by, firstAdminId);
+    assert.equal(pendingGrantRequest.required_approvals, 2);
+    const pendingGrantSnapshot = await readSnapshot(pool, pendingGrantRequest.id);
+    assert.deepEqual(new Set(pendingGrantSnapshot.map((row) => row.approver_subject)), new Set([ownerId, secondAdminId]),
+      name + " an unaccepted delegation must not add the member to a new request snapshot");
+    assert.ok(pendingGrantSnapshot.every((row) => row.source === "direct"));
+    assert.equal(await readConfiguration(pool, pendingDelegationFixture), true);
+
+    await signOut(page, firstAdminEmail);
     await signIn(page, delegateEmail);
     await activateOrganization(page);
-    await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
     await page.waitForLoadState("networkidle");
+    const pendingGrantCard = approvalCard(page, pendingDelegationFixture, "Pending");
+    assert.equal(await pendingGrantCard.count(), 0,
+      name + " a member with a pending, unaccepted grant must not see the approval request");
+
     const incomingDelegation = page.locator(".dashboard-approval-delegation-card")
       .filter({ has: page.getByText("Incoming delegation", { exact: true }) })
       .filter({ has: page.getByText("Pending acceptance", { exact: true }) });
     await incomingDelegation.waitFor({ state: "visible", timeout: 60_000 });
+    assert.equal(await incomingDelegation.getByRole("button", { name: "Approve", exact: true }).count(), 0);
+    assert.equal(await incomingDelegation.getByRole("button", { name: "Reject", exact: true }).count(), 0);
     await incomingDelegation.getByRole("button", { name: "Accept", exact: true }).click();
     await page.getByText(/Delegation accepted\./).waitFor({ state: "visible", timeout: 60_000 });
     const acceptedGrant = await waitForDelegatedGrant(pool, delegation.id, "active");
     assert.ok(acceptedGrant.accepted_at instanceof Date);
     await assertDelegationAudit(pool, delegation.id, "approval.delegation.accepted", delegateId);
+
+    // Acceptance is forward-only: it must not retrofit the already-snapshotted pending request.
+    await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle");
+    assert.equal(await pendingGrantCard.count(), 0,
+      name + " accepting a grant must not retroactively add the member to an existing request");
+    assert.deepEqual(await readSnapshot(pool, pendingGrantRequest.id), pendingGrantSnapshot);
 
     await signOut(page, delegateEmail);
     await signIn(page, ownerEmail);
@@ -795,7 +841,8 @@ async function runEngine(name, browserType) {
     await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
     let delegatedCard = approvalCard(page, delegatedFixture, "Pending");
     await delegatedCard.waitFor({ state: "visible", timeout: 60_000 });
-    await delegatedCard.getByText("0 of 2 required approvals", { exact: true }).waitFor({ state: "visible" });
+    await delegatedCard.getByText("0 of 2 required approvals", { exact: true })
+      .waitFor({ state: "visible", timeout: 60_000 });
     await delegatedCard.getByRole("button", { name: "Approve", exact: true }).click();
     await page.waitForURL((url) =>
       url.pathname === "/dashboard/approvals" &&
@@ -858,6 +905,10 @@ async function runEngine(name, browserType) {
     assert.equal(delegatedVoteAudit.rows[0].delegator_subject, ownerId);
     assert.equal(await readConfiguration(pool, delegatedFixture), false,
       name + " proposed disable must apply only after the delegate and distinct owner votes complete quorum");
+
+    // Leave shared per-engine policy state at its default for any later scenarios.
+    await saveQuorumPolicy(pool, page, 2);
+    await waitForPolicy(pool, 2, false);
 
     console.log(name + ": delegated approval, immutable delegation snapshot, actor attribution and one-human-one-vote passed");
 
