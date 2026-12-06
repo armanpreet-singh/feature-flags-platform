@@ -37,7 +37,7 @@ test("authenticated browser smoke enables the integrated Next.js development ser
   const devStart = smokeRunner.indexOf("next dev", serverSelection);
   const productionStart = smokeRunner.indexOf("next start", serverSelection);
   assert.ok(serverSelection >= 0 && devStart > serverSelection && productionStart > devStart);
-  const elseIndex = smokeRunner.indexOf("else {", serverSelection);
+  const elseIndex = smokeRunner.indexOf("\nelse\n", serverSelection);
   assert.ok(elseIndex >= 0 && elseIndex < productionStart,
     "the auth integration and browser journeys must share the same hydrated app server mode");
 });
@@ -493,6 +493,7 @@ test("quorum browser harness verifies server-side sign-in and recovers one trans
   assert.ok(signInStart >= 0 && signInEnd > signInStart);
   assert.ok(signIn.includes("button.disabled"));
   assert.ok(signIn.includes('new URL("/profile", baseUrl)'));
+  assert.match(signIn, /await page\.waitForLoadState\("networkidle"\);\s+await page\.goto\(new URL\("\/profile"/);
   assert.ok(signIn.includes('pathname, "/profile"'));
   assert.ok(signIn.includes("Sign-in must establish a server-readable session"));
   const policyWaitStart = approvalQuorumRunner.indexOf("async function waitForOwnerPolicyForm(page) {");

@@ -82,7 +82,7 @@ function knownWebKitDiagnostic(message) {
 
 async function register(page, displayName, email) {
   await page.goto(new URL("/sign-up", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("load");
+  await page.waitForLoadState("networkidle");
   await page.locator('input[name="confirmPassword"]').waitFor({ state: "visible" });
   await page.locator('input[name="name"]').fill(displayName);
   await page.locator('input[name="email"]').fill(email);
@@ -104,7 +104,7 @@ async function readUserId(pool, email, description) {
 
 async function signIn(page, email) {
   await page.goto(new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("load");
+  await page.waitForLoadState("networkidle");
   await page.locator('input[name="email"]').waitFor({ state: "visible" });
   await page.locator('input[name="email"]').fill(email);
   await page.locator('input[name="password"]').fill(password);
@@ -128,8 +128,9 @@ async function signIn(page, email) {
   }
   // Validate the persisted session through a full server navigation. This
   // avoids accepting a client-only route transition whose RSC payload failed.
+  await page.waitForLoadState("networkidle");
   await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("load");
+  await page.waitForLoadState("networkidle");
   assert.equal(new URL(page.url()).pathname, "/profile",
     "Sign-in must establish a server-readable session for " + email + "; landed on " + page.url());
   await page.getByText(email, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
@@ -138,7 +139,7 @@ async function signIn(page, email) {
 async function signOut(page, email) {
   await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.getByText(email, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
-  await page.waitForLoadState("load");
+  await page.waitForLoadState("networkidle");
   await page.locator("button.auth-submit").waitFor({ state: "visible", timeout: 30_000 });
   await page.locator("button.auth-submit").click();
   await page.waitForURL((url) => url.pathname === "/sign-in", { timeout: 60_000, waitUntil: "domcontentloaded" });
