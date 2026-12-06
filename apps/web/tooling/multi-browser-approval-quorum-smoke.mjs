@@ -858,6 +858,7 @@ async function runEngine(name, browserType) {
     await delegatedCard.waitFor({ state: "visible", timeout: 60_000 });
     await delegatedCard.getByText("0 of 2 required approvals", { exact: true })
       .waitFor({ state: "visible", timeout: 60_000 });
+    // QA-015 phase 3a: the accepted delegate records the first approval vote.
     await delegatedCard.getByRole("button", { name: "Approve", exact: true }).click();
     await page.waitForURL((url) =>
       url.pathname === "/dashboard/approvals" &&
@@ -891,6 +892,7 @@ async function runEngine(name, browserType) {
     await delegatedCard.waitFor({ state: "visible", timeout: 60_000 });
     await delegatedCard.getByText("1 of 2 required approvals", { exact: true })
       .waitFor({ state: "visible", timeout: 60_000 });
+    // QA-015 phase 3b: the grantor supplies the second, distinct quorum vote.
     await delegatedCard.getByRole("button", { name: "Approve", exact: true }).click();
     await page.waitForURL((url) =>
       url.pathname === "/dashboard/approvals" &&
