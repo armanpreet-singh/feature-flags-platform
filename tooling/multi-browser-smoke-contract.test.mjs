@@ -448,3 +448,14 @@ test("the cross-browser quorum journey proves live revocation blocks an uncast d
   assert.match(scenario, /new Set\(\[ownerId, secondAdminId\]\)/);
   assert.match(scenario, /revokedDecisions\.some\(\(row\) => row\.actor_id === delegateId\), false/);
 });
+test("the quorum smoke narrowly filters the WebKit Turbopack dev HMR client chunk diagnostic", () => {
+  const helperStart = approvalQuorumRunner.indexOf("function knownWebKitDiagnostic(message) {");
+  const helperEnd = approvalQuorumRunner.indexOf("\n}\n\nasync function register", helperStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart, "the WebKit diagnostic filter must remain a bounded helper");
+  const helper = approvalQuorumRunner.slice(helperStart, helperEnd);
+  assert.match(helper, /message\.startsWith\("ChunkLoadError: Failed to load chunk \/_next\/static\/chunks\/%5Bturbopack%5D_browser_dev_hmr-client_hmr-client_ts_"/);
+  assert.match(helper, /message\.includes\(" from module \[turbopack\]\/browser\/dev\/hmr-client\/hmr-client\.ts"\)/);
+  assert.match(helper, /return false/);
+  assert.match(helper, /resource\.startsWith\("dashboard\/approvals\?_rsc="/);
+});
+
