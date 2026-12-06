@@ -192,13 +192,16 @@ test("the cross-browser approval quorum smoke is wired into the disposable app h
   assert.ok(approvalQuorumRunner.includes("approval.vote_recorded"));
   assert.ok(approvalQuorumRunner.includes("approval.approved"));
   assert.ok(approvalQuorumRunner.includes("configuration must change only after the second distinct admin vote"));
-  const submitted = approvalQuorumRunner.indexOf("const submitted = await readRequest(pool, fixture)");
-  const firstVoteAction = approvalQuorumRunner.indexOf('getByRole("button", { name: "Approve", exact: true }).click()');
-  const firstVotePersisted = approvalQuorumRunner.indexOf("const afterFirstVote = await readRequest(pool, fixture)");
-  const policyReduced = approvalQuorumRunner.indexOf("await saveQuorumPolicy(pool, page, 1)");
-  const secondVoteAction = approvalQuorumRunner.lastIndexOf('getByRole("button", { name: "Approve", exact: true }).click()');
-  const quorumCompleted = approvalQuorumRunner.indexOf("const completed = await readRequest(pool, fixture)");
-  const appliedConfiguration = approvalQuorumRunner.indexOf("configuration must change only after the second distinct admin vote");
+  const expiryScenarioStart = approvalQuorumRunner.indexOf("// QA-014: let the actual API scheduler expire a due request after its first vote.");
+  assert.ok(expiryScenarioStart > 0, "the QA-014 expiry scenario must be present after the original quorum lifecycle");
+  const quorumLifecycle = approvalQuorumRunner.slice(0, expiryScenarioStart);
+  const submitted = quorumLifecycle.indexOf("const submitted = await readRequest(pool, fixture)");
+  const firstVoteAction = quorumLifecycle.indexOf('getByRole("button", { name: "Approve", exact: true }).click()');
+  const firstVotePersisted = quorumLifecycle.indexOf("const afterFirstVote = await readRequest(pool, fixture)");
+  const policyReduced = quorumLifecycle.indexOf("await saveQuorumPolicy(pool, page, 1)");
+  const secondVoteAction = quorumLifecycle.lastIndexOf('getByRole("button", { name: "Approve", exact: true }).click()');
+  const quorumCompleted = quorumLifecycle.indexOf("const completed = await readRequest(pool, fixture)");
+  const appliedConfiguration = quorumLifecycle.indexOf("configuration must change only after the second distinct admin vote");
   assert.ok(
     submitted >= 0 && firstVoteAction > submitted && firstVotePersisted > firstVoteAction &&
       policyReduced > firstVotePersisted && secondVoteAction > policyReduced &&
