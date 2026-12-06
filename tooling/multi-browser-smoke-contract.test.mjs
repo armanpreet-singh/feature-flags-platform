@@ -192,13 +192,16 @@ test("the cross-browser approval quorum smoke is wired into the disposable app h
   assert.ok(approvalQuorumRunner.includes("approval.vote_recorded"));
   assert.ok(approvalQuorumRunner.includes("approval.approved"));
   assert.ok(approvalQuorumRunner.includes("configuration must change only after the second distinct admin vote"));
-  const submitted = approvalQuorumRunner.indexOf("const submitted = await readRequest(pool, fixture)");
-  const firstVoteAction = approvalQuorumRunner.indexOf('getByRole("button", { name: "Approve", exact: true }).click()');
-  const firstVotePersisted = approvalQuorumRunner.indexOf("const afterFirstVote = await readRequest(pool, fixture)");
-  const policyReduced = approvalQuorumRunner.indexOf("await saveQuorumPolicy(pool, page, 1)");
-  const secondVoteAction = approvalQuorumRunner.lastIndexOf('getByRole("button", { name: "Approve", exact: true }).click()');
-  const quorumCompleted = approvalQuorumRunner.indexOf("const completed = await readRequest(pool, fixture)");
-  const appliedConfiguration = approvalQuorumRunner.indexOf("configuration must change only after the second distinct admin vote");
+  const expiryScenarioStart = approvalQuorumRunner.indexOf("// QA-014: let the actual API scheduler expire a due request after its first vote.");
+  assert.ok(expiryScenarioStart > 0, "the QA-014 expiry scenario must be present after the original quorum lifecycle");
+  const quorumLifecycle = approvalQuorumRunner.slice(0, expiryScenarioStart);
+  const submitted = quorumLifecycle.indexOf("const submitted = await readRequest(pool, fixture)");
+  const firstVoteAction = quorumLifecycle.indexOf('getByRole("button", { name: "Approve", exact: true }).click()');
+  const firstVotePersisted = quorumLifecycle.indexOf("const afterFirstVote = await readRequest(pool, fixture)");
+  const policyReduced = quorumLifecycle.indexOf("await saveQuorumPolicy(pool, page, 1)");
+  const secondVoteAction = quorumLifecycle.lastIndexOf('getByRole("button", { name: "Approve", exact: true }).click()');
+  const quorumCompleted = quorumLifecycle.indexOf("const completed = await readRequest(pool, fixture)");
+  const appliedConfiguration = quorumLifecycle.indexOf("configuration must change only after the second distinct admin vote");
   assert.ok(
     submitted >= 0 && firstVoteAction > submitted && firstVotePersisted > firstVoteAction &&
       policyReduced > firstVotePersisted && secondVoteAction > policyReduced &&
@@ -207,6 +210,43 @@ test("the cross-browser approval quorum smoke is wired into the disposable app h
   );
   assert.ok(approvalQuorumRunner.includes("pageErrors"));
   assert.ok(approvalQuorumRunner.includes("QA-013 cleanup failed"));
+});
+
+test("cross-browser approval request expiry preserves history and hides terminal actions", () => {
+  assert.ok(approvalQuorumRunner.includes("const expiryFixture = await seedFixture(pool, name.toLowerCase() + \"-expiry\")"));
+  assert.ok(approvalQuorumRunner.includes("async function waitForCondition({ read, isSatisfied, timeoutMs, pollIntervalMs, timeoutMessage })"));
+  assert.ok(approvalQuorumRunner.includes("latestReadError = error"));
+  assert.ok(approvalQuorumRunner.includes("timeoutError.cause = latestReadError"));
+  assert.ok(approvalQuorumRunner.includes("async function waitForRequestPastCreationGrace(pool, requestId, timeoutMs = 30_000)"));
+  assert.ok(approvalQuorumRunner.includes("async function waitForRequestStatus(pool, fixture, expectedStatus, timeoutMs = 120_000)"));
+  assert.ok(approvalQuorumRunner.includes("created_at + INTERVAL '5 seconds'"));
+  assert.ok(approvalQuorumRunner.includes("SELECT expires_at > clock_timestamp() AS is_future FROM public.approval_request"));
+  assert.ok(!approvalQuorumRunner.includes("expirySubmitted.expires_at.getTime() > Date.now()"));
+  assert.ok(approvalQuorumRunner.includes("PostgreSQL clock_timestamp() uses the wall clock rather than transaction-start time."));
+  assert.ok(approvalQuorumRunner.includes("Test-only: accelerate this disposable CI request's deadline"));
+  assert.ok(approvalQuorumRunner.includes('await waitForRequestStatus(pool, expiryFixture, "expired")'));
+  assert.ok(approvalQuorumRunner.includes('new URL("/dashboard/approvals?status=expired", baseUrl)'));
+  assert.ok(approvalQuorumRunner.includes("This request expired before a decision"));
+  assert.ok(approvalQuorumRunner.includes("action = 'approval.expired'"));
+  assert.ok(approvalQuorumRunner.includes('"approval-expiry-sweeper"'));
+  assert.ok(approvalQuorumRunner.includes("expiry must preserve the original two-admin voter snapshot"));
+  assert.ok(approvalQuorumRunner.includes("expiry must retain the first admin vote"));
+  assert.ok(approvalQuorumRunner.includes("request expiry must never apply the proposed disable"));
+  const submitted = approvalQuorumRunner.indexOf("const expirySubmitted = await readRequest(pool, expiryFixture)");
+  const firstVote = approvalQuorumRunner.indexOf("readDecisions(pool, expirySubmitted.id)");
+  const graceElapsed = approvalQuorumRunner.indexOf("await waitForRequestPastCreationGrace(pool, expirySubmitted.id)");
+  const forceExpiry = approvalQuorumRunner.indexOf("UPDATE public.approval_request SET expires_at = created_at + INTERVAL '5 seconds'");
+  const expiredState = approvalQuorumRunner.indexOf('await waitForRequestStatus(pool, expiryFixture, "expired")');
+  const expiredFilter = approvalQuorumRunner.indexOf('new URL("/dashboard/approvals?status=expired", baseUrl)');
+  const expiryAudit = approvalQuorumRunner.indexOf("action = 'approval.expired'");
+  // Intentional lifecycle-order guard: update this contract alongside runner refactors.
+  // The runner is an executable browser smoke, so this permanent contract pins the
+  // key state transitions without importing and launching browser engines in node:test.
+  assert.ok(
+    submitted >= 0 && firstVote > submitted && graceElapsed > firstVote && forceExpiry > graceElapsed &&
+      expiredState > forceExpiry && expiredFilter > expiredState && expiryAudit > expiredFilter,
+    "the browser journey must record one vote, age the disposable request, wait for the real expiry sweeper, and inspect expired history/audit attribution",
+  );
 });
 
 test("the cross-browser project and flag lifecycle smoke is wired into the disposable app harness", () => {
