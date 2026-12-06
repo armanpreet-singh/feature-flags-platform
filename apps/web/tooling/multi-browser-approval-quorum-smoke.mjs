@@ -103,20 +103,47 @@ async function readUserId(pool, email, description) {
 }
 
 async function signIn(page, email) {
-  await page.goto(new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("load");
-  await page.locator('input[name="email"]').waitFor({ state: "visible" });
-  await page.locator('input[name="email"]').fill(email);
-  await page.locator('input[name="password"]').fill(password);
-  await page.locator('form button[type="submit"]').click();
-
+  const signInUrl = new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString();
   const profileUrl = new URL("/profile", baseUrl).toString();
+  await page.goto(signInUrl, { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("load");
+
+  async function fillAndSubmit() {
+    await page.locator('input[name="email"]').waitFor({ state: "visible" });
+    await page.locator('input[name="email"]').fill(email);
+    await page.locator('input[name="password"]').fill(password);
+    await page.locator('form button[type="submit"]').click();
+
+    // The React handler sets pending=true before issuing the Better Auth request.
+    // A visible-but-not-yet-hydrated form can otherwise perform a native GET submit
+    // and silently return to /sign-in in WebKit.
+    return page.waitForFunction((address) => {
+      const body = document.body?.textContent ?? "";
+      if (window.location.pathname === "/profile") return "profile-navigation";
+      if (body.includes(address) && window.location.pathname === "/profile") return "profile";
+      if (document.querySelector('.auth-error[role="alert"]')?.textContent?.trim()) return "error";
+      const submit = document.querySelector("button.auth-submit");
+      if (submit?.disabled && submit.textContent?.includes("Please wait")) return "pending";
+      return null;
+    }, email, { timeout: 5_000 }).catch(() => null);
+  }
+
+  let submitState = await fillAndSubmit();
+  if (!submitState && new URL(page.url()).pathname === "/sign-in") {
+    // Retry once after a fresh document load when the first click did not reach
+    // the hydrated React submit handler. This is a test-harness recovery only.
+    await page.goto(signInUrl, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("load");
+    submitState = await fillAndSubmit();
+  }
+  assert.ok(submitState,
+    "Sign-in form submit handler did not activate for " + email +
+    "; page remained at " + page.url());
+
   let clientNavigationError = null;
   try {
-    // Wait for the route transition and authenticated profile identity together.
     // Checking pathname alone can observe Next's history update before its RSC
-    // navigation has completed; a second page.goto at that moment races and
-    // interrupts the first navigation in Chromium and WebKit.
+    // navigation has completed; wait for the authenticated identity as well.
     await page.waitForFunction((address) => {
       const body = document.body?.textContent ?? "";
       if (window.location.pathname === "/profile" && body.includes(address)) return true;
@@ -129,9 +156,8 @@ async function signIn(page, email) {
 
   if (clientNavigationError) {
     // A failed Next.js RSC fetch can leave WebKit on the sign-in document even
-    // after Better Auth has issued a valid session cookie. The client transition
-    // has already timed out, so let any remaining work settle before falling back
-    // to a full document request; the profile identity below verifies the session.
+    // after Better Auth has issued a valid session cookie. Let remaining work
+    // settle, then verify the session through a full document navigation.
     await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
     const browserProfileText = (await page.locator("body").textContent().catch(() => "")) ?? "";
     if (new URL(page.url()).pathname !== "/profile" || !browserProfileText.includes(email)) {
@@ -154,11 +180,8 @@ async function signIn(page, email) {
   assert.equal(new URL(page.url()).pathname, "/profile",
     "Sign-in must reach the authenticated profile for " + email + "; landed on " + page.url());
   await page.getByText(email, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
-
-  // The visible profile identity above verifies this browser's authenticated session.
-  // Avoid a second APIRequestContext request: Next.js may hydrate profile identity
-  // client-side even when its initial HTML response does not contain the email.
 }
+
 async function signOut(page, email) {
   await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.getByText(email, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
