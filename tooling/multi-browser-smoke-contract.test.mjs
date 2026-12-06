@@ -32,6 +32,15 @@ test("the smoke runner keeps the deep Chromium journey and gates the new browser
   assert.match(smokeRunner, /multi-browser-auth-smoke\.mjs/);
 });
 
+test("long-lived browser journeys use the prebuilt production web server by default", () => {
+  const serverSelection = smokeRunner.indexOf('if [[ "${APPROVAL_BROWSER_E2E_DEV_SERVER:-false}" == "true" ]]');
+  const productionStart = smokeRunner.indexOf("next start", serverSelection);
+  const devStart = smokeRunner.indexOf("next dev", serverSelection);
+  assert.ok(serverSelection >= 0 && productionStart > serverSelection && devStart > serverSelection);
+  assert.ok(smokeRunner.indexOf("else", serverSelection) < productionStart,
+    "the default branch must run the already-built production app and avoid long-lived HMR sessions");
+});
+
 test("the Chromium approval smoke dispatches browser mouse input for the controlled delegation checkbox", () => {
   assert.match(approvalDashboardRunner, /element\.scrollIntoView\(\{ block: 'center', inline: 'center' \}\)/);
   assert.match(approvalDashboardRunner, /Input\.dispatchMouseEvent/);
