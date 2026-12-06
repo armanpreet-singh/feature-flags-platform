@@ -7,8 +7,8 @@
 - **Last recorded development migration:** On 2026-11-21, the Render API deployment applied the then-existing Better Auth schema/constraints and three then-existing Prisma product migrations to Neon development branch `main`; Prisma Client generation and the schema check succeeded. The repository now contains additional Prisma migrations added after that date. Their current application state on Neon is not established by this inspection. CI remains isolated on disposable PostgreSQL; no production database was migrated.
 
 
-Last updated: 2026-12-05
-Status: QA-010 / PR #125 merged to `main` on 2026-12-05 as `7c702d4dcf0758746ee8b83a36ceb71d056db779`. Exact-head CI [#47525635958](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47525635958) passed all 65 steps; Security [#47525635988](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47525635988) passed dependency audit and CodeQL. PR #127's browser-input checkbox correction was ported into #125; #127 was closed as superseded. QA-011 adds cross-browser decline and expiry lifecycle coverage. Production release readiness remains BLOCKED with 12 open gates.
+Last updated: 2026-12-06
+Status: QA-011 / PR #128 merged to `main` on 2026-12-05 as `e9b3aa9c8f693b1396f19208d040ba7013bb2a3c`. Exact-head CI [#47542258376](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47542258376) passed all 65 steps; Security [#47542258367](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47542258367) passed dependency audit and CodeQL. Post-merge main CI [#47543515091](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47543515091) and Security [#47543515103](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47543515103) also passed. QA-012 adds cross-browser approval-request rejection coverage. Production release readiness remains BLOCKED with 12 open gates.
 
 ## Delivery rules
 
@@ -791,10 +791,18 @@ Only after the core platform is stable:
 
 ## QA-011 — cross-browser approval delegation decline and expiry lifecycle smoke
 
-- **Status:** In progress on `test/qa-011-cross-browser-delegation-decline-expiry`, based on QA-010 merge `7c702d4dcf0758746ee8b83a36ceb71d056db779`.
-- Extend the existing pinned Playwright 1.65.2 delegation runner in Chromium, Firefox and WebKit. Preserve the current pending → accepted → revoked coverage and all earlier QA journeys.
-- For a second grant, have the intended delegate explicitly decline through the dashboard. Assert the terminal `declined` state, persisted `declined_at`, no remaining accept/decline/revoke controls and a user audit event attributed to the delegate.
-- For a third grant, advance only its `expires_at` in disposable CI PostgreSQL to a valid past deadline. Verify the incoming UI displays `Expired` and suppresses all actions. Create a replacement as the owner to exercise the API's existing lazy-expiry transition; assert persisted `expired`/ `expired_at`, the `approval.delegation.expired` audit event with service actor `approval-delegation-expiry`, and that the unique incoming/outgoing slot is reusable. Revoke the replacement pending grant so each engine leaves no pending/active slot for the next engine.
-- Add source/wiring contracts for the decline and expiry assertions and their ordering. Keep expiry simulation confined to disposable CI PostgreSQL; do not add a product scheduler, runtime path, API route or schema change.
-- **Boundaries:** Test harness, CI contract and QA docs only. Loopback app/API origins and stub email. No Neon/production DB writes or migrations, live email, provider/secret changes or deployment.
-- **Acceptance:** All Chromium/Firefox/WebKit decline and expiry flows pass with persisted status/timestamps/audit attribution; existing QA-004 and QA-006–QA-010 browser flows remain green; exact-head full CI and Security audit/CodeQL pass.
+- **Status:** Complete — PR [#128](https://github.com/armanpreet-singh/feature-flags-platform/pull/128) merged to `main` on 2026-12-05 as `e9b3aa9c8f693b1396f19208d040ba7013bb2a3c`.
+- **Final PR head:** `ddcc8a09edb6030be73c93b78821d16065d2c1ff`.
+- **Validation:** Exact-head CI [#47542258376](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47542258376) passed all 65 steps; Security [#47542258367](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47542258367) passed dependency audit and CodeQL. Post-merge main CI [#47543515091](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47543515091) passed all 65 steps; Security [#47543515103](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47543515103) passed both audit and CodeQL.
+- Across Chromium, Firefox and WebKit, verify pending → accepted → revoked, pending → declined and expired → replacement → revoked. Assert persisted states/timestamps, UI action availability, grant-slot reuse and user/service audit attribution.
+- **Reliability corrections:** Isolate per-engine owner/admin principals to avoid shared approval-read rate-limit coupling. Seed each disposable organization and its two roles in one PostgreSQL transaction using a single checked-out client, avoiding unrelated organization-create UI flakiness. Browser sign-in, active-organization selection, policy changes and every delegation transition remain real UI/API journeys.
+- **Boundaries:** Test harness, source contract and QA documentation only. No product runtime/permission/route/schema/migration/dependency changes. Disposable CI PostgreSQL, loopback app/API and stub email only; no Neon/production DB operation, live email, provider/secret change or deployment.
+
+## QA-012 — cross-browser approval request rejection lifecycle smoke
+
+- **Status:** In progress on `test/qa-012-cross-browser-approval-rejection`, based on QA-011 merge `e9b3aa9c8f693b1396f19208d040ba7013bb2a3c`.
+- Extend the existing pinned Playwright 1.65.2 approval lifecycle runner in Chromium, Firefox and WebKit. Preserve submit → requester cancellation → replacement submission → independent admin approval.
+- After the approval enables the flag, have the owner submit a second proposal to disable it. Verify the request remains pending and the active configuration stays enabled until a decision is made.
+- Switch to a distinct organization admin and reject through the actual dashboard action. Verify the Rejected history filter and terminal card, with no Approve, Reject or Cancel action. Assert persisted `rejected`, `decided_by`, exactly one `approval_decision` with `decision='rejected'` attributed to the admin, one `approval.rejected` audit event attributed to that user, and unchanged enabled configuration.
+- **Boundaries:** Browser test runner, source/wiring contract and QA docs only. No product runtime/permission/route/schema/migration/dependency changes. Loopback app/API, disposable CI PostgreSQL and stub email only; no Neon/production DB writes or migrations, live email, provider/secret changes or deployment.
+- **Acceptance:** The rejection journey passes in Chromium, Firefox and WebKit; all existing QA-001–QA-011 browser and source-contract checks remain green; exact-head CI and Security audit/CodeQL pass.

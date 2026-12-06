@@ -83,6 +83,15 @@ async function signIn(page, email) {
   await page.waitForFunction((address) => (document.body?.textContent ?? "").includes(address), email, { timeout: 60_000 });
 }
 
+async function signOut(page, email) {
+  await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.getByText(email, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
+  await page.waitForLoadState("networkidle");
+  await page.locator("button.auth-submit").waitFor({ state: "visible" });
+  await page.locator("button.auth-submit").click();
+  await page.waitForURL((url) => url.pathname === "/sign-in", { timeout: 60_000, waitUntil: "domcontentloaded" });
+}
+
 async function activateOrganization(page) {
   await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   const organizationCard = page.locator(".organization-card").filter({
@@ -228,7 +237,7 @@ async function readConfiguration(pool, fixture) {
 
 async function readLatestRequest(pool, fixture) {
   const result = await pool.query(
-    "SELECT id, requested_by, decided_by, cancelled_by, status, required_approvals, requested_state " +
+    "SELECT id, requested_by, decided_by, decided_at, cancelled_by, status, required_approvals, requested_state " +
     "FROM public.approval_request " +
     "WHERE organization_id = $1 AND project_id = $2 AND flag_id = $3 AND environment_id = $4 " +
     "ORDER BY created_at DESC, id DESC LIMIT 1",
@@ -316,12 +325,7 @@ async function runEngine(name, browserType) {
     assert.equal(replacementRequest.requested_state.enabled, true);
     assert.equal(await readConfiguration(pool, fixture), false, `${name} replacement request must remain unapplied`);
 
-    await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-    await page.getByText(ownerEmail, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
-    await page.waitForLoadState("networkidle");
-    await page.locator("button.auth-submit").waitFor({ state: "visible" });
-    await page.locator("button.auth-submit").click();
-    await page.waitForURL((url) => url.pathname === "/sign-in", { timeout: 60_000, waitUntil: "domcontentloaded" });
+    await signOut(page, ownerEmail);
 
     await signIn(page, adminEmail);
     await activateOrganization(page);
@@ -353,11 +357,103 @@ async function runEngine(name, browserType) {
     assert.equal(decision.rows[0].decision, "approved");
     assert.equal(await readConfiguration(pool, fixture), true, `${name} configuration must change only after approval`);
 
+    // The distinct admin must reject a second proposal to disable the already-enabled flag.
+    await signOut(page, adminEmail);
+
+    await signIn(page, ownerEmail);
+    await activateOrganization(page);
+    await page.goto(new URL(dashboardPath, baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    const disableRequestButton = page.getByRole("button", {
+      name: `Request disable for ${fixture.flagKey} in ${fixture.environmentName}`,
+      exact: true,
+    });
+    await disableRequestButton.waitFor({ state: "visible", timeout: 60_000 });
+    await disableRequestButton.click();
+    await page.locator(".dashboard-config-request [role=status]").filter({
+      hasText: /^Change request submitted\./,
+    }).waitFor({ state: "visible", timeout: 60_000 });
+
+    const rejectionRequest = await readLatestRequest(pool, fixture);
+    assert.notEqual(rejectionRequest.id, approvedRequest.id);
+    assert.equal(rejectionRequest.status, "pending");
+    assert.equal(rejectionRequest.requested_by, ownerId);
+    assert.equal(rejectionRequest.requested_state.enabled, false);
+    assert.equal(rejectionRequest.decided_by, null);
+    assert.equal(rejectionRequest.decided_at, null);
+    assert.equal(
+      await readConfiguration(pool, fixture),
+      true,
+      `${name} disable proposal must not change the enabled configuration before a decision`,
+    );
+
+    await signOut(page, ownerEmail);
+
+    await signIn(page, adminEmail);
+    await activateOrganization(page);
+    await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    const rejectionAdminCard = page.locator(".dashboard-approval-card")
+      .filter({ hasText: fixture.flagId.slice(0, 8) })
+      .filter({ has: page.getByText("Pending", { exact: true }) });
+    await rejectionAdminCard.waitFor({ state: "visible", timeout: 60_000 });
+    const rejectButton = rejectionAdminCard.locator("form button.dashboard-danger-submit");
+    await rejectButton.waitFor({ state: "visible", timeout: 30_000 });
+    await rejectButton.click();
+    await page.waitForURL(
+      (url) => url.pathname === "/dashboard/approvals" &&
+        url.searchParams.get("status") === "all" &&
+        url.searchParams.get("notice") === "decision-recorded",
+      { timeout: 60_000, waitUntil: "domcontentloaded" },
+    );
+
+    const rejectedFilterLink = page.getByRole("link", { name: "Rejected", exact: true });
+    assert.equal(
+      await rejectedFilterLink.getAttribute("href"),
+      "/dashboard/approvals?status=rejected",
+    );
+    const rejectedCard = page.locator(".dashboard-approval-card")
+      .filter({ hasText: fixture.flagId.slice(0, 8) })
+      .filter({ has: page.getByText("Rejected", { exact: true }) });
+    await rejectedCard.waitFor({ state: "visible", timeout: 60_000 });
+    await rejectedCard.getByText("Decided", { exact: true }).waitFor({ state: "visible" });
+    assert.equal(await rejectedCard.getByRole("button", { name: "Approve", exact: true }).count(), 0);
+    assert.equal(await rejectedCard.getByRole("button", { name: "Reject", exact: true }).count(), 0);
+    assert.equal(await rejectedCard.getByRole("button", { name: "Cancel request", exact: true }).count(), 0);
+
+    const rejectedRequest = await readLatestRequest(pool, fixture);
+    assert.equal(rejectedRequest.id, rejectionRequest.id);
+    assert.equal(rejectedRequest.status, "rejected");
+    assert.equal(rejectedRequest.requested_by, ownerId);
+    assert.equal(rejectedRequest.decided_by, adminId, `${name} rejection must be recorded by the distinct admin`);
+    assert.equal(rejectedRequest.decided_at instanceof Date, true);
+    const rejectionDecision = await pool.query(
+      "SELECT actor_id, decision FROM public.approval_decision WHERE approval_request_id = $1",
+      [rejectionRequest.id],
+    );
+    assert.equal(rejectionDecision.rowCount, 1, `${name} must persist exactly one rejection decision`);
+    assert.equal(rejectionDecision.rows[0].actor_id, adminId);
+    assert.equal(rejectionDecision.rows[0].decision, "rejected");
+    const rejectionAudit = await pool.query(
+      "SELECT actor_type, actor_id, action FROM public.audit_event " +
+      "WHERE organization_id = $1 AND resource_type = 'approval_request' " +
+      "AND resource_id = $2 AND action = 'approval.rejected'",
+      [organizationId, rejectionRequest.id],
+    );
+    assert.equal(rejectionAudit.rowCount, 1, `${name} rejection must write one audit event`);
+    assert.equal(rejectionAudit.rows[0].actor_type, "user");
+    assert.equal(rejectionAudit.rows[0].actor_id, adminId);
+    assert.equal(rejectionAudit.rows[0].action, "approval.rejected");
+    assert.equal(
+      await readConfiguration(pool, fixture),
+      true,
+      `${name} rejection must leave the previously approved configuration enabled`,
+    );
+
+
     assert.deepEqual(pageErrors, [], `${name} browser errors: ${pageErrors.join("; ")}`);
     if (ignoredDiagnostics.length > 0) {
       console.log(`${name}: ignored ${ignoredDiagnostics.length} narrowly scoped Next.js development-server diagnostic(s)`);
     }
-    console.log(`${name}: submit, requester cancellation, replacement submission, independent admin approval and persisted configuration passed`);
+    console.log(`${name}: submit, requester cancellation, replacement submission, independent approval, independent rejection and persisted configuration outcomes passed`);
   } finally {
     await pool.end();
     await browser.close();
