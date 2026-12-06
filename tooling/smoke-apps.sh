@@ -51,7 +51,9 @@ NODE
     exec node dist/main.js
 ) >"$API_LOG" 2>&1 &
 api_pid=$!
-if [[ "${APPROVAL_BROWSER_E2E:-false}" == "true" ]]; then
+# Keep long-lived cross-browser journeys on the prebuilt production app. The dev HMR
+# client can invalidate hydrated routes while the Chromium/Firefox/WebKit sequence runs.
+if [[ "${APPROVAL_BROWSER_E2E_DEV_SERVER:-false}" == "true" ]]; then
   (cd apps/web && NODE_ENV=development NEXT_TELEMETRY_DISABLED=1 exec node node_modules/next/dist/bin/next dev \
     --hostname 127.0.0.1 --port "$WEB_PORT") >"$WEB_LOG" 2>&1 &
 else
