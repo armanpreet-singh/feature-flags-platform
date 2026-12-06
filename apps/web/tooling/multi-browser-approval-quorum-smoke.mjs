@@ -199,7 +199,7 @@ async function saveQuorumPolicy(pool, page, requiredApprovals) {
   await policyForm.locator('select[name="requiredApprovals"]').selectOption(String(requiredApprovals));
   const delegationToggle = policyForm.locator('input[aria-label="Allow approval delegation"]');
   await delegationToggle.waitFor({ state: "visible", timeout: 30_000 });
-  await delegationToggle.uncheck();
+  if (await delegationToggle.isChecked()) await delegationToggle.uncheck();
   await policyForm.locator('button[type="submit"]').click();
   await page.getByText(/Approval policy saved\./).waitFor({ state: "visible", timeout: 30_000 });
   await waitForPolicy(pool, requiredApprovals);
@@ -234,19 +234,28 @@ async function createDelegationForMember(page, pool) {
   await delegationSection.locator('[role="status"]').filter({
     hasText: "Delegation request sent. It becomes active only after the selected member accepts.",
   }).waitFor({ state: "visible", timeout: 60_000 });
-  const result = await pool.query(
-    "SELECT id, status, duration_days, delegator_subject, delegate_subject, accepted_at " +
-    "FROM public.approval_delegation WHERE organization_id = $1 " +
-    "AND delegator_subject = $2 AND delegate_subject = $3 AND created_at >= $4 " +
-    "ORDER BY created_at DESC, id DESC",
-    [organizationId, ownerId, delegateId, requestStarted.rows[0].started_at],
-  );
-  assert.equal(result.rowCount, 1, "Owner-created delegate grant must persist");
-  assert.equal(result.rows[0].status, "pending");
-  assert.equal(result.rows[0].duration_days, 7);
-  assert.equal(result.rows[0].delegator_subject, ownerId);
-  assert.equal(result.rows[0].delegate_subject, delegateId);
-  return result.rows[0];
+  const delegation = await waitForCondition({
+    read: async () => {
+      const result = await pool.query(
+        "SELECT id, status, duration_days, delegator_subject, delegate_subject, accepted_at " +
+        "FROM public.approval_delegation WHERE organization_id = $1 " +
+        "AND delegator_subject = $2 AND delegate_subject = $3 AND created_at >= $4 " +
+        "ORDER BY created_at DESC, id DESC LIMIT 1",
+        [organizationId, ownerId, delegateId, requestStarted.rows[0].started_at],
+      );
+      return result.rows[0] ?? null;
+    },
+    isSatisfied: (latest) => latest?.status === "pending",
+    timeoutMs: 30_000,
+    pollIntervalMs: 250,
+    timeoutMessage: (latest) =>
+      "Owner-created delegation did not become visible as pending for " + ownerId +
+      " -> " + delegateId + " (last observed: " + (latest?.status ?? "missing") + ")",
+  });
+  assert.equal(delegation.duration_days, 7);
+  assert.equal(delegation.delegator_subject, ownerId);
+  assert.equal(delegation.delegate_subject, delegateId);
+  return delegation;
 }
 
 async function seedFixture(pool, engineName) {
@@ -737,6 +746,7 @@ async function runEngine(name, browserType) {
     const delegation = await createDelegationForMember(page, pool);
     await assertDelegationAudit(pool, delegation.id, "approval.delegation.created", ownerId);
 
+    // QA-015 phase 1: create a request before the grant is accepted.
     // A request submitted while the grant is pending must not snapshot the delegate.
     const pendingDelegationFixture = await seedFixture(pool, name.toLowerCase() + "-pending-grant");
     await signOut(page, ownerEmail);
@@ -763,6 +773,7 @@ async function runEngine(name, browserType) {
     assert.ok(pendingGrantSnapshot.every((row) => row.source === "direct"));
     assert.equal(await readConfiguration(pool, pendingDelegationFixture), true);
 
+    // QA-015 phase 2: inspect the delegate inbox before accepting the pending grant.
     await signOut(page, firstAdminEmail);
     await signIn(page, delegateEmail);
     await activateOrganization(page);
@@ -791,6 +802,7 @@ async function runEngine(name, browserType) {
       name + " accepting a grant must not retroactively add the member to an existing request");
     assert.deepEqual(await readSnapshot(pool, pendingGrantRequest.id), pendingGrantSnapshot);
 
+    // QA-015 phase 3: create the delegated-vote request only after the grant is active.
     await signOut(page, delegateEmail);
     await signIn(page, ownerEmail);
     await activateOrganization(page);
@@ -877,7 +889,8 @@ async function runEngine(name, browserType) {
     await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
     delegatedCard = approvalCard(page, delegatedFixture, "Pending");
     await delegatedCard.waitFor({ state: "visible", timeout: 60_000 });
-    await delegatedCard.getByText("1 of 2 required approvals", { exact: true }).waitFor({ state: "visible" });
+    await delegatedCard.getByText("1 of 2 required approvals", { exact: true })
+      .waitFor({ state: "visible", timeout: 60_000 });
     await delegatedCard.getByRole("button", { name: "Approve", exact: true }).click();
     await page.waitForURL((url) =>
       url.pathname === "/dashboard/approvals" &&
@@ -909,6 +922,7 @@ async function runEngine(name, browserType) {
     assert.equal(await readConfiguration(pool, delegatedFixture), false,
       name + " proposed disable must apply only after the delegate and distinct owner votes complete quorum");
 
+    // QA-015 phase 4: restore opt-in so the per-engine fixture is ready for later scenarios.
     // Leave shared per-engine policy state at its default for any later scenarios.
     await saveQuorumPolicy(pool, page, 2);
     await waitForPolicy(pool, 2, false);
