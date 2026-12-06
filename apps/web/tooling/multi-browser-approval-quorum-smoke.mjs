@@ -237,7 +237,7 @@ async function seedFixture(pool, engineName) {
 
 async function readRequest(pool, fixture) {
   const result = await pool.query(
-    "SELECT id, requested_by, decided_by, decided_at, status, required_approvals, requested_state " +
+    "SELECT id, requested_by, decided_by, decided_at, expires_at, expired_at, status, required_approvals, requested_state " +
     "FROM public.approval_request " +
     "WHERE organization_id = $1 AND project_id = $2 AND flag_id = $3 AND environment_id = $4 " +
     "ORDER BY created_at DESC, id DESC LIMIT 1",
@@ -245,6 +245,18 @@ async function readRequest(pool, fixture) {
   );
   assert.equal(result.rowCount, 1, "Expected one quorum approval request");
   return result.rows[0];
+}
+
+async function waitForRequestStatus(pool, fixture, expectedStatus, timeoutMs = 90_000) {
+  const deadline = Date.now() + timeoutMs;
+  let latest;
+  while (Date.now() < deadline) {
+    latest = await readRequest(pool, fixture);
+    if (latest.status === expectedStatus) return latest;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error("Approval request did not transition to " + expectedStatus +
+    " before the expiry-sweeper timeout; last status was " + (latest?.status ?? "missing"));
 }
 
 async function readConfiguration(pool, fixture) {
@@ -475,6 +487,111 @@ async function runEngine(name, browserType) {
     assert.equal(await readConfiguration(pool, fixture), false,
       name + " configuration must change only after the second distinct admin vote");
 
+    // QA-014: let the actual API scheduler expire a due request after its first vote.
+    await signOut(page, secondAdminEmail);
+    await signIn(page, ownerEmail);
+    await activateOrganization(page);
+    await saveQuorumPolicy(pool, page, 2);
+    const expiryFixture = await seedFixture(pool, name.toLowerCase() + "-expiry");
+    const expiryDashboardPath = "/dashboard?projectId=" + encodeURIComponent(expiryFixture.projectId);
+    await page.goto(new URL(expiryDashboardPath, baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    const expiryDisableButton = page.getByRole("button", {
+      name: "Request disable for " + expiryFixture.flagKey + " in " + expiryFixture.environmentName,
+      exact: true,
+    });
+    await expiryDisableButton.waitFor({ state: "visible", timeout: 60_000 });
+    await expiryDisableButton.click();
+    await page.locator(".dashboard-config-request [role=status]").filter({
+      hasText: /^Change request submitted\./,
+    }).waitFor({ state: "visible", timeout: 60_000 });
+
+    const expirySubmitted = await readRequest(pool, expiryFixture);
+    assert.equal(expirySubmitted.status, "pending");
+    assert.equal(expirySubmitted.requested_by, ownerId);
+    assert.equal(expirySubmitted.required_approvals, 2);
+    assert.equal(expirySubmitted.requested_state.enabled, false);
+    assert.equal(expirySubmitted.decided_by, null);
+    assert.equal(expirySubmitted.decided_at, null);
+    assert.ok(expirySubmitted.expires_at instanceof Date);
+    assert.ok(expirySubmitted.expires_at.getTime() > Date.now(),
+      name + " new approval request must initially have a future expiry deadline");
+    const expirySnapshot = await readSnapshot(pool, expirySubmitted.id);
+    assert.equal(expirySnapshot.length, 2);
+    assert.deepEqual(new Set(expirySnapshot.map((row) => row.approver_subject)), new Set([firstAdminId, secondAdminId]));
+    assert.equal(await readConfiguration(pool, expiryFixture), true,
+      name + " proposed disable must not apply before its quorum is complete");
+
+    await signOut(page, ownerEmail);
+    await signIn(page, firstAdminEmail);
+    await activateOrganization(page);
+    await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    let expiryCard = approvalCard(page, expiryFixture, "Pending");
+    await expiryCard.waitFor({ state: "visible", timeout: 60_000 });
+    await expiryCard.getByText("0 of 2 required approvals", { exact: true }).waitFor({ state: "visible" });
+    await expiryCard.getByRole("button", { name: "Approve", exact: true }).click();
+    await page.waitForURL((url) =>
+      url.pathname === "/dashboard/approvals" &&
+      url.searchParams.get("status") === "all" &&
+      url.searchParams.get("notice") === "decision-recorded",
+    { timeout: 60_000, waitUntil: "domcontentloaded" });
+    expiryCard = approvalCard(page, expiryFixture, "Pending");
+    await expiryCard.getByText("1 of 2 required approvals", { exact: true }).waitFor({ state: "visible", timeout: 60_000 });
+    assert.deepEqual(await readDecisions(pool, expirySubmitted.id), [
+      { actor_id: firstAdminId, decision: "approved" },
+    ]);
+    assert.equal(await readConfiguration(pool, expiryFixture), true,
+      name + " one recorded approval must leave the enabled configuration unchanged");
+
+    const dueExpiry = await pool.query(
+      "UPDATE public.approval_request SET expires_at = clock_timestamp() - INTERVAL '1 second' " +
+      "WHERE id = $1 AND organization_id = $2 AND status = 'pending' RETURNING id",
+      [expirySubmitted.id, organizationId],
+    );
+    assert.equal(dueExpiry.rowCount, 1, name + " disposable CI request must be made due while still pending");
+    const expired = await waitForRequestStatus(pool, expiryFixture, "expired");
+    assert.equal(expired.id, expirySubmitted.id);
+    assert.equal(expired.status, "expired");
+    assert.ok(expired.expires_at instanceof Date);
+    assert.ok(expired.expired_at instanceof Date);
+    assert.equal(expired.decided_by, null);
+    assert.equal(expired.decided_at, null);
+
+    await page.goto(new URL("/dashboard/approvals?status=expired", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    const expiredFilter = page.getByRole("link", { name: "Expired", exact: true });
+    await expiredFilter.waitFor({ state: "visible" });
+    assert.equal(await expiredFilter.getAttribute("aria-current"), "page");
+    expiryCard = approvalCard(page, expiryFixture, "Expired");
+    await expiryCard.waitFor({ state: "visible", timeout: 60_000 });
+    await expiryCard.locator(".dashboard-approval-card-heading")
+      .getByText("Expired", { exact: true }).waitFor({ state: "visible" });
+    await expiryCard.getByText("1 of 2 required approvals", { exact: true }).waitFor({ state: "visible" });
+    await expiryCard.getByText(/This request expired before a decision/).waitFor({ state: "visible" });
+    assert.equal(await expiryCard.getByRole("button", { name: "Approve", exact: true }).count(), 0);
+    assert.equal(await expiryCard.getByRole("button", { name: "Reject", exact: true }).count(), 0);
+    assert.equal(await expiryCard.getByRole("button", { name: "Cancel request", exact: true }).count(), 0);
+
+    assert.deepEqual(await readSnapshot(pool, expirySubmitted.id), expirySnapshot,
+      name + " expiry must preserve the original two-admin voter snapshot");
+    assert.deepEqual(await readDecisions(pool, expirySubmitted.id), [
+      { actor_id: firstAdminId, decision: "approved" },
+    ], name + " expiry must retain the first admin vote");
+    const expiryAudit = await pool.query(
+      "SELECT actor_type, actor_id, action, before_state, after_state FROM public.audit_event " +
+      "WHERE organization_id = $1 AND resource_type = 'approval_request' " +
+      "AND resource_id = $2 AND action = 'approval.expired'",
+      [organizationId, expirySubmitted.id],
+    );
+    assert.equal(expiryAudit.rowCount, 1, name + " expiry must write exactly one audit event");
+    assert.equal(expiryAudit.rows[0].actor_type, "service");
+    assert.equal(expiryAudit.rows[0].actor_id, "approval-expiry-sweeper");
+    assert.equal(expiryAudit.rows[0].before_state.status, "pending");
+    assert.equal(expiryAudit.rows[0].after_state.status, "expired");
+    assert.equal(expiryAudit.rows[0].before_state.approvalsReceived, 1);
+    assert.equal(expiryAudit.rows[0].after_state.approvalsReceived, 1);
+    assert.equal(expiryAudit.rows[0].after_state.approvalsRequired, 2);
+    assert.equal(await readConfiguration(pool, expiryFixture), true,
+      name + " request expiry must never apply the proposed disable");
+
     assert.deepEqual(pageErrors, [], name + " browser errors: " + pageErrors.join("; "));
     if (ignoredDiagnostics.length > 0) {
       console.log(name + ": ignored " + ignoredDiagnostics.length + " narrowly scoped Next.js development-server diagnostic(s)");
@@ -504,7 +621,7 @@ for (const engine of engines) {
 if (engineFailures.length > 0) {
   throw new AggregateError(
     engineFailures.map((failure) => failure.error),
-    "Cross-browser approval quorum smoke failed in: " + engineFailures.map((failure) => failure.engine).join(", "),
+    "Cross-browser approval quorum and request-expiry smoke failed in: " + engineFailures.map((failure) => failure.engine).join(", "),
   );
 }
-console.log("Cross-browser two-admin approval quorum lifecycle passed in Chromium, Firefox and WebKit.");
+console.log("Cross-browser approval quorum and request-expiry lifecycles passed in Chromium, Firefox and WebKit.");
