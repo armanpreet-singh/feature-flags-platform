@@ -104,38 +104,44 @@ async function readUserId(pool, email, description) {
 
 async function signIn(page, email) {
   await page.goto(new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   await page.locator('input[name="email"]').waitFor({ state: "visible" });
   await page.locator('input[name="email"]').fill(email);
   await page.locator('input[name="password"]').fill(password);
   await page.locator('form button[type="submit"]').click();
-  // Wait for the client action to finish, but do not depend on Next's RSC
-  // client-side redirect: a failed dev-server RSC fetch can leave WebKit on
-  // the sign-in page even after the auth cookie was set successfully.
-  await page.waitForFunction(() => {
-    if (window.location.pathname === "/profile") return true;
-    const button = document.querySelector('form button[type="submit"]');
-    return button instanceof HTMLButtonElement && button.disabled;
-  }, null, { timeout: 60_000 });
-  await page.waitForFunction(() => {
-    if (window.location.pathname === "/profile") return true;
-    const button = document.querySelector('form button[type="submit"]');
-    return button instanceof HTMLButtonElement && !button.disabled;
-  }, null, { timeout: 60_000 });
-  const signInError = page.locator('.auth-error[role="alert"]');
-  if (new URL(page.url()).pathname === "/sign-in" && await signInError.isVisible().catch(() => false)) {
-    throw new Error("Sign-in was rejected for " + email + ": " + ((await signInError.textContent()) ?? "unknown authentication error"));
-  }
-  // Validate the persisted session through a full server navigation. This
-  // avoids accepting a client-only route transition whose RSC payload failed.
-  await page.waitForLoadState("networkidle");
-  await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("networkidle");
-  assert.equal(new URL(page.url()).pathname, "/profile",
-    "Sign-in must establish a server-readable session for " + email + "; landed on " + page.url());
-  await page.getByText(email, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
-}
 
+  // Wait for the route transition and authenticated profile identity together.
+  // Checking pathname alone can observe Next's history update before its RSC
+  // navigation has completed; a second page.goto at that moment races and
+  // interrupts the first navigation in Chromium and WebKit.
+  await page.waitForFunction((address) => {
+    const body = document.body?.textContent ?? "";
+    if (window.location.pathname === "/profile" && body.includes(address)) return true;
+    return window.location.pathname === "/sign-in" &&
+      Boolean(document.querySelector('.auth-error[role="alert"]')?.textContent?.trim());
+  }, email, { timeout: 60_000 });
+
+  if (new URL(page.url()).pathname === "/sign-in") {
+    const signInError = page.locator('.auth-error[role="alert"]');
+    throw new Error(
+      "Sign-in was rejected for " + email + ": " +
+      ((await signInError.textContent()) ?? "unknown authentication error"),
+    );
+  }
+
+  assert.equal(new URL(page.url()).pathname, "/profile",
+    "Sign-in must reach the authenticated profile for " + email + "; landed on " + page.url());
+  await page.getByText(email, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
+
+  // Prove the session cookie is accepted by a fresh server render without
+  // navigating the browser page a second time.
+  const profileResponse = await page.request.get(new URL("/profile", baseUrl).toString());
+  assert.equal(profileResponse.status(), 200,
+    "Sign-in must establish a server-readable session for " + email);
+  const profileHtml = await profileResponse.text();
+  assert.ok(profileHtml.includes(email),
+    "Fresh server-rendered profile response must identify " + email);
+}
 async function signOut(page, email) {
   await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.getByText(email, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
