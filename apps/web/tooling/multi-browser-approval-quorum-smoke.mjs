@@ -227,7 +227,7 @@ async function waitForOwnerPolicyForm(page) {
     return policyForm;
   } catch (firstError) {
     const firstPageText = (await page.locator("body").innerText().catch(() => ""))
-      .replace(/\\s+/g, " ")
+      .replace(/\s+/g, " ")
       .slice(0, 1_000);
     console.warn(
       "Owner approval policy form was absent after navigation to " + page.url() +
@@ -240,7 +240,7 @@ async function waitForOwnerPolicyForm(page) {
       return policyForm;
     } catch (retryError) {
       const finalPageText = (await page.locator("body").innerText().catch(() => ""))
-        .replace(/\\s+/g, " ")
+        .replace(/\s+/g, " ")
         .slice(0, 1_000);
       throw new Error(
         "Owner approval policy form remained absent after one full reload at " +
