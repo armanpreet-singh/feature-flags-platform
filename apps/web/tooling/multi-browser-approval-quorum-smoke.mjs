@@ -505,8 +505,17 @@ async function runEngine(name, browserType) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await context.newPage();
     page.on("pageerror", (error) => {
-      if (name === "WebKit" && knownWebKitDiagnostic(error.message)) ignoredDiagnostics.push(error.message);
-      else pageErrors.push(error.message);
+      if (name === "WebKit" && knownWebKitDiagnostic(error.message)) {
+        ignoredDiagnostics.push(error.message);
+      } else {
+        pageErrors.push(error.message);
+        console.error(`${name}: uncaught browser error: ${error.message}`);
+      }
+    });
+    page.on("console", (message) => {
+      if (message.type() === "error") {
+        console.error(`${name}: browser console error: ${message.text()}`);
+      }
     });
 
     await ensureAccounts(pool, page);
@@ -521,6 +530,7 @@ async function runEngine(name, browserType) {
       }
       await activateOrganization(page);
       await page.goto(new URL(path, baseUrl).toString(), { waitUntil: "domcontentloaded" });
+      await page.waitForLoadState("networkidle");
     }
 
     await saveQuorumPolicy(pool, page, 2);
