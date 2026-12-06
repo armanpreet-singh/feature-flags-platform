@@ -129,20 +129,9 @@ async function signIn(page, email) {
 
   if (clientNavigationError) {
     // A failed Next.js RSC fetch can leave WebKit on the sign-in document even
-    // after Better Auth has issued a valid session cookie. Verify that cookie
-    // with a separate server request before attempting a full-document fallback.
-    const serverProfileResponse = await page.request.get(profileUrl);
-    assert.equal(serverProfileResponse.status(), 200,
-      "Sign-in must establish a server-readable session for " + email +
-      " when the client profile transition fails: " + clientNavigationError.message);
-    const serverProfileHtml = await serverProfileResponse.text();
-    assert.ok(serverProfileHtml.includes(email),
-      "Fresh server-rendered profile response must identify " + email +
-      " before the browser navigation fallback");
-
-    // Do not race Next's in-flight App Router transition. Let failed RSC work
-    // settle, then use a document navigation only if the authenticated profile
-    // is still not rendered in the browser.
+    // after Better Auth has issued a valid session cookie. The client transition
+    // has already timed out, so let any remaining work settle before falling back
+    // to a full document request; the profile identity below verifies the session.
     await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
     const browserProfileText = (await page.locator("body").textContent().catch(() => "")) ?? "";
     if (new URL(page.url()).pathname !== "/profile" || !browserProfileText.includes(email)) {
@@ -1385,7 +1374,7 @@ async function runEngine(name, browserType) {
     assert.equal(delegationExpiryAudit.rows[0].actor_id, "approval-delegation-expiry");
 
     // The original request's two direct approvers can still complete its unchanged quorum.
-    await openAsForQA016(ownerEmail, ownerEmail);
+    await openAsForQA016(delegateEmail, ownerEmail);
     let expiredVoteCard = approvalCard(page, expiredVoteFixture, "Pending");
     await expiredVoteCard.waitFor({ state: "visible", timeout: 60_000 });
     await expiredVoteCard.getByRole("button", { name: "Approve", exact: true }).click();
