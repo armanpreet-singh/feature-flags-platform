@@ -82,7 +82,7 @@ function knownWebKitDiagnostic(message) {
 
 async function register(page, displayName, email) {
   await page.goto(new URL("/sign-up", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   await page.locator('input[name="confirmPassword"]').waitFor({ state: "visible" });
   await page.locator('input[name="name"]').fill(displayName);
   await page.locator('input[name="email"]').fill(email);
@@ -104,7 +104,7 @@ async function readUserId(pool, email, description) {
 
 async function signIn(page, email) {
   await page.goto(new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   await page.locator('input[name="email"]').waitFor({ state: "visible" });
   await page.locator('input[name="email"]').fill(email);
   await page.locator('input[name="password"]').fill(password);
@@ -116,7 +116,7 @@ async function signIn(page, email) {
 async function signOut(page, email) {
   await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.getByText(email, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   await page.locator("button.auth-submit").waitFor({ state: "visible", timeout: 30_000 });
   await page.locator("button.auth-submit").click();
   await page.waitForURL((url) => url.pathname === "/sign-in", { timeout: 60_000, waitUntil: "domcontentloaded" });
@@ -161,7 +161,7 @@ async function ensureOrganization(pool) {
 async function activateOrganization(page) {
   await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   // The switch is client-controlled; wait for hydration before using it in Firefox/WebKit.
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   const card = page.locator(".organization-card").filter({
     has: page.getByRole("heading", { name: organizationName, exact: true }),
   });
@@ -200,7 +200,7 @@ async function waitForPolicy(pool, expectedRequiredApprovals, expectedDelegation
 
 async function saveQuorumPolicy(pool, page, requiredApprovals) {
   await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   const policyForm = page.locator(".dashboard-approval-policy-form");
   await policyForm.waitFor({ state: "visible", timeout: 60_000 });
   await policyForm.locator('select[name="requiredApprovals"]').selectOption(String(requiredApprovals));
@@ -215,7 +215,7 @@ async function saveQuorumPolicy(pool, page, requiredApprovals) {
 
 async function saveDelegatedQuorumPolicy(pool, page, requiredApprovals) {
   await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   const policyForm = page.locator(".dashboard-approval-policy-form");
   await policyForm.waitFor({ state: "visible", timeout: 60_000 });
   await policyForm.locator('select[name="requiredApprovals"]').selectOption(String(requiredApprovals));
@@ -529,7 +529,7 @@ async function runEngine(name, browserType) {
       }
       await activateOrganization(page);
       await page.goto(new URL(path, baseUrl).toString(), { waitUntil: "domcontentloaded" });
-      await page.waitForLoadState("networkidle");
+      await page.waitForLoadState("load");
     }
 
     await saveQuorumPolicy(pool, page, 2);
@@ -800,7 +800,7 @@ async function runEngine(name, browserType) {
     await signIn(page, delegateEmail);
     await activateOrganization(page);
     await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-    await page.waitForLoadState("networkidle");
+    await page.waitForLoadState("load");
     const pendingGrantCard = approvalCard(page, pendingDelegationFixture, "Pending");
     assert.equal(await pendingGrantCard.count(), 0,
       name + " a member with a pending, unaccepted grant must not see the approval request");
@@ -819,7 +819,7 @@ async function runEngine(name, browserType) {
 
     // Acceptance is forward-only: it must not retrofit the already-snapshotted pending request.
     await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-    await page.waitForLoadState("networkidle");
+    await page.waitForLoadState("load");
     assert.equal(await pendingGrantCard.count(), 0,
       name + " accepting a grant must not retroactively add the member to an existing request");
     assert.deepEqual(await readSnapshot(pool, pendingGrantRequest.id), pendingGrantSnapshot);
@@ -1151,7 +1151,7 @@ async function runEngine(name, browserType) {
     await signIn(page, delegateEmail);
     await activateOrganization(page);
     await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-    await page.waitForLoadState("networkidle");
+    await page.waitForLoadState("load");
     const pendingExpiryDelegation = page.locator(".dashboard-approval-delegation-card")
       .filter({ has: page.getByText("Incoming delegation", { exact: true }) })
       .filter({ has: page.getByText("Pending acceptance", { exact: true }) });
@@ -1207,7 +1207,7 @@ async function runEngine(name, browserType) {
     await signIn(page, delegateEmail);
     await activateOrganization(page);
     await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-    await page.waitForLoadState("networkidle");
+    await page.waitForLoadState("load");
     const expiredDelegatedVoteCard = approvalCard(page, expiredVoteFixture, "Pending");
     await expiredDelegatedVoteCard.waitFor({ state: "visible", timeout: 60_000 });
     await expiredDelegatedVoteCard.getByText("0 of 2 required approvals", { exact: true })
@@ -1242,6 +1242,14 @@ async function runEngine(name, browserType) {
     { timeout: 60_000, waitUntil: "domcontentloaded" });
     await page.getByText("Your organization role cannot perform that approval action.", { exact: true })
       .waitFor({ state: "visible", timeout: 30_000 });
+    const grantAfterDeniedVote = await pool.query(
+      "SELECT status, expires_at <= clock_timestamp() AS deadline_due FROM public.approval_delegation " +
+      "WHERE id = $1 AND organization_id = $2",
+      [expiryDelegation.id, organizationId],
+    );
+    assert.equal(grantAfterDeniedVote.rows[0]?.status, "active",
+      name + " a denied expired-delegate vote must not trigger the lazy grant-status transition");
+    assert.equal(grantAfterDeniedVote.rows[0]?.deadline_due, true);
     const deniedExpiredVoteRequest = await readRequest(pool, expiredVoteFixture);
     assert.equal(deniedExpiredVoteRequest.status, "pending",
       name + " an expired delegated vote must not transition the pending request");
@@ -1269,7 +1277,7 @@ async function runEngine(name, browserType) {
     // and runs on grant mutations. Verify the display, then create a replacement grant
     // for the same subjects to invoke the existing expireRelated transaction path.
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForLoadState("networkidle");
+    await page.waitForLoadState("load");
     const expiredIncomingDelegation = page.locator(".dashboard-approval-delegation-card")
       .filter({ has: page.getByText("Incoming delegation", { exact: true }) })
       .filter({ has: page.getByText("Expired", { exact: true }) });
