@@ -1,0 +1,514 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { dirname, join } from "node:path";
+import { realpath, readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+import { Pool } from "pg";
+
+const expectedPlaywrightVersion = "1.65.2";
+const baseUrl = new URL(process.env.MULTI_BROWSER_BASE_URL ?? "http://127.0.0.1:4317");
+const databaseUrl = process.env.DATABASE_URL;
+
+assert.equal(baseUrl.protocol, "http:", "Approval quorum smoke must use local HTTP");
+assert.ok(["127.0.0.1", "localhost", "::1"].includes(baseUrl.hostname), "Browser origin must be loopback");
+assert.equal(baseUrl.username, "");
+assert.equal(baseUrl.password, "");
+assert.equal(baseUrl.search, "");
+assert.equal(baseUrl.hash, "");
+assert.ok(databaseUrl, "DATABASE_URL must point at disposable CI PostgreSQL");
+
+const cliPath = process.env.PLAYWRIGHT_CLI;
+assert.equal(typeof cliPath, "string", "PLAYWRIGHT_CLI must identify pinned Playwright");
+const playwrightRoot = dirname(await realpath(cliPath));
+const manifest = JSON.parse(await readFile(join(playwrightRoot, "package.json"), "utf8"));
+assert.equal(manifest.name, "playwright");
+assert.equal(manifest.version, expectedPlaywrightVersion);
+const { chromium, firefox, webkit } = await import(pathToFileURL(join(playwrightRoot, "index.mjs")).href);
+const engines = [
+  { name: "Chromium", browserType: chromium },
+  { name: "Firefox", browserType: firefox },
+  { name: "WebKit", browserType: webkit },
+];
+
+const password = "Cross-Browser-Quorum-E2E-Password-123";
+let ownerEmail = "";
+let firstAdminEmail = "";
+let secondAdminEmail = "";
+let organizationName = "";
+let organizationSlug = "";
+let ownerId = null;
+let firstAdminId = null;
+let secondAdminId = null;
+let organizationId = null;
+const cleanupErrors = [];
+
+function configureEngineFixture() {
+  // Isolate voter identities per engine because approval inbox limits are principal-scoped.
+  const suffix = randomUUID();
+  ownerEmail = `qa-quorum-owner-${suffix}@example.test`;
+  firstAdminEmail = `qa-quorum-admin-one-${suffix}@example.test`;
+  secondAdminEmail = `qa-quorum-admin-two-${suffix}@example.test`;
+  organizationName = `Approval Quorum ${suffix.slice(0, 8)}`;
+  organizationSlug = `approval-quorum-${suffix.slice(0, 12)}`;
+  ownerId = null;
+  firstAdminId = null;
+  secondAdminId = null;
+  organizationId = null;
+  cleanupErrors.length = 0;
+}
+
+function knownWebKitDiagnostic(message) {
+  const prefix = `/${baseUrl.host}/`;
+  const suffix = " due to access control checks.";
+  if (!message.startsWith(prefix) || !message.endsWith(suffix)) return false;
+  const resource = message.slice(prefix.length, -suffix.length);
+  return resource === "__nextjs_original-stack-frames" ||
+    resource.startsWith("profile?_rsc=") ||
+    resource.startsWith("organizations?_rsc=") ||
+    resource.startsWith("dashboard?_rsc=") ||
+    resource.startsWith("dashboard/approvals?_rsc=");
+}
+
+async function register(page, displayName, email) {
+  await page.goto(new URL("/sign-up", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("networkidle");
+  await page.locator('input[name="confirmPassword"]').waitFor({ state: "visible" });
+  await page.locator('input[name="name"]').fill(displayName);
+  await page.locator('input[name="email"]').fill(email);
+  await page.locator('input[name="password"]').fill(password);
+  await page.locator('input[name="confirmPassword"]').fill(password);
+  await page.locator('form button[type="submit"]').click();
+  await page.waitForURL(
+    (url) => url.pathname === "/sign-in" && url.searchParams.get("registered") === "1",
+    { timeout: 60_000, waitUntil: "domcontentloaded" },
+  );
+  assert.match((await page.locator("body").textContent()) ?? "", /If your registration was accepted/);
+}
+
+async function readUserId(pool, email, description) {
+  const result = await pool.query('SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1', [email]);
+  assert.equal(result.rowCount, 1, description + " account was not persisted");
+  return result.rows[0].id;
+}
+
+async function signIn(page, email) {
+  await page.goto(new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("networkidle");
+  await page.locator('input[name="email"]').waitFor({ state: "visible" });
+  await page.locator('input[name="email"]').fill(email);
+  await page.locator('input[name="password"]').fill(password);
+  await page.locator('form button[type="submit"]').click();
+  await page.waitForURL((url) => url.pathname === "/profile", { timeout: 60_000, waitUntil: "domcontentloaded" });
+  await page.waitForFunction((address) => (document.body?.textContent ?? "").includes(address), email, { timeout: 60_000 });
+}
+
+async function signOut(page, email) {
+  await page.goto(new URL("/profile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.getByText(email, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
+  await page.waitForLoadState("networkidle");
+  await page.locator("button.auth-submit").waitFor({ state: "visible", timeout: 30_000 });
+  await page.locator("button.auth-submit").click();
+  await page.waitForURL((url) => url.pathname === "/sign-in", { timeout: 60_000, waitUntil: "domcontentloaded" });
+}
+
+async function ensureAccounts(pool, page) {
+  await register(page, "Cross-browser Quorum Owner", ownerEmail);
+  ownerId = await readUserId(pool, ownerEmail, "Owner");
+  await register(page, "Cross-browser Quorum Admin One", firstAdminEmail);
+  firstAdminId = await readUserId(pool, firstAdminEmail, "First admin");
+  await register(page, "Cross-browser Quorum Admin Two", secondAdminEmail);
+  secondAdminId = await readUserId(pool, secondAdminEmail, "Second admin");
+}
+
+async function ensureOrganization(pool) {
+  organizationId = randomUUID();
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      'INSERT INTO auth.organization ("id", "name", "slug", "createdAt") VALUES ($1, $2, $3, NOW())',
+      [organizationId, organizationName, organizationSlug],
+    );
+    await client.query(
+      'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") ' +
+      "VALUES ($1, $2, $3, 'owner', NOW()), ($4, $2, $5, 'admin', NOW()), ($6, $2, $7, 'admin', NOW())",
+      [randomUUID(), organizationId, ownerId, randomUUID(), firstAdminId, randomUUID(), secondAdminId],
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    organizationId = null;
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function activateOrganization(page) {
+  await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  // The switch is client-controlled; wait for hydration before using it in Firefox/WebKit.
+  await page.waitForLoadState("networkidle");
+  const card = page.locator(".organization-card").filter({
+    has: page.getByRole("heading", { name: organizationName, exact: true }),
+  });
+  await card.waitFor({ state: "visible", timeout: 60_000 });
+  const activeBadge = card.locator(".organization-active");
+  if (!(await activeBadge.isVisible().catch(() => false))) {
+    await card.locator(".organization-switch").click();
+    await page.getByText("Active organization updated.", { exact: true }).waitFor({
+      state: "visible",
+      timeout: 30_000,
+    });
+  }
+  await activeBadge.waitFor({ state: "visible", timeout: 60_000 });
+}
+
+async function waitForPolicy(pool, expectedRequiredApprovals) {
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    const result = await pool.query(
+      "SELECT required_approvals, approval_delegation_enabled FROM public.approval_policy WHERE organization_id = $1",
+      [organizationId],
+    );
+    if (result.rowCount === 1 &&
+        result.rows[0].required_approvals === expectedRequiredApprovals &&
+        result.rows[0].approval_delegation_enabled === false) {
+      return result.rows[0];
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error("Owner approval policy did not persist quorum " + expectedRequiredApprovals);
+}
+
+async function saveQuorumPolicy(pool, page, requiredApprovals) {
+  await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("networkidle");
+  const policyForm = page.locator(".dashboard-approval-policy-form");
+  await policyForm.waitFor({ state: "visible", timeout: 60_000 });
+  await policyForm.locator('select[name="requiredApprovals"]').selectOption(String(requiredApprovals));
+  const delegationToggle = policyForm.locator('input[aria-label="Allow approval delegation"]');
+  if (await delegationToggle.isChecked()) await delegationToggle.uncheck();
+  await policyForm.locator('button[type="submit"]').click();
+  await page.getByText(/Approval policy saved\./).waitFor({ state: "visible", timeout: 30_000 });
+  await waitForPolicy(pool, requiredApprovals);
+}
+
+async function seedFixture(pool, engineName) {
+  const fixture = {
+    projectId: randomUUID(),
+    environmentId: randomUUID(),
+    flagId: randomUUID(),
+    projectName: `Quorum ${engineName} ${randomUUID().slice(0, 6)}`,
+    projectSlug: `qa013-${engineName.toLowerCase()}-${randomUUID().slice(0, 8)}`,
+    environmentName: "Production",
+    environmentKey: "production",
+    flagKey: `qa013-${engineName.toLowerCase()}-${randomUUID().slice(0, 8)}`,
+  };
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      "INSERT INTO public.project (id, organization_id, name, slug, updated_at) VALUES ($1, $2, $3, $4, NOW())",
+      [fixture.projectId, organizationId, fixture.projectName, fixture.projectSlug],
+    );
+    await client.query(
+      "INSERT INTO public.environment (id, project_id, name, key, updated_at) VALUES ($1, $2, $3, $4, NOW())",
+      [fixture.environmentId, fixture.projectId, fixture.environmentName, fixture.environmentKey],
+    );
+    await client.query(
+      "INSERT INTO public.feature_flag (id, project_id, key, name, updated_at) VALUES ($1, $2, $3, $4, NOW())",
+      [fixture.flagId, fixture.projectId, fixture.flagKey, "Cross-browser approval quorum flag"],
+    );
+    await client.query(
+      "INSERT INTO public.flag_environment_config " +
+      "(id, project_id, flag_id, environment_id, enabled, rollout_percentage, targeting, updated_at) " +
+      "VALUES ($1, $2, $3, $4, TRUE, 100, $5::jsonb, NOW())",
+      [randomUUID(), fixture.projectId, fixture.flagId, fixture.environmentId, JSON.stringify({ rules: [], segments: [] })],
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+  return fixture;
+}
+
+async function readRequest(pool, fixture) {
+  const result = await pool.query(
+    "SELECT id, requested_by, decided_by, decided_at, status, required_approvals, requested_state " +
+    "FROM public.approval_request " +
+    "WHERE organization_id = $1 AND project_id = $2 AND flag_id = $3 AND environment_id = $4 " +
+    "ORDER BY created_at DESC, id DESC LIMIT 1",
+    [organizationId, fixture.projectId, fixture.flagId, fixture.environmentId],
+  );
+  assert.equal(result.rowCount, 1, "Expected one quorum approval request");
+  return result.rows[0];
+}
+
+async function readConfiguration(pool, fixture) {
+  const result = await pool.query(
+    "SELECT enabled FROM public.flag_environment_config WHERE flag_id = $1 AND environment_id = $2",
+    [fixture.flagId, fixture.environmentId],
+  );
+  assert.equal(result.rowCount, 1, "Expected one flag/environment configuration");
+  return result.rows[0].enabled;
+}
+
+async function readSnapshot(pool, requestId) {
+  const result = await pool.query(
+    "SELECT approver_subject, source FROM public.approval_request_approver " +
+    "WHERE approval_request_id = $1 ORDER BY approver_subject",
+    [requestId],
+  );
+  return result.rows;
+}
+
+async function readDecisions(pool, requestId) {
+  const result = await pool.query(
+    "SELECT actor_id, decision FROM public.approval_decision " +
+    "WHERE approval_request_id = $1 ORDER BY actor_id",
+    [requestId],
+  );
+  return result.rows;
+}
+
+function approvalCard(page, fixture, status) {
+  return page.locator(".dashboard-approval-card")
+    .filter({ hasText: fixture.flagId.slice(0, 8) })
+    .filter({ has: page.getByText(status, { exact: true }) });
+}
+
+async function cleanupQuery(pool, description, sql, values) {
+  try {
+    await pool.query(sql, values);
+  } catch (error) {
+    cleanupErrors.push(description);
+    console.error("QA-013 cleanup failed (" + description + "):", error);
+  }
+}
+
+async function cleanupSharedFixtures() {
+  const pool = new Pool({ connectionString: databaseUrl, max: 1, connectionTimeoutMillis: 5_000 });
+  try {
+    if (!organizationId) {
+      const found = await pool.query('SELECT "id" FROM auth.organization WHERE "slug" = $1 LIMIT 1', [organizationSlug]);
+      organizationId = found.rows[0]?.id ?? null;
+    }
+    if (organizationId) {
+      await cleanupQuery(pool, "audit events", "DELETE FROM public.audit_event WHERE organization_id = $1", [organizationId]);
+      await cleanupQuery(pool, "approval decisions",
+        "DELETE FROM public.approval_decision WHERE approval_request_id IN (SELECT id FROM public.approval_request WHERE organization_id = $1)",
+        [organizationId]);
+      await cleanupQuery(pool, "approver snapshots",
+        "DELETE FROM public.approval_request_approver WHERE approval_request_id IN (SELECT id FROM public.approval_request WHERE organization_id = $1)",
+        [organizationId]);
+      await cleanupQuery(pool, "approval requests", "DELETE FROM public.approval_request WHERE organization_id = $1", [organizationId]);
+      await cleanupQuery(pool, "approval delegations", "DELETE FROM public.approval_delegation WHERE organization_id = $1", [organizationId]);
+      await cleanupQuery(pool, "approval policy", "DELETE FROM public.approval_policy WHERE organization_id = $1", [organizationId]);
+      await cleanupQuery(pool, "environment configs",
+        "DELETE FROM public.flag_environment_config WHERE project_id IN (SELECT id FROM public.project WHERE organization_id = $1)",
+        [organizationId]);
+      await cleanupQuery(pool, "feature flags",
+        "DELETE FROM public.feature_flag WHERE project_id IN (SELECT id FROM public.project WHERE organization_id = $1)",
+        [organizationId]);
+      await cleanupQuery(pool, "environments",
+        "DELETE FROM public.environment WHERE project_id IN (SELECT id FROM public.project WHERE organization_id = $1)",
+        [organizationId]);
+      await cleanupQuery(pool, "projects", "DELETE FROM public.project WHERE organization_id = $1", [organizationId]);
+      await cleanupQuery(pool, "organization memberships", 'DELETE FROM auth.member WHERE "organizationId" = $1', [organizationId]);
+      await cleanupQuery(pool, "organization", 'DELETE FROM auth.organization WHERE "id" = $1', [organizationId]);
+    }
+    const ids = [];
+    for (const email of [ownerEmail, firstAdminEmail, secondAdminEmail]) {
+      const user = await pool.query('SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1', [email]);
+      if (user.rows[0]?.id) ids.push(user.rows[0].id);
+    }
+    if (ids.length > 0) {
+      await cleanupQuery(pool, "remaining user memberships",
+        'DELETE FROM auth.member WHERE "userId" = ANY($1::text[])', [ids]);
+      await cleanupQuery(pool, "test accounts",
+        'DELETE FROM auth."user" WHERE "id" = ANY($1::text[])', [ids]);
+    }
+  } finally {
+    await pool.end();
+  }
+  if (cleanupErrors.length > 0) {
+    throw new Error("QA-013 cleanup did not complete: " + cleanupErrors.join(", "));
+  }
+}
+
+async function runEngine(name, browserType) {
+  const browser = await browserType.launch({ headless: true });
+  const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5_000 });
+  const pageErrors = [];
+  const ignoredDiagnostics = [];
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    page.on("pageerror", (error) => {
+      if (name === "WebKit" && knownWebKitDiagnostic(error.message)) ignoredDiagnostics.push(error.message);
+      else pageErrors.push(error.message);
+    });
+
+    await ensureAccounts(pool, page);
+    await ensureOrganization(pool);
+    await signIn(page, ownerEmail);
+    await activateOrganization(page);
+    await saveQuorumPolicy(pool, page, 2);
+    const fixture = await seedFixture(pool, name);
+    const dashboardPath = "/dashboard?projectId=" + encodeURIComponent(fixture.projectId);
+    await page.goto(new URL(dashboardPath, baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    const disableButton = page.getByRole("button", {
+      name: `Request disable for ${fixture.flagKey} in ${fixture.environmentName}`,
+      exact: true,
+    });
+    await disableButton.waitFor({ state: "visible", timeout: 60_000 });
+    await disableButton.click();
+    await page.locator(".dashboard-config-request [role=status]").filter({
+      hasText: /^Change request submitted\./,
+    }).waitFor({ state: "visible", timeout: 60_000 });
+
+    const submitted = await readRequest(pool, fixture);
+    assert.equal(submitted.status, "pending");
+    assert.equal(submitted.requested_by, ownerId);
+    assert.equal(submitted.required_approvals, 2);
+    assert.equal(submitted.requested_state.enabled, false);
+    assert.equal(submitted.decided_by, null);
+    assert.equal(submitted.decided_at, null);
+    assert.equal(await readConfiguration(pool, fixture), true,
+      name + " proposed disable must not apply before reaching quorum");
+    const snapshot = await readSnapshot(pool, submitted.id);
+    assert.equal(snapshot.length, 2, name + " request must snapshot both eligible admin voters");
+    assert.deepEqual(new Set(snapshot.map((row) => row.approver_subject)), new Set([firstAdminId, secondAdminId]));
+    assert.ok(snapshot.every((row) => row.source === "direct"));
+
+    await signOut(page, ownerEmail);
+    await signIn(page, firstAdminEmail);
+    await activateOrganization(page);
+    await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    let card = approvalCard(page, fixture, "Pending");
+    await card.waitFor({ state: "visible", timeout: 60_000 });
+    await card.getByText("0 of 2 required approvals", { exact: true }).waitFor({ state: "visible" });
+    await card.getByRole("button", { name: "Approve", exact: true }).click();
+    await page.waitForURL((url) =>
+      url.pathname === "/dashboard/approvals" &&
+      url.searchParams.get("status") === "all" &&
+      url.searchParams.get("notice") === "decision-recorded",
+    { timeout: 60_000, waitUntil: "domcontentloaded" });
+    card = approvalCard(page, fixture, "Pending");
+    await card.getByText("1 of 2 required approvals", { exact: true }).waitFor({ state: "visible", timeout: 60_000 });
+
+    const afterFirstVote = await readRequest(pool, fixture);
+    assert.equal(afterFirstVote.status, "pending");
+    assert.equal(afterFirstVote.required_approvals, 2);
+    assert.equal(afterFirstVote.decided_by, null);
+    assert.equal(afterFirstVote.decided_at, null);
+    assert.deepEqual(await readDecisions(pool, submitted.id), [{ actor_id: firstAdminId, decision: "approved" }]);
+    assert.equal(await readConfiguration(pool, fixture), true,
+      name + " one of two votes must leave the existing configuration enabled");
+
+    await signOut(page, firstAdminEmail);
+    await signIn(page, ownerEmail);
+    await activateOrganization(page);
+    await saveQuorumPolicy(pool, page, 1);
+    const afterPolicyChange = await readRequest(pool, fixture);
+    assert.equal(afterPolicyChange.status, "pending");
+    assert.equal(afterPolicyChange.required_approvals, 2,
+      name + " existing request must retain its original two-vote quorum after the owner lowers future policy");
+    assert.deepEqual(await readSnapshot(pool, submitted.id), snapshot,
+      name + " existing voter snapshot must remain unchanged after policy update");
+    assert.deepEqual(await readDecisions(pool, submitted.id), [{ actor_id: firstAdminId, decision: "approved" }]);
+    assert.equal(await readConfiguration(pool, fixture), true);
+
+    await signOut(page, ownerEmail);
+    await signIn(page, secondAdminEmail);
+    await activateOrganization(page);
+    await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    card = approvalCard(page, fixture, "Pending");
+    await card.waitFor({ state: "visible", timeout: 60_000 });
+    await card.getByText("1 of 2 required approvals", { exact: true }).waitFor({ state: "visible" });
+    await card.getByRole("button", { name: "Approve", exact: true }).click();
+    await page.waitForURL((url) =>
+      url.pathname === "/dashboard/approvals" &&
+      url.searchParams.get("status") === "all" &&
+      url.searchParams.get("notice") === "decision-recorded",
+    { timeout: 60_000, waitUntil: "domcontentloaded" });
+
+    const completedCard = approvalCard(page, fixture, "Approved");
+    await completedCard.waitFor({ state: "visible", timeout: 60_000 });
+    await completedCard.getByText("2 of 2 required approvals", { exact: true }).waitFor({ state: "visible" });
+    await completedCard.getByText("Decided", { exact: true }).waitFor({ state: "visible" });
+    assert.equal(await completedCard.getByRole("button", { name: "Approve", exact: true }).count(), 0);
+    assert.equal(await completedCard.getByRole("button", { name: "Reject", exact: true }).count(), 0);
+    assert.equal(await completedCard.getByRole("button", { name: "Cancel request", exact: true }).count(), 0);
+
+    const completed = await readRequest(pool, fixture);
+    assert.equal(completed.id, submitted.id);
+    assert.equal(completed.status, "approved");
+    assert.equal(completed.required_approvals, 2);
+    assert.equal(completed.decided_by, secondAdminId,
+      name + " final quorum voter must be recorded as the deciding admin");
+    assert.equal(completed.decided_at instanceof Date, true);
+    const decisions = await readDecisions(pool, submitted.id);
+    assert.equal(decisions.length, 2, name + " request must have exactly two persisted votes");
+    assert.deepEqual(new Set(decisions.map((row) => row.actor_id)), new Set([firstAdminId, secondAdminId]));
+    assert.ok(decisions.every((row) => row.decision === "approved"));
+    const voteAudits = await pool.query(
+      "SELECT actor_id, action FROM public.audit_event " +
+      "WHERE organization_id = $1 AND resource_type = 'approval_request' " +
+      "AND resource_id = $2 AND action = 'approval.vote_recorded' ORDER BY actor_id",
+      [organizationId, submitted.id],
+    );
+    assert.equal(voteAudits.rowCount, 2);
+    assert.deepEqual(new Set(voteAudits.rows.map((row) => row.actor_id)), new Set([firstAdminId, secondAdminId]));
+    const completionAudit = await pool.query(
+      "SELECT actor_type, actor_id, action FROM public.audit_event " +
+      "WHERE organization_id = $1 AND resource_type = 'approval_request' " +
+      "AND resource_id = $2 AND action = 'approval.approved'",
+      [organizationId, submitted.id],
+    );
+    assert.equal(completionAudit.rowCount, 1);
+    assert.equal(completionAudit.rows[0].actor_type, "user");
+    assert.equal(completionAudit.rows[0].actor_id, secondAdminId);
+    assert.equal(await readConfiguration(pool, fixture), false,
+      name + " configuration must change only after the second distinct admin vote");
+
+    assert.deepEqual(pageErrors, [], name + " browser errors: " + pageErrors.join("; "));
+    if (ignoredDiagnostics.length > 0) {
+      console.log(name + ": ignored " + ignoredDiagnostics.length + " narrowly scoped Next.js development-server diagnostic(s)");
+    }
+    console.log(name + ": two-vote quorum, immutable request snapshot, policy update and delayed configuration application passed");
+  } finally {
+    await pool.end();
+    await browser.close();
+  }
+}
+
+async function cleanupFailedEngine() {
+  // Shared database cleanup below also covers partial registration and setup.
+}
+
+const engineFailures = [];
+for (const engine of engines) {
+  configureEngineFixture();
+  try {
+    await runEngine(engine.name, engine.browserType);
+  } catch (error) {
+    engineFailures.push({ engine: engine.name, error });
+    console.error(engine.name + " approval quorum lifecycle failed; continuing with remaining engines:", error);
+  }
+  try {
+    await cleanupSharedFixtures();
+  } catch (cleanupError) {
+    engineFailures.push({ engine: engine.name + " fixture cleanup", error: cleanupError });
+  }
+}
+if (engineFailures.length > 0) {
+  throw new AggregateError(
+    engineFailures.map((failure) => failure.error),
+    "Cross-browser approval quorum smoke failed in: " + engineFailures.map((failure) => failure.engine).join(", "),
+  );
+}
+console.log("Cross-browser two-admin approval quorum lifecycle passed in Chromium, Firefox and WebKit.");
