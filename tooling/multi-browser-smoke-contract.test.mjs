@@ -120,6 +120,23 @@ test("the cross-browser approval lifecycle smoke is wired into the disposable ap
   assert.ok(approvalLifecycleRunner.includes('status=rejected'));
   assert.ok(approvalLifecycleRunner.includes('getByRole("button", { name: "Reject", exact: true }).count(), 0'));
   assert.ok(approvalLifecycleRunner.includes("rejection must leave the previously approved configuration enabled"));
+  const rejectionSubmit = approvalLifecycleRunner.indexOf("const disableRequestButton =");
+  const rejectionPendingPersisted = approvalLifecycleRunner.indexOf("const rejectionRequest = await readLatestRequest(pool, fixture)");
+  const rejectionAdminSignIn = approvalLifecycleRunner.indexOf("await signIn(page, adminEmail);", rejectionPendingPersisted);
+  const rejectionAction = approvalLifecycleRunner.indexOf("await rejectButton.click()");
+  const rejectedFilter = approvalLifecycleRunner.indexOf('new URL("/dashboard/approvals?status=rejected", baseUrl)');
+  const rejectedStatePersisted = approvalLifecycleRunner.indexOf('assert.equal(rejectedRequest.status, "rejected")');
+  const rejectionDecisionPersisted = approvalLifecycleRunner.indexOf('assert.equal(rejectionDecision.rows[0].decision, "rejected")');
+  const rejectionAuditPersisted = approvalLifecycleRunner.indexOf("action = \'approval.rejected\'");
+  const rejectedConfigurationCheck = approvalLifecycleRunner.indexOf("rejection must leave the previously approved configuration enabled");
+  assert.ok(
+    rejectionSubmit >= 0 && rejectionPendingPersisted > rejectionSubmit &&
+      rejectionAdminSignIn > rejectionPendingPersisted && rejectionAction > rejectionAdminSignIn &&
+      rejectedFilter > rejectionAction && rejectedStatePersisted > rejectedFilter &&
+      rejectionDecisionPersisted > rejectedStatePersisted && rejectionAuditPersisted > rejectionDecisionPersisted &&
+      rejectedConfigurationCheck > rejectionAuditPersisted,
+    "the browser lifecycle must verify owner submission, independent admin rejection, terminal history, decision/audit attribution and unchanged configuration in order",
+  );
   assert.ok(approvalLifecycleRunner.includes("decision-recorded"));
   assert.ok(approvalLifecycleRunner.includes("approval_decision"));
   assert.ok(approvalLifecycleRunner.includes("readConfiguration(pool, fixture), false"));
