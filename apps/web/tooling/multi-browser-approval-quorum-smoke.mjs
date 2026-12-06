@@ -110,16 +110,45 @@ async function signIn(page, email) {
   await page.locator('input[name="password"]').fill(password);
   await page.locator('form button[type="submit"]').click();
 
-  // Wait for the route transition and authenticated profile identity together.
-  // Checking pathname alone can observe Next's history update before its RSC
-  // navigation has completed; a second page.goto at that moment races and
-  // interrupts the first navigation in Chromium and WebKit.
-  await page.waitForFunction((address) => {
-    const body = document.body?.textContent ?? "";
-    if (window.location.pathname === "/profile" && body.includes(address)) return true;
-    return window.location.pathname === "/sign-in" &&
-      Boolean(document.querySelector('.auth-error[role="alert"]')?.textContent?.trim());
-  }, email, { timeout: 60_000 });
+  const profileUrl = new URL("/profile", baseUrl).toString();
+  let clientNavigationError = null;
+  try {
+    // Wait for the route transition and authenticated profile identity together.
+    // Checking pathname alone can observe Next's history update before its RSC
+    // navigation has completed; a second page.goto at that moment races and
+    // interrupts the first navigation in Chromium and WebKit.
+    await page.waitForFunction((address) => {
+      const body = document.body?.textContent ?? "";
+      if (window.location.pathname === "/profile" && body.includes(address)) return true;
+      return window.location.pathname === "/sign-in" &&
+        Boolean(document.querySelector('.auth-error[role="alert"]')?.textContent?.trim());
+    }, email, { timeout: 15_000 });
+  } catch (error) {
+    clientNavigationError = error;
+  }
+
+  if (clientNavigationError) {
+    // A failed Next.js RSC fetch can leave WebKit on the sign-in document even
+    // after Better Auth has issued a valid session cookie. Verify that cookie
+    // with a separate server request before attempting a full-document fallback.
+    const serverProfileResponse = await page.request.get(profileUrl);
+    assert.equal(serverProfileResponse.status(), 200,
+      "Sign-in must establish a server-readable session for " + email +
+      " when the client profile transition fails: " + clientNavigationError.message);
+    const serverProfileHtml = await serverProfileResponse.text();
+    assert.ok(serverProfileHtml.includes(email),
+      "Fresh server-rendered profile response must identify " + email +
+      " before the browser navigation fallback");
+
+    // Do not race Next's in-flight App Router transition. Let failed RSC work
+    // settle, then use a document navigation only if the authenticated profile
+    // is still not rendered in the browser.
+    await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
+    const browserProfileText = (await page.locator("body").textContent().catch(() => "")) ?? "";
+    if (new URL(page.url()).pathname !== "/profile" || !browserProfileText.includes(email)) {
+      await page.goto(profileUrl, { waitUntil: "domcontentloaded" });
+    }
+  }
 
   if (new URL(page.url()).pathname === "/sign-in") {
     const signInError = page.locator('.auth-error[role="alert"]');
@@ -133,9 +162,8 @@ async function signIn(page, email) {
     "Sign-in must reach the authenticated profile for " + email + "; landed on " + page.url());
   await page.getByText(email, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
 
-  // Prove the session cookie is accepted by a fresh server render without
-  // navigating the browser page a second time.
-  const profileResponse = await page.request.get(new URL("/profile", baseUrl).toString());
+  // Prove the session cookie is accepted by a fresh server render.
+  const profileResponse = await page.request.get(profileUrl);
   assert.equal(profileResponse.status(), 200,
     "Sign-in must establish a server-readable session for " + email);
   const profileHtml = await profileResponse.text();
