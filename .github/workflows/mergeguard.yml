@@ -40,24 +40,24 @@ jobs:
             }
 
             const token = process.env.MERGEGUARD_BOT_TOKEN;
-            
-                        if (!token) {
-                          core.setFailed('MERGEGUARD_BOT_TOKEN is missing from repository Actions secrets.');
-                          return;
-                        }
-            
-                        const bot = getOctokit(token);
-                        try {
-                          const { data: botUser } = await bot.rest.users.getAuthenticated();
-                          if (botUser.login !== 'FunctionFox-star') {
-                            core.setFailed(`MERGEGUARD_BOT_TOKEN authenticated as ${botUser.login}; expected FunctionFox-star.`);
-                            return;
-                          }
-                          core.info(`Dedicated bot identity verified: ${botUser.login}`);
-                        } catch (error) {
-                          core.setFailed(`MERGEGUARD_BOT_TOKEN could not authenticate: ${error.message}`);
-                          return;
-                        }
+            if (!token) {
+              core.setFailed('MERGEGUARD_BOT_TOKEN is missing from repository Actions secrets.');
+              return;
+            }
+
+            const bot = getOctokit(token);
+            try {
+              const { data: botUser } = await bot.rest.users.getAuthenticated();
+              if (botUser.login !== 'FunctionFox-star') {
+                core.setFailed(`MERGEGUARD_BOT_TOKEN authenticated as ${botUser.login}; expected FunctionFox-star.`);
+                return;
+              }
+              core.info(`Dedicated bot identity verified: ${botUser.login}`);
+            } catch (error) {
+              core.setFailed(`MERGEGUARD_BOT_TOKEN could not authenticate: ${error.message}`);
+              return;
+            }
+
             const { data: repository } = await github.rest.repos.get({ owner, repo });
             const { data: prs } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
               owner, repo, commit_sha: sha
