@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Wait for successful PR CI and merge with dedicated bot
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           MERGEGUARD_BOT_TOKEN: ${{ secrets.MERGEGUARD_BOT_TOKEN }}
         with:
@@ -35,7 +35,7 @@ jobs:
               return;
             }
 
-            const bot = github.getOctokit(token);
+            const bot = getOctokit(token);
             const { data: repository } = await github.rest.repos.get({ owner, repo });
             const { data: prs } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
               owner, repo, commit_sha: sha
