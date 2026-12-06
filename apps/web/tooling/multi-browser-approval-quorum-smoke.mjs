@@ -1033,10 +1033,7 @@ async function runEngine(name, browserType) {
       name + " a denied revoked-delegate attempt must not emit a vote-recorded audit event");
 
     // QA-016 phase 4: the two direct voters still satisfy the original quorum.
-    await signOut(page, delegateEmail);
-    await signIn(page, ownerEmail);
-    await activateOrganization(page);
-    await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await openAsForQA016(ownerEmail);
     revokedCard = approvalCard(page, revokedFixture, "Pending");
     await revokedCard.waitFor({ state: "visible", timeout: 60_000 });
     await revokedCard.getByRole("button", { name: "Approve", exact: true }).click();
@@ -1054,10 +1051,7 @@ async function runEngine(name, browserType) {
     assert.equal(await readConfiguration(pool, revokedFixture), true,
       name + " one direct vote must leave the two-vote request pending");
 
-    await signOut(page, ownerEmail);
-    await signIn(page, secondAdminEmail);
-    await activateOrganization(page);
-    await page.goto(new URL("/dashboard/approvals?status=all", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await openAsForQA016(secondAdminEmail);
     revokedCard = approvalCard(page, revokedFixture, "Pending");
     await revokedCard.waitFor({ state: "visible", timeout: 60_000 });
     await revokedCard.getByRole("button", { name: "Approve", exact: true }).click();
