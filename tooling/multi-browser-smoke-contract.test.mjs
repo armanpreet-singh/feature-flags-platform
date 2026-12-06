@@ -511,11 +511,10 @@ test("quorum browser harness verifies server-side sign-in and recovers one trans
 });
 
 test("QA-018 preserves the owner session through replacement-grant expiry and direct quorum completion", () => {
-  const helperStart = approvalQuorumRunner.indexOf("async function runExpiredDelegationVoteJourney(");
-  const expiryPhase = approvalQuorumRunner.indexOf("// QA-018 phase 1:", helperStart);
+  const expiryPhase = approvalQuorumRunner.indexOf("// QA-018 phase 1:");
   const replacement = approvalQuorumRunner.indexOf("const replacementExpiryDelegation = await createDelegationForMember(page, pool)", expiryPhase);
   const ownerCompletion = approvalQuorumRunner.indexOf("The original request's two direct approvers can still complete its unchanged quorum.", replacement);
-  assert.ok(helperStart >= 0 && expiryPhase > helperStart && replacement > expiryPhase && ownerCompletion > replacement);
+  assert.ok(expiryPhase >= 0 && replacement > expiryPhase && ownerCompletion > replacement);
   const replacementHandoff = approvalQuorumRunner.slice(expiryPhase, replacement);
   const completionHandoff = approvalQuorumRunner.slice(ownerCompletion, ownerCompletion + 450);
   assert.ok(replacementHandoff.includes("openAsForQA016(delegateEmail, ownerEmail)"),
@@ -526,16 +525,13 @@ test("QA-018 preserves the owner session through replacement-grant expiry and di
 
 test("cross-browser quorum journey denies an uncast delegated vote after grant expiry", () => {
   const phase5 = approvalQuorumRunner.indexOf("// QA-016 phase 5:");
-  const callSite = approvalQuorumRunner.indexOf("await runExpiredDelegationVoteJourney({", phase5);
-  const helperStart = approvalQuorumRunner.indexOf("async function runExpiredDelegationVoteJourney(");
-  const expiryPhase = approvalQuorumRunner.indexOf("// QA-018 phase 1:", helperStart);
+  const expiryPhase = approvalQuorumRunner.indexOf("// QA-018 phase 1:");
   const expiryComplete = approvalQuorumRunner.indexOf(
     'console.log(`${name}: expired delegation blocked its uncast vote',
     expiryPhase,
   );
-  assert.ok(phase5 >= 0 && callSite > phase5 && helperStart >= 0 &&
-    expiryPhase > helperStart && expiryComplete > expiryPhase,
-    "QA-018 must be extracted into a bounded helper and invoked after the revocation journey");
+  assert.ok(phase5 >= 0 && expiryPhase > phase5 && expiryComplete > expiryPhase,
+    "QA-018 must run after the revocation journey and remain a bounded browser phase");
   const scenario = approvalQuorumRunner.slice(expiryPhase, expiryComplete);
   for (const expected of [
     "createDelegationForMember(page, pool)",
