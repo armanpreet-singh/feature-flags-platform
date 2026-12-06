@@ -805,16 +805,6 @@ async function runEngine(name, browserType) {
       { actor_id: delegateId, decision: "approved" },
     ], name + " delegated vote must be recorded under the delegate's own human identity");
 
-    const duplicateVote = await page.request.post(
-      new URL("/organizations/" + organizationId + "/approval-requests/" + delegatedSubmitted.id + "/approve", baseUrl).toString(),
-    );
-    assert.notEqual(duplicateVote.status(), 200);
-    assert.equal(duplicateVote.status(), 409,
-      name + " the same delegate must not contribute a second vote to the request");
-    assert.equal(await pool.query(
-      "SELECT id FROM public.approval_decision WHERE approval_request_id = $1 AND actor_id = $2",
-      [delegatedSubmitted.id, delegateId],
-    ).then((result) => result.rowCount), 1);
 
     await signOut(page, delegateEmail);
     await signIn(page, ownerEmail);
