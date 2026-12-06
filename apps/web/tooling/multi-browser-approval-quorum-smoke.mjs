@@ -1067,12 +1067,13 @@ async function runEngine(name, browserType) {
     const revokedCompleted = await readRequest(pool, revokedFixture);
     assert.equal(revokedCompleted.status, "approved");
     assert.equal(revokedCompleted.decided_by, secondAdminId);
-    assert.deepEqual(await readSnapshot(pool, revokedSubmitted.id), [
-      { approver_subject: delegateId, source: "delegated" },
-      { approver_subject: ownerId, source: "direct" },
-      { approver_subject: secondAdminId, source: "direct" },
-    ].sort((left, right) => left.approver_subject.localeCompare(right.approver_subject)),
-    name + " completing quorum must preserve the original delegated voter snapshot");
+    const completedRevokedSnapshot = await pool.query(
+      "SELECT approver_subject, source, delegation_id, delegator_subject " +
+      "FROM public.approval_request_approver WHERE approval_request_id = $1 ORDER BY approver_subject",
+      [revokedSubmitted.id],
+    );
+    assert.deepEqual(completedRevokedSnapshot.rows, snapshotBeforeRevocation,
+      name + " completing quorum must preserve the original delegated voter snapshot");
     const revokedDecisions = await readDecisions(pool, revokedSubmitted.id);
     assert.equal(revokedDecisions.length, 2);
     assert.deepEqual(new Set(revokedDecisions.map((row) => row.actor_id)), new Set([ownerId, secondAdminId]));
