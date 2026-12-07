@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms] = await Promise.all([
+// These are deliberately structural CI contracts for workflow wiring and smoke
+// scenario ordering. Runtime behavior is exercised by the browser smoke jobs;
+// update these guards alongside intentional smoke-runner refactors.
+
+const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers] = await Promise.all([
   readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
   readFile(new URL("./smoke-apps.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-auth-smoke.mjs", import.meta.url), "utf8"),
@@ -12,7 +16,7 @@ const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPo
   readFile(new URL("../apps/web/tooling/multi-browser-project-flag-lifecycle-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-approval-delegation-lifecycle-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-approval-quorum-smoke.mjs", import.meta.url), "utf8"),
-  readFile(new URL("../apps/web/components/dashboard-forms.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/components/dashboard-forms.tsx", import.meta.url), "utf8"),  readFile(new URL("../apps/web/tooling/approval-test-helpers.mjs", import.meta.url), "utf8"),
 ]);
 
 test("CI installs exact-pinned Playwright binaries for all supported engines", () => {
@@ -130,8 +134,10 @@ test("the cross-browser approval lifecycle smoke is wired into the disposable ap
     "the WebKit smoke must not depend solely on a client-side profile navigation event");
   assert.ok(approvalLifecycleRunner.includes("/dashboard/approvals"));
   assert.ok(approvalLifecycleRunner.includes("nextExpiryDays = expiry === 30 ? 29 : expiry + 1"));
-  assert.ok(approvalLifecycleRunner.includes("Approval policy saved. New requests require 1 independent approval(s), expire after "));
-  assert.ok(approvalLifecycleRunner.includes("and delegation is disabled."));
+  assert.ok(approvalLifecycleRunner.includes("waitForPolicyFormHydration"));
+  assert.ok(approvalLifecycleRunner.includes("waitForPolicyFormValues"));
+  assert.ok(approvalLifecycleRunner.includes("waitForPolicySaveResult"));
+  assert.ok(approvalTestHelpers.includes("Approval policy saved. New requests require "));
   assert.ok(approvalLifecycleRunner.includes("hasText: /^Change request submitted\\./"));
   assert.ok(approvalLifecycleRunner.includes('assert.equal(cancelledRequest.status, "cancelled")'));
   assert.ok(approvalLifecycleRunner.includes('assert.equal(approvedRequest.status, "approved")'));
@@ -201,7 +207,12 @@ test("the cross-browser approval quorum smoke is wired into the disposable app h
   assert.ok(approvalQuorumRunner.includes('INSERT INTO auth.member'));
   assert.ok(approvalQuorumRunner.includes("Cross-browser Quorum Admin One"));
   assert.ok(approvalQuorumRunner.includes("Cross-browser Quorum Admin Two"));
-  assert.ok(approvalQuorumRunner.includes("async function register(pool, page, displayName, email, authResponses, authRequestFailures)"));
+  assert.ok(approvalQuorumRunner.includes("async function register({"));
+  assert.ok(approvalQuorumRunner.includes("async function waitForPendingRegistration()"));
+  assert.ok(approvalQuorumRunner.includes('if (submissionState === "pending")'));
+  assert.ok(approvalQuorumRunner.includes("pendingSubmissionTimedOut = submissionState === null"));
+  assert.ok(approvalQuorumRunner.includes("refusing to retry an unresolved submission"));
+  assert.ok(approvalQuorumRunner.includes("await register({ ...context, displayName:"));
   assert.ok(approvalQuorumRunner.includes('SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1'));
   assert.ok(approvalQuorumRunner.includes('new URL("/sign-in?registered=1", baseUrl)'));
   assert.ok(approvalQuorumRunner.includes("await page.getByRole(\"status\").filter({"));
