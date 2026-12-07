@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner] = await Promise.all([
+const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms] = await Promise.all([
   readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
   readFile(new URL("./smoke-apps.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-auth-smoke.mjs", import.meta.url), "utf8"),
@@ -12,6 +12,7 @@ const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPo
   readFile(new URL("../apps/web/tooling/multi-browser-project-flag-lifecycle-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-approval-delegation-lifecycle-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-approval-quorum-smoke.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/components/dashboard-forms.tsx", import.meta.url), "utf8"),
 ]);
 
 test("CI installs exact-pinned Playwright binaries for all supported engines", () => {
@@ -129,7 +130,8 @@ test("the cross-browser approval lifecycle smoke is wired into the disposable ap
     "the WebKit smoke must not depend solely on a client-side profile navigation event");
   assert.ok(approvalLifecycleRunner.includes("/dashboard/approvals"));
   assert.ok(approvalLifecycleRunner.includes("nextExpiryDays = expiry === 30 ? 29 : expiry + 1"));
-  assert.ok(approvalLifecycleRunner.includes("Approval policy saved\\."));
+  assert.ok(approvalLifecycleRunner.includes("Approval policy saved. New requests require 1 independent approval(s), expire after "));
+  assert.ok(approvalLifecycleRunner.includes("and delegation is disabled."));
   assert.ok(approvalLifecycleRunner.includes("hasText: /^Change request submitted\\./"));
   assert.ok(approvalLifecycleRunner.includes('assert.equal(cancelledRequest.status, "cancelled")'));
   assert.ok(approvalLifecycleRunner.includes('assert.equal(approvedRequest.status, "approved")'));
@@ -634,7 +636,7 @@ test("approval quorum policy mutations wait for hydrated controlled state and ve
 });
 
 test("the approval lifecycle policy setup waits for hydrated controlled fields before validating persistence", () => {
-  assert.match(approvalLifecycleRunner, /data-expiry-days=\{selectedExpiryDays\}/);
+  assert.match(dashboardForms, /data-expiry-days=\{selectedExpiryDays\}/);
   const setupStart = approvalLifecycleRunner.indexOf("async function ensureSingleApprovalPolicy(pool, page) {");
   const setupEnd = approvalLifecycleRunner.indexOf("async function seedLifecycleFixture", setupStart);
   const setup = approvalLifecycleRunner.slice(setupStart, setupEnd);
