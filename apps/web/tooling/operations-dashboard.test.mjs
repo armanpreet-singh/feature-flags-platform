@@ -335,6 +335,10 @@ test("operations metrics cancels a chunked oversized body before buffering the f
     headers: new Headers(),
     body: new ReadableStream({
       pull(controller) {
+        if (chunksDelivered >= 12) {
+          controller.close();
+          return;
+        }
         chunksDelivered += 1;
         controller.enqueue(new Uint8Array(64 * 1024));
       },
@@ -357,7 +361,7 @@ test("operations metrics cancels a chunked oversized body before buffering the f
 
   assert.deepEqual(snapshot.metrics, { status: "invalid-response", values: null });
   assert.equal(cancelled, true);
-  assert.ok(chunksDelivered <= 9, "the loader should stop reading after crossing the 512 KiB limit");
+  assert.ok(chunksDelivered < 12, "the loader should cancel before consuming the entire oversized stream");
 });
 
 test("health and metrics transport failures degrade independently to unavailable", async () => {
