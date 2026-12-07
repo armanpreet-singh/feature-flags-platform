@@ -18,10 +18,10 @@ import {
   APPROVAL_DELEGATION_READ_RATE_LIMIT,
   APPROVAL_POLICY_READ_RATE_LIMIT,
   APPROVAL_REQUEST_READ_RATE_LIMIT,
+  MANAGEMENT_RATE_LIMIT_WINDOW_MS,
 } from "../dist/rate-limit/policies.js";
 import {
   EVALUATION_RATE_LIMIT_WINDOW_MS,
-  MANAGEMENT_RATE_LIMIT_WINDOW_MS,
   MAX_TRACKED_RATE_LIMIT_BUCKETS,
   EvaluationRateLimiter,
 } from "../dist/evaluation/evaluation-rate-limiter.js";
