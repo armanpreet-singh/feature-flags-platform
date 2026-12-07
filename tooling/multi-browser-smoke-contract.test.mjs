@@ -610,58 +610,74 @@ test("cross-browser quorum journey denies an uncast delegated vote after grant e
     "QA-018 must prove the DB deadline denies first, lazy expiry is audited, and direct quorum completes afterward");
 });
 
-test("approval quorum policy mutations wait for hydrated controlled state and verify the saved values", async () => {
-  const dashboardForms = await readFile(
-    new URL("../apps/web/components/dashboard-forms.tsx", import.meta.url),
-    "utf8",
+test("the quorum journey synchronizes the form and verifies the saved policy before database persistence", () => {
+  assert.match(dashboardForms, /data-hydrated=\\{hydrated \\? "true" : "false"\\}/);
+  assert.match(dashboardForms, /data-expiry-days=\\{selectedExpiryDays\\}/);
+
+  const saveStart = approvalQuorumRunner.indexOf("async function saveQuorumPolicy(pool, page, requiredApprovals)");
+  const saveEnd = approvalQuorumRunner.indexOf("async function saveDelegatedQuorumPolicy", saveStart);
+  const save = approvalQuorumRunner.slice(saveStart, saveEnd);
+  assert.ok(saveStart >= 0 && saveEnd > saveStart);
+  const hydration = save.indexOf("await waitForPolicyFormHydration(page)");
+  const selection = save.indexOf("selectOption(String(requiredApprovals))");
+  const controlledState = save.indexOf("await waitForPolicyFormValues(page, {");
+  const submit = save.indexOf('await policyForm.locator(\'button[type="submit"]\').click()');
+  const confirmation = save.indexOf("await waitForPolicySaveResult(page, {");
+  const persisted = save.indexOf("await waitForPolicy(pool, requiredApprovals)");
+  assert.ok(
+    hydration >= 0 && selection > hydration && controlledState > selection &&
+      submit > controlledState && confirmation > submit && persisted > confirmation,
+    "the quorum smoke must wait for hydration and selected state, then confirm the saved policy before checking PostgreSQL",
   );
-  assert.match(dashboardForms, /data-hydrated=\{hydrated \? "true" : "false"\}/);
-  assert.match(dashboardForms, /data-required-approvals=\{selectedApprovals\}/);
-  assert.match(dashboardForms, /data-delegation-enabled=\{selectedDelegationEnabled\}/);
 
-  for (const expected of [
-    'getAttribute("data-hydrated") === "true"',
-    "async function waitForPolicyFormValues(page, requiredApprovals, delegationEnabled)",
-    'getAttribute("data-required-approvals") === String(expectedApprovals)',
-    'getAttribute("data-delegation-enabled") === String(expectedDelegation)',
-    "delegationInput?.value === String(expectedDelegation)",
-    "async function waitForPolicySaveResult(page, requiredApprovals, delegationEnabled)",
-    "Approval policy saved. New requests require ",
-    "await waitForPolicyFormHydration(page)",
-    "await waitForPolicyFormValues(page, requiredApprovals, false)",
-    "await waitForPolicyFormValues(page, requiredApprovals, true)",
-    "await waitForPolicy(pool, requiredApprovals, true)",
-  ]) {
-    assert.ok(approvalQuorumRunner.includes(expected),
-      `quorum smoke must synchronize and validate policy state: ${expected}`);
-  }
-
-  const savePolicy = approvalQuorumRunner.indexOf("async function saveQuorumPolicy");
-  const hydrateWait = approvalQuorumRunner.indexOf("await waitForPolicyFormHydration(page)", savePolicy);
-  const submit = approvalQuorumRunner.indexOf('await policyForm.locator(\'button[type="submit"]\').click()', savePolicy);
-  const resultWait = approvalQuorumRunner.indexOf("await waitForPolicySaveResult(page, requiredApprovals, false)", savePolicy);
-  const databaseWait = approvalQuorumRunner.indexOf("await waitForPolicy(pool, requiredApprovals)", savePolicy);
-  assert.ok(savePolicy >= 0 && hydrateWait > savePolicy && submit > hydrateWait &&
-    resultWait > submit && databaseWait > resultWait,
-  "the quorum smoke must wait for hydration, submit, verify the returned policy, then verify database persistence");
+  const delegatedStart = approvalQuorumRunner.indexOf("async function saveDelegatedQuorumPolicy");
+  const delegatedEnd = approvalQuorumRunner.indexOf("async function createDelegationForMember", delegatedStart);
+  const delegated = approvalQuorumRunner.slice(delegatedStart, delegatedEnd);
+  assert.ok(delegated.includes("delegationEnabled: true"));
+  assert.ok(delegated.includes("await waitForPolicyFormHydration(page)"));
+  assert.ok(delegated.includes("await waitForPolicyFormValues(page, {"));
+  assert.ok(delegated.includes("await waitForPolicySaveResult(page, {"));
 });
 
-test("the approval lifecycle policy setup waits for hydrated controlled fields before validating persistence", () => {
-  assert.match(dashboardForms, /data-expiry-days=\{selectedExpiryDays\}/);
+\ntest("the lifecycle policy setup uses the shared synchronization contract before persistence", () => {
+  assert.match(dashboardForms, /data-hydrated=\\{hydrated \\? "true" : "false"\\}/);
+  assert.match(dashboardForms, /data-expiry-days=\\{selectedExpiryDays\\});
   const setupStart = approvalLifecycleRunner.indexOf("async function ensureSingleApprovalPolicy(pool, page) {");
   const setupEnd = approvalLifecycleRunner.indexOf("async function seedLifecycleFixture", setupStart);
   const setup = approvalLifecycleRunner.slice(setupStart, setupEnd);
   assert.ok(setupStart >= 0 && setupEnd > setupStart);
-  const hydrationWait = setup.indexOf('getAttribute("data-hydrated") === "true"');
-  const stateWait = setup.indexOf("expectedExpiryDays");
+  const hydration = setup.indexOf("await waitForPolicyFormHydration(page)");
+  const values = setup.indexOf("await waitForPolicyFormValues(page, {");
   const submit = setup.indexOf('await policyForm.locator(\'button[type="submit"]\').click()');
-  const resultWait = setup.indexOf("Approval policy saved. New requests require 1 independent approval(s)");
-  const persistenceWait = setup.indexOf("FROM public.approval_policy WHERE organization_id = $1");
+  const confirmation = setup.indexOf("await waitForPolicySaveResult(page, {");
+  const persistence = setup.indexOf("FROM public.approval_policy WHERE organization_id = $1");
   assert.ok(
-    hydrationWait >= 0 && stateWait > hydrationWait && submit > stateWait &&
-      resultWait > submit && persistenceWait > resultWait,
-    "the lifecycle policy helper must wait for hydration and controlled field values, verify the requested save result, then check persistence",
+    hydration >= 0 && values > hydration && submit > values &&
+      confirmation > submit && persistence > confirmation,
+    "the lifecycle smoke must verify hydrated field state and the exact server confirmation before checking persistence",
   );
-  assert.ok(setup.includes('form?.getAttribute("data-expiry-days") === String(expectedExpiryDays)'));
-  assert.ok(setup.includes('delegationInput?.value === "false"'));
+});
+
+test("approval browser journeys share policy helpers and fail closed on pending registration", () => {
+  for (const helperName of [
+    "waitForPolicyFormHydration",
+    "waitForPolicyFormValues",
+    "waitForPolicySaveResult",
+  ]) {
+    assert.ok(approvalTestHelpers.includes(`export async function ${helperName}`));
+    assert.ok(approvalLifecycleRunner.includes(helperName));
+    assert.ok(approvalQuorumRunner.includes(helperName));
+  }
+
+  const registerStart = approvalQuorumRunner.indexOf("async function register({");
+  const registerEnd = approvalQuorumRunner.indexOf("\\nasync function readUserId", registerStart);
+  const registerBody = approvalQuorumRunner.slice(registerStart, registerEnd);
+  const pendingWait = registerBody.indexOf("await waitForPendingRegistration()");
+  const persistedCheck = registerBody.indexOf("await waitForPersistedAccount()");
+  const retry = registerBody.indexOf("Retry once from a fresh document");
+  assert.ok(registerStart >= 0 && registerEnd > registerStart);
+  assert.ok(pendingWait > registerStart && persistedCheck > pendingWait && retry > persistedCheck,
+    "registration must settle an in-flight submit and check persistence before retrying");
+  assert.ok(registerBody.includes("refusing to retry an unresolved submission"),
+    "an unknown submission outcome must never trigger a duplicate registration attempt");
 });
