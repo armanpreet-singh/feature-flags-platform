@@ -11,7 +11,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at PR #140 merge `20cab0abe810c2409a56eea549beb9786b9b0856`; DOCS-001 closeout is merged. The current documentation follow-up branch is `docs/gap-013-dev-origin-closeout`. |
+| Branch inspected | `main` at PR #141 merge `dd4e8a81064377ae11c2cab9f88d1e2ec94b744a`; GAP-013 development configuration closeout is merged. QA-019 is on `test/qa-019-operations-dashboard-access`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -24,7 +24,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | QA-001 through QA-018 and PR #139 are merged; DOCS-001 closeout is merged in PR #140. GAP-013 development dashboard API-origin configuration is now complete. Production release readiness remains BLOCKED with 12 open gates. |
+| Current phase | QA-001 through QA-018, PRs #139–#141 and DOCS-001 are merged. QA-019 adds cross-browser operator-dashboard denial coverage. Production release readiness remains BLOCKED with 12 open gates. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -53,13 +53,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | GAP-013 — configured server-only `FEATURE_FLAGS_API_URL` on the Render development web service. Render deploy `dep-dcbaioou01pc73fou4j0` reached `live` on 2026-12-07 after a successful build; the new Next.js instance logged `Ready`. DOCS-001 closeout was merged separately in PR #140 (`20cab0abe810c2409a56eea549beb9786b9b0856`), with exact-head CI #47818787855, Security #47818787879 and Robin #47818788221 successful. |
-| Current chunk | No active chunk is in progress. Select the next item from documented non-production gaps; do not treat production provisioning or any DEPLOY-006 gate as approved. |
-| Main head | `20cab0abe810c2409a56eea549beb9786b9b0856` (PR #140 merge). |
+| Last completed development chunk | GAP-013 — configured server-only `FEATURE_FLAGS_API_URL` on Render development web service `feature-flags-web-dev-qskg`. Deploy `dep-dcbaioou01pc73fou4j0` reached `live` on 2026-12-07 after successful build and Next.js readiness. Documentation and closeout merged in PR #141 as `dd4e8a81064377ae11c2cab9f88d1e2ec94b744a`; exact-head CI #47823531664, Security #47823531589 and Robin #47823532225 passed. |
+| Current chunk | QA-019 — cross-browser verification of anonymous and authenticated non-operator denial for `/operations`, using a malformed operator allowlist in disposable CI only. Branch `test/qa-019-operations-dashboard-access`. |
+| Main head | `dd4e8a81064377ae11c2cab9f88d1e2ec94b744a` (PR #141 merge). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — `FEATURE_FLAGS_API_URL` is configured server-side to the development API origin; Render deploy `dep-dcbaioou01pc73fou4j0` is live and the new instance reached `Ready`. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | QA-001 through QA-018, PR #139 and DOCS-001 / PR #140 are merged; GAP-013 is resolved for development only. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | QA-001 through QA-018 and PRs #139–#141 are merged; GAP-013 is resolved for development only. QA-019 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -1210,3 +1210,10 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Change:** Set server-only `FEATURE_FLAGS_API_URL` on Render development web service `feature-flags-web-dev-qskg` to the development API's HTTPS origin. Existing environment keys were preserved; no `NEXT_PUBLIC_*` variable or credential was added.
 - **Deployment evidence:** Render deploy `dep-dcbaioou01pc73fou4j0` is `live`; build `bld-dcbaioou01pc73fou4k0` succeeded, and the new Next.js instance logged `Ready` on 2026-12-07. The environment-key read-back confirms `FEATURE_FLAGS_API_URL` is present.
 - **Verification limit:** An independent public HTTP/browser smoke request was not completed in this session. Render deployment and process-readiness evidence is verified; production remains untouched and BLOCKED.
+
+## Current chunk — QA-019 cross-browser operations dashboard access denial
+
+- **Branch:** `test/qa-019-operations-dashboard-access`, based on PR #141 merge `dd4e8a81064377ae11c2cab9f88d1e2ec94b744a`.
+- **Scope:** Extend the pinned Chromium/Firefox/WebKit authenticated-entry smoke to prove anonymous `/operations` requests preserve the sign-in callback destination and a signed-in non-operator is denied before health/metrics probes. CI supplies a malformed `PLATFORM_OPERATOR_USER_IDS` value so parsing fails closed.
+- **Security boundary:** No real operator account or metrics credential is used; the non-operator fixture is registered in disposable CI PostgreSQL. No runtime service behavior, production resource, provider secret, database migration or deployment changes are in scope.
+- **Acceptance:** All three browsers observe anonymous redirect and authenticated 404 with no operations content; source contract verifies authorization precedes the snapshot/probes; CI and security scans pass on the exact PR head.
