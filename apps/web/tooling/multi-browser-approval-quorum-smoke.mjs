@@ -3,12 +3,13 @@ import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import { realpath, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
+import { Pool } from "pg";
+
 import {
   waitForPolicyFormHydration,
   waitForPolicyFormValues,
   waitForPolicySaveResult,
 } from "./approval-test-helpers.mjs";
-import { Pool } from "pg";
 
 const expectedPlaywrightVersion = "1.65.2";
 const baseUrl = new URL(process.env.MULTI_BROWSER_BASE_URL ?? "http://127.0.0.1:4317");
