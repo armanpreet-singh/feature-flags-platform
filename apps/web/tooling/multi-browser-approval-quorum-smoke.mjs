@@ -169,10 +169,39 @@ async function register({
   }
 
   async function verifyConfirmationPage() {
-    await page.goto(confirmationUrl, { waitUntil: "domcontentloaded" });
-    await page.getByRole("status").filter({
+    const confirmationStatus = page.getByRole("status").filter({
       hasText: "If your registration was accepted",
-    }).waitFor({ state: "visible", timeout: 15_000 });
+    });
+    const currentUrl = new URL(page.url());
+    const alreadyOnConfirmationRoute =
+      currentUrl.pathname === "/sign-in" &&
+      currentUrl.searchParams.get("registered") === "1";
+
+    // WebKit may complete the pending Next.js fallback navigation after the
+    // account has appeared in PostgreSQL. Prefer that in-flight navigation
+    // rather than issuing a competing page.goto to the same URL.
+    if (alreadyOnConfirmationRoute) {
+      try {
+        await confirmationStatus.waitFor({ state: "visible", timeout: 5_000 });
+        return;
+      } catch {
+        // The client transition did not render the confirmation state; use a
+        // full document navigation only after giving that transition time to settle.
+      }
+    }
+
+    try {
+      await page.goto(confirmationUrl, { waitUntil: "domcontentloaded" });
+    } catch (error) {
+      // Playwright reports this when the application's fallback navigation
+      // wins the race. That navigation targets the confirmation URL too, so
+      // wait for its resulting status instead of treating it as a test failure.
+      if (!String(error?.message ?? error).includes("interrupted by another navigation")) {
+        throw error;
+      }
+    }
+
+    await confirmationStatus.waitFor({ state: "visible", timeout: 15_000 });
   }
 
   let submissionState = await submitRegistration();
