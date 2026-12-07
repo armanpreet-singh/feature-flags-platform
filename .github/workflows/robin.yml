@@ -52,6 +52,7 @@ jobs:
       agent-mode: off
       request-changes: false
       max-diff-size: "70000"
+      reasoning-effort: low
       review-on-synchronize: true
     secrets:
       LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
