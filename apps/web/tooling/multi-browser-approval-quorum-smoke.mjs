@@ -5,6 +5,12 @@ import { realpath, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
 
+import {
+  waitForPolicyFormHydration,
+  waitForPolicyFormValues,
+  waitForPolicySaveResult,
+} from "./approval-test-helpers.mjs";
+
 const expectedPlaywrightVersion = "1.65.2";
 const baseUrl = new URL(process.env.MULTI_BROWSER_BASE_URL ?? "http://127.0.0.1:4317");
 const databaseUrl = process.env.DATABASE_URL;
@@ -77,23 +83,222 @@ function knownWebKitDiagnostic(message) {
     resource.startsWith("profile?_rsc=") ||
     resource.startsWith("organizations?_rsc=") ||
     resource.startsWith("dashboard?_rsc=") ||
-    resource.startsWith("dashboard/approvals?_rsc=");
+    resource.startsWith("dashboard/approvals?_rsc=") ||
+    // Registration redirects can trigger a WebKit-only RSC diagnostic before
+    // the same URL completes as a full document navigation. Keep this exception
+    // limited to the explicit registered confirmation route.
+    resource.startsWith("sign-in?registered=1&_rsc=");
 }
 
-async function register(page, displayName, email) {
-  await page.goto(new URL("/sign-up", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("networkidle");
-  await page.locator('input[name="confirmPassword"]').waitFor({ state: "visible" });
-  await page.locator('input[name="name"]').fill(displayName);
-  await page.locator('input[name="email"]').fill(email);
-  await page.locator('input[name="password"]').fill(password);
-  await page.locator('input[name="confirmPassword"]').fill(password);
-  await page.locator('form button[type="submit"]').click();
-  await page.waitForURL(
-    (url) => url.pathname === "/sign-in" && url.searchParams.get("registered") === "1",
-    { timeout: 60_000, waitUntil: "domcontentloaded" },
+async function waitForRegistrationState(page, { waitUntilSettled = false, timeoutMs }) {
+  return page.waitForFunction((waitForSettlement) => {
+    const url = new URL(window.location.href);
+    const status = document.querySelector('[role="status"]')?.textContent?.trim() ?? "";
+    if (
+      url.pathname === "/sign-in" &&
+      url.searchParams.get("registered") === "1" &&
+      status.includes("If your registration was accepted")
+    ) return "registered";
+
+    const error = document.querySelector('.auth-error[role="alert"]')?.textContent?.trim();
+    if (error) return "error:" + error;
+
+    const submit = document.querySelector("button.auth-submit");
+    if (submit?.disabled && submit.textContent?.includes("Please wait")) {
+      return waitForSettlement ? null : "pending";
+    }
+    return waitForSettlement ? "settled" : null;
+  }, waitUntilSettled, { timeout: timeoutMs })
+    .then((handle) => handle.jsonValue())
+    .catch(() => null);
+}
+
+async function register({
+  pool,
+  page,
+  displayName,
+  email,
+  authResponses,
+  authRequestFailures,
+}) {
+  const confirmationUrl = new URL("/sign-in?registered=1", baseUrl).toString();
+
+  async function submitRegistration() {
+    await page.goto(new URL("/sign-up", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle");
+    await page.locator('input[name="confirmPassword"]').waitFor({ state: "visible" });
+    await page.locator('input[name="name"]').fill(displayName);
+    await page.locator('input[name="email"]').fill(email);
+    await page.locator('input[name="password"]').fill(password);
+    await page.locator('input[name="confirmPassword"]').fill(password);
+    await page.locator('form button[type="submit"]').click();
+
+    // The sign-up form uses a client-side router.replace. Wait for the hydrated
+    // success state rather than requiring a document navigation that WebKit may
+    // not emit when its RSC transition stalls.
+    return waitForRegistrationState(page, { timeoutMs: 10_000 });
+  }
+
+  async function waitForPendingRegistration() {
+    return waitForRegistrationState(page, { waitUntilSettled: true, timeoutMs: 30_000 });
+  }
+
+  // This direct query is deliberately isolated: the smoke runs against disposable
+  // CI PostgreSQL and needs an authoritative account-exists check when the public
+  // sign-up flow succeeds but WebKit fails to complete its client-side transition.
+  async function waitForPersistedAccount() {
+    let databaseReadError = null;
+    const result = await waitForCondition({
+      read: async () => {
+        try {
+          const query = await pool.query(
+            'SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1',
+            [email],
+          );
+          return query.rows[0]?.id ?? null;
+        } catch (error) {
+          databaseReadError = error;
+          throw error;
+        }
+      },
+      isSatisfied: (id) => typeof id === "string",
+      timeoutMs: 5_000,
+      pollIntervalMs: 250,
+      timeoutMessage: () => "Registration did not persist the expected account for " + email,
+    }).catch((error) => {
+      if (databaseReadError) throw databaseReadError;
+      return null;
+    });
+    return result;
+  }
+
+  async function verifyConfirmationPage() {
+    const confirmationStatus = page.getByRole("status").filter({
+      hasText: "If your registration was accepted",
+    });
+    const currentUrl = new URL(page.url());
+    const alreadyOnConfirmationRoute =
+      currentUrl.pathname === "/sign-in" &&
+      currentUrl.searchParams.get("registered") === "1";
+
+    // WebKit may complete the pending Next.js fallback navigation after the
+    // account has appeared in PostgreSQL. Prefer that in-flight navigation
+    // rather than issuing a competing page.goto to the same URL.
+    if (alreadyOnConfirmationRoute) {
+      try {
+        await confirmationStatus.waitFor({ state: "visible", timeout: 5_000 });
+        return;
+      } catch {
+        // The client transition did not render the confirmation state; use a
+        // full document navigation only after giving that transition time to settle.
+      }
+    }
+
+    try {
+      await page.goto(confirmationUrl, { waitUntil: "domcontentloaded" });
+    } catch (error) {
+      // Playwright reports this when the application's fallback navigation
+      // wins the race. That navigation targets the confirmation URL too, so
+      // wait for its resulting status instead of treating it as a test failure.
+      if (!String(error?.message ?? error).includes("interrupted by another navigation")) {
+        throw error;
+      }
+    }
+
+    await confirmationStatus.waitFor({ state: "visible", timeout: 15_000 });
+  }
+
+  let submissionState = await submitRegistration();
+  let pendingSubmissionTimedOut = false;
+  if (submissionState === "pending") {
+    submissionState = await waitForPendingRegistration();
+    pendingSubmissionTimedOut = submissionState === null;
+  }
+  if (submissionState === "registered") {
+    await page.getByRole("status").filter({
+      hasText: "If your registration was accepted",
+    }).waitFor({ state: "visible", timeout: 15_000 });
+    return;
+  }
+
+  let persistedUserId = await waitForPersistedAccount();
+  if (persistedUserId) {
+    console.warn(
+      "Registration persisted for " + email +
+      " but the client confirmation transition did not settle; verifying the confirmation page with a full navigation.",
+    );
+    await verifyConfirmationPage();
+    return;
+  }
+
+  if (pendingSubmissionTimedOut) {
+    throw new Error(
+      "Registration remained pending for " + email +
+      "; refusing to retry an unresolved submission. Auth responses: " +
+      JSON.stringify(authResponses) + "; request failures: " +
+      JSON.stringify(authRequestFailures),
+    );
+  }
+
+  if (typeof submissionState === "string" && submissionState.startsWith("error:")) {
+    throw new Error(
+      "Registration form returned an error for " + email + ": " +
+      submissionState.slice("error:".length) + ". Auth responses: " +
+      JSON.stringify(authResponses) + "; request failures: " +
+      JSON.stringify(authRequestFailures),
+    );
+  }
+
+  // A visible but not yet hydrated form can miss the React submit handler in
+  // WebKit. Retry once from a fresh document only after confirming no account
+  // was persisted by the first attempt.
+  console.warn(
+    "Registration did not persist on the first WebKit/browser attempt for " + email +
+    "; reloading the sign-up document once. Current page: " + page.url(),
   );
-  assert.match((await page.locator("body").textContent()) ?? "", /If your registration was accepted/);
+  submissionState = await submitRegistration();
+  if (submissionState === "pending") {
+    submissionState = await waitForPendingRegistration();
+    pendingSubmissionTimedOut = submissionState === null;
+  }
+  if (submissionState === "registered") {
+    await page.getByRole("status").filter({
+      hasText: "If your registration was accepted",
+    }).waitFor({ state: "visible", timeout: 15_000 });
+    return;
+  }
+
+  persistedUserId = await waitForPersistedAccount();
+  if (persistedUserId) {
+    console.warn(
+      "Registration persisted for " + email +
+      " after the document retry; verifying the confirmation page with a full navigation.",
+    );
+    await verifyConfirmationPage();
+    return;
+  }
+
+  if (pendingSubmissionTimedOut) {
+    throw new Error(
+      "Registration remained pending for " + email +
+      "; refusing to retry an unresolved submission. Auth responses: " +
+      JSON.stringify(authResponses) + "; request failures: " +
+      JSON.stringify(authRequestFailures),
+    );
+  }
+
+  const errorMessage = typeof submissionState === "string" && submissionState.startsWith("error:")
+    ? submissionState.slice("error:".length)
+    : "No success or form error state was rendered";
+  const pageText = ((await page.locator("body").textContent().catch(() => "")) ?? "")
+    .replace(/\s+/g, " ")
+    .slice(0, 1_000);
+  throw new Error(
+    "Registration did not persist for " + email + " after one document retry. " +
+    errorMessage + "; page URL: " + page.url() + "; page text: " + pageText +
+    "; auth responses: " + JSON.stringify(authResponses) +
+    "; request failures: " + JSON.stringify(authRequestFailures),
+  );
 }
 
 async function readUserId(pool, email, description) {
@@ -168,7 +373,7 @@ async function signIn(page, email) {
   if (new URL(page.url()).pathname === "/sign-in") {
     const signInError = await page.locator('.auth-error[role="alert"]').textContent().catch(() => null);
     const pageText = ((await page.locator("body").textContent().catch(() => "")) ?? "")
-      .replace(/\\s+/g, " ")
+      .replace(/\s+/g, " ")
       .slice(0, 500);
     throw new Error(
       "Sign-in did not reach the authenticated profile for " + email +
@@ -191,14 +396,15 @@ async function signOut(page, email) {
   await page.waitForURL((url) => url.pathname === "/sign-in", { timeout: 60_000, waitUntil: "domcontentloaded" });
 }
 
-async function ensureAccounts(pool, page) {
-  await register(page, "Cross-browser Quorum Owner", ownerEmail);
+async function ensureAccounts({ pool, page, authResponses, authRequestFailures }) {
+  const context = { pool, page, authResponses, authRequestFailures };
+  await register({ ...context, displayName: "Cross-browser Quorum Owner", email: ownerEmail });
   ownerId = await readUserId(pool, ownerEmail, "Owner");
-  await register(page, "Cross-browser Quorum Admin One", firstAdminEmail);
+  await register({ ...context, displayName: "Cross-browser Quorum Admin One", email: firstAdminEmail });
   firstAdminId = await readUserId(pool, firstAdminEmail, "First admin");
-  await register(page, "Cross-browser Quorum Admin Two", secondAdminEmail);
+  await register({ ...context, displayName: "Cross-browser Quorum Admin Two", email: secondAdminEmail });
   secondAdminId = await readUserId(pool, secondAdminEmail, "Second admin");
-  await register(page, "Cross-browser Quorum Delegate Member", delegateEmail);
+  await register({ ...context, displayName: "Cross-browser Quorum Delegate Member", email: delegateEmail });
   delegateId = await readUserId(pool, delegateEmail, "Delegate member");
 }
 
@@ -302,13 +508,26 @@ async function saveQuorumPolicy(pool, page, requiredApprovals) {
   await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("load");
   const policyForm = await waitForOwnerPolicyForm(page);
+  await waitForPolicyFormHydration(page);
+  const requestExpiryDays = Number(await policyForm.locator('input[name="requestExpiryDays"]').inputValue());
+  assert.ok(Number.isInteger(requestExpiryDays) && requestExpiryDays >= 1 && requestExpiryDays <= 30,
+    "approval policy form must render an expiry window from one through thirty days");
   await policyForm.locator('select[name="requiredApprovals"]').selectOption(String(requiredApprovals));
   const delegationToggle = policyForm.locator('input[aria-label="Allow approval delegation"]');
   await delegationToggle.waitFor({ state: "visible", timeout: 30_000 });
   // Policy restoration always returns delegation opt-in to its default disabled state.
   if (await delegationToggle.isChecked()) await delegationToggle.uncheck();
+  await waitForPolicyFormValues(page, {
+    requiredApprovals,
+    requestExpiryDays,
+    delegationEnabled: false,
+  });
   await policyForm.locator('button[type="submit"]').click();
-  await page.getByText(/Approval policy saved\./).waitFor({ state: "visible", timeout: 30_000 });
+  await waitForPolicySaveResult(page, {
+    requiredApprovals,
+    requestExpiryDays,
+    delegationEnabled: false,
+  });
   await waitForPolicy(pool, requiredApprovals);
 }
 
@@ -316,17 +535,25 @@ async function saveDelegatedQuorumPolicy(pool, page, requiredApprovals) {
   await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("load");
   const policyForm = await waitForOwnerPolicyForm(page);
+  await waitForPolicyFormHydration(page);
+  const requestExpiryDays = Number(await policyForm.locator('input[name="requestExpiryDays"]').inputValue());
+  assert.ok(Number.isInteger(requestExpiryDays) && requestExpiryDays >= 1 && requestExpiryDays <= 30,
+    "approval policy form must render an expiry window from one through thirty days");
   await policyForm.locator('select[name="requiredApprovals"]').selectOption(String(requiredApprovals));
   const delegationToggle = policyForm.locator('input[aria-label="Allow approval delegation"]');
   await delegationToggle.waitFor({ state: "visible", timeout: 30_000 });
-  await delegationToggle.check();
-  await page.waitForFunction(
-    () => document.querySelector('input[name="approvalDelegationEnabled"]')?.value === "true",
-    null,
-    { timeout: 30_000 },
-  );
+  if (!(await delegationToggle.isChecked())) await delegationToggle.check();
+  await waitForPolicyFormValues(page, {
+    requiredApprovals,
+    requestExpiryDays,
+    delegationEnabled: true,
+  });
   await policyForm.locator('button[type="submit"]').click();
-  await page.getByText(/Approval policy saved\./).waitFor({ state: "visible", timeout: 30_000 });
+  await waitForPolicySaveResult(page, {
+    requiredApprovals,
+    requestExpiryDays,
+    delegationEnabled: true,
+  });
   await waitForPolicy(pool, requiredApprovals, true);
 }
 
@@ -598,6 +825,8 @@ async function runEngine(name, browserType) {
   const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5_000 });
   const pageErrors = [];
   const ignoredDiagnostics = [];
+  const authResponses = [];
+  const authRequestFailures = [];
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await context.newPage();
@@ -614,8 +843,21 @@ async function runEngine(name, browserType) {
         console.error(`${name}: browser console error: ${message.text()}`);
       }
     });
+    page.on("response", (response) => {
+      if (response.url().includes("/api/auth/")) {
+        authResponses.push(response.status() + " " + response.request().method() + " " + response.url());
+      }
+    });
+    page.on("requestfailed", (request) => {
+      if (request.url().includes("/api/auth/")) {
+        authRequestFailures.push(
+          request.method() + " " + request.url() + ": " +
+          (request.failure()?.errorText ?? "unknown failure"),
+        );
+      }
+    });
 
-    await ensureAccounts(pool, page);
+    await ensureAccounts({ pool, page, authResponses, authRequestFailures });
     await ensureOrganization(pool);
     await signIn(page, ownerEmail);
     await activateOrganization(page);

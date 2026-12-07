@@ -16,8 +16,9 @@ import { RequireOrganizationPermission } from "../organizations/organization-per
 import {
   APPROVAL_CANCELLATION_RATE_LIMIT,
   APPROVAL_DECISION_RATE_LIMIT,
+  APPROVAL_POLICY_READ_RATE_LIMIT,
   APPROVAL_POLICY_WRITE_RATE_LIMIT,
-  APPROVAL_READ_RATE_LIMIT,
+  APPROVAL_REQUEST_READ_RATE_LIMIT,
 } from "../rate-limit/policies.js";
 import { ApprovalService } from "./approval.service.js";
 
@@ -26,7 +27,7 @@ export class ApprovalsController {
   constructor(private readonly approvals: ApprovalService) {}
 
   @Get("policy")
-  @RequireOrganizationPermission("approval:read", APPROVAL_READ_RATE_LIMIT)
+  @RequireOrganizationPermission("approval:read", APPROVAL_POLICY_READ_RATE_LIMIT)
   getPolicy(
     @Req() request: AuthenticatedRequest,
     @Param("organizationId") organizationId: string,
@@ -45,7 +46,7 @@ export class ApprovalsController {
   }
 
   @Get()
-  @RequireOrganizationPermission("flag:read", APPROVAL_READ_RATE_LIMIT)
+  @RequireOrganizationPermission("flag:read", APPROVAL_REQUEST_READ_RATE_LIMIT)
   list(
     @Req() request: AuthenticatedRequest,
     @Param("organizationId") organizationId: string,

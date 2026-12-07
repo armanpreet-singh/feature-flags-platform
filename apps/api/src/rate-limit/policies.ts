@@ -39,8 +39,25 @@ export const AUDIT_EVENTS_READ_RATE_LIMIT = {
   windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
 } as const satisfies EndpointRateLimitPolicy;
 
-export const APPROVAL_READ_RATE_LIMIT = {
-  scope: "approval-read",
+// The approvals dashboard loads inbox, policy, and delegations concurrently.
+// Each route intentionally retains a 60/min per-principal budget (180/min total);
+// separate scopes prevent traffic to one read from throttling either of the others.
+export const APPROVAL_REQUEST_READ_RATE_LIMIT = {
+  scope: "approval-request-read",
+  identity: "managementPrincipal",
+  maxRequests: 60,
+  windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
+} as const satisfies EndpointRateLimitPolicy;
+
+export const APPROVAL_POLICY_READ_RATE_LIMIT = {
+  scope: "approval-policy-read",
+  identity: "managementPrincipal",
+  maxRequests: 60,
+  windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
+} as const satisfies EndpointRateLimitPolicy;
+
+export const APPROVAL_DELEGATION_READ_RATE_LIMIT = {
+  scope: "approval-delegation-read",
   identity: "managementPrincipal",
   maxRequests: 60,
   windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,

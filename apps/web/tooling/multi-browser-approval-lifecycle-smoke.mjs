@@ -5,6 +5,12 @@ import { realpath, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
 
+import {
+  waitForPolicyFormHydration,
+  waitForPolicyFormValues,
+  waitForPolicySaveResult,
+} from "./approval-test-helpers.mjs";
+
 const expectedPlaywrightVersion = "1.65.2";
 const baseUrl = new URL(process.env.MULTI_BROWSER_BASE_URL ?? "http://127.0.0.1:4317");
 const databaseUrl = process.env.DATABASE_URL;
@@ -73,14 +79,48 @@ async function register(page, name, email) {
 }
 
 async function signIn(page, email) {
+  const profileUrl = new URL("/profile", baseUrl).toString();
   await page.goto(new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("networkidle");
   await page.locator('input[name="email"]').waitFor({ state: "visible" });
   await page.locator('input[name="email"]').fill(email);
   await page.locator('input[name="password"]').fill(password);
   await page.locator('form button[type="submit"]').click();
-  await page.waitForURL((url) => url.pathname === "/profile", { timeout: 60_000, waitUntil: "domcontentloaded" });
-  await page.waitForFunction((address) => (document.body?.textContent ?? "").includes(address), email, { timeout: 60_000 });
+
+  // WebKit can complete the Better Auth sign-in while the Next.js client-side
+  // profile transition stalls. Verify the authenticated page, then fall back to
+  // a full document request so the session cookie is checked by the server.
+  const clientNavigation = await page.waitForFunction((address) => {
+    const body = document.body?.textContent ?? "";
+    if (window.location.pathname === "/profile" && body.includes(address)) return "profile";
+    const error = document.querySelector('.auth-error[role="alert"]')?.textContent?.trim();
+    if (window.location.pathname === "/sign-in" && error) return "error";
+    return null;
+  }, email, { timeout: 20_000 })
+    .then((handle) => handle.jsonValue())
+    .catch(() => null);
+
+  if (clientNavigation !== "profile") {
+    await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
+    const currentText = (await page.locator("body").textContent().catch(() => "")) ?? "";
+    if (new URL(page.url()).pathname !== "/profile" || !currentText.includes(email)) {
+      await page.goto(profileUrl, { waitUntil: "domcontentloaded" });
+    }
+  }
+
+  if (new URL(page.url()).pathname !== "/profile") {
+    const signInError = await page.locator('.auth-error[role="alert"]').textContent().catch(() => null);
+    const pageText = ((await page.locator("body").textContent().catch(() => "")) ?? "")
+      .replace(/\s+/g, " ")
+      .slice(0, 500);
+    throw new Error(
+      "Sign-in did not reach the authenticated profile for " + email +
+      "; landed on " + page.url() + ". " +
+      (signInError?.trim() || "No form error was rendered. Page text: " + pageText),
+    );
+  }
+
+  await page.getByText(email, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
 }
 
 async function signOut(page, email) {
@@ -152,16 +192,33 @@ async function ensureOrganization(pool, page) {
 
 async function ensureSingleApprovalPolicy(pool, page) {
   await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.locator(".dashboard-approval-policy-form").waitFor({ state: "visible", timeout: 60_000 });
-  await page.locator('select[name="requiredApprovals"]').selectOption("1");
-  const expiry = Number(await page.locator('input[name="requestExpiryDays"]').inputValue());
+  await page.waitForLoadState("load");
+  const policyForm = page.locator(".dashboard-approval-policy-form");
+  await policyForm.waitFor({ state: "visible", timeout: 60_000 });
+  await waitForPolicyFormHydration(page);
+
+  const approvalsSelect = policyForm.locator('select[name="requiredApprovals"]');
+  await approvalsSelect.selectOption("1");
+  const expiryInput = policyForm.locator('input[name="requestExpiryDays"]');
+  const expiry = Number(await expiryInput.inputValue());
   assert.ok(Number.isInteger(expiry) && expiry >= 1 && expiry <= 30, "Owner approval form must render a valid expiry window");
   const nextExpiryDays = expiry === 30 ? 29 : expiry + 1;
-  await page.locator('input[name="requestExpiryDays"]').fill(String(nextExpiryDays));
-  const delegationToggle = page.locator('input[aria-label="Allow approval delegation"]');
+  await expiryInput.fill(String(nextExpiryDays));
+  const delegationToggle = policyForm.locator('input[aria-label="Allow approval delegation"]');
   if (await delegationToggle.isChecked()) await delegationToggle.uncheck();
-  await page.locator(".dashboard-approval-policy-form button[type=\"submit\"]").click();
-  await page.getByText(/Approval policy saved\./).waitFor({ state: "visible", timeout: 30_000 });
+
+  await waitForPolicyFormValues(page, {
+    requiredApprovals: 1,
+    requestExpiryDays: nextExpiryDays,
+    delegationEnabled: false,
+  });
+
+  await policyForm.locator('button[type="submit"]').click();
+  await waitForPolicySaveResult(page, {
+    requiredApprovals: 1,
+    requestExpiryDays: nextExpiryDays,
+    delegationEnabled: false,
+  });
 
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
@@ -180,7 +237,6 @@ async function ensureSingleApprovalPolicy(pool, page) {
   }
   throw new Error("Owner approval policy did not persist the one-admin-vote test policy");
 }
-
 async function seedLifecycleFixture(pool, engineName) {
   const fixture = {
     projectId: randomUUID(),

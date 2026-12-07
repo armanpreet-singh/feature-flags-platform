@@ -12,8 +12,8 @@ import {
 import type { AuthenticatedRequest } from "../auth/bearer-auth.guard.js";
 import { RequireOrganizationPermission } from "../organizations/organization-permission.guard.js";
 import {
+  APPROVAL_DELEGATION_READ_RATE_LIMIT,
   APPROVAL_DELEGATION_WRITE_RATE_LIMIT,
-  APPROVAL_READ_RATE_LIMIT,
 } from "../rate-limit/policies.js";
 import { ApprovalDelegationService } from "./approval-delegation.service.js";
 
@@ -22,7 +22,7 @@ export class ApprovalDelegationsController {
   constructor(private readonly delegations: ApprovalDelegationService) {}
 
   @Get()
-  @RequireOrganizationPermission("flag:read", APPROVAL_READ_RATE_LIMIT)
+  @RequireOrganizationPermission("flag:read", APPROVAL_DELEGATION_READ_RATE_LIMIT)
   list(
     @Req() request: AuthenticatedRequest,
     @Param("organizationId") organizationId: string,

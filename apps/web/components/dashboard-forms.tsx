@@ -358,15 +358,26 @@ export function ApprovalPolicyForm({
     updateApprovalPolicyAction,
     initialActionState,
   );
+  // Keep this false through server render/initial hydration; browser tests wait
+  // until React's controlled field values have been synchronized by the effect.
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     setSelectedApprovals(String(requiredApprovals));
     setSelectedExpiryDays(String(requestExpiryDays));
     setSelectedDelegationEnabled(String(approvalDelegationEnabled));
+    setHydrated(true);
   }, [requiredApprovals, requestExpiryDays, approvalDelegationEnabled]);
 
   return (
-    <form action={formAction} className="dashboard-approval-policy-form">
+    <form
+      action={formAction}
+      className="dashboard-approval-policy-form"
+      data-delegation-enabled={selectedDelegationEnabled}
+      data-expiry-days={selectedExpiryDays}
+      data-hydrated={hydrated ? "true" : "false"}
+      data-required-approvals={selectedApprovals}
+    >
       <input
         name="approvalDelegationEnabled"
         type="hidden"
