@@ -83,7 +83,11 @@ function knownWebKitDiagnostic(message) {
     resource.startsWith("profile?_rsc=") ||
     resource.startsWith("organizations?_rsc=") ||
     resource.startsWith("dashboard?_rsc=") ||
-    resource.startsWith("dashboard/approvals?_rsc=");
+    resource.startsWith("dashboard/approvals?_rsc=") ||
+    // Registration redirects can trigger a WebKit-only RSC diagnostic before
+    // the same URL completes as a full document navigation. Keep this exception
+    // limited to the explicit registered confirmation route.
+    resource.startsWith("sign-in?registered=1&_rsc=");
 }
 
 async function waitForRegistrationState(page, { waitUntilSettled = false, timeoutMs }) {
