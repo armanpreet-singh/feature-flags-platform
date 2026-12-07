@@ -3,6 +3,11 @@ import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import { realpath, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
+import {
+  waitForPolicyFormHydration,
+  waitForPolicyFormValues,
+  waitForPolicySaveResult,
+} from "./approval-test-helpers.mjs";
 import { Pool } from "pg";
 
 const expectedPlaywrightVersion = "1.65.2";
@@ -80,7 +85,14 @@ function knownWebKitDiagnostic(message) {
     resource.startsWith("dashboard/approvals?_rsc=");
 }
 
-async function register(pool, page, displayName, email, authResponses, authRequestFailures) {
+async function register({
+  pool,
+  page,
+  displayName,
+  email,
+  authResponses,
+  authRequestFailures,
+}) {
   const confirmationUrl = new URL("/sign-in?registered=1", baseUrl).toString();
 
   async function submitRegistration() {
@@ -114,6 +126,28 @@ async function register(pool, page, displayName, email, authResponses, authReque
     }, null, { timeout: 10_000 }).catch(() => null);
   }
 
+  async function waitForPendingRegistration() {
+    return page.waitForFunction(() => {
+      const url = new URL(window.location.href);
+      const status = document.querySelector('[role="status"]')?.textContent?.trim() ?? "";
+      if (
+        url.pathname === "/sign-in" &&
+        url.searchParams.get("registered") === "1" &&
+        status.includes("If your registration was accepted")
+      ) return "registered";
+
+      const error = document.querySelector('.auth-error[role="alert"]')?.textContent?.trim();
+      if (error) return "error:" + error;
+
+      const submit = document.querySelector("button.auth-submit");
+      if (submit?.disabled && submit.textContent?.includes("Please wait")) return null;
+      return "settled";
+    }, null, { timeout: 30_000 }).catch(() => null);
+  }
+
+  // This direct query is deliberately isolated: the smoke runs against disposable
+  // CI PostgreSQL and needs an authoritative account-exists check when the public
+  // sign-up flow succeeds but WebKit fails to complete its client-side transition.
   async function waitForPersistedAccount() {
     return waitForCondition({
       read: async () => {
@@ -138,6 +172,11 @@ async function register(pool, page, displayName, email, authResponses, authReque
   }
 
   let submissionState = await submitRegistration();
+  let pendingSubmissionTimedOut = false;
+  if (submissionState === "pending") {
+    submissionState = await waitForPendingRegistration();
+    pendingSubmissionTimedOut = submissionState === null;
+  }
   if (submissionState === "registered") {
     await page.getByRole("status").filter({
       hasText: "If your registration was accepted",
@@ -153,6 +192,15 @@ async function register(pool, page, displayName, email, authResponses, authReque
     );
     await verifyConfirmationPage();
     return;
+  }
+
+  if (pendingSubmissionTimedOut) {
+    throw new Error(
+      "Registration remained pending for " + email +
+      "; refusing to retry an unresolved submission. Auth responses: " +
+      JSON.stringify(authResponses) + "; request failures: " +
+      JSON.stringify(authRequestFailures),
+    );
   }
 
   if (typeof submissionState === "string" && submissionState.startsWith("error:")) {
@@ -172,6 +220,10 @@ async function register(pool, page, displayName, email, authResponses, authReque
     "; reloading the sign-up document once. Current page: " + page.url(),
   );
   submissionState = await submitRegistration();
+  if (submissionState === "pending") {
+    submissionState = await waitForPendingRegistration();
+    pendingSubmissionTimedOut = submissionState === null;
+  }
   if (submissionState === "registered") {
     await page.getByRole("status").filter({
       hasText: "If your registration was accepted",
@@ -187,6 +239,15 @@ async function register(pool, page, displayName, email, authResponses, authReque
     );
     await verifyConfirmationPage();
     return;
+  }
+
+  if (pendingSubmissionTimedOut) {
+    throw new Error(
+      "Registration remained pending for " + email +
+      "; refusing to retry an unresolved submission. Auth responses: " +
+      JSON.stringify(authResponses) + "; request failures: " +
+      JSON.stringify(authRequestFailures),
+    );
   }
 
   const errorMessage = typeof submissionState === "string" && submissionState.startsWith("error:")
@@ -298,14 +359,15 @@ async function signOut(page, email) {
   await page.waitForURL((url) => url.pathname === "/sign-in", { timeout: 60_000, waitUntil: "domcontentloaded" });
 }
 
-async function ensureAccounts(pool, page, authResponses, authRequestFailures) {
-  await register(pool, page, "Cross-browser Quorum Owner", ownerEmail, authResponses, authRequestFailures);
+async function ensureAccounts({ pool, page, authResponses, authRequestFailures }) {
+  const context = { pool, page, authResponses, authRequestFailures };
+  await register({ ...context, displayName: "Cross-browser Quorum Owner", email: ownerEmail });
   ownerId = await readUserId(pool, ownerEmail, "Owner");
-  await register(pool, page, "Cross-browser Quorum Admin One", firstAdminEmail, authResponses, authRequestFailures);
+  await register({ ...context, displayName: "Cross-browser Quorum Admin One", email: firstAdminEmail });
   firstAdminId = await readUserId(pool, firstAdminEmail, "First admin");
-  await register(pool, page, "Cross-browser Quorum Admin Two", secondAdminEmail, authResponses, authRequestFailures);
+  await register({ ...context, displayName: "Cross-browser Quorum Admin Two", email: secondAdminEmail });
   secondAdminId = await readUserId(pool, secondAdminEmail, "Second admin");
-  await register(pool, page, "Cross-browser Quorum Delegate Member", delegateEmail, authResponses, authRequestFailures);
+  await register({ ...context, displayName: "Cross-browser Quorum Delegate Member", email: delegateEmail });
   delegateId = await readUserId(pool, delegateEmail, "Delegate member");
 }
 
@@ -405,56 +467,30 @@ async function waitForOwnerPolicyForm(page) {
   }
 }
 
-async function waitForPolicyFormHydration(page) {
-  await page.waitForFunction(
-    () => document.querySelector(".dashboard-approval-policy-form")?.getAttribute("data-hydrated") === "true",
-    null,
-    { timeout: 30_000 },
-  );
-}
-
-async function waitForPolicyFormValues(page, requiredApprovals, delegationEnabled) {
-  await page.waitForFunction(
-    ({ expectedApprovals, expectedDelegation }) => {
-      const form = document.querySelector(".dashboard-approval-policy-form");
-      const delegationInput = form?.querySelector('input[name="approvalDelegationEnabled"]');
-      return form?.getAttribute("data-required-approvals") === String(expectedApprovals) &&
-        form?.getAttribute("data-delegation-enabled") === String(expectedDelegation) &&
-        delegationInput?.value === String(expectedDelegation);
-    },
-    { expectedApprovals: requiredApprovals, expectedDelegation: delegationEnabled },
-    { timeout: 30_000 },
-  );
-}
-
-async function waitForPolicySaveResult(page, requiredApprovals, delegationEnabled) {
-  await page.waitForFunction(
-    ({ expectedApprovals, expectedDelegation }) => {
-      const notice = document.querySelector(".dashboard-approval-policy-form [role='status']")
-        ?.textContent?.replace(/\\s+/g, " ").trim() ?? "";
-      const delegationLabel = expectedDelegation ? "enabled" : "disabled";
-      return notice.startsWith(
-        `Approval policy saved. New requests require ${expectedApprovals} independent approval(s), expire after `,
-      ) && notice.includes(`days, and delegation is ${delegationLabel}.`);
-    },
-    { expectedApprovals: requiredApprovals, expectedDelegation: delegationEnabled },
-    { timeout: 30_000 },
-  );
-}
-
 async function saveQuorumPolicy(pool, page, requiredApprovals) {
   await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("load");
   const policyForm = await waitForOwnerPolicyForm(page);
   await waitForPolicyFormHydration(page);
+  const requestExpiryDays = Number(await policyForm.locator('input[name="requestExpiryDays"]').inputValue());
+  assert.ok(Number.isInteger(requestExpiryDays) && requestExpiryDays >= 1 && requestExpiryDays <= 30,
+    "approval policy form must render an expiry window from one through thirty days");
   await policyForm.locator('select[name="requiredApprovals"]').selectOption(String(requiredApprovals));
   const delegationToggle = policyForm.locator('input[aria-label="Allow approval delegation"]');
   await delegationToggle.waitFor({ state: "visible", timeout: 30_000 });
   // Policy restoration always returns delegation opt-in to its default disabled state.
   if (await delegationToggle.isChecked()) await delegationToggle.uncheck();
-  await waitForPolicyFormValues(page, requiredApprovals, false);
+  await waitForPolicyFormValues(page, {
+    requiredApprovals,
+    requestExpiryDays,
+    delegationEnabled: false,
+  });
   await policyForm.locator('button[type="submit"]').click();
-  await waitForPolicySaveResult(page, requiredApprovals, false);
+  await waitForPolicySaveResult(page, {
+    requiredApprovals,
+    requestExpiryDays,
+    delegationEnabled: false,
+  });
   await waitForPolicy(pool, requiredApprovals);
 }
 
@@ -463,13 +499,24 @@ async function saveDelegatedQuorumPolicy(pool, page, requiredApprovals) {
   await page.waitForLoadState("load");
   const policyForm = await waitForOwnerPolicyForm(page);
   await waitForPolicyFormHydration(page);
+  const requestExpiryDays = Number(await policyForm.locator('input[name="requestExpiryDays"]').inputValue());
+  assert.ok(Number.isInteger(requestExpiryDays) && requestExpiryDays >= 1 && requestExpiryDays <= 30,
+    "approval policy form must render an expiry window from one through thirty days");
   await policyForm.locator('select[name="requiredApprovals"]').selectOption(String(requiredApprovals));
   const delegationToggle = policyForm.locator('input[aria-label="Allow approval delegation"]');
   await delegationToggle.waitFor({ state: "visible", timeout: 30_000 });
   if (!(await delegationToggle.isChecked())) await delegationToggle.check();
-  await waitForPolicyFormValues(page, requiredApprovals, true);
+  await waitForPolicyFormValues(page, {
+    requiredApprovals,
+    requestExpiryDays,
+    delegationEnabled: true,
+  });
   await policyForm.locator('button[type="submit"]').click();
-  await waitForPolicySaveResult(page, requiredApprovals, true);
+  await waitForPolicySaveResult(page, {
+    requiredApprovals,
+    requestExpiryDays,
+    delegationEnabled: true,
+  });
   await waitForPolicy(pool, requiredApprovals, true);
 }
 
@@ -773,7 +820,7 @@ async function runEngine(name, browserType) {
       }
     });
 
-    await ensureAccounts(pool, page, authResponses, authRequestFailures);
+    await ensureAccounts({ pool, page, authResponses, authRequestFailures });
     await ensureOrganization(pool);
     await signIn(page, ownerEmail);
     await activateOrganization(page);
