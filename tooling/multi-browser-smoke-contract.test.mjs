@@ -612,8 +612,8 @@ test("cross-browser quorum journey denies an uncast delegated vote after grant e
 });
 
 test("the quorum journey synchronizes the form and verifies the saved policy before database persistence", () => {
-  assert.match(dashboardForms, /data-hydrated=\{hydrated \\? "true" : "false"\}/);
-  assert.match(dashboardForms, /data-expiry-days=\{selectedExpiryDays\}/);
+  assert.ok(dashboardForms.includes('data-hydrated={hydrated ? "true" : "false"}'));
+  assert.ok(dashboardForms.includes("data-expiry-days={selectedExpiryDays}"));
 
   const saveStart = approvalQuorumRunner.indexOf("async function saveQuorumPolicy(pool, page, requiredApprovals)");
   const saveEnd = approvalQuorumRunner.indexOf("async function saveDelegatedQuorumPolicy", saveStart);
@@ -642,8 +642,8 @@ test("the quorum journey synchronizes the form and verifies the saved policy bef
 
 
 test("the lifecycle policy setup uses the shared synchronization contract before persistence", () => {
-  assert.match(dashboardForms, /data-hydrated=\{hydrated \\? "true" : "false"\}/);
-  assert.match(dashboardForms, /data-expiry-days=\{selectedExpiryDays\}/);
+  assert.ok(dashboardForms.includes('data-hydrated={hydrated ? "true" : "false"}'));
+  assert.ok(dashboardForms.includes("data-expiry-days={selectedExpiryDays}"));
   const setupStart = approvalLifecycleRunner.indexOf("async function ensureSingleApprovalPolicy(pool, page) {");
   const setupEnd = approvalLifecycleRunner.indexOf("async function seedLifecycleFixture", setupStart);
   const setup = approvalLifecycleRunner.slice(setupStart, setupEnd);
