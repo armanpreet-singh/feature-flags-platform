@@ -200,7 +200,7 @@ export async function loadOperationsSnapshotData({
     try {
       const url = new URL(configured);
       const validProtocol = url.protocol === "http:" || url.protocol === "https:";
-      const validPath = url.pathname === "/" || url.pathname === "";
+      const validPath = url.pathname === "/";
       const productionTransportIsSecure =
         environment.NODE_ENV !== "production" || url.protocol === "https:";
       if (
