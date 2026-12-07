@@ -148,3 +148,158 @@ export function parsePrometheusMetrics(exposition) {
     activeRequests,
   };
 }
+
+const API_METRICS_TOKEN_PATTERN = /^[A-Za-z0-9._~-]{32,256}$/u;
+const REQUEST_TIMEOUT_MS = 3_000;
+
+async function readBoundedMetricsExposition(response) {
+  const contentLength = Number(response.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_METRICS_BYTES) {
+    await response.body?.cancel().catch(() => undefined);
+    return null;
+  }
+  if (!response.body) return "";
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const chunks = [];
+  let bytesRead = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytesRead += value.byteLength;
+      if (bytesRead > MAX_METRICS_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        return null;
+      }
+      chunks.push(decoder.decode(value, { stream: true }));
+    }
+    chunks.push(decoder.decode());
+    return chunks.join("");
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+/**
+ * Read the bounded operations snapshot using injectable transport and runtime
+ * inputs. The Next.js server-only facade supplies process.env and global fetch;
+ * unit tests supply deterministic fixtures and never contact a real service.
+ */
+export async function loadOperationsSnapshotData({
+  environment,
+  fetchImpl = fetch,
+  now = () => new Date(),
+  performanceNow = () => performance.now(),
+}) {
+  const observedAt = now().toISOString();
+  const configured = environment.FEATURE_FLAGS_API_URL;
+  let origin = null;
+  if (configured) {
+    try {
+      const url = new URL(configured);
+      const validProtocol = url.protocol === "http:" || url.protocol === "https:";
+      const validPath = url.pathname === "/";
+      const productionTransportIsSecure =
+        environment.NODE_ENV !== "production" || url.protocol === "https:";
+      if (
+        validProtocol &&
+        url.hostname &&
+        !url.username &&
+        !url.password &&
+        validPath &&
+        !url.search &&
+        !url.hash &&
+        productionTransportIsSecure
+      ) {
+        origin = url.origin;
+      }
+    } catch {
+      origin = null;
+    }
+  }
+
+  if (!origin) {
+    const unconfigured = {
+      status: "not-configured",
+      httpStatus: null,
+      latencyMs: null,
+    };
+    return {
+      observedAt,
+      liveness: unconfigured,
+      readiness: unconfigured,
+      metrics: { status: "not-configured", values: null },
+    };
+  }
+
+  async function checkHealth(path) {
+    const startedAt = performanceNow();
+    try {
+      const response = await fetchImpl(new URL(path, origin), {
+        method: "GET",
+        headers: { accept: "application/json" },
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      const latencyMs = Math.round(performanceNow() - startedAt);
+      const body = await response.json().catch(() => null);
+      const healthy =
+        response.ok &&
+        typeof body === "object" &&
+        body !== null &&
+        "status" in body &&
+        body.status === "ok";
+      return {
+        status: healthy ? "healthy" : "unavailable",
+        httpStatus: response.status,
+        latencyMs,
+      };
+    } catch {
+      return { status: "unavailable", httpStatus: null, latencyMs: null };
+    }
+  }
+
+  async function loadMetrics() {
+    const token = environment.OPS_DASHBOARD_API_METRICS_TOKEN;
+    if (!token || !API_METRICS_TOKEN_PATTERN.test(token)) {
+      return { status: "not-configured", values: null };
+    }
+    try {
+      const response = await fetchImpl(new URL("/metrics", origin), {
+        method: "GET",
+        headers: {
+          accept: "text/plain",
+          authorization: `Bearer ${token}`,
+        },
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      if (response.status === 404) return { status: "disabled", values: null };
+      if (response.status === 401 || response.status === 403) {
+        return { status: "unauthorized", values: null };
+      }
+      if (response.status === 429) return { status: "rate-limited", values: null };
+      if (!response.ok) return { status: "unavailable", values: null };
+
+      const exposition = await readBoundedMetricsExposition(response);
+      if (exposition === null) return { status: "invalid-response", values: null };
+      const values = parsePrometheusMetrics(exposition);
+      return values
+        ? { status: "available", values }
+        : { status: "invalid-response", values: null };
+    } catch {
+      return { status: "unavailable", values: null };
+    }
+  }
+
+  const [liveness, readiness, metrics] = await Promise.all([
+    checkHealth("/health"),
+    checkHealth("/health/ready"),
+    loadMetrics(),
+  ]);
+  return { observedAt, liveness, readiness, metrics };
+}

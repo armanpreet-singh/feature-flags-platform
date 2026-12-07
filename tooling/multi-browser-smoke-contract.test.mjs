@@ -6,7 +6,7 @@ import test from "node:test";
 // scenario ordering. Runtime behavior is exercised by the browser smoke jobs;
 // update these guards alongside intentional smoke-runner refactors.
 
-const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers, operationsDashboardPage] = await Promise.all([
+const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers, operationsDashboardPage, authForm] = await Promise.all([
   readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
   readFile(new URL("./smoke-apps.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-auth-smoke.mjs", import.meta.url), "utf8"),
@@ -19,6 +19,7 @@ const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPo
   readFile(new URL("../apps/web/components/dashboard-forms.tsx", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/approval-test-helpers.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/app/operations/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/components/auth-form.tsx", import.meta.url), "utf8"),
 ]);
 
 test("CI installs exact-pinned Playwright binaries for all supported engines", () => {
@@ -63,6 +64,9 @@ test("the cross-browser journey checks the protected route and authenticated pro
   assert.match(browserRunner, /dashboard\/approvals/);
   assert.match(browserRunner, /confirmPassword/);
   assert.match(browserRunner, /url\.pathname === "\/profile"/);
+  assert.match(authForm, /data-hydrated=\{hydrated \? "true" : "false"\}/);
+  assert.match(authForm, /useEffect\(\(\) => \{\s+setHydrated\(true\)/);
+  assert.ok(browserRunner.includes('form.auth-form[data-hydrated="true"]'));
   assert.match(browserRunner, /pageErrors/);
   assert.ok(
     (browserRunner.match(/waitForLoadState\("networkidle"\)/g) ?? []).length >= 2,
@@ -529,6 +533,8 @@ test("quorum browser harness verifies server-side sign-in and recovers one trans
   assert.ok(signInStart >= 0 && signInEnd > signInStart);
   assert.ok(signIn.includes('window.location.pathname === "/profile" && body.includes(address)'));
   assert.ok(signIn.includes("async function fillAndSubmit()"));
+  assert.ok(signIn.includes('form.auth-form[data-hydrated="true"]'),
+    "the approval quorum smoke must wait for auth client hydration before submitting");
   assert.ok(signIn.includes('submit?.disabled && submit.textContent?.includes("Please wait")'));
   assert.ok(signIn.includes("if (!submitState && new URL(page.url()).pathname === \"/sign-in\")"));
   assert.ok(signIn.includes("Sign-in form submit handler did not activate"));

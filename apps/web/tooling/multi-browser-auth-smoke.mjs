@@ -110,6 +110,7 @@ async function runAuthenticationJourney(name, browserType) {
       "/operations",
       name + " did not preserve the operations sign-in destination",
     );
+    await page.locator('form.auth-form[data-hydrated="true"]').waitFor({ state: "visible", timeout: 15_000 });
     await page.locator('input[name="email"]').waitFor({ state: "visible" });
     await page.locator('input[name="password"]').waitFor({ state: "visible" });
 
@@ -119,6 +120,7 @@ async function runAuthenticationJourney(name, browserType) {
       waitUntil: "domcontentloaded",
     });
     await page.waitForLoadState("networkidle");
+    await page.locator('form.auth-form[data-hydrated="true"]').waitFor({ state: "visible", timeout: 15_000 });
     await page.locator('input[name="confirmPassword"]').waitFor({ state: "visible" });
     await page.locator('input[name="name"]').fill("Cross-browser QA User");
     await page.locator('input[name="email"]').fill(email);
@@ -149,6 +151,7 @@ async function runAuthenticationJourney(name, browserType) {
       waitUntil: "domcontentloaded",
     });
     await page.waitForLoadState("networkidle");
+    await page.locator('form.auth-form[data-hydrated="true"]').waitFor({ state: "visible", timeout: 15_000 });
     await page.locator('input[name="email"]').fill(email);
     await page.locator('input[name="password"]').fill(password);
     await page.locator('form button[type="submit"]').click();

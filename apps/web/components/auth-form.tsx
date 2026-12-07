@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { authClient } from "@/lib/auth-client";
 import {
@@ -36,6 +36,11 @@ export function AuthForm({
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [pending, setPending] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
   const [message, setMessage] = useState<FormMessage | null>(null);
 
   const isSignUp = mode === "sign-up";
@@ -130,7 +135,7 @@ export function AuthForm({
           </p>
         ) : null}
 
-        <form className="auth-form" onSubmit={handleSubmit}>
+        <form className="auth-form" data-hydrated={hydrated ? "true" : "false"} onSubmit={handleSubmit}>
           {isSignUp ? (
             <label className="auth-field">
               <span>Name</span>
