@@ -66,7 +66,7 @@ test("the cross-browser journey checks the protected route and authenticated pro
   assert.match(browserRunner, /url\.pathname === "\/profile"/);
   assert.match(authForm, /data-hydrated=\{hydrated \? "true" : "false"\}/);
   assert.match(authForm, /useEffect\(\(\) => \{\s+setHydrated\(true\)/);
-  assert.match(browserRunner, /form\.auth-form\\[data-hydrated="true"\\]/);
+  assert.ok(browserRunner.includes('form.auth-form[data-hydrated="true"]'));
   assert.match(browserRunner, /pageErrors/);
   assert.ok(
     (browserRunner.match(/waitForLoadState\("networkidle"\)/g) ?? []).length >= 2,
