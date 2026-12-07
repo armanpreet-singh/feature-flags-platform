@@ -100,17 +100,26 @@ test("empty, malformed and invalid metric samples do not fabricate measurements"
 });
 
 function fakeResponse(status, body, headers = {}) {
+  const responseBody = typeof body === "string"
+    ? new ReadableStream({
+        start(controller) {
+          for (let offset = 0; offset < body.length; offset += 64 * 1024) {
+            controller.enqueue(new TextEncoder().encode(body.slice(offset, offset + 64 * 1024)));
+          }
+          controller.close();
+        },
+      })
+    : body instanceof Error
+      ? new ReadableStream({ start(controller) { controller.error(body); } })
+      : null;
   return {
     status,
     ok: status >= 200 && status < 300,
     headers: new Headers(headers),
+    body: responseBody,
     async json() {
       if (body instanceof Error) throw body;
       return body;
-    },
-    async text() {
-      if (body instanceof Error) throw body;
-      return String(body);
     },
   };
 }
@@ -315,6 +324,40 @@ test("operations metrics rejects oversized bodies before parsing or returning va
   for (const snapshot of snapshots) {
     assert.deepEqual(snapshot.metrics, { status: "invalid-response", values: null });
   }
+});
+
+test("operations metrics cancels a chunked oversized body before buffering the full stream", async () => {
+  let chunksDelivered = 0;
+  let cancelled = false;
+  const oversizedResponse = {
+    status: 200,
+    ok: true,
+    headers: new Headers(),
+    body: new ReadableStream({
+      pull(controller) {
+        chunksDelivered += 1;
+        controller.enqueue(new Uint8Array(64 * 1024));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    }),
+  };
+
+  const snapshot = await loadOperationsSnapshotData({
+    environment: {
+      FEATURE_FLAGS_API_URL: OPERATIONS_ORIGIN,
+      OPS_DASHBOARD_API_METRICS_TOKEN: VALID_METRICS_TOKEN,
+    },
+    fetchImpl: async (url) => new URL(url).pathname === "/metrics"
+      ? oversizedResponse
+      : fakeResponse(200, { status: "ok" }),
+    now: () => FIXED_OBSERVED_AT,
+  });
+
+  assert.deepEqual(snapshot.metrics, { status: "invalid-response", values: null });
+  assert.equal(cancelled, true);
+  assert.ok(chunksDelivered <= 9, "the loader should stop reading after crossing the 512 KiB limit");
 });
 
 test("health and metrics transport failures degrade independently to unavailable", async () => {
