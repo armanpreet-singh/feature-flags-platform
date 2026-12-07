@@ -39,7 +39,7 @@ export async function waitForPolicySaveResult(
   await page.waitForFunction(
     ({ expectedApprovals, expectedExpiryDays, expectedDelegation }) => {
       const notice = document.querySelector(".dashboard-approval-policy-form [role='status']")
-        ?.textContent?.replace(/\\s+/g, " ").trim() ?? "";
+        ?.textContent?.replace(/\s+/g, " ").trim() ?? "";
       const delegationLabel = expectedDelegation ? "enabled" : "disabled";
       const expectedPrefix =
         `Approval policy saved. New requests require ${expectedApprovals} independent approval(s), expire after ${expectedExpiryDays} days, and delegation is ${delegationLabel}.`;
