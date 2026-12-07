@@ -643,7 +643,7 @@ test("the quorum journey synchronizes the form and verifies the saved policy bef
 
 test("the lifecycle policy setup uses the shared synchronization contract before persistence", () => {
   assert.match(dashboardForms, /data-hydrated=\{hydrated \\? "true" : "false"\}/);
-  assert.match(dashboardForms, /data-expiry-days=\{selectedExpiryDays\});
+  assert.match(dashboardForms, /data-expiry-days=\{selectedExpiryDays\}/);
   const setupStart = approvalLifecycleRunner.indexOf("async function ensureSingleApprovalPolicy(pool, page) {");
   const setupEnd = approvalLifecycleRunner.indexOf("async function seedLifecycleFixture", setupStart);
   const setup = approvalLifecycleRunner.slice(setupStart, setupEnd);
@@ -683,3 +683,4 @@ test("approval browser journeys share policy helpers and fail closed on pending 
   assert.ok(registerBody.includes("refusing to retry an unresolved submission"),
     "an unknown submission outcome must never trigger a duplicate registration attempt");
 });
+
