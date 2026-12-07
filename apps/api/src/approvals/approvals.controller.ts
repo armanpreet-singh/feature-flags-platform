@@ -18,7 +18,7 @@ import {
   APPROVAL_DECISION_RATE_LIMIT,
   APPROVAL_POLICY_READ_RATE_LIMIT,
   APPROVAL_POLICY_WRITE_RATE_LIMIT,
-  APPROVAL_READ_RATE_LIMIT,
+  APPROVAL_REQUEST_READ_RATE_LIMIT,
 } from "../rate-limit/policies.js";
 import { ApprovalService } from "./approval.service.js";
 
@@ -46,7 +46,7 @@ export class ApprovalsController {
   }
 
   @Get()
-  @RequireOrganizationPermission("flag:read", APPROVAL_READ_RATE_LIMIT)
+  @RequireOrganizationPermission("flag:read", APPROVAL_REQUEST_READ_RATE_LIMIT)
   list(
     @Req() request: AuthenticatedRequest,
     @Param("organizationId") organizationId: string,
