@@ -632,3 +632,23 @@ test("approval quorum policy mutations wait for hydrated controlled state and ve
     resultWait > submit && databaseWait > resultWait,
   "the quorum smoke must wait for hydration, submit, verify the returned policy, then verify database persistence");
 });
+
+test("the approval lifecycle policy setup waits for hydrated controlled fields before validating persistence", () => {
+  assert.match(approvalLifecycleRunner, /data-expiry-days=\{selectedExpiryDays\}/);
+  const setupStart = approvalLifecycleRunner.indexOf("async function ensureSingleApprovalPolicy(pool, page) {");
+  const setupEnd = approvalLifecycleRunner.indexOf("async function seedLifecycleFixture", setupStart);
+  const setup = approvalLifecycleRunner.slice(setupStart, setupEnd);
+  assert.ok(setupStart >= 0 && setupEnd > setupStart);
+  const hydrationWait = setup.indexOf('getAttribute("data-hydrated") === "true"');
+  const stateWait = setup.indexOf("expectedExpiryDays");
+  const submit = setup.indexOf('await policyForm.locator(\'button[type="submit"]\').click()');
+  const resultWait = setup.indexOf("Approval policy saved. New requests require 1 independent approval(s)");
+  const persistenceWait = setup.indexOf("FROM public.approval_policy WHERE organization_id = $1");
+  assert.ok(
+    hydrationWait >= 0 && stateWait > hydrationWait && submit > stateWait &&
+      resultWait > submit && persistenceWait > resultWait,
+    "the lifecycle policy helper must wait for hydration and controlled field values, verify the requested save result, then check persistence",
+  );
+  assert.ok(setup.includes('form?.getAttribute("data-expiry-days") === String(expectedExpiryDays)'));
+  assert.ok(setup.includes('delegationInput?.value === "false"'));
+});
