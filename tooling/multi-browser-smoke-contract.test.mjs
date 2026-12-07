@@ -675,12 +675,18 @@ test("approval browser journeys share policy helpers and fail closed on pending 
   const registerStart = approvalQuorumRunner.indexOf("async function register({");
   const registerEnd = approvalQuorumRunner.indexOf("\nasync function readUserId", registerStart);
   const registerBody = approvalQuorumRunner.slice(registerStart, registerEnd);
-  const pendingWait = registerBody.indexOf("await waitForPendingRegistration()");
-  const persistedCheck = registerBody.indexOf("await waitForPersistedAccount()");
-  const retry = registerBody.indexOf("Retry once from a fresh document");
+  const firstSubmit = registerBody.indexOf("let submissionState = await submitRegistration();");
+  const pendingWait = registerBody.indexOf("await waitForPendingRegistration()", firstSubmit);
+  const persistedCheck = registerBody.indexOf("await waitForPersistedAccount()", pendingWait);
+  const retry = registerBody.indexOf(
+    "submissionState = await submitRegistration();",
+    firstSubmit + "let submissionState = await submitRegistration();".length,
+  );
   assert.ok(registerStart >= 0 && registerEnd > registerStart);
-  assert.ok(pendingWait > registerStart && persistedCheck > pendingWait && retry > persistedCheck,
-    "registration must settle an in-flight submit and check persistence before retrying");
+  assert.ok(
+    firstSubmit >= 0 && pendingWait > firstSubmit && persistedCheck > pendingWait && retry > persistedCheck,
+    "registration must settle an in-flight submit and check persistence before retrying",
+  );
   assert.ok(registerBody.includes("refusing to retry an unresolved submission"),
     "an unknown submission outcome must never trigger a duplicate registration attempt");
 });
