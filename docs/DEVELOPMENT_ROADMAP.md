@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-07
-Status: QA-018 / PR #137 merged to `main` on 2026-12-06 as `b5aea6c39dddecb88a4b7905e251843170940798`; final PR head `9b0f99edc586bc8f5bc7a34e48ec44cf7157defd`: exact-head CI [#47682578642](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47682578642), Security [#47682578701](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47682578701), and Robin [#47682579206](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47682579206) passed; all 18 inline review threads were resolved. Follow-up PR #139 merged on 2026-12-07 as `7ac494c2946a46270bdeb086fdc2bea57f78da50`; final PR head `e394f12e66f86ef3b83cbf8a2331b06abfd2e6fa`: exact-head CI [#47814426796](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47814426796), Security [#47814426844](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47814426844), and Robin [#47814427257](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47814427257) passed; all 26 inline review threads were resolved. Post-merge Security [#47816930629](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47816930629) passed; post-merge main CI [#47816930458](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47816930458) was still in progress at this handoff update. PR #139 separates the approval inbox, policy and delegation-list read budgets at 60 requests per minute per verified principal. Production release readiness remains BLOCKED with 12 open gates.
+Status: QA-018 / PR #137 and approval read-rate-limit isolation / PR #139 are merged and verified. DOCS-001 is complete in PR [#140](https://github.com/armanpreet-singh/feature-flags-platform/pull/140), merge commit `20cab0abe810c2409a56eea549beb9786b9b0856`; exact-head CI [#47818787855](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47818787855), Security [#47818787879](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47818787879) and Robin [#47818788221](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47818788221) succeeded. GAP-013 is resolved for the development web service: server-only `FEATURE_FLAGS_API_URL` is set and Render deploy `dep-dcbaioou01pc73fou4j0` is live after a successful Next.js build and instance readiness check. Production release readiness remains BLOCKED with 12 open gates.
 
 ## Delivery rules
 
@@ -862,8 +862,14 @@ Only after the core platform is stable:
 - **Validation:** Exact-head CI [#47814426796](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47814426796), Security [#47814426844](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47814426844) and Robin [#47814427257](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47814427257) passed. All 26 inline review threads were resolved. Post-merge Security [#47816930629](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47816930629) passed; post-merge main CI [#47816930458](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47816930458) was still running at this update.
 - **Boundaries:** API rate-limit policy wiring and regression tests only. No schema/migration, authorization change, dependency, production resource, secret, domain, deployment or live email change.
 
-## DOCS-001 — close out merged QA-018 and approval read-rate-limit work
+## DOCS-001 completion — merged QA-018 and approval read-rate-limit closeout (PR #140)
 
-- **Status:** In progress on `docs/qa-018-and-rate-limit-closeout`.
-- **Scope:** Reconcile the development roadmap, handoff and known-issues register with merged PRs #137 and #139. Keep production release readiness BLOCKED until the 12 documented production gates have timestamped evidence and explicit human approval.
-- **Acceptance:** All three documents identify QA-018 and PR #139 as merged, record their verified checks/review status, remove stale QA-018-in-progress wording, and preserve unresolved production and external-configuration risks.
+- **Status:** Complete — PR [#140](https://github.com/armanpreet-singh/feature-flags-platform/pull/140) merged to `main` as `20cab0abe810c2409a56eea549beb9786b9b0856`.
+- **Change:** Reconciled the roadmap, handoff and known-issues register with merged PRs #137 and #139. The 12 production readiness gates remain open and production remains BLOCKED.
+- **Validation:** Exact-head CI [#47818787855](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47818787855), Security [#47818787879](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47818787879) and Robin [#47818788221](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47818788221) succeeded.
+
+## GAP-013 completion — configure the development dashboard API origin
+
+- **Status:** Complete for development only — `FEATURE_FLAGS_API_URL` is present on Render's `feature-flags-web-dev-qskg` service and points to the API's HTTPS origin.
+- **Deployment:** Render deploy `dep-dcbaioou01pc73fou4j0` reached `live` on 2026-12-07. The build completed successfully and the replacement Next.js process logged `Ready`.
+- **Boundary:** This is development-only service configuration. No production service, credential, domain, database, migration, or production-readiness gate was changed. An independent public HTTP/browser smoke check was not completed.
