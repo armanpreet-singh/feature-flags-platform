@@ -39,8 +39,24 @@ export const AUDIT_EVENTS_READ_RATE_LIMIT = {
   windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
 } as const satisfies EndpointRateLimitPolicy;
 
+// Keep the three dashboard reads independent: one page render issues all three
+// requests, so a shared bucket lets harmless refreshes exhaust unrelated reads.
 export const APPROVAL_READ_RATE_LIMIT = {
-  scope: "approval-read",
+  scope: "approval-request-read",
+  identity: "managementPrincipal",
+  maxRequests: 60,
+  windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
+} as const satisfies EndpointRateLimitPolicy;
+
+export const APPROVAL_POLICY_READ_RATE_LIMIT = {
+  scope: "approval-policy-read",
+  identity: "managementPrincipal",
+  maxRequests: 60,
+  windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
+} as const satisfies EndpointRateLimitPolicy;
+
+export const APPROVAL_DELEGATION_READ_RATE_LIMIT = {
+  scope: "approval-delegation-read",
   identity: "managementPrincipal",
   maxRequests: 60,
   windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
