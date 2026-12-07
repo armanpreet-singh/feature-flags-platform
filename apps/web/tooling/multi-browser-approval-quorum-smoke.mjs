@@ -80,7 +80,7 @@ function knownWebKitDiagnostic(message) {
     resource.startsWith("dashboard/approvals?_rsc=");
 }
 
-async function register(pool, page, displayName, email) {
+async function register(pool, page, displayName, email, authResponses, authRequestFailures) {
   const confirmationUrl = new URL("/sign-in?registered=1", baseUrl).toString();
 
   async function submitRegistration() {
@@ -298,14 +298,14 @@ async function signOut(page, email) {
   await page.waitForURL((url) => url.pathname === "/sign-in", { timeout: 60_000, waitUntil: "domcontentloaded" });
 }
 
-async function ensureAccounts(pool, page) {
-  await register(pool, page, "Cross-browser Quorum Owner", ownerEmail);
+async function ensureAccounts(pool, page, authResponses, authRequestFailures) {
+  await register(pool, page, "Cross-browser Quorum Owner", ownerEmail, authResponses, authRequestFailures);
   ownerId = await readUserId(pool, ownerEmail, "Owner");
-  await register(pool, page, "Cross-browser Quorum Admin One", firstAdminEmail);
+  await register(pool, page, "Cross-browser Quorum Admin One", firstAdminEmail, authResponses, authRequestFailures);
   firstAdminId = await readUserId(pool, firstAdminEmail, "First admin");
-  await register(pool, page, "Cross-browser Quorum Admin Two", secondAdminEmail);
+  await register(pool, page, "Cross-browser Quorum Admin Two", secondAdminEmail, authResponses, authRequestFailures);
   secondAdminId = await readUserId(pool, secondAdminEmail, "Second admin");
-  await register(pool, page, "Cross-browser Quorum Delegate Member", delegateEmail);
+  await register(pool, page, "Cross-browser Quorum Delegate Member", delegateEmail, authResponses, authRequestFailures);
   delegateId = await readUserId(pool, delegateEmail, "Delegate member");
 }
 
@@ -737,7 +737,7 @@ async function runEngine(name, browserType) {
       }
     });
 
-    await ensureAccounts(pool, page);
+    await ensureAccounts(pool, page, authResponses, authRequestFailures);
     await ensureOrganization(pool);
     await signIn(page, ownerEmail);
     await activateOrganization(page);
