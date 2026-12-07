@@ -585,3 +585,39 @@ test("cross-browser quorum journey denies an uncast delegated vote after grant e
     lazyExpiry > replacementGrantCreation && firstDirectVote > lazyExpiry && finalDirectVote > firstDirectVote,
     "QA-018 must prove the DB deadline denies first, lazy expiry is audited, and direct quorum completes afterward");
 });
+
+test("approval quorum policy mutations wait for hydrated controlled state and verify the saved values", async () => {
+  const dashboardForms = await readFile(
+    new URL("../apps/web/components/dashboard-forms.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(dashboardForms, /data-hydrated=\{hydrated \? "true" : "false"\}/);
+  assert.match(dashboardForms, /data-required-approvals=\{selectedApprovals\}/);
+  assert.match(dashboardForms, /data-delegation-enabled=\{selectedDelegationEnabled\}/);
+
+  for (const expected of [
+    'getAttribute("data-hydrated") === "true"',
+    "async function waitForPolicyFormValues(page, requiredApprovals, delegationEnabled)",
+    'getAttribute("data-required-approvals") === String(expectedApprovals)',
+    'getAttribute("data-delegation-enabled") === String(expectedDelegation)',
+    "delegationInput?.value === String(expectedDelegation)",
+    "async function waitForPolicySaveResult(page, requiredApprovals, delegationEnabled)",
+    "Approval policy saved. New requests require ",
+    "await waitForPolicyFormHydration(page)",
+    "await waitForPolicyFormValues(page, requiredApprovals, false)",
+    "await waitForPolicyFormValues(page, requiredApprovals, true)",
+    "await waitForPolicy(pool, requiredApprovals, true)",
+  ]) {
+    assert.ok(approvalQuorumRunner.includes(expected),
+      `quorum smoke must synchronize and validate policy state: ${expected}`);
+  }
+
+  const savePolicy = approvalQuorumRunner.indexOf("async function saveQuorumPolicy");
+  const hydrateWait = approvalQuorumRunner.indexOf("await waitForPolicyFormHydration(page)", savePolicy);
+  const submit = approvalQuorumRunner.indexOf('await policyForm.locator(\'button[type="submit"]\').click()', savePolicy);
+  const resultWait = approvalQuorumRunner.indexOf("await waitForPolicySaveResult(page, requiredApprovals, false)", savePolicy);
+  const databaseWait = approvalQuorumRunner.indexOf("await waitForPolicy(pool, requiredApprovals)", savePolicy);
+  assert.ok(savePolicy >= 0 && hydrateWait > savePolicy && submit > hydrateWait &&
+    resultWait > submit && databaseWait > resultWait,
+  "the quorum smoke must wait for hydration, submit, verify the returned policy, then verify database persistence");
+});
