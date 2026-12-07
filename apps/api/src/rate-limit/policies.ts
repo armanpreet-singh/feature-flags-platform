@@ -39,9 +39,10 @@ export const AUDIT_EVENTS_READ_RATE_LIMIT = {
   windowMs: MANAGEMENT_RATE_LIMIT_WINDOW_MS,
 } as const satisfies EndpointRateLimitPolicy;
 
-// Keep the three dashboard reads independent: one page render issues all three
-// requests, so a shared bucket lets harmless refreshes exhaust unrelated reads.
-export const APPROVAL_READ_RATE_LIMIT = {
+// The approvals dashboard loads inbox, policy, and delegations concurrently.
+// Each route intentionally retains a 60/min per-principal budget (180/min total);
+// separate scopes prevent traffic to one read from throttling either of the others.
+export const APPROVAL_REQUEST_READ_RATE_LIMIT = {
   scope: "approval-request-read",
   identity: "managementPrincipal",
   maxRequests: 60,
