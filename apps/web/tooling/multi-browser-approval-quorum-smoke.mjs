@@ -405,17 +405,56 @@ async function waitForOwnerPolicyForm(page) {
   }
 }
 
+async function waitForPolicyFormHydration(page) {
+  await page.waitForFunction(
+    () => document.querySelector(".dashboard-approval-policy-form")?.getAttribute("data-hydrated") === "true",
+    null,
+    { timeout: 30_000 },
+  );
+}
+
+async function waitForPolicyFormValues(page, requiredApprovals, delegationEnabled) {
+  await page.waitForFunction(
+    ({ expectedApprovals, expectedDelegation }) => {
+      const form = document.querySelector(".dashboard-approval-policy-form");
+      const delegationInput = form?.querySelector('input[name="approvalDelegationEnabled"]');
+      return form?.getAttribute("data-required-approvals") === String(expectedApprovals) &&
+        form?.getAttribute("data-delegation-enabled") === String(expectedDelegation) &&
+        delegationInput?.value === String(expectedDelegation);
+    },
+    { expectedApprovals: requiredApprovals, expectedDelegation: delegationEnabled },
+    { timeout: 30_000 },
+  );
+}
+
+async function waitForPolicySaveResult(page, requiredApprovals, delegationEnabled) {
+  await page.waitForFunction(
+    ({ expectedApprovals, expectedDelegation }) => {
+      const notice = document.querySelector(".dashboard-approval-policy-form [role='status']")
+        ?.textContent?.replace(/\\s+/g, " ").trim() ?? "";
+      const delegationLabel = expectedDelegation ? "enabled" : "disabled";
+      return notice.startsWith(
+        `Approval policy saved. New requests require ${expectedApprovals} independent approval(s), expire after `,
+      ) && notice.includes(`days, and delegation is ${delegationLabel}.`);
+    },
+    { expectedApprovals: requiredApprovals, expectedDelegation: delegationEnabled },
+    { timeout: 30_000 },
+  );
+}
+
 async function saveQuorumPolicy(pool, page, requiredApprovals) {
   await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("load");
   const policyForm = await waitForOwnerPolicyForm(page);
+  await waitForPolicyFormHydration(page);
   await policyForm.locator('select[name="requiredApprovals"]').selectOption(String(requiredApprovals));
   const delegationToggle = policyForm.locator('input[aria-label="Allow approval delegation"]');
   await delegationToggle.waitFor({ state: "visible", timeout: 30_000 });
   // Policy restoration always returns delegation opt-in to its default disabled state.
   if (await delegationToggle.isChecked()) await delegationToggle.uncheck();
+  await waitForPolicyFormValues(page, requiredApprovals, false);
   await policyForm.locator('button[type="submit"]').click();
-  await page.getByText(/Approval policy saved\./).waitFor({ state: "visible", timeout: 30_000 });
+  await waitForPolicySaveResult(page, requiredApprovals, false);
   await waitForPolicy(pool, requiredApprovals);
 }
 
@@ -423,17 +462,14 @@ async function saveDelegatedQuorumPolicy(pool, page, requiredApprovals) {
   await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("load");
   const policyForm = await waitForOwnerPolicyForm(page);
+  await waitForPolicyFormHydration(page);
   await policyForm.locator('select[name="requiredApprovals"]').selectOption(String(requiredApprovals));
   const delegationToggle = policyForm.locator('input[aria-label="Allow approval delegation"]');
   await delegationToggle.waitFor({ state: "visible", timeout: 30_000 });
-  await delegationToggle.check();
-  await page.waitForFunction(
-    () => document.querySelector('input[name="approvalDelegationEnabled"]')?.value === "true",
-    null,
-    { timeout: 30_000 },
-  );
+  if (!(await delegationToggle.isChecked())) await delegationToggle.check();
+  await waitForPolicyFormValues(page, requiredApprovals, true);
   await policyForm.locator('button[type="submit"]').click();
-  await page.getByText(/Approval policy saved\./).waitFor({ state: "visible", timeout: 30_000 });
+  await waitForPolicySaveResult(page, requiredApprovals, true);
   await waitForPolicy(pool, requiredApprovals, true);
 }
 
