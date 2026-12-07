@@ -1,7 +1,7 @@
 
 > **Source of truth:** this document plus the actual repository state on GitHub. Read this file first when resuming work.
 
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 Project: Feature Flags & Experimentation Platform  
 Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpreet-singh/feature-flags-platform)
 
@@ -11,7 +11,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at QA-017 PR #136 merge `7592d68027f9b7353958b8857d1db3e923c6e042`; current work is on `test/qa-018-expired-delegation-vote`. |
+| Branch inspected | `main` at PR #139 merge `7ac494c2946a46270bdeb086fdc2bea57f78da50`. Documentation closeout is on `docs/qa-018-and-rate-limit-closeout`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -24,7 +24,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | QA-001 through QA-017 are merged. QA-018 cross-browser denial of an uncast delegated vote after grant expiry is in progress. Production release readiness remains BLOCKED with 12 open gates. |
+| Current phase | QA-001 through QA-018 are merged. PR #139 isolates approval inbox, policy and delegation-list read budgets without raising any individual limit. Production release readiness remains BLOCKED with 12 open gates. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -53,13 +53,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | QA-017 — PR #136 merged to `main` as `7592d68027f9b7353958b8857d1db3e923c6e042`; final PR head `ed80ef0dbaf02a93fc86517d6e95d83f20b44194` passed exact-head CI #722 and Security #295 (dependency audit/CodeQL). Robin #221 reported no issues; all 5 inline review threads were resolved. Post-merge Security #296 passed; post-merge main CI #723 was still running at QA-018 kickoff. |
-| Current chunk | QA-018 — cross-browser denial of uncast delegated votes after grant expiry on `test/qa-018-expired-delegation-vote`, based on QA-017 merge `7592d68027f9b7353958b8857d1db3e923c6e042`. |
-| Main head | `7592d68027f9b7353958b8857d1db3e923c6e042` (PR #136 QA-017 merge). Post-merge Security [#296](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47645483749) passed; post-merge main CI [#723](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47645483728) was running at step 50 when QA-018 began. |
+| Last completed development chunk | Approval dashboard read-rate-limit isolation — PR [#139](https://github.com/armanpreet-singh/feature-flags-platform/pull/139) merged as `7ac494c2946a46270bdeb086fdc2bea57f78da50`; final PR head `e394f12e66f86ef3b83cbf8a2331b06abfd2e6fa` passed exact-head CI #47814426796, Security #47814426844 and Robin #47814427257. All 26 inline review threads were resolved. Post-merge Security #47816930629 passed; post-merge main CI #47816930458 was still running at this update. |
+| Current chunk | DOCS-001 — reconcile the roadmap, handoff and known-issues register with merged QA-018 / PR #137 and approval read-rate-limit isolation / PR #139 on `docs/qa-018-and-rate-limit-closeout`. |
+| Main head | `7ac494c2946a46270bdeb086fdc2bea57f78da50` (PR #139 merge). Post-merge Security [#47816930629](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47816930629) passed; post-merge main CI [#47816930458](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47816930458) was in progress at this update. |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — last confirmed live from PR #30; configure `FEATURE_FLAGS_API_URL` to API HTTPS origin and redeploy to activate PR #31 dashboard. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | QA-001 through QA-017 are merged. QA-018 expired-delegation vote coverage is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | QA-001 through QA-018 and PR #139 are merged. DOCS-001 closeout is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -1182,11 +1182,25 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Coverage:** Chromium, Firefox and WebKit verify revocation is prospective: the earlier committed delegated vote, completed request, original voter snapshot, delegate actor/delegator audit attribution and applied configuration remain unchanged. QA-016's uncast-vote denial remains covered.
 - **Boundaries:** Existing browser runner, source/wiring contract and QA documentation only. No product runtime, API, permissions, routes, schema/migrations or runtime dependencies. Loopback app/API, disposable CI PostgreSQL and stub email only; no Neon/production DB writes or migrations, live email, provider/secret changes or deployments.
 
-## QA-018 current implementation handoff — deny uncast delegated votes after grant expiry
 
-- **Baseline:** `main` at QA-017 PR #136 merge `7592d68027f9b7353958b8857d1db3e923c6e042`.
-- **Branch:** `test/qa-018-expired-delegation-vote`.
-- **Gap:** The delegation lifecycle smoke verifies that expired grants become terminal and are audited, but no Chromium/Firefox/WebKit approval journey proves that an accepted grant expiring after request submission immediately invalidates a delegated vote whose subject remains in the immutable voter snapshot.
-- **Journey:** In each browser engine, create and accept a fresh seven-day grant, submit a pending two-vote request, and load the delegate's pending card. In disposable CI PostgreSQL only, move the accepted grant's deadline into the past without changing its active status. Click the already-rendered Approve action and verify the API rejects the vote using its database-clock `expires_at > clock_timestamp()` check. Assert that the request/snapshot are unchanged, no decision or vote-recorded audit is written, and configuration remains unapplied. Refresh the existing dashboard to trigger lazy grant expiry and verify its service-attributed audit; then have the grantor and second admin complete the original quorum.
-- **Acceptance:** Chromium, Firefox and WebKit prove the deadline check denies the uncast vote before the lazy status transition; the delegated snapshot is retained; exactly one service expiry audit is recorded; the owner and second admin remain able to complete quorum and apply the requested change. Existing QA-001–QA-017 coverage remains green, and exact-head CI/Security audit/CodeQL pass.
-- **Boundaries:** Existing browser runner, source/wiring contract and QA documentation only. No product runtime, API, permissions, routes, schema/migrations or dependencies. Loopback app/API, disposable CI PostgreSQL and stub email only; no Neon/production DB writes or migrations, live email, provider/secret changes or deployments.
+## Completed chunk — QA-018 cross-browser denial of delegated votes after grant expiry
+
+- **PR:** [#137](https://github.com/armanpreet-singh/feature-flags-platform/pull/137), merged to `main` on 2026-12-06 as `b5aea6c39dddecb88a4b7905e251843170940798`.
+- **Final PR head:** `9b0f99edc586bc8f5bc7a34e48ec44cf7157defd`.
+- **Validation:** Exact-head CI [#47682578642](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47682578642), Security [#47682578701](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47682578701) and Robin [#47682579206](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47682579206) passed. All 18 inline review threads were resolved.
+- **Coverage:** Chromium, Firefox and WebKit prove database-clock grant expiry denies an uncast delegated vote even while the grant's persisted status remains active and the request snapshot still includes the delegate. The request/snapshot are preserved, no vote or decision is recorded, configuration stays unapplied, lazy expiry emits one service-attributed audit, and the direct owner/admin voters can still complete the original quorum.
+- **Boundaries:** Browser runner, source contract and QA docs only; accelerated expiry is confined to disposable CI PostgreSQL. No product runtime, permissions, routes, schema/migrations, dependencies, Neon/production DB writes, live email, provider/secret changes or deployments.
+
+## Completed chunk — approval dashboard read-rate-limit isolation
+
+- **PR:** [#139](https://github.com/armanpreet-singh/feature-flags-platform/pull/139), merged to `main` on 2026-12-07 as `7ac494c2946a46270bdeb086fdc2bea57f78da50`.
+- **Final PR head:** `e394f12e66f86ef3b83cbf8a2331b06abfd2e6fa`.
+- **Validation:** Exact-head CI [#47814426796](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47814426796), Security [#47814426844](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47814426844) and Robin [#47814427257](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47814427257) passed. All 26 inline review threads were resolved. Post-merge Security [#47816930629](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47816930629) passed; post-merge main CI [#47816930458](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47816930458) was in progress at this update.
+- **Change:** Approval inbox, approval-policy read and approval-delegation list each use a separate 60-request/60-second management-principal rate-limit scope. The actual route metadata and shared guard/limiter are exercised to prove one read cannot consume another read's budget.
+- **Boundaries:** Rate-limit policies/controllers and regression test only. No approval authorization, vote/delegation semantics, schema, migration, dependency or production configuration changes.
+
+## Current chunk — DOCS-001 merged-work closeout
+
+- **Branch:** `docs/qa-018-and-rate-limit-closeout`, based on PR #139 main merge `7ac494c2946a46270bdeb086fdc2bea57f78da50`.
+- **Scope:** Reconcile the development roadmap, this handoff and the known-issues register with QA-018 / PR #137 and approval read-rate-limit isolation / PR #139. Preserve the explicit BLOCKED production release decision and 12 outstanding production gates.
+- **Acceptance:** Remove stale QA-018-in-progress status; record exact merged commits, verification and review-thread evidence; keep unresolved external setup and production risks open.
