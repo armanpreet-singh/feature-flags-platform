@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-07
-Status: QA-018 / PR #137, approval read-rate-limit isolation / PR #139 and DOCS-001 / PR #140 are merged and verified. GAP-013 is resolved for development in PR [#141](https://github.com/armanpreet-singh/feature-flags-platform/pull/141), merge commit `dd4e8a81064377ae11c2cab9f88d1e2ec94b744a`; exact-head CI #47823531664, Security #47823531589 and Robin #47823532225 passed. Render development web deploy `dep-dcbaioou01pc73fou4j0` is live after a successful build and new-instance readiness. QA-019 is in progress: Chromium/Firefox/WebKit denial coverage for anonymous and authenticated non-operator `/operations` access. Production release readiness remains BLOCKED with 12 open gates.
+Status: QA-019 / PR #142 is merged to `main` as `841a06c00cd7e8fcfe7854f1ff401ec8d7ce10ad`; exact-head CI #47829707468, Security #47829707476 and Robin #47829708008 passed with no unresolved inline threads. Post-merge main CI #47832536648 and Security #47832536800 passed. GAP-013 is resolved for development in PR [#141](https://github.com/armanpreet-singh/feature-flags-platform/pull/141); Render web deploy `dep-dcbaioou01pc73fou4j0` is live after a successful build and instance readiness. QA-020 adds deterministic tests for the operator dashboard's server-side health/metrics snapshot loader. Production release readiness remains BLOCKED with 12 open gates.
 
 ## Delivery rules
 
@@ -874,9 +874,17 @@ Only after the core platform is stable:
 - **Deployment:** Render deploy `dep-dcbaioou01pc73fou4j0` reached `live` on 2026-12-07. The build completed successfully and the replacement Next.js process logged `Ready`.
 - **Boundary:** This is development-only service configuration. No production service, credential, domain, database, migration, or production-readiness gate was changed. An independent public HTTP/browser smoke check was not completed.
 
-## QA-019 — cross-browser operator-only operations dashboard access denial (in progress)
+## QA-019 completion — cross-browser operator-only operations dashboard access denial (PR #142 merged)
 
-- **Branch:** `test/qa-019-operations-dashboard-access`, based on PR #141 merge `dd4e8a81064377ae11c2cab9f88d1e2ec94b744a`.
-- **Coverage:** Extend the existing pinned Chromium/Firefox/WebKit authenticated-entry smoke to verify an anonymous visit to `/operations` redirects to sign-in with the callback preserved, and a signed-in regular test user receives HTTP 404 without operations content. CI supplies a malformed `PLATFORM_OPERATOR_USER_IDS` value, proving the allowlist fails closed at the page boundary.
-- **Contract:** Structural CI asserts the explicit operator check runs before the operations snapshot/health/metrics probes.
-- **Boundary:** Disposable CI account/database and deliberately malformed non-production allowlist only. No operator account, scrape secret, production service or runtime behavior is changed.
+- **Status:** Complete — PR [#142](https://github.com/armanpreet-singh/feature-flags-platform/pull/142) merged to `main` as `841a06c00cd7e8fcfe7854f1ff401ec8d7ce10ad`.
+- **Branch / final PR head:** `test/qa-019-operations-dashboard-access`, `0369f54cb6a0240c2a9abb3cefd4c05f39a6e476`.
+- **Validation:** Exact-head CI [#47829707468](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47829707468), Security [#47829707476](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47829707476) and Robin [#47829708008](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47829708008) succeeded; no inline review threads remained. Post-merge main CI [#47832536648](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47832536648) and Security [#47832536800](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47832536800) also succeeded.
+- **Coverage:** Chromium, Firefox and WebKit verify anonymous `/operations` visits preserve the sign-in callback and authenticated non-operators receive HTTP 404 without operations content. CI supplies a malformed operator allowlist; the source contract verifies authorization precedes health and metrics probes.
+- **Boundaries:** Disposable CI identity/database and malformed non-production allowlist only. No production/operator credential, runtime authorization change, provider configuration, migration or deployment.
+
+## QA-020 — deterministic tests for operations snapshot upstream boundaries (in progress)
+
+- **Branch:** `test/qa-020-operations-snapshot-boundaries`, based on PR #142 merge `841a06c00cd7e8fcfe7854f1ff401ec8d7ce10ad`.
+- **Scope:** Extract the existing server-side operations snapshot loader behind an injectable test seam while retaining its `server-only` Next.js facade. Add deterministic tests for invalid API origins, separation of the scrape bearer token from health requests, metrics response-status mapping, bounded exposition sizes/line counts and independent transport failures.
+- **Acceptance:** The existing operator allowlist/parser tests and new snapshot-loader tests pass through the existing `test:operations` CI step; the web/API build and typecheck continue to pass; the dashboard's current response semantics remain unchanged.
+- **Boundary:** Unit-test fixtures only. No production or development provider calls, credentials, environment changes, schema/migration, route/permission change, or deployment.
