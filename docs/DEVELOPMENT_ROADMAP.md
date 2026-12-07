@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-07
-Status: QA-018 / PR #137 and approval read-rate-limit isolation / PR #139 are merged and verified. DOCS-001 is complete in PR [#140](https://github.com/armanpreet-singh/feature-flags-platform/pull/140), merge commit `20cab0abe810c2409a56eea549beb9786b9b0856`; exact-head CI [#47818787855](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47818787855), Security [#47818787879](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47818787879) and Robin [#47818788221](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47818788221) succeeded. GAP-013 is resolved for the development web service: server-only `FEATURE_FLAGS_API_URL` is set and Render deploy `dep-dcbaioou01pc73fou4j0` is live after a successful Next.js build and instance readiness check. Production release readiness remains BLOCKED with 12 open gates.
+Status: QA-018 / PR #137, approval read-rate-limit isolation / PR #139 and DOCS-001 / PR #140 are merged and verified. GAP-013 is resolved for development in PR [#141](https://github.com/armanpreet-singh/feature-flags-platform/pull/141), merge commit `dd4e8a81064377ae11c2cab9f88d1e2ec94b744a`; exact-head CI #47823531664, Security #47823531589 and Robin #47823532225 passed. Render development web deploy `dep-dcbaioou01pc73fou4j0` is live after a successful build and new-instance readiness. QA-019 is in progress: Chromium/Firefox/WebKit denial coverage for anonymous and authenticated non-operator `/operations` access. Production release readiness remains BLOCKED with 12 open gates.
 
 ## Delivery rules
 
@@ -235,7 +235,7 @@ Only after the core platform is stable:
 - ADV-003: **Complete — PR #97 merged** — owner-managed approval quorum policy, immutable per-request quorum snapshots, distinct durable approval votes and apply-on-threshold semantics. Final PR-head CI [#46850037575](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46850037575) passed; post-merge `main` CI [#46852299154](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/46852299154) passed.
 - ADV-004: **Complete — PR #98 merged** — bounded tenant-scoped analytics read caching with five-second freshness, same-key single-flight, successful-ingestion invalidation and per-request tenant/resource authorization. Final PR-head CI [#47039678857](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47039678857) passed all 52 substantive steps; post-merge `main` CI [#47041493810](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47041493810) passed.
 - ADV-005: **Complete — PR #99 merged** — credential-safe React 18/19 provider and hooks use an application-owned authenticated server evaluator; evaluation credentials remain server-only. Merge commit `2a209558447164af16d8ace45efc8a2d8129add9`; final PR-head CI [#47057621974](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47057621974) passed 57/57 steps and post-merge `main` CI [#47061184425](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47061184425) passed.
-- ADV-006: **In progress** — operator-only read-only operations dashboard for API liveness/readiness and existing opt-in, bearer-protected HTTP metrics. Server-side exact-user allowlist; never expose the scrape secret or raw Prometheus labels. This does not add alerting, provider integration or production-readiness evidence.
+- ADV-006: **Complete — PR #100 merged** as `a6cf0edba1fcd4066a97d9f1b3f73a5ba017f778`. The operator-only read-only `/operations` dashboard enforces a server-side exact-user allowlist, checks API liveness/readiness and optionally reads existing bearer-protected HTTP metrics without returning scrape credentials or raw metric labels. It does not add alerting, provider integration or production-readiness evidence.
 
 ## Proposed sequencing principles
 
@@ -873,3 +873,10 @@ Only after the core platform is stable:
 - **Status:** Complete for development only — `FEATURE_FLAGS_API_URL` is present on Render's `feature-flags-web-dev-qskg` service and points to the API's HTTPS origin.
 - **Deployment:** Render deploy `dep-dcbaioou01pc73fou4j0` reached `live` on 2026-12-07. The build completed successfully and the replacement Next.js process logged `Ready`.
 - **Boundary:** This is development-only service configuration. No production service, credential, domain, database, migration, or production-readiness gate was changed. An independent public HTTP/browser smoke check was not completed.
+
+## QA-019 — cross-browser operator-only operations dashboard access denial (in progress)
+
+- **Branch:** `test/qa-019-operations-dashboard-access`, based on PR #141 merge `dd4e8a81064377ae11c2cab9f88d1e2ec94b744a`.
+- **Coverage:** Extend the existing pinned Chromium/Firefox/WebKit authenticated-entry smoke to verify an anonymous visit to `/operations` redirects to sign-in with the callback preserved, and a signed-in regular test user receives HTTP 404 without operations content. CI supplies a malformed `PLATFORM_OPERATOR_USER_IDS` value, proving the allowlist fails closed at the page boundary.
+- **Contract:** Structural CI asserts the explicit operator check runs before the operations snapshot/health/metrics probes.
+- **Boundary:** Disposable CI account/database and deliberately malformed non-production allowlist only. No operator account, scrape secret, production service or runtime behavior is changed.
