@@ -314,6 +314,12 @@ async function signIn(page, email) {
   await page.waitForLoadState("load");
 
   async function fillAndSubmit() {
+    // A load event only confirms document resources; wait for the React auth
+    // client to hydrate before sending a click through the delegated handler.
+    await page.locator('form.auth-form[data-hydrated="true"]').waitFor({
+      state: "visible",
+      timeout: 15_000,
+    });
     await page.locator('input[name="email"]').waitFor({ state: "visible" });
     await page.locator('input[name="email"]').fill(email);
     await page.locator('input[name="password"]').fill(password);
