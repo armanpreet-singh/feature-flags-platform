@@ -358,6 +358,8 @@ export function ApprovalPolicyForm({
     updateApprovalPolicyAction,
     initialActionState,
   );
+  // Keep this false through server render/initial hydration; browser tests wait
+  // until React's controlled field values have been synchronized by the effect.
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
