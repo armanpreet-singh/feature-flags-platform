@@ -16,7 +16,8 @@ const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPo
   readFile(new URL("../apps/web/tooling/multi-browser-project-flag-lifecycle-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-approval-delegation-lifecycle-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-approval-quorum-smoke.mjs", import.meta.url), "utf8"),
-  readFile(new URL("../apps/web/components/dashboard-forms.tsx", import.meta.url), "utf8"),  readFile(new URL("../apps/web/tooling/approval-test-helpers.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/components/dashboard-forms.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/tooling/approval-test-helpers.mjs", import.meta.url), "utf8"),
 ]);
 
 test("CI installs exact-pinned Playwright binaries for all supported engines", () => {
@@ -611,8 +612,8 @@ test("cross-browser quorum journey denies an uncast delegated vote after grant e
 });
 
 test("the quorum journey synchronizes the form and verifies the saved policy before database persistence", () => {
-  assert.match(dashboardForms, /data-hydrated=\\{hydrated \\? "true" : "false"\\}/);
-  assert.match(dashboardForms, /data-expiry-days=\\{selectedExpiryDays\\}/);
+  assert.match(dashboardForms, /data-hydrated=\{hydrated \\? "true" : "false"\}/);
+  assert.match(dashboardForms, /data-expiry-days=\{selectedExpiryDays\}/);
 
   const saveStart = approvalQuorumRunner.indexOf("async function saveQuorumPolicy(pool, page, requiredApprovals)");
   const saveEnd = approvalQuorumRunner.indexOf("async function saveDelegatedQuorumPolicy", saveStart);
@@ -639,9 +640,10 @@ test("the quorum journey synchronizes the form and verifies the saved policy bef
   assert.ok(delegated.includes("await waitForPolicySaveResult(page, {"));
 });
 
-\ntest("the lifecycle policy setup uses the shared synchronization contract before persistence", () => {
-  assert.match(dashboardForms, /data-hydrated=\\{hydrated \\? "true" : "false"\\}/);
-  assert.match(dashboardForms, /data-expiry-days=\\{selectedExpiryDays\\});
+
+test("the lifecycle policy setup uses the shared synchronization contract before persistence", () => {
+  assert.match(dashboardForms, /data-hydrated=\{hydrated \\? "true" : "false"\}/);
+  assert.match(dashboardForms, /data-expiry-days=\{selectedExpiryDays\});
   const setupStart = approvalLifecycleRunner.indexOf("async function ensureSingleApprovalPolicy(pool, page) {");
   const setupEnd = approvalLifecycleRunner.indexOf("async function seedLifecycleFixture", setupStart);
   const setup = approvalLifecycleRunner.slice(setupStart, setupEnd);
@@ -670,7 +672,7 @@ test("approval browser journeys share policy helpers and fail closed on pending 
   }
 
   const registerStart = approvalQuorumRunner.indexOf("async function register({");
-  const registerEnd = approvalQuorumRunner.indexOf("\\nasync function readUserId", registerStart);
+  const registerEnd = approvalQuorumRunner.indexOf("\nasync function readUserId", registerStart);
   const registerBody = approvalQuorumRunner.slice(registerStart, registerEnd);
   const pendingWait = registerBody.indexOf("await waitForPendingRegistration()");
   const persistedCheck = registerBody.indexOf("await waitForPersistedAccount()");
