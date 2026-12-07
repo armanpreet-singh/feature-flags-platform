@@ -372,6 +372,7 @@ export function ApprovalPolicyForm({
       action={formAction}
       className="dashboard-approval-policy-form"
       data-delegation-enabled={selectedDelegationEnabled}
+      data-expiry-days={selectedExpiryDays}
       data-hydrated={hydrated ? "true" : "false"}
       data-required-approvals={selectedApprovals}
     >
