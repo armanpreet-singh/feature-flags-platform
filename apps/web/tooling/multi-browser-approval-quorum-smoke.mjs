@@ -86,6 +86,29 @@ function knownWebKitDiagnostic(message) {
     resource.startsWith("dashboard/approvals?_rsc=");
 }
 
+async function waitForRegistrationState(page, { waitUntilSettled = false, timeoutMs }) {
+  return page.waitForFunction((waitForSettlement) => {
+    const url = new URL(window.location.href);
+    const status = document.querySelector('[role="status"]')?.textContent?.trim() ?? "";
+    if (
+      url.pathname === "/sign-in" &&
+      url.searchParams.get("registered") === "1" &&
+      status.includes("If your registration was accepted")
+    ) return "registered";
+
+    const error = document.querySelector('.auth-error[role="alert"]')?.textContent?.trim();
+    if (error) return "error:" + error;
+
+    const submit = document.querySelector("button.auth-submit");
+    if (submit?.disabled && submit.textContent?.includes("Please wait")) {
+      return waitForSettlement ? null : "pending";
+    }
+    return waitForSettlement ? "settled" : null;
+  }, waitUntilSettled, { timeout: timeoutMs })
+    .then((handle) => handle.jsonValue())
+    .catch(() => null);
+}
+
 async function register({
   pool,
   page,
@@ -109,60 +132,40 @@ async function register({
     // The sign-up form uses a client-side router.replace. Wait for the hydrated
     // success state rather than requiring a document navigation that WebKit may
     // not emit when its RSC transition stalls.
-    return page.waitForFunction(() => {
-      const url = new URL(window.location.href);
-      const status = document.querySelector('[role="status"]')?.textContent?.trim() ?? "";
-      if (
-        url.pathname === "/sign-in" &&
-        url.searchParams.get("registered") === "1" &&
-        status.includes("If your registration was accepted")
-      ) return "registered";
-
-      const error = document.querySelector('.auth-error[role="alert"]')?.textContent?.trim();
-      if (error) return "error:" + error;
-
-      const submit = document.querySelector("button.auth-submit");
-      if (submit?.disabled && submit.textContent?.includes("Please wait")) return "pending";
-      return null;
-    }, null, { timeout: 10_000 }).catch(() => null);
+    return waitForRegistrationState(page, { timeoutMs: 10_000 });
   }
 
   async function waitForPendingRegistration() {
-    return page.waitForFunction(() => {
-      const url = new URL(window.location.href);
-      const status = document.querySelector('[role="status"]')?.textContent?.trim() ?? "";
-      if (
-        url.pathname === "/sign-in" &&
-        url.searchParams.get("registered") === "1" &&
-        status.includes("If your registration was accepted")
-      ) return "registered";
-
-      const error = document.querySelector('.auth-error[role="alert"]')?.textContent?.trim();
-      if (error) return "error:" + error;
-
-      const submit = document.querySelector("button.auth-submit");
-      if (submit?.disabled && submit.textContent?.includes("Please wait")) return null;
-      return "settled";
-    }, null, { timeout: 30_000 }).catch(() => null);
+    return waitForRegistrationState(page, { waitUntilSettled: true, timeoutMs: 30_000 });
   }
 
   // This direct query is deliberately isolated: the smoke runs against disposable
   // CI PostgreSQL and needs an authoritative account-exists check when the public
   // sign-up flow succeeds but WebKit fails to complete its client-side transition.
   async function waitForPersistedAccount() {
-    return waitForCondition({
+    let databaseReadError = null;
+    const result = await waitForCondition({
       read: async () => {
-        const result = await pool.query(
-          'SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1',
-          [email],
-        );
-        return result.rows[0]?.id ?? null;
+        try {
+          const query = await pool.query(
+            'SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1',
+            [email],
+          );
+          return query.rows[0]?.id ?? null;
+        } catch (error) {
+          databaseReadError = error;
+          throw error;
+        }
       },
       isSatisfied: (id) => typeof id === "string",
       timeoutMs: 5_000,
       pollIntervalMs: 250,
       timeoutMessage: () => "Registration did not persist the expected account for " + email,
-    }).catch(() => null);
+    }).catch((error) => {
+      if (databaseReadError) throw databaseReadError;
+      return null;
+    });
+    return result;
   }
 
   async function verifyConfirmationPage() {
