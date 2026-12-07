@@ -116,6 +116,17 @@ test("the cross-browser approval lifecycle smoke is wired into the disposable ap
   assert.ok(approvalLifecycleRunner.includes('{ name: "Chromium", browserType: chromium }'));
   assert.ok(approvalLifecycleRunner.includes('{ name: "Firefox", browserType: firefox }'));
   assert.ok(approvalLifecycleRunner.includes('{ name: "WebKit", browserType: webkit }'));
+  const signInStart = approvalLifecycleRunner.indexOf("async function signIn(page, email) {");
+  const signInEnd = approvalLifecycleRunner.indexOf("async function signOut(page, email)", signInStart);
+  const signInHelper = approvalLifecycleRunner.slice(signInStart, signInEnd);
+  assert.ok(signInStart >= 0 && signInEnd > signInStart);
+  assert.ok(signInHelper.includes("page.waitForFunction((address) =>"));
+  assert.ok(signInHelper.includes('window.location.pathname === "/profile" && body.includes(address)'));
+  assert.ok(signInHelper.includes('const profileUrl = new URL("/profile", baseUrl).toString()'));
+  assert.ok(signInHelper.includes('await page.goto(profileUrl, { waitUntil: "domcontentloaded" })'));
+  assert.ok(signInHelper.includes("Sign-in did not reach the authenticated profile"));
+  assert.ok(!signInHelper.includes('await page.waitForURL((url) => url.pathname === "/profile"'),
+    "the WebKit smoke must not depend solely on a client-side profile navigation event");
   assert.ok(approvalLifecycleRunner.includes("/dashboard/approvals"));
   assert.ok(approvalLifecycleRunner.includes("nextExpiryDays = expiry === 30 ? 29 : expiry + 1"));
   assert.ok(approvalLifecycleRunner.includes("Approval policy saved\\."));
