@@ -96,7 +96,9 @@ async function signIn(page, email) {
     const error = document.querySelector('.auth-error[role="alert"]')?.textContent?.trim();
     if (window.location.pathname === "/sign-in" && error) return "error";
     return null;
-  }, email, { timeout: 20_000 }).catch(() => null);
+  }, email, { timeout: 20_000 })
+    .then((handle) => handle.jsonValue())
+    .catch(() => null);
 
   if (clientNavigation !== "profile") {
     await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
