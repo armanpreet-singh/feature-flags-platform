@@ -184,16 +184,54 @@ async function ensureOrganization(pool, page) {
 
 async function ensureSingleApprovalPolicy(pool, page) {
   await page.goto(new URL("/dashboard/approvals", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.locator(".dashboard-approval-policy-form").waitFor({ state: "visible", timeout: 60_000 });
-  await page.locator('select[name="requiredApprovals"]').selectOption("1");
-  const expiry = Number(await page.locator('input[name="requestExpiryDays"]').inputValue());
+  await page.waitForLoadState("load");
+  const policyForm = page.locator(".dashboard-approval-policy-form");
+  await policyForm.waitFor({ state: "visible", timeout: 60_000 });
+  await page.waitForFunction(
+    () => document.querySelector(".dashboard-approval-policy-form")?.getAttribute("data-hydrated") === "true",
+    null,
+    { timeout: 30_000 },
+  );
+
+  const approvalsSelect = policyForm.locator('select[name="requiredApprovals"]');
+  await approvalsSelect.selectOption("1");
+  const expiryInput = policyForm.locator('input[name="requestExpiryDays"]');
+  const expiry = Number(await expiryInput.inputValue());
   assert.ok(Number.isInteger(expiry) && expiry >= 1 && expiry <= 30, "Owner approval form must render a valid expiry window");
   const nextExpiryDays = expiry === 30 ? 29 : expiry + 1;
-  await page.locator('input[name="requestExpiryDays"]').fill(String(nextExpiryDays));
-  const delegationToggle = page.locator('input[aria-label="Allow approval delegation"]');
+  await expiryInput.fill(String(nextExpiryDays));
+  const delegationToggle = policyForm.locator('input[aria-label="Allow approval delegation"]');
   if (await delegationToggle.isChecked()) await delegationToggle.uncheck();
-  await page.locator(".dashboard-approval-policy-form button[type=\"submit\"]").click();
-  await page.getByText(/Approval policy saved\./).waitFor({ state: "visible", timeout: 30_000 });
+
+  await page.waitForFunction(
+    ({ expectedExpiryDays }) => {
+      const form = document.querySelector(".dashboard-approval-policy-form");
+      const approvalSelect = form?.querySelector('select[name="requiredApprovals"]');
+      const expiryControl = form?.querySelector('input[name="requestExpiryDays"]');
+      const delegationInput = form?.querySelector('input[name="approvalDelegationEnabled"]');
+      return form?.getAttribute("data-required-approvals") === "1" &&
+        form?.getAttribute("data-expiry-days") === String(expectedExpiryDays) &&
+        form?.getAttribute("data-delegation-enabled") === "false" &&
+        approvalSelect?.value === "1" &&
+        expiryControl?.value === String(expectedExpiryDays) &&
+        delegationInput?.value === "false";
+    },
+    { expectedExpiryDays: nextExpiryDays },
+    { timeout: 30_000 },
+  );
+
+  await policyForm.locator('button[type="submit"]').click();
+  await page.waitForFunction(
+    ({ expectedExpiryDays }) => {
+      const notice = document.querySelector(".dashboard-approval-policy-form [role='status']")
+        ?.textContent?.replace(/\\s+/g, " ").trim() ?? "";
+      return notice.startsWith(
+        `Approval policy saved. New requests require 1 independent approval(s), expire after ${expectedExpiryDays} days, and delegation is disabled.`,
+      );
+    },
+    { expectedExpiryDays: nextExpiryDays },
+    { timeout: 30_000 },
+  );
 
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
@@ -212,7 +250,6 @@ async function ensureSingleApprovalPolicy(pool, page) {
   }
   throw new Error("Owner approval policy did not persist the one-admin-vote test policy");
 }
-
 async function seedLifecycleFixture(pool, engineName) {
   const fixture = {
     projectId: randomUUID(),
