@@ -358,15 +358,23 @@ export function ApprovalPolicyForm({
     updateApprovalPolicyAction,
     initialActionState,
   );
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     setSelectedApprovals(String(requiredApprovals));
     setSelectedExpiryDays(String(requestExpiryDays));
     setSelectedDelegationEnabled(String(approvalDelegationEnabled));
+    setHydrated(true);
   }, [requiredApprovals, requestExpiryDays, approvalDelegationEnabled]);
 
   return (
-    <form action={formAction} className="dashboard-approval-policy-form">
+    <form
+      action={formAction}
+      className="dashboard-approval-policy-form"
+      data-delegation-enabled={selectedDelegationEnabled}
+      data-hydrated={hydrated ? "true" : "false"}
+      data-required-approvals={selectedApprovals}
+    >
       <input
         name="approvalDelegationEnabled"
         type="hidden"
