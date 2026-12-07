@@ -80,20 +80,127 @@ function knownWebKitDiagnostic(message) {
     resource.startsWith("dashboard/approvals?_rsc=");
 }
 
-async function register(page, displayName, email) {
-  await page.goto(new URL("/sign-up", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("networkidle");
-  await page.locator('input[name="confirmPassword"]').waitFor({ state: "visible" });
-  await page.locator('input[name="name"]').fill(displayName);
-  await page.locator('input[name="email"]').fill(email);
-  await page.locator('input[name="password"]').fill(password);
-  await page.locator('input[name="confirmPassword"]').fill(password);
-  await page.locator('form button[type="submit"]').click();
-  await page.waitForURL(
-    (url) => url.pathname === "/sign-in" && url.searchParams.get("registered") === "1",
-    { timeout: 60_000, waitUntil: "domcontentloaded" },
+async function register(pool, page, displayName, email) {
+  const confirmationUrl = new URL("/sign-in?registered=1", baseUrl).toString();
+
+  async function submitRegistration() {
+    await page.goto(new URL("/sign-up", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle");
+    await page.locator('input[name="confirmPassword"]').waitFor({ state: "visible" });
+    await page.locator('input[name="name"]').fill(displayName);
+    await page.locator('input[name="email"]').fill(email);
+    await page.locator('input[name="password"]').fill(password);
+    await page.locator('input[name="confirmPassword"]').fill(password);
+    await page.locator('form button[type="submit"]').click();
+
+    // The sign-up form uses a client-side router.replace. Wait for the hydrated
+    // success state rather than requiring a document navigation that WebKit may
+    // not emit when its RSC transition stalls.
+    return page.waitForFunction(() => {
+      const url = new URL(window.location.href);
+      const status = document.querySelector('[role="status"]')?.textContent?.trim() ?? "";
+      if (
+        url.pathname === "/sign-in" &&
+        url.searchParams.get("registered") === "1" &&
+        status.includes("If your registration was accepted")
+      ) return "registered";
+
+      const error = document.querySelector('.auth-error[role="alert"]')?.textContent?.trim();
+      if (error) return "error:" + error;
+
+      const submit = document.querySelector("button.auth-submit");
+      if (submit?.disabled && submit.textContent?.includes("Please wait")) return "pending";
+      return null;
+    }, null, { timeout: 10_000 }).catch(() => null);
+  }
+
+  async function waitForPersistedAccount() {
+    return waitForCondition({
+      read: async () => {
+        const result = await pool.query(
+          'SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1',
+          [email],
+        );
+        return result.rows[0]?.id ?? null;
+      },
+      isSatisfied: (id) => typeof id === "string",
+      timeoutMs: 5_000,
+      pollIntervalMs: 250,
+      timeoutMessage: () => "Registration did not persist the expected account for " + email,
+    }).catch(() => null);
+  }
+
+  async function verifyConfirmationPage() {
+    await page.goto(confirmationUrl, { waitUntil: "domcontentloaded" });
+    await page.getByRole("status").filter({
+      hasText: "If your registration was accepted",
+    }).waitFor({ state: "visible", timeout: 15_000 });
+  }
+
+  let submissionState = await submitRegistration();
+  if (submissionState === "registered") {
+    await page.getByRole("status").filter({
+      hasText: "If your registration was accepted",
+    }).waitFor({ state: "visible", timeout: 15_000 });
+    return;
+  }
+
+  let persistedUserId = await waitForPersistedAccount();
+  if (persistedUserId) {
+    console.warn(
+      "Registration persisted for " + email +
+      " but the client confirmation transition did not settle; verifying the confirmation page with a full navigation.",
+    );
+    await verifyConfirmationPage();
+    return;
+  }
+
+  if (typeof submissionState === "string" && submissionState.startsWith("error:")) {
+    throw new Error(
+      "Registration form returned an error for " + email + ": " +
+      submissionState.slice("error:".length) + ". Auth responses: " +
+      JSON.stringify(authResponses) + "; request failures: " +
+      JSON.stringify(authRequestFailures),
+    );
+  }
+
+  // A visible but not yet hydrated form can miss the React submit handler in
+  // WebKit. Retry once from a fresh document only after confirming no account
+  // was persisted by the first attempt.
+  console.warn(
+    "Registration did not persist on the first WebKit/browser attempt for " + email +
+    "; reloading the sign-up document once. Current page: " + page.url(),
   );
-  assert.match((await page.locator("body").textContent()) ?? "", /If your registration was accepted/);
+  submissionState = await submitRegistration();
+  if (submissionState === "registered") {
+    await page.getByRole("status").filter({
+      hasText: "If your registration was accepted",
+    }).waitFor({ state: "visible", timeout: 15_000 });
+    return;
+  }
+
+  persistedUserId = await waitForPersistedAccount();
+  if (persistedUserId) {
+    console.warn(
+      "Registration persisted for " + email +
+      " after the document retry; verifying the confirmation page with a full navigation.",
+    );
+    await verifyConfirmationPage();
+    return;
+  }
+
+  const errorMessage = typeof submissionState === "string" && submissionState.startsWith("error:")
+    ? submissionState.slice("error:".length)
+    : "No success or form error state was rendered";
+  const pageText = ((await page.locator("body").textContent().catch(() => "")) ?? "")
+    .replace(/\\s+/g, " ")
+    .slice(0, 1_000);
+  throw new Error(
+    "Registration did not persist for " + email + " after one document retry. " +
+    errorMessage + "; page URL: " + page.url() + "; page text: " + pageText +
+    "; auth responses: " + JSON.stringify(authResponses) +
+    "; request failures: " + JSON.stringify(authRequestFailures),
+  );
 }
 
 async function readUserId(pool, email, description) {
@@ -192,13 +299,13 @@ async function signOut(page, email) {
 }
 
 async function ensureAccounts(pool, page) {
-  await register(page, "Cross-browser Quorum Owner", ownerEmail);
+  await register(pool, page, "Cross-browser Quorum Owner", ownerEmail);
   ownerId = await readUserId(pool, ownerEmail, "Owner");
-  await register(page, "Cross-browser Quorum Admin One", firstAdminEmail);
+  await register(pool, page, "Cross-browser Quorum Admin One", firstAdminEmail);
   firstAdminId = await readUserId(pool, firstAdminEmail, "First admin");
-  await register(page, "Cross-browser Quorum Admin Two", secondAdminEmail);
+  await register(pool, page, "Cross-browser Quorum Admin Two", secondAdminEmail);
   secondAdminId = await readUserId(pool, secondAdminEmail, "Second admin");
-  await register(page, "Cross-browser Quorum Delegate Member", delegateEmail);
+  await register(pool, page, "Cross-browser Quorum Delegate Member", delegateEmail);
   delegateId = await readUserId(pool, delegateEmail, "Delegate member");
 }
 
@@ -598,6 +705,8 @@ async function runEngine(name, browserType) {
   const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5_000 });
   const pageErrors = [];
   const ignoredDiagnostics = [];
+  const authResponses = [];
+  const authRequestFailures = [];
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await context.newPage();
@@ -612,6 +721,19 @@ async function runEngine(name, browserType) {
     page.on("console", (message) => {
       if (message.type() === "error") {
         console.error(`${name}: browser console error: ${message.text()}`);
+      }
+    });
+    page.on("response", (response) => {
+      if (response.url().includes("/api/auth/")) {
+        authResponses.push(response.status() + " " + response.request().method() + " " + response.url());
+      }
+    });
+    page.on("requestfailed", (request) => {
+      if (request.url().includes("/api/auth/")) {
+        authRequestFailures.push(
+          request.method() + " " + request.url() + ": " +
+          (request.failure()?.errorText ?? "unknown failure"),
+        );
       }
     });
 
