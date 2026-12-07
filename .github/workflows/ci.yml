@@ -64,7 +64,7 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Lint cross-browser browser harnesses and smoke contract
-        run: pnpm dlx @biomejs/biome@2.6.10 lint apps/web/tooling/multi-browser-approval-lifecycle-smoke.mjs apps/web/tooling/multi-browser-project-flag-lifecycle-smoke.mjs apps/web/tooling/multi-browser-approval-delegation-lifecycle-smoke.mjs apps/web/tooling/multi-browser-approval-quorum-smoke.mjs tooling/multi-browser-smoke-contract.test.mjs --max-diagnostics=1000
+        run: pnpm dlx @biomejs/biome@2.6.10 lint apps/web/tooling/multi-browser-auth-smoke.mjs apps/web/tooling/multi-browser-approval-lifecycle-smoke.mjs apps/web/tooling/multi-browser-project-flag-lifecycle-smoke.mjs apps/web/tooling/multi-browser-approval-delegation-lifecycle-smoke.mjs apps/web/tooling/multi-browser-approval-quorum-smoke.mjs tooling/multi-browser-smoke-contract.test.mjs --max-diagnostics=1000
 
       - name: Lint workspace JavaScript and TypeScript sources
         run: pnpm lint
@@ -312,6 +312,7 @@ jobs:
           MULTI_BROWSER_APPROVAL_DELEGATION_E2E: "true"
           AUTH_TEST_BASE_URL: "http://127.0.0.1:4317"
           ORGANIZATION_INVITATION_EMAIL_MODE: "stub"
+          PLATFORM_OPERATOR_USER_IDS: "invalid operator id"
         run: pnpm smoke
 
       - name: Build API container image

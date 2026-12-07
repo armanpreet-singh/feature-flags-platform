@@ -6,7 +6,7 @@ import test from "node:test";
 // scenario ordering. Runtime behavior is exercised by the browser smoke jobs;
 // update these guards alongside intentional smoke-runner refactors.
 
-const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers] = await Promise.all([
+const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers, operationsDashboardPage] = await Promise.all([
   readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
   readFile(new URL("./smoke-apps.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-auth-smoke.mjs", import.meta.url), "utf8"),
@@ -18,6 +18,7 @@ const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPo
   readFile(new URL("../apps/web/tooling/multi-browser-approval-quorum-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/components/dashboard-forms.tsx", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/approval-test-helpers.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/app/operations/page.tsx", import.meta.url), "utf8"),
 ]);
 
 test("CI installs exact-pinned Playwright binaries for all supported engines", () => {
@@ -691,3 +692,24 @@ test("approval browser journeys share policy helpers and fail closed on pending 
     "an unknown submission outcome must never trigger a duplicate registration attempt");
 });
 
+
+test("QA-019 verifies the operator-only operations dashboard boundary in all browsers", () => {
+  assert.match(workflow, /PLATFORM_OPERATOR_USER_IDS: "invalid operator id"/);
+  assert.match(browserRunner, /\{ name: "Chromium", browserType: chromium \}/);
+  assert.match(browserRunner, /\{ name: "Firefox", browserType: firefox \}/);
+  assert.match(browserRunner, /\{ name: "WebKit", browserType: webkit \}/);
+  assert.match(browserRunner, /new URL\("\/operations", baseUrl\)/);
+  assert.match(browserRunner, /operationsRedirect\.searchParams\.get\("callbackURL"\),\s*"\/operations"/);
+  assert.match(browserRunner, /operationsDeniedResponse\?\.status\(\),\s*404/);
+  assert.match(browserRunner, /Operations overview\|API liveness\|API readiness\|HTTP metrics/);
+  const operatorGate = operationsDashboardPage.indexOf(
+    "if (!isPlatformOperatorId(session.user.id)) notFound();",
+  );
+  const snapshotLoad = operationsDashboardPage.indexOf(
+    "const snapshot = await loadOperationsSnapshot();",
+  );
+  assert.ok(
+    operatorGate >= 0 && snapshotLoad > operatorGate,
+    "operator authorization must run before any operations health or metrics probe",
+  );
+});

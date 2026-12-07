@@ -91,6 +91,25 @@ async function runAuthenticationJourney(name, browserType) {
       "/dashboard/approvals",
       name + " did not preserve the protected destination",
     );
+    const operationsAnonymousResponse = await page.goto(
+      new URL("/operations", baseUrl).toString(),
+      { waitUntil: "domcontentloaded" },
+    );
+    assert.equal(
+      operationsAnonymousResponse?.status(),
+      200,
+      name + " could not load the anonymous operations redirect",
+    );
+    await page.waitForURL(
+      (url) => url.pathname === "/sign-in",
+      { timeout: 60_000, waitUntil: "domcontentloaded" },
+    );
+    const operationsRedirect = new URL(page.url());
+    assert.equal(
+      operationsRedirect.searchParams.get("callbackURL"),
+      "/operations",
+      name + " did not preserve the operations sign-in destination",
+    );
     await page.locator('input[name="email"]').waitFor({ state: "visible" });
     await page.locator('input[name="password"]').waitFor({ state: "visible" });
 
@@ -154,6 +173,22 @@ async function runAuthenticationJourney(name, browserType) {
     const profileText = await page.locator("body").innerText();
     assert.match(profileText, /Your profile/);
     assert.ok(profileText.includes(email), name + " profile did not show the registered account");
+
+    const operationsDeniedResponse = await page.goto(
+      new URL("/operations", baseUrl).toString(),
+      { waitUntil: "domcontentloaded" },
+    );
+    assert.equal(
+      operationsDeniedResponse?.status(),
+      404,
+      name + " non-operator account could access the operations dashboard",
+    );
+    const operationsDeniedText = await page.locator("body").innerText();
+    assert.doesNotMatch(
+      operationsDeniedText,
+      /Operations overview|API liveness|API readiness|HTTP metrics/,
+      name + " received protected operations dashboard content",
+    );
     assert.deepEqual(pageErrors, [], name + " reported uncaught page errors: " + pageErrors.join("; "));
 
     if (ignoredDevDiagnostics.length > 0) {
