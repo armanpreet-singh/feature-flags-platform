@@ -23,7 +23,7 @@ import {
   APPROVAL_DELEGATION_WRITE_RATE_LIMIT,
   APPROVAL_POLICY_READ_RATE_LIMIT,
   APPROVAL_POLICY_WRITE_RATE_LIMIT,
-  APPROVAL_READ_RATE_LIMIT,
+  APPROVAL_REQUEST_READ_RATE_LIMIT,
   AUDIT_EVENTS_READ_RATE_LIMIT,
   EVALUATION_CREDENTIAL_ISSUE_RATE_LIMIT,
   EVALUATION_CREDENTIAL_REVOKE_RATE_LIMIT,
@@ -94,7 +94,7 @@ const organizationRoutes = [
     routes: {
       getPolicy: { permission: "approval:read", rateLimit: APPROVAL_POLICY_READ_RATE_LIMIT },
       updatePolicy: { permission: "approval:policy", rateLimit: APPROVAL_POLICY_WRITE_RATE_LIMIT },
-      list: { permission: "flag:read", rateLimit: APPROVAL_READ_RATE_LIMIT },
+      list: { permission: "flag:read", rateLimit: APPROVAL_REQUEST_READ_RATE_LIMIT },
       approve: { permission: "flag:read", rateLimit: APPROVAL_DECISION_RATE_LIMIT },
       reject: { permission: "flag:read", rateLimit: APPROVAL_DECISION_RATE_LIMIT },
       cancel: { permission: "flag:update", rateLimit: APPROVAL_CANCELLATION_RATE_LIMIT },
