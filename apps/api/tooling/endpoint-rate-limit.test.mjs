@@ -138,16 +138,35 @@ test("approval dashboard read routes use separate 60-request per-minute budgets"
 
   const scopes = new Set(policies.map(({ actual }) => actual?.scope));
   assert.equal(scopes.size, policies.length, "each dashboard read must own an independent rate-limit scope");
-
-  const limiter = new EvaluationRateLimiter();
-  const identity = "owner-subject-hash";
   for (const { name, actual, expected } of policies) {
     assert.deepEqual(actual, expected, name + " route must use its declared policy");
     assert.equal(actual.identity, "managementPrincipal", name + " route must key the limit by a verified principal");
     assert.equal(actual.maxRequests, 60, name + " route must retain the 60-request budget");
     assert.equal(actual.windowMs, 60_000, name + " route must retain the one-minute window");
+  }
 
-    for (let index = 0; index < actual.maxRequests; index += 1) {
+  const limiter = new EvaluationRateLimiter();
+  const identity = "owner-subject-hash";
+  const [inbox, policy, delegations] = policies.map(({ actual }) => actual);
+  for (let index = 0; index < inbox.maxRequests; index += 1) {
+    assert.equal(
+      limiter.consumeScoped(inbox.scope, identity, inbox.maxRequests, inbox.windowMs, 1_000).allowed,
+      true,
+    );
+  }
+  assert.equal(
+    limiter.consumeScoped(inbox.scope, identity, inbox.maxRequests, inbox.windowMs, 1_000).allowed,
+    false,
+    "the inbox must still reject request 61",
+  );
+
+  for (const [name, actual] of [["policy", policy], ["delegations", delegations]]) {
+    assert.equal(
+      limiter.consumeScoped(actual.scope, identity, actual.maxRequests, actual.windowMs, 1_000).allowed,
+      true,
+      "exhausting the inbox budget must not consume the " + name + " budget",
+    );
+    for (let index = 1; index < actual.maxRequests; index += 1) {
       assert.equal(
         limiter.consumeScoped(actual.scope, identity, actual.maxRequests, actual.windowMs, 1_000).allowed,
         true,
@@ -160,17 +179,6 @@ test("approval dashboard read routes use separate 60-request per-minute budgets"
       name + " route must still reject request 61",
     );
   }
-
-  assert.equal(
-    limiter.consumeScoped(APPROVAL_POLICY_READ_RATE_LIMIT.scope, identity, 60, 60_000, 1_000).allowed,
-    true,
-    "exhausting the inbox budget must not consume the policy-read budget",
-  );
-  assert.equal(
-    limiter.consumeScoped(APPROVAL_DELEGATION_READ_RATE_LIMIT.scope, identity, 60, 60_000, 1_000).allowed,
-    true,
-    "exhausting the inbox budget must not consume the delegation-read budget",
-  );
 });
 
 test("keeps endpoint identity buckets bounded and prunes expired entries under pressure", () => {
