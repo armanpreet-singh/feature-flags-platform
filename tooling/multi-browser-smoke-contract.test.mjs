@@ -192,7 +192,10 @@ test("the cross-browser approval quorum smoke is wired into the disposable app h
   assert.ok(approvalQuorumRunner.includes('SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1'));
   assert.ok(approvalQuorumRunner.includes('new URL("/sign-in?registered=1", baseUrl)'));
   assert.ok(approvalQuorumRunner.includes("await page.getByRole(\"status\").filter({"));
-  assert.ok(approvalQuorumRunner.includes("retry once from a fresh document only after confirming no account"));
+  assert.match(
+    approvalQuorumRunner,
+    /retry once from a fresh document only after confirming no account\s*\/\/\s*was persisted/i,
+  );
   assert.ok(approvalQuorumRunner.includes("JSON.stringify(authRequestFailures)"));
   assert.ok(approvalQuorumRunner.includes("await saveQuorumPolicy(pool, page, 2)"));
   assert.ok(approvalQuorumRunner.includes("await saveQuorumPolicy(pool, page, 1)"));
