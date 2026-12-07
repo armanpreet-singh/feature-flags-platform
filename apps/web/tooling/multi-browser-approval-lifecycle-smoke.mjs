@@ -3,6 +3,11 @@ import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import { realpath, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
+import {
+  waitForPolicyFormHydration,
+  waitForPolicyFormValues,
+  waitForPolicySaveResult,
+} from "./approval-test-helpers.mjs";
 import { Pool } from "pg";
 
 const expectedPlaywrightVersion = "1.65.2";
@@ -187,11 +192,7 @@ async function ensureSingleApprovalPolicy(pool, page) {
   await page.waitForLoadState("load");
   const policyForm = page.locator(".dashboard-approval-policy-form");
   await policyForm.waitFor({ state: "visible", timeout: 60_000 });
-  await page.waitForFunction(
-    () => document.querySelector(".dashboard-approval-policy-form")?.getAttribute("data-hydrated") === "true",
-    null,
-    { timeout: 30_000 },
-  );
+  await waitForPolicyFormHydration(page);
 
   const approvalsSelect = policyForm.locator('select[name="requiredApprovals"]');
   await approvalsSelect.selectOption("1");
@@ -203,35 +204,18 @@ async function ensureSingleApprovalPolicy(pool, page) {
   const delegationToggle = policyForm.locator('input[aria-label="Allow approval delegation"]');
   if (await delegationToggle.isChecked()) await delegationToggle.uncheck();
 
-  await page.waitForFunction(
-    ({ expectedExpiryDays }) => {
-      const form = document.querySelector(".dashboard-approval-policy-form");
-      const approvalSelect = form?.querySelector('select[name="requiredApprovals"]');
-      const expiryControl = form?.querySelector('input[name="requestExpiryDays"]');
-      const delegationInput = form?.querySelector('input[name="approvalDelegationEnabled"]');
-      return form?.getAttribute("data-required-approvals") === "1" &&
-        form?.getAttribute("data-expiry-days") === String(expectedExpiryDays) &&
-        form?.getAttribute("data-delegation-enabled") === "false" &&
-        approvalSelect?.value === "1" &&
-        expiryControl?.value === String(expectedExpiryDays) &&
-        delegationInput?.value === "false";
-    },
-    { expectedExpiryDays: nextExpiryDays },
-    { timeout: 30_000 },
-  );
+  await waitForPolicyFormValues(page, {
+    requiredApprovals: 1,
+    requestExpiryDays: nextExpiryDays,
+    delegationEnabled: false,
+  });
 
   await policyForm.locator('button[type="submit"]').click();
-  await page.waitForFunction(
-    ({ expectedExpiryDays }) => {
-      const notice = document.querySelector(".dashboard-approval-policy-form [role='status']")
-        ?.textContent?.replace(/\\s+/g, " ").trim() ?? "";
-      return notice.startsWith(
-        `Approval policy saved. New requests require 1 independent approval(s), expire after ${expectedExpiryDays} days, and delegation is disabled.`,
-      );
-    },
-    { expectedExpiryDays: nextExpiryDays },
-    { timeout: 30_000 },
-  );
+  await waitForPolicySaveResult(page, {
+    requiredApprovals: 1,
+    requestExpiryDays: nextExpiryDays,
+    delegationEnabled: false,
+  });
 
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
