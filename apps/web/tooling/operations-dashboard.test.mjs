@@ -300,6 +300,16 @@ test("operations metrics rejects oversized bodies before parsing or returning va
         : fakeResponse(200, { status: "ok" }),
       now: () => FIXED_OBSERVED_AT,
     }),
+    loadOperationsSnapshotData({
+      environment: {
+        FEATURE_FLAGS_API_URL: OPERATIONS_ORIGIN,
+        OPS_DASHBOARD_API_METRICS_TOKEN: VALID_METRICS_TOKEN,
+      },
+      fetchImpl: async (url) => new URL(url).pathname === "/metrics"
+        ? fakeResponse(200, Array.from({ length: 20_001 }, () => "x").join("\\n"))
+        : fakeResponse(200, { status: "ok" }),
+      now: () => FIXED_OBSERVED_AT,
+    }),
   ]);
 
   for (const snapshot of snapshots) {
