@@ -152,6 +152,36 @@ export function parsePrometheusMetrics(exposition) {
 const API_METRICS_TOKEN_PATTERN = /^[A-Za-z0-9._~-]{32,256}$/u;
 const REQUEST_TIMEOUT_MS = 3_000;
 
+async function readBoundedMetricsExposition(response) {
+  const contentLength = Number(response.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_METRICS_BYTES) {
+    await response.body?.cancel().catch(() => undefined);
+    return null;
+  }
+  if (!response.body) return "";
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const chunks = [];
+  let bytesRead = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytesRead += value.byteLength;
+      if (bytesRead > MAX_METRICS_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        return null;
+      }
+      chunks.push(decoder.decode(value, { stream: true }));
+    }
+    chunks.push(decoder.decode());
+    return chunks.join("");
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 /**
  * Read the bounded operations snapshot using injectable transport and runtime
  * inputs. The Next.js server-only facade supplies process.env and global fetch;
@@ -255,14 +285,8 @@ export async function loadOperationsSnapshotData({
       if (response.status === 429) return { status: "rate-limited", values: null };
       if (!response.ok) return { status: "unavailable", values: null };
 
-      const contentLength = Number(response.headers.get("content-length") ?? "0");
-      if (Number.isFinite(contentLength) && contentLength > MAX_METRICS_BYTES) {
-        return { status: "invalid-response", values: null };
-      }
-      const exposition = await response.text();
-      if (exposition.length > MAX_METRICS_BYTES) {
-        return { status: "invalid-response", values: null };
-      }
+      const exposition = await readBoundedMetricsExposition(response);
+      if (exposition === null) return { status: "invalid-response", values: null };
       const values = parsePrometheusMetrics(exposition);
       return values
         ? { status: "available", values }
