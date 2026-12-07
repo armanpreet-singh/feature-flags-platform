@@ -499,7 +499,7 @@ test("the quorum smoke narrowly filters the WebKit Turbopack dev HMR client chun
   const helper = approvalQuorumRunner.slice(helperStart, helperEnd);
   assert.match(helper, /message\.startsWith\("ChunkLoadError: Failed to load chunk \/_next\/static\/chunks\/%5Bturbopack%5D_browser_dev_hmr-client_hmr-client_ts_"/);
   assert.match(helper, /message\.includes\(" from module \[turbopack\]\/browser\/dev\/hmr-client\/hmr-client\.ts"\)/);
-  assert.match(helper, /resource\\.startsWith\\("sign-in\\?registered=1&_rsc="/);
+  assert.match(helper, /resource\.startsWith\("sign-in\?registered=1&_rsc="/);
   assert.match(helper, /return false/);
   assert.match(helper, /resource\.startsWith\("dashboard\/approvals\?_rsc="/);
 });
