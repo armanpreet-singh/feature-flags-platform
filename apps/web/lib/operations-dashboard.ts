@@ -29,5 +29,5 @@ export async function loadOperationsSnapshot(): Promise<OperationsSnapshot> {
     fetchImpl: fetch,
     now: () => new Date(),
     performanceNow: () => performance.now(),
-  });
+  }) as Promise<OperationsSnapshot>;
 }
