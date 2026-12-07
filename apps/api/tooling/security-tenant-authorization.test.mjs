@@ -19,7 +19,9 @@ import {
   ANALYTICS_STATS_READ_RATE_LIMIT,
   APPROVAL_CANCELLATION_RATE_LIMIT,
   APPROVAL_DECISION_RATE_LIMIT,
+  APPROVAL_DELEGATION_READ_RATE_LIMIT,
   APPROVAL_DELEGATION_WRITE_RATE_LIMIT,
+  APPROVAL_POLICY_READ_RATE_LIMIT,
   APPROVAL_POLICY_WRITE_RATE_LIMIT,
   APPROVAL_READ_RATE_LIMIT,
   AUDIT_EVENTS_READ_RATE_LIMIT,
@@ -90,7 +92,7 @@ const organizationRoutes = [
   {
     controller: ApprovalsController,
     routes: {
-      getPolicy: { permission: "approval:read", rateLimit: APPROVAL_READ_RATE_LIMIT },
+      getPolicy: { permission: "approval:read", rateLimit: APPROVAL_POLICY_READ_RATE_LIMIT },
       updatePolicy: { permission: "approval:policy", rateLimit: APPROVAL_POLICY_WRITE_RATE_LIMIT },
       list: { permission: "flag:read", rateLimit: APPROVAL_READ_RATE_LIMIT },
       approve: { permission: "flag:read", rateLimit: APPROVAL_DECISION_RATE_LIMIT },
@@ -101,7 +103,7 @@ const organizationRoutes = [
   {
     controller: ApprovalDelegationsController,
     routes: {
-      list: { permission: "flag:read", rateLimit: APPROVAL_READ_RATE_LIMIT },
+      list: { permission: "flag:read", rateLimit: APPROVAL_DELEGATION_READ_RATE_LIMIT },
       create: { permission: "approval:delegate", rateLimit: APPROVAL_DELEGATION_WRITE_RATE_LIMIT },
       accept: { permission: "flag:read", rateLimit: APPROVAL_DELEGATION_WRITE_RATE_LIMIT },
       decline: { permission: "flag:read", rateLimit: APPROVAL_DELEGATION_WRITE_RATE_LIMIT },
