@@ -9,6 +9,8 @@ API_RESPONSE=/tmp/feature-flags-api-health.json
 WEB_RESPONSE=/tmp/feature-flags-web-home.html
 API_AUTH_JWKS_URL="${AUTH_JWKS_URL:-http://127.0.0.1:3000/api/auth/jwks}"
 API_AUTH_JWT_ISSUER="${AUTH_JWT_ISSUER:-http://127.0.0.1:3000}"
+OPERATIONS_OPERATOR_TEST_EMAIL="${OPERATIONS_OPERATOR_TEST_EMAIL:-qa-operations-operator@example.test}"
+OPERATIONS_OPERATOR_TEST_PASSWORD="${OPERATIONS_OPERATOR_TEST_PASSWORD:-Operations-E2E-Password-123!}"
 
 node --input-type=module <<'NODE'
 import assert from "node:assert/strict";
@@ -135,6 +137,11 @@ fi
 
 if [[ "${MULTI_BROWSER_APPROVAL_DELEGATION_E2E:-false}" == "true" ]]; then
   npx --yes --package=playwright@1.65.2 -c 'PLAYWRIGHT_CLI="$(command -v playwright)" node apps/web/tooling/multi-browser-approval-delegation-lifecycle-smoke.mjs'
+fi
+
+if [[ "${MULTI_BROWSER_OPERATIONS_OPERATOR_E2E:-false}" == "true" ]]; then
+  source tooling/operations-operator-smoke-setup.sh
+  setup_operations_operator_smoke
 fi
 
 echo "API auth environment validation, API /health, web homepage smoke, and configured browser checks passed."
