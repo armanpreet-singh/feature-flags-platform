@@ -134,7 +134,9 @@ async function signIn(page, email) {
   if (clientNavigationError) {
     // WebKit may retain a valid session while a Next.js client transition stalls.
     // Verify the session with a full browser navigation to the protected page.
-    await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
+    // Do not wait for networkidle here: the Next.js development server can keep
+    // network activity open. The authenticated-profile probe above is bounded,
+    // and the following full-document navigation verifies the session cookie.
     const browserProfileText = (await page.locator("body").textContent().catch(() => "")) ?? "";
     if (new URL(page.url()).pathname !== "/profile" || !browserProfileText.includes(email)) {
       await page.goto(profileUrl, { waitUntil: "domcontentloaded" });
