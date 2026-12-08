@@ -9,6 +9,8 @@ API_RESPONSE=/tmp/feature-flags-api-health.json
 WEB_RESPONSE=/tmp/feature-flags-web-home.html
 API_AUTH_JWKS_URL="${AUTH_JWKS_URL:-http://127.0.0.1:3000/api/auth/jwks}"
 API_AUTH_JWT_ISSUER="${AUTH_JWT_ISSUER:-http://127.0.0.1:3000}"
+OPERATIONS_OPERATOR_TEST_EMAIL="${OPERATIONS_OPERATOR_TEST_EMAIL:-qa-operations-operator@example.test}"
+OPERATIONS_OPERATOR_TEST_PASSWORD="${OPERATIONS_OPERATOR_TEST_PASSWORD:-Operations-E2E-Password-123!}"
 
 node --input-type=module <<'NODE'
 import assert from "node:assert/strict";
@@ -135,6 +137,39 @@ fi
 
 if [[ "${MULTI_BROWSER_APPROVAL_DELEGATION_E2E:-false}" == "true" ]]; then
   npx --yes --package=playwright@1.65.2 -c 'PLAYWRIGHT_CLI="$(command -v playwright)" node apps/web/tooling/multi-browser-approval-delegation-lifecycle-smoke.mjs'
+fi
+
+if [[ "${MULTI_BROWSER_OPERATIONS_OPERATOR_E2E:-false}" == "true" ]]; then
+  operator_id="$(
+    AUTH_TEST_BASE_URL="http://127.0.0.1:$WEB_PORT" \
+    OPERATIONS_OPERATOR_TEST_EMAIL="$OPERATIONS_OPERATOR_TEST_EMAIL" \
+    OPERATIONS_OPERATOR_TEST_PASSWORD="$OPERATIONS_OPERATOR_TEST_PASSWORD" \
+    node apps/web/tooling/operations-operator-fixture.mjs
+  )"
+  if [[ -z "$operator_id" ]]; then
+    echo "The operations operator fixture did not return a user ID" >&2
+    exit 1
+  fi
+
+  # The allowlist is read server-side from process.env, so restart the local
+  # web process with the newly created disposable CI identity.
+  kill "$web_pid" 2>/dev/null || true
+  wait "$web_pid" 2>/dev/null || true
+  (
+    cd apps/web
+    NODE_ENV=development \
+      NEXT_TELEMETRY_DISABLED=1 \
+      PLATFORM_OPERATOR_USER_IDS="$operator_id" \
+      exec node node_modules/next/dist/bin/next dev \
+        --hostname 127.0.0.1 --port "$WEB_PORT"
+  ) >"$WEB_LOG" 2>&1 &
+  web_pid=$!
+  wait_for_http "http://127.0.0.1:$WEB_PORT" "$web_pid" "$WEB_LOG" "$WEB_RESPONSE"
+
+  AUTH_TEST_BASE_URL="http://127.0.0.1:$WEB_PORT" \
+  OPERATIONS_OPERATOR_TEST_EMAIL="$OPERATIONS_OPERATOR_TEST_EMAIL" \
+  OPERATIONS_OPERATOR_TEST_PASSWORD="$OPERATIONS_OPERATOR_TEST_PASSWORD" \
+    npx --yes --package=playwright@1.65.2 -c 'PLAYWRIGHT_CLI="$(command -v playwright)" node apps/web/tooling/multi-browser-operations-operator-smoke.mjs'
 fi
 
 echo "API auth environment validation, API /health, web homepage smoke, and configured browser checks passed."
