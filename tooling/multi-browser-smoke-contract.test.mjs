@@ -6,7 +6,7 @@ import test from "node:test";
 // scenario ordering. Runtime behavior is exercised by the browser smoke jobs;
 // update these guards alongside intentional smoke-runner refactors.
 
-const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers, operationsDashboardPage, authForm, operationsOperatorRunner, operationsOperatorFixture] = await Promise.all([
+const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers, operationsDashboardPage, authForm, operationsOperatorRunner, operationsOperatorFixture, operationsOperatorSetup] = await Promise.all([
   readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
   readFile(new URL("./smoke-apps.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-auth-smoke.mjs", import.meta.url), "utf8"),
@@ -22,6 +22,7 @@ const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPo
   readFile(new URL("../apps/web/components/auth-form.tsx", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-operations-operator-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/operations-operator-fixture.mjs", import.meta.url), "utf8"),
+  readFile(new URL("./operations-operator-smoke-setup.sh", import.meta.url), "utf8"),
 ]);
 
 test("CI installs exact-pinned Playwright binaries for all supported engines", () => {
@@ -726,7 +727,12 @@ test("QA-021 verifies allowlisted operator access and safe operations status ren
   assert.match(workflow, /MULTI_BROWSER_OPERATIONS_OPERATOR_E2E: "true"/);
   assert.match(workflow, /PLATFORM_OPERATOR_USER_IDS: "invalid operator id"/);
   assert.match(smokeRunner, /MULTI_BROWSER_OPERATIONS_OPERATOR_E2E:-false/);
-  assert.match(smokeRunner, /operations-operator-fixture\.mjs/);
+  assert.match(smokeRunner, /source tooling\/operations-operator-smoke-setup\.sh/);
+  assert.match(smokeRunner, /setup_operations_operator_smoke/);
+  assert.match(operationsOperatorSetup, /kill -TERM "\$web_pid"/);
+  assert.match(operationsOperatorSetup, /wait_for_web_port_release "\$WEB_PORT"/);
+  assert.match(operationsOperatorSetup, /PLATFORM_OPERATOR_USER_IDS="\$operator_id"/);
+  assert.match(operationsOperatorSetup, /wait_for_http/);
   assert.match(smokeRunner, /PLATFORM_OPERATOR_USER_IDS="\$operator_id"/);
   assert.match(smokeRunner, /multi-browser-operations-operator-smoke\.mjs/);
   assert.match(operationsOperatorFixture, /127\.0\.0\.1/);
