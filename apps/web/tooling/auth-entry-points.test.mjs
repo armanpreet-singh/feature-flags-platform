@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFile } from "node:fs/promises";
 
 import { emailAndPasswordConfiguration, emailVerificationConfiguration, passwordResetConfiguration } from "../lib/auth-methods.ts";
+const authFormSource = await readFile(new URL("../components/auth-form.tsx", import.meta.url), "utf8");
+const verificationPageSource = await readFile(new URL("../app/email-verified/page.tsx", import.meta.url), "utf8");
+const verificationButtonSource = await readFile(new URL("../components/send-verification-email-button.tsx", import.meta.url), "utf8");
+
 import {
   authRequestErrorMessage,
   normalizeAuthCallbackURL,
@@ -29,6 +34,16 @@ test("sends a time-bounded verification link after registration without auto-sig
     autoSignInAfterVerification: false,
     expiresIn: 60 * 60,
   });
+});
+
+test("requires verification before sign-in and offers a safe resend path", () => {
+  assert.match(authFormSource, /EMAIL_NOT_VERIFIED/);
+  assert.match(authFormSource, /SendVerificationEmailButton/);
+  assert.match(authFormSource, /\/email-verified\?callbackURL=/);
+  assert.match(verificationButtonSource, /authClient\.sendVerificationEmail/);
+  assert.match(verificationPageSource, /normalizeAuthCallbackURL/);
+  assert.match(verificationPageSource, /Continue to sign in/);
+  assert.match(verificationPageSource, /referrer: "no-referrer"/);
 });
 
 test("normalizes surrounding email whitespace without changing the address", () => {
