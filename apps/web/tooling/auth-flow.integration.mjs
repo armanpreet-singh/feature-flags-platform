@@ -266,8 +266,8 @@ async function verifyOrganizationManagement(userId, cookieHeader, existingOrgani
   assert.equal(userRow.rowCount, 1);
   assert.equal(
     userRow.rows[0].emailVerified,
-    false,
-    "This fixture deliberately has an unverified email; organization creation does not require invitation verification",
+    true,
+    "Only a verified account may receive the authenticated session used for organization creation",
   );
 
   const slug = "created-" + randomUUID().slice(0, 12);
