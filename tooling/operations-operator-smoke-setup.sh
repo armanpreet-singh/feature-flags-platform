@@ -55,17 +55,18 @@ start_operations_web_server() {
   if [[ "$metrics_mode" == "configured" ]]; then
     (
       cd apps/web
-      NODE_ENV=development \
+      env -u API_METRICS_TOKEN \
+        NODE_ENV=development \
         NEXT_TELEMETRY_DISABLED=1 \
         PLATFORM_OPERATOR_USER_IDS="$operator_id" \
         OPS_DASHBOARD_API_METRICS_TOKEN="$OPS_DASHBOARD_API_METRICS_TOKEN" \
-        exec node node_modules/next/dist/bin/next dev \
+        node node_modules/next/dist/bin/next dev \
         --hostname 127.0.0.1 --port "$WEB_PORT"
     ) >"$WEB_LOG" 2>&1 &
   else
     (
       cd apps/web
-      env -u OPS_DASHBOARD_API_METRICS_TOKEN \
+      env -u API_METRICS_TOKEN -u OPS_DASHBOARD_API_METRICS_TOKEN \
         NODE_ENV=development \
         NEXT_TELEMETRY_DISABLED=1 \
         PLATFORM_OPERATOR_USER_IDS="$operator_id" \
