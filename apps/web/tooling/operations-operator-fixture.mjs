@@ -12,14 +12,14 @@ assert.ok(
 assert.match(email, /^[^@\s]+@example\.test$/u, "The operator fixture must use an example.test address");
 assert.ok(password.length >= 12 && password.length <= 128, "The operator fixture password must meet auth policy");
 
-async function authRequest(path) {
+async function authRequest(path, body) {
   return fetch(new URL(path, baseUrl), {
     method: "POST",
     headers: {
       origin: baseUrl.origin,
       "content-type": "application/json",
     },
-    body: JSON.stringify({ name: "Operations Operator QA", email, password }),
+    body: JSON.stringify(body),
   });
 }
 
@@ -41,15 +41,15 @@ async function readUserId(response, operation) {
 // Reuse the disposable identity on workflow reruns against a retained database.
 // If sign-in fails because the account is absent, register it once; after a
 // registration race, retry sign-in rather than turning a duplicate into failure.
-const signIn = await authRequest("/api/auth/sign-in/email");
+const signIn = await authRequest("/api/auth/sign-in/email", { email, password });
 let operatorId = signIn.ok ? await readUserId(signIn, "Operator fixture sign-in") : null;
 
 if (operatorId === null) {
-  const signUp = await authRequest("/api/auth/sign-up/email");
+  const signUp = await authRequest("/api/auth/sign-up/email", { name: "Operations Operator QA", email, password });
   if (signUp.ok) {
     operatorId = await readUserId(signUp, "Operator fixture registration");
   } else {
-    const retrySignIn = await authRequest("/api/auth/sign-in/email");
+    const retrySignIn = await authRequest("/api/auth/sign-in/email", { email, password });
     assert.ok(
       retrySignIn.ok,
       `Operator fixture registration returned HTTP ${signUp.status}; existing-account sign-in returned HTTP ${retrySignIn.status}`,
