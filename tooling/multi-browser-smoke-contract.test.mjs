@@ -110,6 +110,8 @@ test("the cross-browser approval-policy smoke is wired into the disposable app h
   assert.ok(policySignIn.includes("Sign-in did not reach the authenticated profile"));
   assert.ok(!policySignIn.includes('await page.waitForURL((url) => url.pathname === "/profile"'),
     "the approval-policy smoke must not depend solely on a client-side profile navigation event");
+  assert.ok(!policySignIn.includes('waitForLoadState("networkidle", { timeout: 5_000 }).catch'),
+    "the approval-policy smoke must not swallow navigation-wait failures");
   assert.match(approvalPolicyRunner, /api\/auth\/token/);
   assert.match(approvalPolicyRunner, /approval-requests\/policy/);
   assert.match(approvalPolicyRunner, /writeResponse\.status, 403/);
