@@ -146,7 +146,7 @@ async function signIn(page, email) {
   if (new URL(page.url()).pathname === "/sign-in") {
     const signInError = await page.locator('.auth-error[role="alert"]').textContent().catch(() => null);
     const pageText = ((await page.locator("body").textContent().catch(() => "")) ?? "")
-      .replace(/\\s+/g, " ")
+      .replace(/\s+/g, " ")
       .slice(0, 500);
     throw new Error(
       "Sign-in did not reach the authenticated profile for " + email +
