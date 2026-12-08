@@ -311,6 +311,7 @@ jobs:
           MULTI_BROWSER_PROJECT_FLAG_E2E: "true"
           MULTI_BROWSER_APPROVAL_DELEGATION_E2E: "true"
           MULTI_BROWSER_OPERATIONS_OPERATOR_E2E: "true"
+          # Disposable CI-only bearer tokens; no production value or secret reuse.
           MULTI_BROWSER_OPERATIONS_METRICS_E2E: "true"
           API_METRICS_ENABLED: "true"
           API_METRICS_TOKEN: "ci-only-metrics-token-with-at-least-32-chars"
