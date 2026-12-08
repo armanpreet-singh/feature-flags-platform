@@ -99,6 +99,12 @@ test("the cross-browser approval-policy smoke is wired into the disposable app h
   assert.ok(policySignInStart >= 0 && policySignInEnd > policySignInStart);
   assert.ok(policySignIn.includes("page.waitForFunction((address) =>"));
   assert.ok(policySignIn.includes('window.location.pathname === "/profile" && body.includes(address)'));
+  assert.ok(policySignIn.includes('form.auth-form[data-hydrated="true"]'),
+    "the approval-policy smoke must wait for the React auth form to hydrate before submitting");
+  assert.ok(policySignIn.includes("async function fillAndSubmit()"));
+  assert.ok(policySignIn.includes("if (!submitState && new URL(page.url()).pathname === \"/sign-in\")"),
+    "the approval-policy smoke may retry once when the initial click precedes client hydration");
+  assert.ok(policySignIn.includes("Sign-in form submit handler did not activate"));
   assert.ok(policySignIn.includes('const profileUrl = new URL("/profile", baseUrl).toString()'));
   assert.ok(policySignIn.includes('await page.goto(profileUrl, { waitUntil: "domcontentloaded" })'));
   assert.ok(policySignIn.includes("Sign-in did not reach the authenticated profile"));
