@@ -93,6 +93,17 @@ test("the cross-browser approval-policy smoke is wired into the disposable app h
   assert.match(approvalPolicyRunner, /dashboard\/approvals/);
   assert.match(approvalPolicyRunner, /async function signIn\(page, email\)[\s\S]*?await page\.waitForLoadState\("networkidle"\)/);
   assert.match(approvalPolicyRunner, /async function register\(page, name, email\)[\s\S]*?await page\.waitForLoadState\("networkidle"\)/);
+  const policySignInStart = approvalPolicyRunner.indexOf("async function signIn(page, email) {");
+  const policySignInEnd = approvalPolicyRunner.indexOf("async function activateOrganization(", policySignInStart);
+  const policySignIn = approvalPolicyRunner.slice(policySignInStart, policySignInEnd);
+  assert.ok(policySignInStart >= 0 && policySignInEnd > policySignInStart);
+  assert.ok(policySignIn.includes("page.waitForFunction((address) =>"));
+  assert.ok(policySignIn.includes('window.location.pathname === "/profile" && body.includes(address)'));
+  assert.ok(policySignIn.includes('const profileUrl = new URL("/profile", baseUrl).toString()'));
+  assert.ok(policySignIn.includes('await page.goto(profileUrl, { waitUntil: "domcontentloaded" })'));
+  assert.ok(policySignIn.includes("Sign-in did not reach the authenticated profile"));
+  assert.ok(!policySignIn.includes('await page.waitForURL((url) => url.pathname === "/profile"'),
+    "the approval-policy smoke must not depend solely on a client-side profile navigation event");
   assert.match(approvalPolicyRunner, /api\/auth\/token/);
   assert.match(approvalPolicyRunner, /approval-requests\/policy/);
   assert.match(approvalPolicyRunner, /writeResponse\.status, 403/);
