@@ -735,6 +735,35 @@ async function main() {
     });
     await readJson(signup, "Registration");
 
+    const resetRedirectTo = new URL("/reset-password", baseUrl).toString();
+    const knownAccountReset = await authFetch("request-password-reset", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, redirectTo: resetRedirectTo }),
+    });
+    const knownAccountResetResult = await readJson(
+      knownAccountReset,
+      "Password reset request for an existing account",
+    );
+
+    const unknownAccountReset = await authFetch("request-password-reset", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        email: "missing-" + randomUUID() + "@example.test",
+        redirectTo: resetRedirectTo,
+      }),
+    });
+    const unknownAccountResetResult = await readJson(
+      unknownAccountReset,
+      "Password reset request for an unknown account",
+    );
+    assert.deepEqual(
+      knownAccountResetResult,
+      unknownAccountResetResult,
+      "Password reset requests must not disclose whether an account exists",
+    );
+
     const createdUser = await pool.query(
       'SELECT "id", "name", "email" FROM auth."user" WHERE "email" = $1',
       [email],
