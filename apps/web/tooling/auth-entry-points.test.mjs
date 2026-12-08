@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import test from "node:test";
 import { readFile } from "node:fs/promises";
+import test from "node:test";
 
-import { emailAndPasswordConfiguration, emailVerificationConfiguration, passwordResetConfiguration } from "../lib/auth-methods.ts";
-const authFormSource = await readFile(new URL("../components/auth-form.tsx", import.meta.url), "utf8");
-const verificationPageSource = await readFile(new URL("../app/email-verified/page.tsx", import.meta.url), "utf8");
-const verificationButtonSource = await readFile(new URL("../components/send-verification-email-button.tsx", import.meta.url), "utf8");
+import {
+  emailAndPasswordConfiguration,
+  emailVerificationConfiguration,
+  passwordResetConfiguration,
+} from "../lib/auth-methods.ts";
 
 import {
   authRequestErrorMessage,
@@ -16,6 +17,10 @@ import {
   validatePasswordResetInput,
   validatePasswordResetRequestInput,
 } from "../lib/auth-form-validation.ts";
+
+const authFormSource = await readFile(new URL("../components/auth-form.tsx", import.meta.url), "utf8");
+const verificationPageSource = await readFile(new URL("../app/email-verified/page.tsx", import.meta.url), "utf8");
+const verificationButtonSource = await readFile(new URL("../components/send-verification-email-button.tsx", import.meta.url), "utf8");
 
 test("enables email/password auth with an explicit password policy", () => {
   assert.deepEqual(emailAndPasswordConfiguration, {
@@ -43,6 +48,8 @@ test("requires verification before sign-in and offers a safe resend path", () =>
   assert.match(verificationButtonSource, /authClient\.sendVerificationEmail/);
   assert.match(verificationPageSource, /normalizeAuthCallbackURL/);
   assert.match(verificationPageSource, /Continue to sign in/);
+  assert.match(verificationPageSource, /Verification link could not be used/);
+  assert.match(verificationPageSource, /invalid or expired/);
   assert.match(verificationPageSource, /referrer: "no-referrer"/);
 });
 
