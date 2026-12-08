@@ -12,7 +12,7 @@ A multi-tenant feature flag and experimentation platform built as a TypeScript m
 ## What it includes
 
 - **Organizations and access control:** organization membership, projects, environments and role-based authorization.
-- **Authentication:** Better Auth email/password registration with mandatory one-hour email verification before sign-in, one-hour single-use password recovery with active-session revocation, EdDSA management JWTs and API-side JWKS verification.
+- **Authentication:** Better Auth email/password sign-in and registration, one-hour single-use password recovery with active-session revocation, EdDSA management JWTs and API-side JWKS verification.
 - **Feature flags:** project-scoped flag lifecycle, soft archival and independent per-environment configuration.
 - **Evaluation engine:** authenticated Boolean evaluation, deterministic percentage rollouts, ordered targeting rules and reusable segments.
 - **Environment-scoped credentials:** separate `ff_eval_` credentials for evaluation and event ingestion.
@@ -106,7 +106,7 @@ Set these web variables:
 - `AUTH_DATABASE_URL` and `AUTH_DATABASE_URL_DIRECT`
 - `AUTH_JWT_AUDIENCE=feature-flags-api`
 - `FEATURE_FLAGS_API_URL=http://127.0.0.1:4000`
-- `ORGANIZATION_INVITATION_EMAIL_MODE=resend` with a verified sender and protected Resend key for registration, verification, password recovery and invitation email delivery
+- `ORGANIZATION_INVITATION_EMAIL_MODE=disabled` when not using email delivery
 
 Set these API variables:
 
@@ -200,7 +200,7 @@ Security controls are implemented and tested, but this is not an independent sec
 - Rate limits, active SSE connection tracking and HTTP metrics are process-local, not shared across multiple API replicas.
 - Prometheus metrics are disabled by default and require a bearer token when enabled.
 - Experiment reports are descriptive and include readiness diagnostics; they do not claim statistical significance when assignment assumptions cannot be established.
-- Account, password-reset, invitation and verification emails use the server-side Resend adapter. Configure `ORGANIZATION_INVITATION_EMAIL_MODE=resend`, `RESEND_API_KEY` and a verified `RESEND_FROM_EMAIL` before allowing real sign-ups; otherwise delivery remains disabled and unverified users cannot sign in. CI uses the deterministic `stub` sender and sends no external email.
+- Invitation and verification email delivery remains disabled until a verified sender and protected Resend API key are configured.
 - The checked-in `render.yaml` remains development-only. Render has been selected for production application hosting and Neon for a separate production database. A 15-minute synthetic monitor and a Neon backup policy are checked in, but production origins/resources, notifications, external exception tracking, scheduled snapshots, restore drills and cross-provider backups are not yet configured. The DEPLOY-006 [release-readiness assessment](docs/RELEASE_READINESS.md) remains **BLOCKED** until all production gates are verified and explicitly approved.
 
 The TypeScript SDK and React bindings are private workspace packages and are not published to npm. See [Security Posture](docs/SECURITY_POSTURE.md) and the [development roadmap](docs/DEVELOPMENT_ROADMAP.md) for remaining work.
