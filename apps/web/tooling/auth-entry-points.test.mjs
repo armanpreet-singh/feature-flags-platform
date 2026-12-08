@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { emailAndPasswordConfiguration, passwordResetConfiguration } from "../lib/auth-methods.ts";
+import { emailAndPasswordConfiguration, emailVerificationConfiguration, passwordResetConfiguration } from "../lib/auth-methods.ts";
 import {
   authRequestErrorMessage,
   normalizeAuthCallbackURL,
@@ -18,7 +18,16 @@ test("enables email/password auth with an explicit password policy", () => {
     minPasswordLength: 12,
     maxPasswordLength: 128,
     autoSignIn: false,
-    requireEmailVerification: false,
+    requireEmailVerification: true,
+  });
+});
+
+test("sends a time-bounded verification link after registration without auto-sign-in", () => {
+  assert.deepEqual(emailVerificationConfiguration, {
+    sendOnSignUp: true,
+    sendOnSignIn: false,
+    autoSignInAfterVerification: false,
+    expiresIn: 60 * 60,
   });
 });
 
