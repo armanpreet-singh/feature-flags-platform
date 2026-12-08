@@ -11,7 +11,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at PR #145 merge `25269b1f65e24080e2418f5b9dcdbef8d0b509ad`; QA-022 is merged. Documentation closeout is on `docs/qa-022-closeout`. |
+| Branch inspected | `main` at DOCS-002 / PR #146 merge `358cd4559edd2bb29e4e0f117940562351faf34a`; QA-022 and its documentation closeout are merged. GAP-006 ruleset read-back is being documented on `docs/gap-006-main-ruleset-readback`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -24,7 +24,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | QA-001 through QA-022 and PRs #139–#145 are merged; DOCS-001 is complete and DOCS-002 reconciles QA-022 handoff evidence. QA-022 exact-head CI and Security passed; post-merge Security passed and main CI was still in progress at this update. Production release readiness remains BLOCKED with 12 open gates. |
+| Current phase | QA-001 through QA-022 and PRs #139–#145 are merged; DOCS-001 and DOCS-002 are complete. DOCS-002 exact-head CI, Security and Robin passed; post-merge Security passed while post-merge CI is still in progress. GAP-006 verifies the active `Protect main` ruleset and documents its missing review/security requirements. Production release readiness remains BLOCKED with 12 open gates. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -53,13 +53,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | QA-022 — configured operations metrics rendering and scrape-credential isolation. PR #145 merged as `25269b1f65e24080e2418f5b9dcdbef8d0b509ad`; final PR head `4c17c81036df66f720dcd49bbf49ffe17177e0c2`; exact-head CI #48074987800 and Security #48074987765 passed; all 10 inline review threads were resolved. Robin #48074988335 returned empty content after five provider attempts. Post-merge Security #48078842059 passed; post-merge main CI #48078842030 was still in progress at this update. |
-| Current chunk | DOCS-002 — reconcile the roadmap, handoff and known-issues register with merged QA-022 / PR #145. Branch `docs/qa-022-closeout`. |
-| Main head | `25269b1f65e24080e2418f5b9dcdbef8d0b509ad` (PR #145 merge). |
+| Last completed development chunk | DOCS-002 — QA-022 merged-work closeout. PR #146 merged as `358cd4559edd2bb29e4e0f117940562351faf34a`; final PR head `951ff921ea4e92bfe84a23d7045eea57bba36840`; exact-head CI #48079617046, Security #48079619552 and Robin #48079617761 passed; no unresolved inline review threads. Post-merge Security #48084691641 passed; post-merge main CI #48084691277 remains in progress at this update. |
+| Current chunk | GAP-006 — read back and document the active `Protect main` repository ruleset, required checks, bypass restrictions and outstanding review-policy gaps. Branch `docs/gap-006-main-ruleset-readback`. |
+| Main head | `358cd4559edd2bb29e4e0f117940562351faf34a` (PR #146 merge). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — `FEATURE_FLAGS_API_URL` is configured server-side to the development API origin; Render deploy `dep-dcbaioou01pc73fou4j0` is live and the new instance reached `Ready`. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | QA-001 through QA-022 and PRs #139–#145 are merged; DOCS-002 documentation closeout is in progress. GAP-013 is resolved for development only. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | QA-001 through QA-022 and PRs #139–#146 are merged; DOCS-002 is complete and GAP-006 ruleset documentation is in progress. GAP-013 is resolved for development only. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -1243,8 +1243,17 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Credential boundary:** The API metrics endpoint is enabled only in the disposable CI fixture with a test-only bearer token. The configured web process receives only the matching server-side scrape token; it does not receive the API bearer token. The unconfigured web process receives neither.
 - **Boundaries:** Browser runner, CI workflow wiring, source contract and QA documentation only. No product runtime, route, authorization, schema/migration, runtime dependency, provider secret, deployment or Neon/production database change.
 
-## Current chunk — DOCS-002 QA-022 merged-work closeout
+## Completed chunk — DOCS-002 QA-022 merged-work closeout (PR #146 merged)
 
-- **Branch:** `docs/qa-022-closeout`, based on PR #145 merge `25269b1f65e24080e2418f5b9dcdbef8d0b509ad`.
-- **Scope:** Update the roadmap, development handoff and known-issues register with QA-022's merge and exact-head/post-merge evidence.
-- **Acceptance:** Keep the Robin provider limitation and in-progress post-merge CI state explicit. Preserve the BLOCKED production release decision and all 12 production gates; no provider or deployment changes.
+- **Branch / PR:** `docs/qa-022-closeout`, [PR #146](https://github.com/armanpreet-singh/feature-flags-platform/pull/146), merged to `main` on 2026-12-08 as `358cd4559edd2bb29e4e0f117940562351faf34a`.
+- **Final PR head:** `951ff921ea4e92bfe84a23d7045eea57bba36840`.
+- **Validation:** Exact-head CI [#48079617046](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48079617046), Security [#48079619552](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48079619552) and Robin [#48079617761](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48079617761) passed. No unresolved inline review threads. Post-merge Security [#48084691641](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48084691641) passed; post-merge main CI [#48084691277](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48084691277) remains in progress at this update.
+- **Change:** Reconciled roadmap, handoff and known-issues status with QA-022 / PR #145 and its verified CI/security/review evidence.
+- **Boundary:** Documentation only. Production remains BLOCKED with all 12 production gates open.
+
+## Current chunk — GAP-006 Protect main ruleset read-back
+
+- **Baseline:** `main` at DOCS-002 merge `358cd4559edd2bb29e4e0f117940562351faf34a`.
+- **Verified ruleset:** Repository ruleset `Protect main` (ID `27913437`) is active for the default branch. It blocks branch deletion and non-fast-forward updates, requires pull requests, requires review-thread resolution, dismisses stale reviews, permits only merge commits, and strictly requires CI context `Verify workspace and local infrastructure config`. No bypass actors are configured and the authenticated user cannot bypass the ruleset.
+- **Policy limits:** Required approving review count is zero; Code Owner review and approval of the last push are not required; Security scanning is not a required status check. The branch-protection REST endpoint returned 403 to this integration, but the repository ruleset endpoint exposed the active ruleset and its full rule configuration.
+- **Scope:** Read-only policy verification and documentation. No branch-protection setting or merge policy was changed.
