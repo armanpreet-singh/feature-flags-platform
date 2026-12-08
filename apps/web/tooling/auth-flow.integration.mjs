@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { createHmac, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 
 import { createAuthTokenVerifier } from "../../api/dist/auth/auth-token-verifier.js";
+import { verifyAccountEmail } from "./email-verification-fixture.mjs";
 
 const authOrigin = new URL(process.env.BETTER_AUTH_URL ?? "");
 const baseUrl = new URL(process.env.AUTH_TEST_BASE_URL ?? authOrigin);
@@ -414,21 +415,6 @@ async function postInvitationAction(path, cookieHeader, body) {
   });
 }
 
-function createVerificationToken(emailAddress, userId) {
-  const secret = process.env.BETTER_AUTH_SECRET;
-  assert.ok(secret && secret.length >= 32, "BETTER_AUTH_SECRET must be configured for verification tests");
-  const issuedAt = Math.floor(Date.now() / 1000);
-  const header = Buffer.from(JSON.stringify({ alg: "HS256" })).toString("base64url");
-  const payload = Buffer.from(JSON.stringify({
-    email: emailAddress.toLowerCase(),
-    userId,
-    iat: issuedAt,
-    exp: issuedAt + 60 * 60,
-  })).toString("base64url");
-  const signingInput = header + "." + payload;
-  const signature = createHmac("sha256", secret).update(signingInput).digest("base64url");
-  return signingInput + "." + signature;
-}
 
 async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations) {
   const organizationId = organizations.firstOrganizationId;
@@ -551,72 +537,47 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
 
   const recipientPassword = "ci-only-invited-account-password-006";
   await registerAccount(recipientEmail, recipientPassword, "Register invited recipient");
-  const recipientCookie = await signInWithCookie(
-    recipientEmail,
-    recipientPassword,
-    "Sign in as invited recipient",
-  );
-
-  const acceptPageResponse = await fetch(
-    new URL("/accept-invitation?invitationId=" + encodeURIComponent(acceptanceInvitation.id), baseUrl),
-    { headers: { cookie: recipientCookie }, redirect: "manual" },
-  );
-  assert.equal(acceptPageResponse.status, 200, "The invitation acceptance page must render for a signed-in recipient");
-  const unverifiedPageHtml = await acceptPageResponse.text();
-  assert.ok(unverifiedPageHtml.includes("Send verification email"));
-  assert.equal(unverifiedPageHtml.includes("Accept invitation"), false);
-  const visibleInvitationText = unverifiedPageHtml
-    .replace(/<script\b[\s\S]*?<\/script>/gi, "")
-    .replace(/<[^>]+>/g, " ");
-  assert.equal(
-    visibleInvitationText.includes(acceptanceInvitation.id),
-    false,
-    "The opaque invitation ID must not appear in visible page text",
-  );
-
-  const unverifiedAcceptance = await postInvitationAction(
-    "organization/accept-invitation",
-    recipientCookie,
-    { invitationId: acceptanceInvitation.id },
-  );
-  assert.equal(unverifiedAcceptance.status, 403, "Unverified invitees must not accept invitations");
-
-  const verificationCallback = "/accept-invitation?invitationId=" + encodeURIComponent(acceptanceInvitation.id);
-  const verificationRequest = await authFetch("send-verification-email", {
-    method: "POST",
-    headers: {
-      cookie: recipientCookie,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
-      email: recipientEmail,
-      callbackURL: verificationCallback,
-    }),
-  });
-  const verificationResult = await readJson(verificationRequest, "Send invitee email verification");
-  assert.equal(verificationResult.status, true);
-
-  // The CI mail transport is a stub. Generate the same signed Better Auth
-  // verification JWT for this test fixture and exercise the actual callback.
   const recipientUser = await pool.query(
-    'SELECT "id" FROM auth."user" WHERE "email" = $1',
+    'SELECT "id", "emailVerified" FROM auth."user" WHERE "email" = $1',
     [recipientEmail],
   );
   assert.equal(recipientUser.rowCount, 1);
-  const verificationToken = createVerificationToken(recipientEmail, recipientUser.rows[0].id);
-  const verifyPath =
-    "verify-email?token=" + encodeURIComponent(verificationToken) +
-    "&callbackURL=" + encodeURIComponent(verificationCallback);
-  const verifyResponse = await authFetch(verifyPath, { redirect: "manual" });
-  assert.ok([302, 303, 307, 308].includes(verifyResponse.status), "Email verification did not redirect to the invitation callback");
-  const verifyLocation = new URL(verifyResponse.headers.get("location") || "/", baseUrl);
-  assert.equal(verifyLocation.pathname, "/accept-invitation");
-  assert.equal(verifyLocation.searchParams.get("invitationId"), acceptanceInvitation.id);
+  assert.equal(recipientUser.rows[0].emailVerified, false);
 
+  const blockedRecipientSignIn = await authFetch("sign-in/email", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: recipientEmail, password: recipientPassword, rememberMe: true }),
+  });
+  assert.equal(blockedRecipientSignIn.status, 403, "Unverified invitees must not obtain a session");
+  const blockedPayload = await blockedRecipientSignIn.json();
+  assert.equal(blockedPayload.code, "EMAIL_NOT_VERIFIED");
+  assert.equal(
+    (blockedRecipientSignIn.headers.get("set-cookie") ?? "").includes("session_token"),
+    false,
+    "Unverified sign-in must not issue a session cookie",
+  );
+
+  const verificationCallback = "/accept-invitation?invitationId=" + encodeURIComponent(acceptanceInvitation.id);
+  const verificationDestination = await verifyAccountEmail({
+    baseUrl,
+    email: recipientEmail,
+    userId: recipientUser.rows[0].id,
+    secret: process.env.BETTER_AUTH_SECRET,
+    callbackURL: verificationCallback,
+  });
+  assert.equal(verificationDestination.pathname, "/accept-invitation");
+  assert.equal(verificationDestination.searchParams.get("invitationId"), acceptanceInvitation.id);
+
+  const verifiedRecipient = await pool.query(
+    'SELECT "emailVerified" FROM auth."user" WHERE "id" = $1',
+    [recipientUser.rows[0].id],
+  );
+  assert.equal(verifiedRecipient.rows[0].emailVerified, true, "Verification callback did not update the canonical user");
   const verifiedRecipientCookie = await signInWithCookie(
     recipientEmail,
     recipientPassword,
-    "Refresh session after email verification",
+    "Sign in after email verification",
   );
   const verifiedPageResponse = await fetch(
     new URL("/accept-invitation?invitationId=" + encodeURIComponent(acceptanceInvitation.id), baseUrl),
@@ -726,8 +687,7 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
 
 async function main() {
   try {
-    // Auto sign-in is disabled. A new registration must not create an
-    // authenticated web session or expose the protected profile.
+    // Registration must require mailbox verification before any session can be issued.
     const signup = await authFetch("sign-up/email", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -781,21 +741,39 @@ async function main() {
     assert.equal(anonymousSession, null, "A signed-out request unexpectedly resolved a session");
     await assertProfileRedirectsToSignIn(undefined, "Signed-out");
 
-    const signin = await authFetch("sign-in/email", {
+    const unverifiedSignIn = await authFetch("sign-in/email", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ email, password, rememberMe: true }),
     });
-    await readJson(signin, "Sign-in");
+    assert.equal(unverifiedSignIn.status, 403, "Unverified users must not obtain a session");
+    const unverifiedPayload = await unverifiedSignIn.json();
+    assert.equal(unverifiedPayload.code, "EMAIL_NOT_VERIFIED");
+    assert.equal(
+      (unverifiedSignIn.headers.get("set-cookie") ?? "").includes("session_token"),
+      false,
+      "Blocked sign-in must not issue a session cookie",
+    );
+    const sessionsBeforeVerification = await pool.query(
+      'SELECT "id" FROM auth."session" WHERE "userId" = $1',
+      [user.id],
+    );
+    assert.equal(sessionsBeforeVerification.rowCount, 0, "An unverified sign-in attempt must not persist a session");
 
-    const setCookies = typeof signin.headers.getSetCookie === "function"
-      ? signin.headers.getSetCookie()
-      : [signin.headers.get("set-cookie") ?? ""];
-    const cookieHeader = setCookies
-      .map((value) => value.split(";", 1)[0])
-      .filter((value) => value.length > 0)
-      .join("; ");
-    assert.match(cookieHeader, /(?:__Secure-)?better-auth\.session_token=/, "Sign-in did not issue the Better Auth session cookie");
+    const verificationDestination = await verifyAccountEmail({
+      baseUrl,
+      email,
+      userId: user.id,
+      secret: process.env.BETTER_AUTH_SECRET,
+    });
+    assert.equal(verificationDestination.pathname, "/email-verified");
+    const verifiedUser = await pool.query(
+      'SELECT "emailVerified" FROM auth."user" WHERE "id" = $1',
+      [user.id],
+    );
+    assert.equal(verifiedUser.rows[0].emailVerified, true, "The verification callback did not mark the user verified");
+
+    const cookieHeader = await signInWithCookie(email, password, "Sign-in after email verification");
 
     const sessionResponse = await authFetch("get-session", {
       headers: { cookie: cookieHeader },
@@ -824,7 +802,7 @@ async function main() {
     assert.ok(profileHtml.includes("Your profile"), "Profile page did not render its heading");
     assert.ok(profileHtml.includes(name), "Profile page did not render the signed-in account name");
     assert.ok(profileHtml.includes(email), "Profile page did not render the signed-in account email");
-    assert.ok(profileHtml.includes("Not verified"), "Profile page did not render the account verification state");
+    assert.ok(profileHtml.includes("Verified"), "Profile page did not render the account verification state");
     assert.ok(profileHtml.includes("Sign out"), "Profile page did not render the sign-out control");
 
     const sessionRows = await pool.query(
@@ -885,7 +863,7 @@ async function main() {
 
     await assertProfileRedirectsToSignIn(cookieHeader, "Signed-out after sign-out");
 
-    console.log("Better Auth registration, organization membership, verified invitation lifecycle, profile/session resolution, sign-out revocation, and API JWT/JWKS verification passed.");
+    console.log("Better Auth mandatory email verification, organization membership, verified invitation lifecycle, profile/session resolution, sign-out revocation, and API JWT/JWKS verification passed.");
   } finally {
     await pool.end();
   }
