@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
+import { readFile, realpath } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { realpath } from "node:fs/promises";
 
 const expectedPlaywrightVersion = "1.65.2";
 const baseUrl = new URL(process.env.AUTH_TEST_BASE_URL ?? "");
@@ -18,7 +18,7 @@ assert.ok(password.length >= 12 && password.length <= 128);
 const cliPath = process.env.PLAYWRIGHT_CLI;
 assert.equal(typeof cliPath, "string", "PLAYWRIGHT_CLI must point to the pinned Playwright executable");
 const playwrightRoot = dirname(await realpath(cliPath));
-const manifest = JSON.parse(await (await import("node:fs/promises")).readFile(join(playwrightRoot, "package.json"), "utf8"));
+const manifest = JSON.parse(await readFile(join(playwrightRoot, "package.json"), "utf8"));
 assert.equal(manifest.name, "playwright");
 assert.equal(manifest.version, expectedPlaywrightVersion, "Playwright must remain exact-pinned");
 const { chromium, firefox, webkit } = await import(
