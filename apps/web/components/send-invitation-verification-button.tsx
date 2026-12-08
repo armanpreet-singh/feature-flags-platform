@@ -44,7 +44,7 @@ export function SendInvitationVerificationButton({
       </button>
       {sent ? (
         <p className="auth-notice" role="status">
-          Check your inbox and follow the verification link. This page will return to your invitation afterward.
+          Check your inbox and follow the verification link. After verification, return here and sign in to continue.
         </p>
       ) : null}
       {error ? (
