@@ -78,14 +78,89 @@ async function register(page, name, email) {
 }
 
 async function signIn(page, email) {
-  await page.goto(new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("networkidle");
-  await page.locator('input[name="email"]').waitFor({ state: "visible" });
-  await page.locator('input[name="email"]').fill(email);
-  await page.locator('input[name="password"]').fill(password);
-  await page.locator('form button[type="submit"]').click();
-  await page.waitForURL((url) => url.pathname === "/profile", { timeout: 60_000, waitUntil: "domcontentloaded" });
-  await page.waitForFunction((address) => (document.body?.innerText ?? "").includes(address), email, { timeout: 60_000 });
+  const signInUrl = new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString();
+  const profileUrl = new URL("/profile", baseUrl).toString();
+  await page.goto(signInUrl, { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("load");
+
+  async function fillAndSubmit() {
+    // Wait for the React auth client before clicking its delegated submit handler.
+    await page.locator('form.auth-form[data-hydrated="true"]').waitFor({
+      state: "visible",
+      timeout: 15_000,
+    });
+    await page.locator('input[name="email"]').waitFor({ state: "visible" });
+    await page.locator('input[name="email"]').fill(email);
+    await page.locator('input[name="password"]').fill(password);
+    await page.locator('form button[type="submit"]').click();
+
+    // Distinguish an activated React submission from a native form navigation.
+    return page.waitForFunction((address) => {
+      const body = document.body?.textContent ?? "";
+      if (window.location.pathname === "/profile") return "profile-navigation";
+      if (body.includes(address) && window.location.pathname === "/profile") return "profile";
+      if (document.querySelector('.auth-error[role="alert"]')?.textContent?.trim()) return "error";
+      const submit = document.querySelector("button.auth-submit");
+      if (submit?.disabled && submit.textContent?.includes("Please wait")) return "pending";
+      return null;
+    }, email, { timeout: 5_000 }).catch(() => null);
+  }
+
+  let submitState = await fillAndSubmit();
+  if (!submitState && new URL(page.url()).pathname === "/sign-in") {
+    // Retry once from a fresh document if the first click preceded React hydration.
+    await page.goto(signInUrl, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("load");
+    submitState = await fillAndSubmit();
+  }
+  assert.ok(
+    submitState,
+    "Sign-in form submit handler did not activate for " + email + "; page remained at " + page.url(),
+  );
+
+  let clientNavigationError = null;
+  try {
+    // Require both the expected route and authenticated identity, not pathname alone.
+    await page.waitForFunction((address) => {
+      const body = document.body?.textContent ?? "";
+      if (window.location.pathname === "/profile" && body.includes(address)) return true;
+      return window.location.pathname === "/sign-in" &&
+        Boolean(document.querySelector('.auth-error[role="alert"]')?.textContent?.trim());
+    }, email, { timeout: 15_000 });
+  } catch (error) {
+    clientNavigationError = error;
+  }
+
+  if (clientNavigationError) {
+    // WebKit may retain a valid session while a Next.js client transition stalls.
+    // Verify the session with a full browser navigation to the protected page.
+    // Do not wait for networkidle here: the Next.js development server can keep
+    // network activity open. The authenticated-profile probe above is bounded,
+    // and the following full-document navigation verifies the session cookie.
+    const browserProfileText = (await page.locator("body").textContent().catch(() => "")) ?? "";
+    if (new URL(page.url()).pathname !== "/profile" || !browserProfileText.includes(email)) {
+      await page.goto(profileUrl, { waitUntil: "domcontentloaded" });
+    }
+  }
+
+  if (new URL(page.url()).pathname === "/sign-in") {
+    const signInError = await page.locator('.auth-error[role="alert"]').textContent().catch(() => null);
+    const pageText = ((await page.locator("body").textContent().catch(() => "")) ?? "")
+      .replace(/\s+/g, " ")
+      .slice(0, 500);
+    throw new Error(
+      "Sign-in did not reach the authenticated profile for " + email +
+      "; returned to " + page.url() + ". " +
+      (signInError?.trim() || "No form error was rendered. Page text: " + pageText),
+    );
+  }
+
+  assert.equal(
+    new URL(page.url()).pathname,
+    "/profile",
+    "Sign-in must reach the authenticated profile for " + email + "; landed on " + page.url(),
+  );
+  await page.getByText(email, { exact: false }).waitFor({ state: "visible", timeout: 60_000 });
 }
 
 async function activateOrganization(page, expectedName) {
