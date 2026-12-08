@@ -630,7 +630,7 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
 
   const repeatedAcceptance = await postInvitationAction(
     "organization/accept-invitation",
-    recipientCookie,
+    verifiedRecipientCookie,
     { invitationId: acceptanceInvitation.id },
   );
   assert.equal(repeatedAcceptance.status, 400, "A consumed invitation must not be accepted twice");
