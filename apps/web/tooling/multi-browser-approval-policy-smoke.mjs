@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { realpath, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
+import { verifyAccountEmail } from "./email-verification-fixture.mjs";
 
 const expectedPlaywrightVersion = "1.65.2";
 const baseUrl = new URL(process.env.MULTI_BROWSER_BASE_URL ?? "http://127.0.0.1:4317");
@@ -220,6 +221,10 @@ async function ensureAccounts(pool, page) {
   assert.equal(ownerResult.rowCount, 1, "Owner test account was not persisted");
   ownerId = ownerResult.rows[0].id;
   sharedUserIds.push(ownerId);
+  await verifyAccountEmail({
+    baseUrl, email: ownerEmail, userId: ownerId,
+    secret: process.env.BETTER_AUTH_SECRET,
+  });
 
   await register(page, "Cross-browser Policy Admin", adminEmail);
   const adminResult = await pool.query(
@@ -229,6 +234,10 @@ async function ensureAccounts(pool, page) {
   assert.equal(adminResult.rowCount, 1, "Admin test account was not persisted");
   adminId = adminResult.rows[0].id;
   sharedUserIds.push(adminId);
+  await verifyAccountEmail({
+    baseUrl, email: adminEmail, userId: adminId,
+    secret: process.env.BETTER_AUTH_SECRET,
+  });
   accountsRegistered = true;
 }
 
