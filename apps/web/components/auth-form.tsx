@@ -217,6 +217,12 @@ export function AuthForm({
           </button>
         </form>
 
+        {!isSignUp ? (
+          <p className="auth-switch">
+            <Link href="/forgot-password">Forgot your password?</Link>
+          </p>
+        ) : null}
+
         <p className="auth-switch">
           {isSignUp ? "Already have an account?" : "New to the platform?"}{" "}
           <Link href={(isSignUp ? "/sign-in" : "/sign-up") + callbackQuery}>
