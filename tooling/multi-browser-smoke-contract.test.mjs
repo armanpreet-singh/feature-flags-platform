@@ -767,6 +767,7 @@ test("QA-022 verifies configured operations metrics rendering and server-only sc
   assert.match(workflow, /API_METRICS_ENABLED: "true"/);
   assert.match(workflow, /API_METRICS_TOKEN: "ci-only-metrics-token-with-at-least-32-chars"/);
   assert.match(workflow, /OPS_DASHBOARD_API_METRICS_TOKEN: "ci-only-metrics-token-with-at-least-32-chars"/);
+  assert.match(operationsOperatorSetup, /env -u API_METRICS_TOKEN/);
   assert.match(operationsOperatorSetup, /env -u OPS_DASHBOARD_API_METRICS_TOKEN/);
   assert.match(operationsOperatorSetup, /multi-browser-operations-operator-smoke\.mjs/);
   assert.match(operationsOperatorSetup, /multi-browser-operations-metrics-smoke\.mjs/);
