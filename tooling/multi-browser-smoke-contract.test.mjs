@@ -768,7 +768,11 @@ test("QA-022 verifies configured operations metrics rendering and server-only sc
   assert.match(workflow, /API_METRICS_TOKEN: "ci-only-metrics-token-with-at-least-32-chars"/);
   assert.match(workflow, /OPS_DASHBOARD_API_METRICS_TOKEN: "ci-only-metrics-token-with-at-least-32-chars"/);
   assert.match(operationsOperatorSetup, /env -u API_METRICS_TOKEN/);
-  assert.match(operationsOperatorSetup, /env -u OPS_DASHBOARD_API_METRICS_TOKEN/);
+  assert.match(
+    operationsOperatorSetup,
+    /if \[\[ "\$\{metrics_mode\}" == "configured" \]\]; then[\s\S]*?env -u API_METRICS_TOKEN \\\s*NODE_ENV=development[\s\S]*?OPS_DASHBOARD_API_METRICS_TOKEN="\$OPS_DASHBOARD_API_METRICS_TOKEN"[\s\S]*?else[\s\S]*?env -u API_METRICS_TOKEN -u OPS_DASHBOARD_API_METRICS_TOKEN/u,
+    "configured mode must pass only the server-side scrape token, while unconfigured mode must remove both metrics tokens",
+  );
   assert.match(operationsOperatorSetup, /multi-browser-operations-operator-smoke\.mjs/);
   assert.match(operationsOperatorSetup, /multi-browser-operations-metrics-smoke\.mjs/);
   assert.match(operationsOperatorSetup, /API_METRICS_ENABLED/);
