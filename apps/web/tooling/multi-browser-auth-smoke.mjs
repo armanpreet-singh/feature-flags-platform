@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import { verifyAccountEmail } from "./email-verification-fixture.mjs";
 import { readFile, realpath } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const expectedPlaywrightVersion = "1.65.2";
 const baseUrl = new URL(process.env.MULTI_BROWSER_BASE_URL ?? "http://127.0.0.1:4317");
+const databaseUrl = process.env.DATABASE_URL;
+assert.ok(databaseUrl, "DATABASE_URL must point at disposable CI PostgreSQL");
 assert.equal(baseUrl.protocol, "http:", "Cross-browser smoke must use the disposable local HTTP origin");
 assert.ok(
   ["127.0.0.1", "localhost", "::1"].includes(baseUrl.hostname),
@@ -42,7 +46,7 @@ function isKnownWebKitNextDevAccessControlDiagnostic(message, host) {
   );
 }
 
-async function runAuthenticationJourney(name, browserType) {
+async function runAuthenticationJourney(name, browserType, pool) {
   const browser = await browserType.launch({ headless: true });
   const pageErrors = [];
   const ignoredDevDiagnostics = [];
@@ -147,6 +151,25 @@ async function runAuthenticationJourney(name, browserType) {
     }
     assert.match(await page.locator("body").innerText(), /If your registration was accepted/);
 
+    const createdUser = await pool.query(
+      'SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1',
+      [email],
+    );
+    assert.equal(createdUser.rowCount, 1, name + " registration was not persisted");
+    const verificationDestination = await verifyAccountEmail({
+      baseUrl,
+      email,
+      userId: createdUser.rows[0].id,
+      secret: process.env.BETTER_AUTH_SECRET,
+    });
+    assert.equal(verificationDestination.pathname, "/email-verified");
+    const verifiedPage = await page.goto(new URL(
+      verificationDestination.pathname + verificationDestination.search,
+      baseUrl,
+    ).toString(), { waitUntil: "domcontentloaded" });
+    assert.equal(verifiedPage?.status(), 200);
+    assert.match(await page.locator("body").innerText(), /Email verified/);
+
     await page.goto(new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString(), {
       waitUntil: "domcontentloaded",
     });
@@ -208,8 +231,13 @@ async function runAuthenticationJourney(name, browserType) {
   }
 }
 
-for (const engine of browserEngines) {
-  await runAuthenticationJourney(engine.name, engine.browserType);
+const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5_000 });
+try {
+  for (const engine of browserEngines) {
+    await runAuthenticationJourney(engine.name, engine.browserType, pool);
+  }
+} finally {
+  await pool.end();
 }
 
-console.log("Cross-browser authenticated entry smoke passed in Chromium, Firefox and WebKit.");
+console.log("Cross-browser verified-email authentication smoke passed in Chromium, Firefox and WebKit.");
