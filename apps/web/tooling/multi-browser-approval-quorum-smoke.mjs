@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { realpath, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
+import { verifyAccountEmail } from "./email-verification-fixture.mjs";
 
 import {
   waitForPolicyFormHydration,
@@ -406,12 +407,28 @@ async function ensureAccounts({ pool, page, authResponses, authRequestFailures }
   const context = { pool, page, authResponses, authRequestFailures };
   await register({ ...context, displayName: "Cross-browser Quorum Owner", email: ownerEmail });
   ownerId = await readUserId(pool, ownerEmail, "Owner");
+  await verifyAccountEmail({
+    baseUrl, email: ownerEmail, userId: ownerId,
+    secret: process.env.BETTER_AUTH_SECRET,
+  });
   await register({ ...context, displayName: "Cross-browser Quorum Admin One", email: firstAdminEmail });
   firstAdminId = await readUserId(pool, firstAdminEmail, "First admin");
+  await verifyAccountEmail({
+    baseUrl, email: firstAdminEmail, userId: firstAdminId,
+    secret: process.env.BETTER_AUTH_SECRET,
+  });
   await register({ ...context, displayName: "Cross-browser Quorum Admin Two", email: secondAdminEmail });
   secondAdminId = await readUserId(pool, secondAdminEmail, "Second admin");
+  await verifyAccountEmail({
+    baseUrl, email: secondAdminEmail, userId: secondAdminId,
+    secret: process.env.BETTER_AUTH_SECRET,
+  });
   await register({ ...context, displayName: "Cross-browser Quorum Delegate Member", email: delegateEmail });
   delegateId = await readUserId(pool, delegateEmail, "Delegate member");
+  await verifyAccountEmail({
+    baseUrl, email: delegateEmail, userId: delegateId,
+    secret: process.env.BETTER_AUTH_SECRET,
+  });
 }
 
 async function ensureOrganization(pool) {
