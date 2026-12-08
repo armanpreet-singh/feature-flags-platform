@@ -129,10 +129,13 @@ for (const { name, browserType } of browserEngines) {
     );
     assert.equal(renderedMetrics.length, 5, name + " did not render all five aggregate metric fields");
     const metricValues = Object.fromEntries(renderedMetrics.map(({ label, value }) => [label, value]));
+    // The first post-sign-in /operations navigation above completes both API
+    // health probes. This reload observes a later snapshot after those requests
+    // have completed and entered the process-local counter.
     const requestCount = numericDisplayValue(metricValues["Requests since process start"], "Request count");
     numericDisplayValue(metricValues["HTTP 5xx responses"], "HTTP 5xx count");
     numericDisplayValue(metricValues["Active requests at scrape"], "Active request gauge");
-    assert.ok(requestCount > 0, name + " did not aggregate any API requests");
+    assert.ok(requestCount > 0, name + " did not aggregate the completed API health probes");
     assert.match(metricValues["5xx share of requests"], /^(?:—|\d+(?:\.\d{2})?%)$/u);
     assert.match(metricValues["Estimated p95 upper bucket"], /^(?:> 5 s|Not available|\d+(?:\.\d+)? (?:ms|s))$/u);
 
