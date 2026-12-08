@@ -3,9 +3,16 @@ export const emailAndPasswordConfiguration = {
   minPasswordLength: 12,
   maxPasswordLength: 128,
   autoSignIn: false,
-  // No transactional email provider is configured yet. Do not require
-  // verification until the delivery flow is implemented and tested.
-  requireEmailVerification: false,
+  // Do not create an authenticated session until the mailbox is verified.
+  requireEmailVerification: true,
+} as const;
+
+export const emailVerificationConfiguration = {
+  sendOnSignUp: true,
+  // Avoid sending mail on every failed sign-in; the UI exposes an explicit resend action.
+  sendOnSignIn: false,
+  autoSignInAfterVerification: false,
+  expiresIn: 60 * 60,
 } as const;
 
 export const passwordResetConfiguration = {
