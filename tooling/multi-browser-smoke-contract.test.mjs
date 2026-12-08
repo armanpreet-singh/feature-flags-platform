@@ -6,7 +6,7 @@ import test from "node:test";
 // scenario ordering. Runtime behavior is exercised by the browser smoke jobs;
 // update these guards alongside intentional smoke-runner refactors.
 
-const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers, operationsDashboardPage, authForm, operationsOperatorRunner, operationsOperatorFixture, operationsOperatorSetup] = await Promise.all([
+const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers, operationsDashboardPage, authForm, operationsOperatorRunner, operationsOperatorFixture, operationsOperatorSetup, operationsMetricsRunner] = await Promise.all([
   readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
   readFile(new URL("./smoke-apps.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-auth-smoke.mjs", import.meta.url), "utf8"),
@@ -23,6 +23,7 @@ const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPo
   readFile(new URL("../apps/web/tooling/multi-browser-operations-operator-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/operations-operator-fixture.mjs", import.meta.url), "utf8"),
   readFile(new URL("./operations-operator-smoke-setup.sh", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/tooling/multi-browser-operations-metrics-smoke.mjs", import.meta.url), "utf8"),
 ]);
 
 test("CI installs exact-pinned Playwright binaries for all supported engines", () => {
@@ -759,4 +760,34 @@ test("QA-021 verifies allowlisted operator access and safe operations status ren
   );
   assert.ok(operatorGate >= 0 && snapshotLoad > operatorGate,
     "the operator check must precede health and metrics probes");
+});
+
+test("QA-022 verifies configured operations metrics rendering and server-only scrape credentials", () => {
+  assert.match(workflow, /MULTI_BROWSER_OPERATIONS_METRICS_E2E: "true"/);
+  assert.match(workflow, /API_METRICS_ENABLED: "true"/);
+  assert.match(workflow, /API_METRICS_TOKEN: "ci-only-metrics-token-with-at-least-32-chars"/);
+  assert.match(workflow, /OPS_DASHBOARD_API_METRICS_TOKEN: "ci-only-metrics-token-with-at-least-32-chars"/);
+  assert.match(operationsOperatorSetup, /env -u API_METRICS_TOKEN/);
+  assert.match(
+    operationsOperatorSetup,
+    /if \[\[ "\$metrics_mode" == "configured" \]\]; then[\s\S]*?env -u API_METRICS_TOKEN \\\s*NODE_ENV=development[\s\S]*?OPS_DASHBOARD_API_METRICS_TOKEN="\$OPS_DASHBOARD_API_METRICS_TOKEN"[\s\S]*?else[\s\S]*?env -u API_METRICS_TOKEN -u OPS_DASHBOARD_API_METRICS_TOKEN/u,
+    "configured mode must pass only the server-side scrape token, while unconfigured mode must remove both metrics tokens",
+  );
+  assert.match(operationsOperatorSetup, /multi-browser-operations-operator-smoke\.mjs/);
+  assert.match(operationsOperatorSetup, /multi-browser-operations-metrics-smoke\.mjs/);
+  assert.match(operationsOperatorSetup, /API_METRICS_ENABLED/);
+  assert.match(operationsOperatorSetup, /API_METRICS_TOKEN/);
+  assert.match(operationsOperatorSetup, /OPS_DASHBOARD_API_METRICS_TOKEN/);
+  for (const engine of ["Chromium", "Firefox", "WebKit"]) {
+    assert.ok(operationsMetricsRunner.includes('name: "' + engine + '", browserType:'));
+  }
+  assert.match(operationsMetricsRunner, /"Available"/);
+  assert.match(operationsMetricsRunner, /Requests since process start/);
+  assert.match(operationsMetricsRunner, /HTTP 5xx responses/);
+  assert.match(operationsMetricsRunner, /5xx share of requests/);
+  assert.match(operationsMetricsRunner, /Active requests at scrape/);
+  assert.match(operationsMetricsRunner, /Estimated p95 upper bucket/);
+  assert.match(operationsMetricsRunner, /OPS_DASHBOARD_API_METRICS_TOKEN/);
+  assert.match(operationsMetricsRunner, /http_server_requests_total/);
+  assert.match(operationsMetricsRunner, /browserRequests/);
 });
