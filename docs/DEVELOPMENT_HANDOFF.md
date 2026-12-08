@@ -11,7 +11,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at DOCS-002 / PR #146 merge `358cd4559edd2bb29e4e0f117940562351faf34a`; QA-022 and its documentation closeout are merged. GAP-006 ruleset read-back is being documented on `docs/gap-006-main-ruleset-readback`. |
+| Branch inspected | `main` at GAP-006 / PR #147 merge `68a63e3d836e12a02202dcc220a58fd2ed484a20`; ruleset read-back and the Chromium/Firefox/WebKit approval-policy smoke fix are merged. PR #147 final head: `41a296ad469adda5904aa4c0c9e960c49436f09d`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -24,7 +24,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | QA-001 through QA-022 and PRs #139–#145 are merged; DOCS-001 and DOCS-002 are complete. DOCS-002 exact-head CI, Security and Robin passed; post-merge Security passed while post-merge CI is still in progress. GAP-006 verifies the active `Protect main` ruleset and documents its missing review/security requirements. Production release readiness remains BLOCKED with 12 open gates. |
+| Current phase | QA-001 through QA-022, PRs #139–#147 and DOCS-001/DOCS-002 are merged. GAP-006 read-back is complete. PR #147 exact-head CI #48100196888 and Security #48100196814 passed; Robin AI Review #48100197197 failed after five attempts returned empty provider content. Post-merge Security #48103692457 passed; post-merge main CI #48103692476 is still in progress. Production release readiness remains BLOCKED with 12 open gates. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -53,13 +53,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | DOCS-002 — QA-022 merged-work closeout. PR #146 merged as `358cd4559edd2bb29e4e0f117940562351faf34a`; final PR head `951ff921ea4e92bfe84a23d7045eea57bba36840`; exact-head CI #48079617046, Security #48079619552 and Robin #48079617761 passed; no unresolved inline review threads. Post-merge Security #48084691641 passed; post-merge main CI #48084691277 remains in progress at this update. |
-| Current chunk | GAP-006 — read back and document the active `Protect main` repository ruleset, required checks, bypass restrictions and outstanding review-policy gaps. Branch `docs/gap-006-main-ruleset-readback`. |
-| Main head | `358cd4559edd2bb29e4e0f117940562351faf34a` (PR #146 merge). |
+| Last completed development chunk | GAP-006 — active `Protect main` ruleset read-back plus approval-policy smoke stabilization. PR #147 merged as `68a63e3d836e12a02202dcc220a58fd2ed484a20`; final PR head `41a296ad469adda5904aa4c0c9e960c49436f09d`. Exact-head CI #48100196888 and Security #48100196814 passed; the single inline review thread was resolved. Robin AI Review #48100197197 failed after five attempts returned empty provider content. Post-merge Security #48103692457 passed; post-merge main CI #48103692476 is in progress. |
+| Current chunk | GAP-006 policy-owner decision — pending an explicit decision on whether to require at least one independent approval, Code Owner review/approval of the last push, and Security scanning as a required check. No ruleset changes have been made; retain existing protections until an owner decision is recorded. |
+| Main head | `68a63e3d836e12a02202dcc220a58fd2ed484a20` (PR #147 merge). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — `FEATURE_FLAGS_API_URL` is configured server-side to the development API origin; Render deploy `dep-dcbaioou01pc73fou4j0` is live and the new instance reached `Ready`. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | QA-001 through QA-022 and PRs #139–#146 are merged; DOCS-002 is complete and GAP-006 ruleset documentation is in progress. GAP-013 is resolved for development only. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | QA-001 through QA-022 and PRs #139–#147 are merged; DOCS-001/DOCS-002 and the GAP-006 read-back are complete. The ruleset's review/security gaps remain pending owner decision. GAP-013 is resolved for development only. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -250,7 +250,9 @@ FOUND-001 documentation files:
 
 The completed chunk is documented in Git history as one focused documentation commit. Verify the resulting commit from the branch history rather than relying on chat context.
 
-## E. Current development state
+## E. Historical development-state snapshot (superseded by Section A)
+
+This section is retained as an earlier project snapshot. For current phase, completed chunk, active owner decisions and production status, use Section A and the latest close-out at the end of this document.
 
 ### Earlier completed chunk — FLAG-005
 FLAG-005 — feature flag archive lifecycle. PR #27 merged into `main` using regular two-parent merge commit `5ddf0a3ff6d02b1986054ebd375afd6c999686c8`. The three original PR commits are preserved. Final PR-head CI [#44758610085](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44758610085) and post-merge `main` CI [#44762090409](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44762090409) passed.
@@ -260,7 +262,7 @@ FLAG-003 — project-scoped flag create/list/detail API. PR #25 merged as `f5de3
 ### Earlier completed chunk — EVAL-004
 EVAL-004 — credential-protected evaluation HTTP API, merged in PR #35. It introduces random per-environment `ff_eval_` bearer credentials, stores only SHA-256 hashes, and supports explicit revocation. Owners/admins with `environment:update` issue credentials for one active environment; the dedicated evaluation guard resolves that environment server-side and never accepts caller-provided tenant/environment selectors. The public route is `POST /evaluation`.
 
-### Current module and next chunks
+### Historical module and next-chunk snapshot
 - Module 12 — Audit logs and approvals. AUDIT-001 schema and AUDIT-002 transactional mutation recording are merged; AUDIT-003 tenant-scoped read API is active; AUDIT-004 approvals remain deferred until audit read integrity is established.
 - Last completed: EXP-005 — PR #68 merged to `main` as `3cfd362ca2a7f9ba23e27f2080b6a7774304103b`; final PR-head CI [#45350943431](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/45350943431) passed all 32 substantive steps.
 - Current chunk: AUDIT-001 — `feat/audit-001-event-schema`, based on the PR #68 merge. It establishes `public.audit_event`, tenant-scope constraints, `user`/`service` actor contract, action/resource identifiers, optional request correlation and before/after snapshots, and CI schema coverage.
