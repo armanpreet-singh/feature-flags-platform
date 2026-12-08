@@ -7,4 +7,8 @@ export const emailAndPasswordConfiguration = {
   // verification until the delivery flow is implemented and tested.
   requireEmailVerification: false,
 } as const;
-\nexport const passwordResetConfiguration = {\n  resetPasswordTokenExpiresIn: 60 * 60,\n  revokeSessionsOnPasswordReset: true,\n} as const;\n
+
+export const passwordResetConfiguration = {
+  resetPasswordTokenExpiresIn: 60 * 60,
+  revokeSessionsOnPasswordReset: true,
+} as const;
