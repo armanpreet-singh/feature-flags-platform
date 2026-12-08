@@ -1,7 +1,7 @@
 
 > **Source of truth:** this document plus the actual repository state on GitHub. Read this file first when resuming work.
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 Project: Feature Flags & Experimentation Platform  
 Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpreet-singh/feature-flags-platform)
 
@@ -11,7 +11,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at PR #142 merge `841a06c00cd7e8fcfe7854f1ff401ec8d7ce10ad`; QA-019 is merged. QA-020 is on `test/qa-020-operations-snapshot-boundaries`. |
+| Branch inspected | `main` at PR #145 merge `25269b1f65e24080e2418f5b9dcdbef8d0b509ad`; QA-022 is merged. Documentation closeout is on `docs/qa-022-closeout`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -24,7 +24,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | QA-001 through QA-019, PRs #139–#142 and DOCS-001 are merged. QA-020 adds deterministic coverage for the operations snapshot loader's upstream and credential boundaries. Production release readiness remains BLOCKED with 12 open gates. |
+| Current phase | QA-001 through QA-022 and PRs #139–#145 are merged; DOCS-001 is complete and DOCS-002 reconciles QA-022 handoff evidence. QA-022 exact-head CI and Security passed; post-merge Security passed and main CI was still in progress at this update. Production release readiness remains BLOCKED with 12 open gates. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -53,13 +53,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | QA-019 — cross-browser operator-only `/operations` access denial. PR #142 merged as `841a06c00cd7e8fcfe7854f1ff401ec8d7ce10ad`; exact-head CI #47829707468, Security #47829707476 and Robin #47829708008 passed, no inline review threads remained, and post-merge main CI #47832536648 plus Security #47832536800 passed. |
-| Current chunk | QA-020 — deterministic tests for API-origin validation, bearer-token isolation, health/metrics response mapping, bounded exposition and transport failures. Branch `test/qa-020-operations-snapshot-boundaries`. |
-| Main head | `841a06c00cd7e8fcfe7854f1ff401ec8d7ce10ad` (PR #142 merge). |
+| Last completed development chunk | QA-022 — configured operations metrics rendering and scrape-credential isolation. PR #145 merged as `25269b1f65e24080e2418f5b9dcdbef8d0b509ad`; final PR head `4c17c81036df66f720dcd49bbf49ffe17177e0c2`; exact-head CI #48074987800 and Security #48074987765 passed; all 10 inline review threads were resolved. Robin #48074988335 returned empty content after five provider attempts. Post-merge Security #48078842059 passed; post-merge main CI #48078842030 was still in progress at this update. |
+| Current chunk | DOCS-002 — reconcile the roadmap, handoff and known-issues register with merged QA-022 / PR #145. Branch `docs/qa-022-closeout`. |
+| Main head | `25269b1f65e24080e2418f5b9dcdbef8d0b509ad` (PR #145 merge). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — `FEATURE_FLAGS_API_URL` is configured server-side to the development API origin; Render deploy `dep-dcbaioou01pc73fou4j0` is live and the new instance reached `Ready`. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | QA-001 through QA-019 and PRs #139–#142 are merged; GAP-013 is resolved for development only. QA-020 is in progress. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | QA-001 through QA-022 and PRs #139–#145 are merged; DOCS-002 documentation closeout is in progress. GAP-013 is resolved for development only. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -1234,9 +1234,17 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - Coverage: A disposable loopback Better Auth operator identity is allowlisted by its exact server-side user ID. Chromium, Firefox and WebKit each complete sign-in and verify /operations returns HTTP 200 with healthy liveness/readiness, the explicit not-configured metrics state and safe empty-metrics copy. CI also preserves QA-019's anonymous/non-operator denial checks.
 - Boundaries: Loopback-only disposable CI identity, API, web server and PostgreSQL. No real operator identity, external provider request, production/development secret, runtime permission, schema/migration, deployment or email delivery. The WebKit exception remains limited to two exact Next.js development diagnostics; all other uncaught page errors remain fatal.
 
-## Current chunk — QA-022 configured metrics rendering and scrape-credential isolation
+## Completed chunk — QA-022 configured metrics rendering and scrape-credential isolation (PR #145 merged)
 
-- Branch: test/qa-022-operations-dashboard-configured-metrics, based on QA-021 merge 9a004800609e0901e0737e3a5cb94e3888b20102.
-- Scope: Preserve QA-021's unconfigured-metrics browser path, then enable the API's bearer-protected metrics endpoint with a disposable CI-only token and restart only the loopback Next.js process with the matching server-side scrape token. Verify configured metrics render as aggregate values in Chromium, Firefox and WebKit.
-- Acceptance: All three engines see the explicit Available state, all five aggregate metric fields and nonzero request totals. No scrape token, bearer material, raw Prometheus exposition/labels or browser-side /metrics request appears in rendered text, HTML or browser requests. Existing default-off API metrics configuration remains unchanged outside this isolated smoke step. Pinned browser lint, structural contract, full CI and Security must pass on the exact PR head.
-- Boundary: Disposable CI account, local loopback API/web processes, matching test-only token and disposable PostgreSQL only. No real provider credentials, production/development secrets, external scraper, route/auth/runtime behavior, migration, provider setting or deployment.
+- **Branch / PR:** `test/qa-022-operations-dashboard-configured-metrics`, [PR #145](https://github.com/armanpreet-singh/feature-flags-platform/pull/145), merged to `main` on 2026-12-08 as `25269b1f65e24080e2418f5b9dcdbef8d0b509ad`.
+- **Final PR head:** `4c17c81036df66f720dcd49bbf49ffe17177e0c2`.
+- **Validation:** Exact-head CI [#48074987800](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48074987800) passed; Security [#48074987765](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48074987765) passed dependency audit and CodeQL. All 10 inline review threads were resolved. Robin [#48074988335](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48074988335) failed because the provider returned empty content after five attempts. Post-merge Security [#48078842059](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48078842059) passed. Post-merge main CI [#48078842030](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48078842030) was still in progress at handoff update.
+- **Coverage:** Chromium, Firefox and WebKit verify configured metrics render as five aggregate dashboard fields in the Available state, with a non-zero request count. Browser HTML/text contain no server-side scrape token, bearer material or raw Prometheus exposition, and the browser issues no `/metrics` request. The QA-021 unconfigured path is retained.
+- **Credential boundary:** The API metrics endpoint is enabled only in the disposable CI fixture with a test-only bearer token. The configured web process receives only the matching server-side scrape token; it does not receive the API bearer token. The unconfigured web process receives neither.
+- **Boundaries:** Browser runner, CI workflow wiring, source contract and QA documentation only. No product runtime, route, authorization, schema/migration, runtime dependency, provider secret, deployment or Neon/production database change.
+
+## Current chunk — DOCS-002 QA-022 merged-work closeout
+
+- **Branch:** `docs/qa-022-closeout`, based on PR #145 merge `25269b1f65e24080e2418f5b9dcdbef8d0b509ad`.
+- **Scope:** Update the roadmap, development handoff and known-issues register with QA-022's merge and exact-head/post-merge evidence.
+- **Acceptance:** Keep the Robin provider limitation and in-progress post-merge CI state explicit. Preserve the BLOCKED production release decision and all 12 production gates; no provider or deployment changes.
