@@ -11,7 +11,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at PR #149 merge `ea2be028ffb66fc3562bc20a49d5a069db1d03c6`; AUTH-009 password recovery is merged. Current work is AUTH-010 on `feat/auth-010-mandatory-email-verification`, tracked in [PR #150](https://github.com/armanpreet-singh/feature-flags-platform/pull/150); the PR is open with exact-head CI, Security and review verification pending. |
+| Branch inspected | `main` at PR #148 merge `debf67e11309b55778af68082c8c37d7fde30f1d`; GAP-006 ruleset read-back and merge close-out are merged. AUTH-009 password recovery is under review on `feat/auth-009-password-recovery`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -24,7 +24,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | QA-001 through QA-022, PRs #139–#149 and DOCS-001/DOCS-002 are merged. GAP-006 read-back and close-out are complete. AUTH-009 password recovery merged in PR #149. AUTH-010 mandatory email verification is in progress in [PR #150](https://github.com/armanpreet-singh/feature-flags-platform/pull/150); exact-head CI and Security checks were queued at the latest read-back, with review pending. Production release readiness remains BLOCKED with 12 open gates. |
+| Current phase | QA-001 through QA-022, PRs #139–#148 and DOCS-001/DOCS-002 are merged. GAP-006 read-back and close-out are complete. PR #147 exact-head CI/Security and post-merge CI/Security passed; PR #148 CI, Security and Robin passed with no inline review threads. AUTH-009 password recovery is in progress; its PR checks have not yet run. Production release readiness remains BLOCKED with 12 open gates. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -53,13 +53,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | AUTH-009 password recovery. PR #149 merged to `main` as `ea2be028ffb66fc3562bc20a49d5a069db1d03c6`; account-enumeration-safe reset requests, one-hour tokens, same-origin callback, 12–128 character reset policy and active-session revocation are implemented. Exact-head CI and Security passed; Robin returned no review text after retries. |
-| Current chunk | AUTH-010 — mandatory email verification. Branch `feat/auth-010-mandatory-email-verification`, based on PR #149 merge `ea2be028ffb66fc3562bc20a49d5a069db1d03c6`. Require a verified email before Better Auth issues an email/password session; send a verification message on registration; use one-hour tokens; keep automatic sign-in disabled after verification; add explicit resend handling and a same-origin confirmation page that distinguishes invalid/expired links. Update the auth HTTP integration plus Chromium, Firefox, WebKit and approval/operations fixtures to verify accounts through the actual endpoint. Mail is stubbed in CI; no live email, secret, schema migration, dependency or production change. [PR #150](https://github.com/armanpreet-singh/feature-flags-platform/pull/150) is open and mergeable; CI, CodeQL and dependency audit were queued at latest read-back, and no inline review threads were present. |
-| Main head | `ea2be028ffb66fc3562bc20a49d5a069db1d03c6` (PR #149 merge). |
+| Last completed development chunk | GAP-006 ruleset read-back and merge close-out. PR #147 merged as `68a63e3d836e12a02202dcc220a58fd2ed484a20`; PR #148 merged as `debf67e11309b55778af68082c8c37d7fde30f1d`. PR #148 exact-head CI #48104939795, Security #48104939488 and Robin #48104941187 passed; no inline review threads remained. PR #147 post-merge main CI #48103692476 and Security #48103692457 passed. |
+| Current chunk | AUTH-009 — password recovery. Branch `feat/auth-009-password-recovery`; PR creation and exact-head verification pending. Add account-enumeration-safe reset requests, one-hour single-use tokens, session revocation and password reset pages using the existing Better Auth/Resend setup. No live email, secret, schema, dependency or production change. The separate GAP-006 ruleset-owner decision remains pending. |
+| Main head | `debf67e11309b55778af68082c8c37d7fde30f1d` (PR #148 merge). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — `FEATURE_FLAGS_API_URL` is configured server-side to the development API origin; Render deploy `dep-dcbaioou01pc73fou4j0` is live and the new instance reached `Ready`. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | QA-001 through QA-022 and PRs #139–#149 are merged; DOCS-001/DOCS-002 and GAP-006 read-back/close-out are complete. AUTH-009 password recovery is merged; AUTH-010 mandatory email verification is in progress on its feature branch. Protect main review/security policy gaps remain pending owner decision. GAP-013 is resolved for development only. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | QA-001 through QA-022 and PRs #139–#148 are merged; DOCS-001/DOCS-002 and the GAP-006 read-back/close-out are complete. AUTH-009 password recovery is under review. The Protect main review/security policy gaps remain pending owner decision. GAP-013 is resolved for development only. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -75,7 +75,7 @@ The root Node.js/pnpm baseline is declared in `package.json` and `pnpm-lock.yaml
 | Frontend | Next.js App Router, React, TypeScript | Next.js 16.4.6, React/React DOM 19.3.1; homepage, `/sign-in`, `/sign-up`, protected `/profile`, `/accept-invitation` and client sign-out; Tailwind/shadcn/form library not added |
 | Backend | NestJS with Fastify adapter, TypeScript, REST APIs | NestJS 12.5.1 + Fastify adapter; public GET /health and bearer-protected GET /auth/me; Zod configuration; EdDSA/JWKS JWT verifier and bearer guard; organization membership/permission services and guard; project/environment lifecycle services enforce membership and tenant scope on every operation |
 | Database | Neon PostgreSQL 18.7 + Prisma ORM 7.10.1 for product tables; Better Auth retains native Kysely in `auth` | Neon development branch `main` has Better Auth schema/constraints and all three Prisma product migrations applied on 2026-11-21 by Render API. CI remains disposable PostgreSQL; production is unmigrated. Runtime uses pooled Neon URLs; schema operations use direct URLs. |
-| Authentication | Better Auth 1.7.25 | Web handler, Kysely/PostgreSQL adapter, EdDSA JWT/JWKS, cookie-session/principal resolver, API bearer verifier/guard, email/password pages, mandatory one-hour email verification before sessions, explicit verification resend, protected profile/sign-out, canonical organization/member/invitation records, owner/admin/member permissions, seven-day member-only invitations, verified-recipient acceptance, one-hour password recovery and the shared server-side Resend adapter. Real email remains disabled without configured sender credentials. Invitation resend/admin UI and organization management UI remain outstanding |
+| Authentication | Better Auth 1.7.25 | Web handler, Kysely/PostgreSQL adapter, EdDSA JWT/JWKS, cookie-session/principal resolver, API bearer verifier/guard, email/password pages, protected profile/sign-out, canonical organization/member/invitation records, owner/admin/member permissions, seven-day member-only invitations, verified-recipient acceptance and Resend invitation/verification adapter (disabled by default). Password recovery, invitation resend/admin UI and organization management UI remain outstanding |
 | Infrastructure | Neon, Docker/Compose, GitHub Actions | Neon development project provisioned; Compose PostgreSQL remains optional; CI uses disposable PostgreSQL. No production deployment setup. |
 | Background work | Redis and BullMQ when a concrete asynchronous workload is introduced | None |
 | Real time | Server-Sent Events first; WebSockets only if justified | None |
@@ -107,11 +107,11 @@ Do not install the whole target stack at once. Introduce a dependency only in th
 │   ├── web/
 │   │   ├── app/api/auth/[...all]/route.ts
 │   │   ├── app/{globals.css,layout.tsx,page.tsx}
-│   │   ├── app/{sign-in,sign-up,profile,accept-invitation,email-verified}/page.tsx
-│   │   ├── components/{auth-form.tsx,sign-out-button.tsx,accept-invitation-button.tsx,send-verification-email-button.tsx}
+│   │   ├── app/{sign-in,sign-up,profile,accept-invitation}/page.tsx
+│   │   ├── components/{auth-form.tsx,sign-out-button.tsx,accept-invitation-button.tsx,send-invitation-verification-button.tsx}
 │   │   ├── lib/{auth-client.ts,auth-config.ts,auth-environment.ts,auth-form-validation.ts,auth-methods.ts,auth.ts,current-principal.ts,principal-mapping.ts,organization-invitation-email.ts}
 │   │   ├── migrations/0001_organization_membership_constraints.sql
-│   │   ├── tooling/{apply-organization-constraints.mjs,auth-environment.test.mjs,auth-entry-points.test.mjs,auth-flow.integration.mjs,email-verification-fixture.mjs,principal-mapping.test.mjs,organization-invitation-email.test.mjs}
+│   │   ├── tooling/{apply-organization-constraints.mjs,auth-environment.test.mjs,auth-entry-points.test.mjs,auth-flow.integration.mjs,principal-mapping.test.mjs,organization-invitation-email.test.mjs}
 │   │   ├── .env.example
 │   │   ├── package.json
 │   │   └── tsconfig.json
@@ -1259,12 +1259,3 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Verified ruleset:** Repository ruleset `Protect main` (ID `27913437`) is active for the default branch. It blocks branch deletion and non-fast-forward updates, requires pull requests, requires review-thread resolution, dismisses stale reviews, permits only merge commits, and strictly requires CI context `Verify workspace and local infrastructure config`. The PR rule enables extra approval for unattributed changes. No bypass actors are configured and the authenticated user cannot bypass the ruleset.
 - **Policy limits:** Required approving review count is zero; Code Owner review and approval of the last push are not required; Security scanning is not a required status check. The branch-protection REST endpoint returned 403 to this integration, but the repository ruleset endpoint exposed the active ruleset and its full rule configuration.
 - **Scope:** Read-only policy verification and documentation. No branch-protection setting or merge policy was changed.
-
-
-## Current chunk — AUTH-010 mandatory email verification
-
-- **Branch / baseline:** `feat/auth-010-mandatory-email-verification`, based on `main` at PR #149 merge `ea2be028ffb66fc3562bc20a49d5a069db1d03c6`.
-- **Policy:** Better Auth email/password sign-in requires `emailVerified`; sign-up sends a one-hour verification link. Successful verification does not automatically create a session. A sign-in error with `EMAIL_NOT_VERIFIED` exposes an explicit resend action. The confirmation route preserves only a normalized same-origin callback and gives a separate invalid/expired-link message.
-- **Delivery:** The existing server-only Resend sender is reused for account verification, password recovery and invitations. `ORGANIZATION_INVITATION_EMAIL_MODE=disabled` remains the safe checked-in default; that means new unverified accounts cannot sign in. Environments accepting real sign-ups must configure `resend`, `RESEND_API_KEY` and a verified `RESEND_FROM_EMAIL`. CI uses the deterministic mail stub and sends no external email.
-- **Verification:** Disposable-PostgreSQL integration asserts an unverified sign-in returns `EMAIL_NOT_VERIFIED`, produces no cookie/session, then exercises the actual resend and verification HTTP endpoints and proves the user can sign in only after `emailVerified` is set. The browser fixtures for QA auth, approval, project/flag and operations smoke now verify each created account before authenticated steps. Exact-head CI and review are pending PR creation.
-- **Boundaries:** No provider/secret changes, live email, schema migration, dependency/lockfile change, Neon/production database operation or deployment. Future social providers must also require provider-side verified email before linking a trusted identity.
