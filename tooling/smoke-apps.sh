@@ -140,36 +140,8 @@ if [[ "${MULTI_BROWSER_APPROVAL_DELEGATION_E2E:-false}" == "true" ]]; then
 fi
 
 if [[ "${MULTI_BROWSER_OPERATIONS_OPERATOR_E2E:-false}" == "true" ]]; then
-  operator_id="$(
-    AUTH_TEST_BASE_URL="http://127.0.0.1:$WEB_PORT" \
-    OPERATIONS_OPERATOR_TEST_EMAIL="$OPERATIONS_OPERATOR_TEST_EMAIL" \
-    OPERATIONS_OPERATOR_TEST_PASSWORD="$OPERATIONS_OPERATOR_TEST_PASSWORD" \
-    node apps/web/tooling/operations-operator-fixture.mjs
-  )"
-  if [[ -z "$operator_id" ]]; then
-    echo "The operations operator fixture did not return a user ID" >&2
-    exit 1
-  fi
-
-  # The allowlist is read server-side from process.env, so restart the local
-  # web process with the newly created disposable CI identity.
-  kill "$web_pid" 2>/dev/null || true
-  wait "$web_pid" 2>/dev/null || true
-  (
-    cd apps/web
-    NODE_ENV=development \
-      NEXT_TELEMETRY_DISABLED=1 \
-      PLATFORM_OPERATOR_USER_IDS="$operator_id" \
-      exec node node_modules/next/dist/bin/next dev \
-        --hostname 127.0.0.1 --port "$WEB_PORT"
-  ) >"$WEB_LOG" 2>&1 &
-  web_pid=$!
-  wait_for_http "http://127.0.0.1:$WEB_PORT" "$web_pid" "$WEB_LOG" "$WEB_RESPONSE"
-
-  AUTH_TEST_BASE_URL="http://127.0.0.1:$WEB_PORT" \
-  OPERATIONS_OPERATOR_TEST_EMAIL="$OPERATIONS_OPERATOR_TEST_EMAIL" \
-  OPERATIONS_OPERATOR_TEST_PASSWORD="$OPERATIONS_OPERATOR_TEST_PASSWORD" \
-    npx --yes --package=playwright@1.65.2 -c 'PLAYWRIGHT_CLI="$(command -v playwright)" node apps/web/tooling/multi-browser-operations-operator-smoke.mjs'
+  source tooling/operations-operator-smoke-setup.sh
+  setup_operations_operator_smoke
 fi
 
 echo "API auth environment validation, API /health, web homepage smoke, and configured browser checks passed."
