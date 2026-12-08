@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { authClient } from "@/lib/auth-client";
-import { SendInvitationVerificationButton } from "@/components/send-invitation-verification-button";
+import { SendVerificationEmailButton } from "@/components/send-verification-email-button";
 import {
   authRequestErrorMessage,
   normalizeAuthCallbackURL,
@@ -141,7 +141,7 @@ export function AuthForm({
 
         {registrationNotice && !isSignUp ? (
           <p className="auth-notice" role="status">
-            If your registration was accepted, you can now try signing in.
+            If your registration was accepted, check your inbox for a verification link. If it does not arrive, enter your email and password below to request another link.
           </p>
         ) : null}
 
@@ -222,7 +222,7 @@ export function AuthForm({
           ) : null}
 
           {!isSignUp && verificationRequired && email.trim().length > 0 ? (
-            <SendInvitationVerificationButton
+            <SendVerificationEmailButton
               email={normalizeAuthEmail(email)}
               callbackURL={verificationCallbackURL}
             />
