@@ -7,6 +7,22 @@ const expectedPlaywrightVersion = "1.65.2";
 const baseUrl = new URL(process.env.AUTH_TEST_BASE_URL ?? "");
 const email = process.env.OPERATIONS_OPERATOR_TEST_EMAIL ?? "";
 const password = process.env.OPERATIONS_OPERATOR_TEST_PASSWORD ?? "";
+
+function timeoutFromEnvironment(name, fallback) {
+  const configured = process.env[name];
+  if (configured === undefined || configured === "") return fallback;
+  const timeout = Number(configured);
+  assert.ok(
+    Number.isSafeInteger(timeout) && timeout >= 1_000 && timeout <= 120_000,
+    name + " must be an integer between 1000 and 120000 milliseconds",
+  );
+  return timeout;
+}
+
+const formHydrationTimeoutMs = timeoutFromEnvironment("OPERATIONS_FORM_HYDRATION_TIMEOUT_MS", 15_000);
+const signInRedirectTimeoutMs = timeoutFromEnvironment("OPERATIONS_SIGN_IN_REDIRECT_TIMEOUT_MS", 60_000);
+const dashboardHeadingTimeoutMs = timeoutFromEnvironment("OPERATIONS_DASHBOARD_HEADING_TIMEOUT_MS", 30_000);
+
 assert.equal(baseUrl.protocol, "http:", "Operations browser smoke must use the disposable local HTTP origin");
 assert.ok(
   ["127.0.0.1", "localhost", "::1"].includes(baseUrl.hostname),
@@ -31,6 +47,12 @@ const browserEngines = [
   { name: "WebKit", browserType: webkit },
 ];
 
+/*
+ * Known CI-only Next.js development-server diagnostic in WebKit: access-control
+ * checks may surface page errors for these two internal resources. Keep this
+ * allowlist exact and narrow; every other browser page error remains fatal.
+ * Revisit when the Next.js or Playwright development-server versions change.
+ */
 function isKnownWebKitNextDevAccessControlDiagnostic(message, host) {
   const prefix = "/" + host + "/";
   const suffix = " due to access control checks.";
@@ -57,15 +79,16 @@ for (const { name, browserType } of browserEngines) {
     assert.equal(signInResponse?.status(), 200, name + " could not open the sign-in page");
     await page.locator('form.auth-form[data-hydrated="true"]').waitFor({
       state: "visible",
-      timeout: 15_000,
+      timeout: formHydrationTimeoutMs,
     });
     await page.locator('input[name="email"]').fill(email);
     await page.locator('input[name="password"]').fill(password);
     await page.locator('form.auth-form button[type="submit"]').click();
     await page.waitForURL(
       (url) => url.pathname === "/operations",
-      { timeout: 60_000, waitUntil: "domcontentloaded" },
+      { timeout: signInRedirectTimeoutMs, waitUntil: "domcontentloaded" },
     );
+    console.log(name + ": allowlisted operator sign-in and callback redirect passed");
 
     const operationsResponse = await page.goto(new URL("/operations", baseUrl).toString(), {
       waitUntil: "domcontentloaded",
@@ -77,8 +100,9 @@ for (const { name, browserType } of browserEngines) {
     );
     await page.getByRole("heading", { name: "Operations overview" }).waitFor({
       state: "visible",
-      timeout: 30_000,
+      timeout: dashboardHeadingTimeoutMs,
     });
+    console.log(name + ": operations overview rendered with HTTP 200");
 
     assert.equal(
       await page.locator(".operations-card .operations-status-healthy").count(),
@@ -90,6 +114,8 @@ for (const { name, browserType } of browserEngines) {
       "Not configured",
       name + " did not preserve the unconfigured metrics state",
     );
+    console.log(name + ": healthy liveness/readiness and unconfigured metrics states passed");
+
     const dashboardText = await page.locator("body").innerText();
     assert.match(dashboardText, /API liveness/);
     assert.match(dashboardText, /API readiness/);
@@ -97,8 +123,9 @@ for (const { name, browserType } of browserEngines) {
     assert.match(dashboardText, /Metrics are not available/);
     assert.doesNotMatch(dashboardText, /OPS_DASHBOARD_API_METRICS_TOKEN|Bearer\s+[^\s]+/i);
     assert.deepEqual(pageErrors, [], name + " reported uncaught page errors: " + pageErrors.join("; "));
+    console.log(name + ": safe metrics rendering and no leaked bearer material passed");
     await context.close();
-    console.log(name + ": allowlisted operator dashboard, healthy API checks and unconfigured metrics state passed");
+    console.log(name + ": complete");
   } finally {
     await browser.close();
   }
