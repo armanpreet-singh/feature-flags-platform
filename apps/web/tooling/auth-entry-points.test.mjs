@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { emailAndPasswordConfiguration } from "../lib/auth-methods.ts";
+import { emailAndPasswordConfiguration, passwordResetConfiguration } from "../lib/auth-methods.ts";
 import {
   authRequestErrorMessage,
   normalizeAuthCallbackURL,
   normalizeAuthEmail,
   validateRegistrationInput,
   validateSignInInput,
+  validatePasswordResetInput,
+  validatePasswordResetRequestInput,
 } from "../lib/auth-form-validation.ts";
 
 test("enables email/password auth with an explicit password policy", () => {
@@ -120,4 +122,46 @@ test("rejects external, protocol-relative and backslash callback URLs", () => {
   assert.equal(normalizeAuthCallbackURL("/\\attacker.example"), "/");
   assert.equal(normalizeAuthCallbackURL("javascript:alert(1)"), "/");
   assert.equal(normalizeAuthCallbackURL(undefined), "/");
+});
+
+
+test("password recovery uses one-hour tokens and revokes all active sessions", () => {
+  assert.deepEqual(passwordResetConfiguration, {
+    resetPasswordTokenExpiresIn: 60 * 60,
+    revokeSessionsOnPasswordReset: true,
+  });
+});
+
+test("password reset request validates email length", () => {
+  assert.equal(validatePasswordResetRequestInput(" person@example.com "), null);
+  assert.match(validatePasswordResetRequestInput(" ") ?? "", /email/i);
+  assert.match(validatePasswordResetRequestInput("a".repeat(255)) ?? "", /email/i);
+});
+
+test("password reset enforces the existing 12-to-128 character policy and confirmation", () => {
+  assert.equal(
+    validatePasswordResetInput({
+      newPassword: "correct-horse-battery",
+      confirmPassword: "correct-horse-battery",
+    }),
+    null,
+  );
+  assert.match(
+    validatePasswordResetInput({ newPassword: "short", confirmPassword: "short" }) ?? "",
+    /password between/i,
+  );
+  assert.match(
+    validatePasswordResetInput({
+      newPassword: "p".repeat(129),
+      confirmPassword: "p".repeat(129),
+    }) ?? "",
+    /password between/i,
+  );
+  assert.match(
+    validatePasswordResetInput({
+      newPassword: "correct-horse-battery",
+      confirmPassword: "different-password",
+    }) ?? "",
+    /do not match/i,
+  );
 });

@@ -12,7 +12,7 @@ A multi-tenant feature flag and experimentation platform built as a TypeScript m
 ## What it includes
 
 - **Organizations and access control:** organization membership, projects, environments and role-based authorization.
-- **Authentication:** Better Auth email/password flows, EdDSA management JWTs and API-side JWKS verification.
+- **Authentication:** Better Auth email/password sign-in and registration, one-hour single-use password recovery with active-session revocation, EdDSA management JWTs and API-side JWKS verification.
 - **Feature flags:** project-scoped flag lifecycle, soft archival and independent per-environment configuration.
 - **Evaluation engine:** authenticated Boolean evaluation, deterministic percentage rollouts, ordered targeting rules and reusable segments.
 - **Environment-scoped credentials:** separate `ff_eval_` credentials for evaluation and event ingestion.

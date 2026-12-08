@@ -11,7 +11,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at GAP-006 / PR #147 merge `68a63e3d836e12a02202dcc220a58fd2ed484a20`; ruleset read-back and the Chromium/Firefox/WebKit approval-policy smoke fix are merged. PR #147 final head: `41a296ad469adda5904aa4c0c9e960c49436f09d`. |
+| Branch inspected | `main` at PR #148 merge `debf67e11309b55778af68082c8c37d7fde30f1d`; GAP-006 ruleset read-back and merge close-out are merged. AUTH-009 password recovery is under review on `feat/auth-009-password-recovery`. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -24,7 +24,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | QA-001 through QA-022, PRs #139–#147 and DOCS-001/DOCS-002 are merged. GAP-006 read-back is complete. PR #147 exact-head CI #48100196888 and Security #48100196814 passed; Robin AI Review #48100197197 failed after five attempts returned empty provider content. Post-merge Security #48103692457 passed; post-merge main CI #48103692476 is still in progress. Production release readiness remains BLOCKED with 12 open gates. |
+| Current phase | QA-001 through QA-022, PRs #139–#148 and DOCS-001/DOCS-002 are merged. GAP-006 read-back and close-out are complete. PR #147 exact-head CI/Security and post-merge CI/Security passed; PR #148 CI, Security and Robin passed with no inline review threads. AUTH-009 password recovery is in progress; its PR checks have not yet run. Production release readiness remains BLOCKED with 12 open gates. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -53,13 +53,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | GAP-006 — active `Protect main` ruleset read-back plus approval-policy smoke stabilization. PR #147 merged as `68a63e3d836e12a02202dcc220a58fd2ed484a20`; final PR head `41a296ad469adda5904aa4c0c9e960c49436f09d`. Exact-head CI #48100196888 and Security #48100196814 passed; the single inline review thread was resolved. Robin AI Review #48100197197 failed after five attempts returned empty provider content. Post-merge Security #48103692457 passed; post-merge main CI #48103692476 is in progress. |
-| Current chunk | GAP-006 policy-owner decision — pending an explicit decision on whether to require at least one independent approval, Code Owner review/approval of the last push, and Security scanning as a required check. No ruleset changes have been made; retain existing protections until an owner decision is recorded. |
-| Main head | `68a63e3d836e12a02202dcc220a58fd2ed484a20` (PR #147 merge). |
+| Last completed development chunk | GAP-006 ruleset read-back and merge close-out. PR #147 merged as `68a63e3d836e12a02202dcc220a58fd2ed484a20`; PR #148 merged as `debf67e11309b55778af68082c8c37d7fde30f1d`. PR #148 exact-head CI #48104939795, Security #48104939488 and Robin #48104941187 passed; no inline review threads remained. PR #147 post-merge main CI #48103692476 and Security #48103692457 passed. |
+| Current chunk | AUTH-009 — password recovery. Branch `feat/auth-009-password-recovery`; PR creation and exact-head verification pending. Add account-enumeration-safe reset requests, one-hour single-use tokens, session revocation and password reset pages using the existing Better Auth/Resend setup. No live email, secret, schema, dependency or production change. The separate GAP-006 ruleset-owner decision remains pending. |
+| Main head | `debf67e11309b55778af68082c8c37d7fde30f1d` (PR #148 merge). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — `FEATURE_FLAGS_API_URL` is configured server-side to the development API origin; Render deploy `dep-dcbaioou01pc73fou4j0` is live and the new instance reached `Ready`. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | QA-001 through QA-022 and PRs #139–#147 are merged; DOCS-001/DOCS-002 and the GAP-006 read-back are complete. The ruleset's review/security gaps remain pending owner decision. GAP-013 is resolved for development only. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | QA-001 through QA-022 and PRs #139–#148 are merged; DOCS-001/DOCS-002 and the GAP-006 read-back/close-out are complete. AUTH-009 password recovery is under review. The Protect main review/security policy gaps remain pending owner decision. GAP-013 is resolved for development only. Production remains BLOCKED with 12 open gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 

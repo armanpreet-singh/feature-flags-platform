@@ -6,11 +6,12 @@ import { PostgresDialect } from "kysely";
 import { Pool } from "pg";
 
 import { loadBetterAuthEnvironment } from "./auth-environment";
-import { emailAndPasswordConfiguration } from "./auth-methods";
+import { emailAndPasswordConfiguration, passwordResetConfiguration } from "./auth-methods";
 import {
   createOrganizationInvitationEmailSender,
   createVerificationEmailSender,
 } from "./organization-invitation-email";
+import { createPasswordResetEmailSender } from "./password-reset-email";
 
 const environment = loadBetterAuthEnvironment();
 
@@ -24,6 +25,10 @@ const pool = new Pool({
 });
 
 const sendVerificationEmail = createVerificationEmailSender({
+  configuration: environment,
+});
+
+const sendPasswordResetEmail = createPasswordResetEmailSender({
   configuration: environment,
 });
 
@@ -51,7 +56,21 @@ export const auth = betterAuth({
   baseURL: environment.baseUrl,
   secret: environment.secret,
   trustedOrigins: [environment.baseUrl],
-  emailAndPassword: emailAndPasswordConfiguration,
+  emailAndPassword: {
+    ...emailAndPasswordConfiguration,
+    ...passwordResetConfiguration,
+    sendResetPassword: async ({ user, url, token }) => {
+      // Do not await provider I/O: account existence must not affect the
+      // request response timing. Never log provider details, email or tokens.
+      void sendPasswordResetEmail({
+        user: { id: user.id, email: user.email },
+        url,
+        token,
+      }).catch(() => {
+        console.warn("Password reset email delivery failed.");
+      });
+    },
+  },
   emailVerification: {
     sendVerificationEmail: async ({ user, url, token }) => {
       await sendVerificationEmail({ user, url, token });
