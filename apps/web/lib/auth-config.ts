@@ -6,7 +6,7 @@ import { PostgresDialect } from "kysely";
 import { Pool } from "pg";
 
 import { loadBetterAuthEnvironment } from "./auth-environment";
-import { emailAndPasswordConfiguration, passwordResetConfiguration } from "./auth-methods";
+import { emailAndPasswordConfiguration, emailVerificationConfiguration, passwordResetConfiguration } from "./auth-methods";
 import {
   createOrganizationInvitationEmailSender,
   createVerificationEmailSender,
@@ -72,7 +72,10 @@ export const auth = betterAuth({
     },
   },
   emailVerification: {
+    ...emailVerificationConfiguration,
     sendVerificationEmail: async ({ user, url, token }) => {
+      // Use the same server-side sender for registration and invitation verification.
+      // Never expose delivery credentials or verification tokens to the browser.
       await sendVerificationEmail({ user, url, token });
     },
   },
