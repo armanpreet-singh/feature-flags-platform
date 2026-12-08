@@ -32,7 +32,7 @@ NODE
 }
 
 stop_operations_web_server() {
-  kill "$web_pid" 2>/dev/null || true
+  kill -TERM "$web_pid" 2>/dev/null || true
   for _attempt in {1..30}; do
     if ! kill -0 "$web_pid" 2>/dev/null; then break; fi
     sleep 0.1
