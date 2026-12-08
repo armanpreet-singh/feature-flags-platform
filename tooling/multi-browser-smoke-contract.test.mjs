@@ -737,13 +737,20 @@ test("QA-021 verifies allowlisted operator access and safe operations status ren
   assert.match(smokeRunner, /multi-browser-operations-operator-smoke\.mjs/);
   assert.match(operationsOperatorFixture, /127\.0\.0\.1/);
   assert.match(operationsOperatorFixture, /\/api\/auth\/sign-up\/email/);
-  assert.match(operationsOperatorFixture, /process\.stdout\.write\(payload\.user\.id/);
+  assert.match(operationsOperatorFixture, /sign-in\/email/);
+  assert.match(operationsOperatorFixture, /sign-up\/email/);
+  assert.match(operationsOperatorFixture, /retrySignIn/);
+  assert.match(operationsOperatorFixture, /process\.stdout\.write\(operatorId/);
   for (const engine of ["Chromium", "Firefox", "WebKit"]) {
     assert.ok(operationsOperatorRunner.includes(`name: "${engine}", browserType:`));
   }
   assert.match(operationsOperatorRunner, /operationsResponse\?\.status\(\),\s*200/);
   assert.match(operationsOperatorRunner, /operations-status-healthy/);
   assert.match(operationsOperatorRunner, /"Not configured"/);
+  assert.match(operationsOperatorRunner, /OPERATIONS_FORM_HYDRATION_TIMEOUT_MS/);
+  assert.match(operationsOperatorRunner, /OPERATIONS_SIGN_IN_REDIRECT_TIMEOUT_MS/);
+  assert.match(operationsOperatorRunner, /OPERATIONS_DASHBOARD_HEADING_TIMEOUT_MS/);
+  assert.match(operationsOperatorRunner, /Known CI-only Next.js development-server diagnostic in WebKit/);
   assert.match(operationsOperatorRunner, /OPS_DASHBOARD_API_METRICS_TOKEN/);
   const operatorGate = operationsDashboardPage.indexOf(
     "if (!isPlatformOperatorId(session.user.id)) notFound();",
