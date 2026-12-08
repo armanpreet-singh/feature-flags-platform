@@ -733,7 +733,7 @@ test("QA-021 verifies allowlisted operator access and safe operations status ren
   assert.match(operationsOperatorFixture, /\/api\/auth\/sign-up\/email/);
   assert.match(operationsOperatorFixture, /process\.stdout\.write\(payload\.user\.id/);
   for (const engine of ["Chromium", "Firefox", "WebKit"]) {
-    assert.match(operationsOperatorRunner, new RegExp(`name: "\${engine}", browserType:`));
+    assert.ok(operationsOperatorRunner.includes(`name: "${engine}", browserType:`));
   }
   assert.match(operationsOperatorRunner, /operationsResponse\?\.status\(\),\s*200/);
   assert.match(operationsOperatorRunner, /operations-status-healthy/);
