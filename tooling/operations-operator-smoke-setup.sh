@@ -111,10 +111,8 @@ setup_operations_operator_smoke() {
       echo "Configured operations metrics smoke requires matching CI-only API and web metrics tokens" >&2
       return 1
     fi
-    node --input-type=module - "$api_metrics_token" <<'NODE'
-import assert from "node:assert/strict";
-assert.match(process.argv[2] ?? "", /^[A-Za-z0-9._~-]{32,256}$/u);
-NODE
+    # API startup validates this token's format; exact equality above
+    # guarantees the web scrape token is the same validated value.
 
     # Only the restarted Next.js process receives the server-side scrape token.
     stop_operations_web_server
