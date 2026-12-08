@@ -770,7 +770,7 @@ test("QA-022 verifies configured operations metrics rendering and server-only sc
   assert.match(operationsOperatorSetup, /env -u API_METRICS_TOKEN/);
   assert.match(
     operationsOperatorSetup,
-    /if \[\[ "\$\{metrics_mode\}" == "configured" \]\]; then[\s\S]*?env -u API_METRICS_TOKEN \\\s*NODE_ENV=development[\s\S]*?OPS_DASHBOARD_API_METRICS_TOKEN="\$OPS_DASHBOARD_API_METRICS_TOKEN"[\s\S]*?else[\s\S]*?env -u API_METRICS_TOKEN -u OPS_DASHBOARD_API_METRICS_TOKEN/u,
+    /if \[\[ "\$metrics_mode" == "configured" \]\]; then[\s\S]*?env -u API_METRICS_TOKEN \\\s*NODE_ENV=development[\s\S]*?OPS_DASHBOARD_API_METRICS_TOKEN="\$OPS_DASHBOARD_API_METRICS_TOKEN"[\s\S]*?else[\s\S]*?env -u API_METRICS_TOKEN -u OPS_DASHBOARD_API_METRICS_TOKEN/u,
     "configured mode must pass only the server-side scrape token, while unconfigured mode must remove both metrics tokens",
   );
   assert.match(operationsOperatorSetup, /multi-browser-operations-operator-smoke\.mjs/);
