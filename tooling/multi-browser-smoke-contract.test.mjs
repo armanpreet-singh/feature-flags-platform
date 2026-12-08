@@ -6,7 +6,7 @@ import test from "node:test";
 // scenario ordering. Runtime behavior is exercised by the browser smoke jobs;
 // update these guards alongside intentional smoke-runner refactors.
 
-const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers, operationsDashboardPage, authForm] = await Promise.all([
+const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers, operationsDashboardPage, authForm, operationsOperatorRunner, operationsOperatorFixture] = await Promise.all([
   readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
   readFile(new URL("./smoke-apps.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-auth-smoke.mjs", import.meta.url), "utf8"),
@@ -20,6 +20,8 @@ const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPo
   readFile(new URL("../apps/web/tooling/approval-test-helpers.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/app/operations/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/components/auth-form.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/tooling/multi-browser-operations-operator-smoke.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/tooling/operations-operator-fixture.mjs", import.meta.url), "utf8"),
 ]);
 
 test("CI installs exact-pinned Playwright binaries for all supported engines", () => {
@@ -718,4 +720,31 @@ test("QA-019 verifies the operator-only operations dashboard boundary in all bro
     operatorGate >= 0 && snapshotLoad > operatorGate,
     "operator authorization must run before any operations health or metrics probe",
   );
+});
+
+test("QA-021 verifies allowlisted operator access and safe operations status rendering in all browsers", () => {
+  assert.match(workflow, /MULTI_BROWSER_OPERATIONS_OPERATOR_E2E: "true"/);
+  assert.match(workflow, /PLATFORM_OPERATOR_USER_IDS: "invalid operator id"/);
+  assert.match(smokeRunner, /MULTI_BROWSER_OPERATIONS_OPERATOR_E2E:-false/);
+  assert.match(smokeRunner, /operations-operator-fixture\.mjs/);
+  assert.match(smokeRunner, /PLATFORM_OPERATOR_USER_IDS="\$operator_id"/);
+  assert.match(smokeRunner, /multi-browser-operations-operator-smoke\.mjs/);
+  assert.match(operationsOperatorFixture, /127\.0\.0\.1/);
+  assert.match(operationsOperatorFixture, /\/api\/auth\/sign-up\/email/);
+  assert.match(operationsOperatorFixture, /process\.stdout\.write\(payload\.user\.id/);
+  for (const engine of ["Chromium", "Firefox", "WebKit"]) {
+    assert.match(operationsOperatorRunner, new RegExp(`name: "\${engine}", browserType:`));
+  }
+  assert.match(operationsOperatorRunner, /operationsResponse\?\.status\(\),\s*200/);
+  assert.match(operationsOperatorRunner, /operations-status-healthy/);
+  assert.match(operationsOperatorRunner, /"Not configured"/);
+  assert.match(operationsOperatorRunner, /OPS_DASHBOARD_API_METRICS_TOKEN/);
+  const operatorGate = operationsDashboardPage.indexOf(
+    "if (!isPlatformOperatorId(session.user.id)) notFound();",
+  );
+  const snapshotLoad = operationsDashboardPage.indexOf(
+    "const snapshot = await loadOperationsSnapshot();",
+  );
+  assert.ok(operatorGate >= 0 && snapshotLoad > operatorGate,
+    "the operator check must precede health and metrics probes");
 });
