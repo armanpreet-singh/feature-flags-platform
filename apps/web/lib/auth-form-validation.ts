@@ -99,3 +99,27 @@ export function normalizeAuthCallbackURL(value: string | null | undefined): stri
     return "/";
   }
 }
+
+
+export function validatePasswordResetRequestInput(email: string): string | null {
+  const normalizedEmail = normalizeAuthEmail(email);
+  if (normalizedEmail.length === 0 || normalizedEmail.length > 254) {
+    return "Enter a valid email address.";
+  }
+  return null;
+}
+
+export interface PasswordResetInput {
+  readonly newPassword: string;
+  readonly confirmPassword: string;
+}
+
+export function validatePasswordResetInput(input: PasswordResetInput): string | null {
+  if (input.newPassword.length < 12 || input.newPassword.length > 128) {
+    return "Use a password between 12 and 128 characters.";
+  }
+  if (input.newPassword !== input.confirmPassword) {
+    return "The passwords do not match.";
+  }
+  return null;
+}
