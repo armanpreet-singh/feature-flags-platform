@@ -1,6 +1,18 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
 /**
+ * Require the 64-character hexadecimal form emitted by `openssl rand -hex 32`.
+ * A minimum-length check alone would accept predictable repeated characters.
+ */
+export function isValidTrustedInvitationResendIngressToken(expectedToken) {
+  return (
+    typeof expectedToken === "string" &&
+    /^[a-f0-9]{64}$/i.test(expectedToken) &&
+    new Set(expectedToken.toLowerCase()).size >= 8
+  );
+}
+
+/**
  * Validate the shared secret injected by the trusted ingress. The proxy must
  * strip any client-supplied header of the same name before setting its own.
  */
@@ -9,9 +21,7 @@ export function hasTrustedInvitationResendIngressToken(
   suppliedToken,
 ) {
   if (
-    typeof expectedToken !== "string" ||
-    expectedToken.length < 32 ||
-    expectedToken.trim() !== expectedToken ||
+    !isValidTrustedInvitationResendIngressToken(expectedToken) ||
     typeof suppliedToken !== "string" ||
     suppliedToken.length > 1_024
   ) {
