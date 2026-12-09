@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
+import { resolveOrganizationInvitationPermissions } from "../lib/organization-invitation-permissions.mjs";
+
 import {
   emailAndPasswordConfiguration,
   emailVerificationConfiguration,
@@ -201,13 +203,28 @@ test("password reset enforces the existing 12-to-128 character policy and confir
 });
 
 
+test("shows invitation management to create- or cancel-capable custom roles", () => {
+  assert.deepEqual(
+    resolveOrganizationInvitationPermissions({ canCreate: true, canCancel: false }),
+    { canList: true, canCancel: false },
+  );
+  assert.deepEqual(
+    resolveOrganizationInvitationPermissions({ canCreate: false, canCancel: true }),
+    { canList: true, canCancel: true },
+  );
+  assert.deepEqual(
+    resolveOrganizationInvitationPermissions({ canCreate: false, canCancel: false }),
+    { canList: false, canCancel: false },
+  );
+});
+
 test("bounds pending invitation reads and separates list from cancellation permissions", () => {
   assert.ok(organizationsPageSource.includes('permissions: { invitation: ["create"] }'));
   assert.ok(organizationsPageSource.includes('permissions: { invitation: ["cancel"] }'));
   assert.ok(organizationsPageSource.includes("listPendingOrganizationInvitations"));
   assert.ok(organizationsPageSource.includes("hasMorePendingInvitations = invitations.length > 100"));
   assert.ok(organizationsPageSource.includes("expired: !invalidExpiry && expiry.getTime() <= Date.now()"));
-  assert.ok(organizationsPageSource.includes('canListInvitations = listPermission.success || cancelPermission.success'));
+  assert.ok(organizationsPageSource.includes("resolveOrganizationInvitationPermissions"));
   assert.ok(organizationsPageSource.includes('console.warn("Organization invitation permission or listing check failed.")'));
   assert.ok(authConfigSource.includes("LIMIT 101"));
   assert.ok(authConfigSource.includes('WHERE "organizationId" = $1 AND "status" = \'pending\''));

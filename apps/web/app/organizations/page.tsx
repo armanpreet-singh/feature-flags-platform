@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { OrganizationInvitationManager } from "@/components/organization-invitation-manager";
 import { OrganizationManager } from "@/components/organization-manager";
 import { auth, listPendingOrganizationInvitations } from "@/lib/auth";
+import { resolveOrganizationInvitationPermissions } from "@/lib/organization-invitation-permissions.mjs";
 
 export const dynamic = "force-dynamic";
 
@@ -55,11 +56,15 @@ export default async function OrganizationsPage() {
           },
         }),
       ]);
-      canCancelInvitations = cancelPermission.success;
-      // The application-owned bounded read can serve either role that
-      // manages invitations; Better Auth's list endpoint itself only allows
+      // This app-owned bounded read can serve either role that manages
+      // invitations; Better Auth's list endpoint itself only allows
       // invitation:create, so it is not used for this query.
-      canListInvitations = listPermission.success || cancelPermission.success;
+      const invitationPermissions = resolveOrganizationInvitationPermissions({
+        canCreate: listPermission.success,
+        canCancel: cancelPermission.success,
+      });
+      canListInvitations = invitationPermissions.canList;
+      canCancelInvitations = invitationPermissions.canCancel;
 
       if (canListInvitations) {
         const invitations = await listPendingOrganizationInvitations(activeOrganizationId);
