@@ -21,6 +21,14 @@ test("accepts a valid local Better Auth configuration", () => {
   assert.equal(config.databaseUrl, validEnvironment.AUTH_DATABASE_URL);
 });
 
+test("normalizes a trailing slash to the canonical trusted origin", () => {
+  const config = loadBetterAuthEnvironment({
+    ...validEnvironment,
+    BETTER_AUTH_URL: "http://127.0.0.1:3000/",
+  });
+  assert.equal(config.baseUrl, "http://127.0.0.1:3000");
+});
+
 test("requires all provider configuration and never echoes values", () => {
   assert.throws(
     () =>
