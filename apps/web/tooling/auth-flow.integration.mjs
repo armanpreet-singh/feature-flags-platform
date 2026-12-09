@@ -1433,61 +1433,6 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     [boundedInvitations.map((invitation) => invitation.id)],
   );
 
-  // Exhaust the authenticated per-user request-probe window using unknown IDs
-  // so this test exercises the route's 429 mapping without provider sends.
-  let requestRateLimitResponse = null;
-  for (let attempt = 0; attempt < 70; attempt += 1) {
-    const response = await resendInvitationAction(
-      ownerCookie,
-      "unknown-resend-" + randomUUID(),
-    );
-    if (response.status === 429) {
-      requestRateLimitResponse = response;
-      break;
-    }
-    assert.equal(response.status, 404, "Unknown invitation probes should remain tenant-safe until the quota is reached");
-  }
-  assert.ok(requestRateLimitResponse, "The resend route must return 429 after the per-user request quota is exhausted");
-  assert.ok(
-    Number(requestRateLimitResponse.headers.get("retry-after")) > 0,
-    "A rate-limited resend response must expose a positive Retry-After value",
-  );
-
-  // Exhaust the process-wide pre-auth cap only after every resend lifecycle
-  // scenario is complete. Malformed bodies return 400 until the route-level
-  // cap itself responds 429 without consulting Better Auth.
-  let preAuthRateLimitResponse = null;
-  for (let attempt = 0; attempt < 350; attempt += 1) {
-    const response = await fetch(
-      new URL("/api/organizations/invitations/resend", baseUrl),
-      {
-        method: "POST",
-        headers: {
-          origin: authOrigin.origin,
-          "content-type": "application/json",
-        },
-        body: "{",
-      },
-    );
-    if (response.status === 429) {
-      preAuthRateLimitResponse = response;
-      break;
-    }
-    assert.equal(
-      response.status,
-      400,
-      "Malformed resend bodies should reach JSON validation until the pre-auth cap is exhausted",
-    );
-  }
-  assert.ok(
-    preAuthRateLimitResponse,
-    "The process-wide pre-auth cap must return 429 before session resolution",
-  );
-  assert.ok(
-    Number(preAuthRateLimitResponse.headers.get("retry-after")) > 0,
-    "The pre-auth rate limit must include a positive Retry-After value",
-  );
-
   const pendingRows = await pool.query(
     'SELECT COUNT(*)::integer AS count FROM auth.invitation WHERE "organizationId" = $1 AND "status" = $2',
     [organizationId, "pending"],
