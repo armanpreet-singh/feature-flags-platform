@@ -367,6 +367,9 @@ export async function resendPendingOrganizationInvitation(
   let committedGenerationAt: number | null = null;
   let reservedGenerationDigest: string | null = null;
   let releaseError: Error | undefined;
+  let invitationRowLockAcquiredAt: number | null = null;
+  let invitationRowLockWaitMs = 0;
+  let providerCallDurationMs = 0;
 
   let beginAttempted = false;
   let beginSucceeded = false;
@@ -385,6 +388,7 @@ export async function resendPendingOrganizationInvitation(
       `SET LOCAL idle_in_transaction_session_timeout = '${RESEND_IDLE_TRANSACTION_TIMEOUT_MS}ms'`,
     );
 
+    const invitationLockWaitStartedAt = Date.now();
     const invitationResult = await client.query<{
       id: string;
       email: string;
@@ -415,9 +419,11 @@ export async function resendPendingOrganizationInvitation(
       [invitationId, organizationId],
     );
     const invitation = invitationResult.rows[0];
+    invitationRowLockWaitMs = Date.now() - invitationLockWaitStartedAt;
     if (!invitation) {
       throw new OrganizationInvitationResendError("not_found");
     }
+    invitationRowLockAcquiredAt = Date.now();
     // Re-check immediately after the row lock and before exposing invitation
     // lifecycle state. This closes revocation while waiting for the row lock.
     await assertInvitationCreatePermission(
@@ -540,6 +546,7 @@ export async function resendPendingOrganizationInvitation(
 
 
 
+    const providerCallStartedAt = Date.now();
     try {
       await resendInvitationEmail({
         id: invitation.id,
@@ -569,6 +576,8 @@ export async function resendPendingOrganizationInvitation(
         errorName: error instanceof Error ? error.name : "unknown",
       });
       throw new OrganizationInvitationResendError("delivery_failed");
+    } finally {
+      providerCallDurationMs = Date.now() - providerCallStartedAt;
     }
     providerAccepted = true;
     committedExpiry = nextExpiry;
@@ -795,6 +804,16 @@ export async function resendPendingOrganizationInvitation(
         pendingResendGenerationReservations,
         reservedGenerationDigest,
       );
+    }
+    if (invitationRowLockAcquiredAt !== null) {
+      const rowLockHeldMs = Date.now() - invitationRowLockAcquiredAt;
+      if (invitationRowLockWaitMs >= 500 || rowLockHeldMs >= 3_000) {
+        console.warn("Organization invitation resend row-lock latency observed.", {
+          rowLockWaitMs: invitationRowLockWaitMs,
+          rowLockHeldMs,
+          providerCallDurationMs,
+        });
+      }
     }
     client.release(releaseError);
   }
