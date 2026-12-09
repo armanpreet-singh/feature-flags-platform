@@ -48,7 +48,7 @@ test("binds IPv6 loopback stub origins to the loopback interface", () => {
         BETTER_AUTH_URL: "http://[::1]:3000",
         ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
       }),
-      "127.0.0.1",
+      "::1",
     );
   }
   assert.equal(
