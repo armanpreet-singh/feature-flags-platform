@@ -420,9 +420,14 @@ export async function resendPendingOrganizationInvitation(
     ) {
       let reconciliationClient: Awaited<ReturnType<typeof pool.connect>> | null = null;
       let reconciliationTransactionOpen = false;
+      let reconciliationBeginAttempted = false;
+      let reconciliationBeginSucceeded = false;
+      let reconciliationReleaseError: Error | undefined;
       try {
         reconciliationClient = await pool.connect();
+        reconciliationBeginAttempted = true;
         await reconciliationClient.query("BEGIN");
+        reconciliationBeginSucceeded = true;
         reconciliationTransactionOpen = true;
         await reconciliationClient.query("SET LOCAL statement_timeout = '2s'");
         const reconciliation = await reconciliationClient.query(
@@ -446,16 +451,26 @@ export async function resendPendingOrganizationInvitation(
           });
           return { expiresAt: committedExpiry, resent: true };
         }
-      } catch {
+      } catch (reconciliationError) {
         if (reconciliationTransactionOpen && reconciliationClient) {
-          await reconciliationClient.query("ROLLBACK").catch(() => undefined);
+          try {
+            await reconciliationClient.query("ROLLBACK");
+          } catch (rollbackError) {
+            reconciliationReleaseError = rollbackError instanceof Error
+              ? rollbackError
+              : new Error("Invitation expiry reconciliation rollback failed.");
+          }
+        } else if (reconciliationBeginAttempted && !reconciliationBeginSucceeded) {
+          reconciliationReleaseError = reconciliationError instanceof Error
+            ? reconciliationError
+            : new Error("Invitation expiry reconciliation could not be started.");
         }
         console.warn("Organization invitation resend expiry reconciliation failed.", {
           invitationId,
           organizationId,
         });
       } finally {
-        reconciliationClient?.release();
+        reconciliationClient?.release(reconciliationReleaseError);
       }
       throw new OrganizationInvitationResendError("delivery_accepted_unreconciled");
     }
