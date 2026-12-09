@@ -204,6 +204,7 @@ test("permits stub delivery in development and explicitly confirmed GitHub Actio
     ...validEnvironment,
     BETTER_AUTH_URL: "http://[::1]:3000",
     NODE_ENV: "development",
+    FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
     ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
   });
   assert.equal(
@@ -218,6 +219,7 @@ test("permits stub delivery in development and explicitly confirmed GitHub Actio
     NODE_ENV: "production",
     CI: "true",
     GITHUB_ACTIONS: "true",
+    FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
     GITHUB_RUN_ID: "123456",
     GITHUB_WORKFLOW: "CI",
     GITHUB_JOB: "verify",
