@@ -1,9 +1,14 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
+import { loadEnvConfig } from "@next/env";
+
 import { getWebStartHost } from "../lib/web-start-host.mjs";
 
 const command = process.argv[2] === "dev" ? "dev" : "start";
+// Match Next.js environment-file loading before making a bind/security decision.
+// Existing process.env values retain precedence over .env.local/.env files.
+loadEnvConfig(process.cwd(), command === "dev");
 const port = process.env.PORT ?? "3000";
 if (!/^[0-9]+$/.test(port) || Number(port) < 1 || Number(port) > 65_535) {
   process.stderr.write("Invalid PORT: expected an integer from 1 through 65535.\n");
