@@ -32,7 +32,8 @@ export function isOrganizationInvitationResendRouteEnabled(
   return (
     configuration.nodeEnvironment === "production" &&
     configuration.invitationResendSingleInstanceConfirmed &&
-    configuration.invitationResendIngressRateLimitConfirmed
+    configuration.invitationResendIngressRateLimitConfirmed &&
+    configuration.invitationResendLifetimePolicyConfirmed
   );
 }
 
@@ -44,6 +45,7 @@ export interface BetterAuthEnvironment {
   invitationEmailMode: InvitationEmailMode;
   invitationResendSingleInstanceConfirmed: boolean;
   invitationResendIngressRateLimitConfirmed: boolean;
+  invitationResendLifetimePolicyConfirmed: boolean;
   nodeEnvironment: string | undefined;
   isCi: boolean;
   resendApiKey?: string;
@@ -79,6 +81,8 @@ export function loadBetterAuthEnvironment(
     source.ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED === "true";
   const invitationResendIngressRateLimitConfirmed =
     source.ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED === "true";
+  const invitationResendLifetimePolicyConfirmed =
+    source.ORGANIZATION_INVITATION_RESEND_LIFETIME_POLICY_CONFIRMED === "true";
   const invitationEmailMode =
     configuredEmailMode ??
     (resendApiKey || resendFromEmail ? "resend" : "disabled");
@@ -170,6 +174,7 @@ export function loadBetterAuthEnvironment(
     invitationEmailMode: invitationEmailMode as InvitationEmailMode,
     invitationResendSingleInstanceConfirmed,
     invitationResendIngressRateLimitConfirmed,
+    invitationResendLifetimePolicyConfirmed,
     nodeEnvironment: source.NODE_ENV,
     isCi: source.CI === "true",
     ...(invitationEmailMode === "resend"
