@@ -260,10 +260,6 @@ test("bounds pending invitation reads and separates list from cancellation permi
 
 test("runs resend preflight before reading request bodies or calling the resend service", () => {
   const postStart = invitationResendRouteSource.indexOf("export async function POST");
-  const disabledCheck = invitationResendRouteSource.indexOf(
-    "if (!organizationInvitationResendEnabled)",
-    postStart,
-  );
   const preflightCall = invitationResendRouteSource.indexOf(
     "evaluateOrganizationInvitationResendPreflight({",
     postStart,
@@ -278,11 +274,11 @@ test("runs resend preflight before reading request bodies or calling the resend 
   );
 
   assert.ok(postStart >= 0);
-  assert.ok(disabledCheck > postStart);
-  assert.ok(preflightCall > disabledCheck);
+  assert.ok(preflightCall > postStart);
   assert.ok(bodyRead > preflightCall);
   assert.ok(serviceCall > bodyRead);
   assert.ok(invitationResendRouteSource.includes("organizationInvitationResendIngressToken"));
+  assert.ok(invitationResendRouteSource.includes("enabled: organizationInvitationResendEnabled"));
   assert.ok(
     invitationResendRouteSource.includes('request.headers.get("x-organization-invitation-resend-ingress")'),
   );
