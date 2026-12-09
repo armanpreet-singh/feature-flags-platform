@@ -5,7 +5,7 @@ import {
   resendPendingOrganizationInvitation,
 } from "@/lib/auth";
 import { organizationInvitationResendIngressToken } from "@/lib/auth-config";
-import { isOrganizationInvitationResendIngressAuthorized } from "@/lib/organization-invitation-ingress.mjs";
+import { evaluateOrganizationInvitationResendPreflight } from "@/lib/organization-invitation-resend-preflight.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,25 +44,6 @@ function configuredPublicOrigin(): string | null {
     }
     return null;
   }
-}
-
-function isSameOriginMutation(request: Request): boolean {
-  const expectedOrigin = configuredPublicOrigin();
-  let requestOrigin: string;
-  try {
-    requestOrigin = new URL(request.url).origin;
-  } catch {
-    return false;
-  }
-
-  // Browser CSRF boundary only: compare the browser-supplied Origin and the
-  // framework-derived request URL with the configured origin. This is not
-  // authentication or client-IP proof; real delivery also requires ingress proof.
-  return Boolean(
-    expectedOrigin &&
-    requestOrigin === expectedOrigin &&
-    request.headers.get("origin") === expectedOrigin,
-  );
 }
 
 type ParsedRequestBody =
@@ -249,34 +230,33 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  // For real Resend mode, accept traffic only from the trusted ingress. The
-  // proxy must strip client-supplied copies of this header and inject the secret.
-  if (
-    organizationInvitationResendIngressRequired &&
-    !isOrganizationInvitationResendIngressAuthorized({
-      required: organizationInvitationResendIngressRequired,
-      expectedToken: organizationInvitationResendIngressToken,
-      suppliedToken: request.headers.get("x-organization-invitation-resend-ingress"),
-    })
-  ) {
+  // Disabled mode returns before reading ingress/origin/body details.
+  const preflight = evaluateOrganizationInvitationResendPreflight({
+    enabled: organizationInvitationResendEnabled,
+    ingressRequired: organizationInvitationResendIngressRequired,
+    expectedIngressToken: organizationInvitationResendIngressToken,
+    suppliedIngressToken: request.headers.get("x-organization-invitation-resend-ingress"),
+    expectedOrigin: configuredPublicOrigin(),
+    requestUrl: request.url,
+    originHeader: request.headers.get("origin"),
+    contentType: request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase(),
+  });
+  if (!preflight.allowed) {
+    if (preflight.kind === "disabled") {
+      return Response.json(
+        { message: "Invitation management is temporarily unavailable." },
+        { status: 503, headers: privateHeaders },
+      );
+    }
+    if (preflight.kind === "content_type") {
+      return Response.json(
+        { message: "The invitation request must use application/json." },
+        { status: 415, headers: privateHeaders },
+      );
+    }
     return Response.json(
       { message: "This invitation request is not allowed." },
       { status: 403, headers: privateHeaders },
-    );
-  }
-
-  if (!isSameOriginMutation(request)) {
-    return Response.json(
-      { message: "This invitation request is not allowed." },
-      { status: 403, headers: privateHeaders },
-    );
-  }
-
-  const contentType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
-  if (contentType !== "application/json") {
-    return Response.json(
-      { message: "The invitation request must use application/json." },
-      { status: 415, headers: privateHeaders },
     );
   }
 
