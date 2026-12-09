@@ -287,8 +287,13 @@ test("enables the resend route only in known safe runtime modes", () => {
     "A production host with CI=true must not enable fake resend delivery",
   );
   assert.equal(
-    isOrganizationInvitationResendRouteEnabled({ ...stub, isGitHubActions: true, isCi: true }),
+    isOrganizationInvitationResendRouteEnabled({ ...stub, isResendCiStubConfirmed: false }),
     false,
+  );
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled({ ...stub, isGitHubActions: false }),
+    false,
+  );
     "GitHub Actions alone must not enable the production stub resend route",
   );
   assert.throws(
