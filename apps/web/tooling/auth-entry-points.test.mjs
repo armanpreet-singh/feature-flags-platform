@@ -245,9 +245,12 @@ test("bounds pending invitation reads and separates list from cancellation permi
   assert.ok(invitationManagerSource.includes("canResend && !invitation.expired"));
   assert.match(invitationManagerSource, /activeResendControllerRef\.current\?\.abort\("unmounted"\)/);
   assert.ok(
-    invitationManagerSource.includes("if (activeResendControllerRef.current !== null) return;"),
-    "A resend click must be synchronously ignored while another resend request is active",
+    invitationManagerSource.includes(
+      "if (pendingInvitationId !== null || activeResendControllerRef.current !== null) return;",
+    ),
+    "A resend click must be synchronously ignored while cancel or another resend is active",
   );
+  assert.match(invitationManagerSource, /controller\.signal\.aborted/);
   assert.match(invitationManagerSource, /controller\.signal\.reason !== "unmounted"/);
   assert.match(invitationManagerSource, /controller\.abort\("timeout"\)/);
   assert.ok(
