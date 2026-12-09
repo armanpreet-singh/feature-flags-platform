@@ -110,7 +110,10 @@ const resendInvitationEmail = createOrganizationInvitationEmailSender({
 // CI's stub delivery is useful for exercising the flow without an external
 // provider. A production process may expose resend only with real delivery.
 export const organizationInvitationResendEnabled =
-  environment.invitationEmailMode === "resend" ||
+  (
+    environment.invitationEmailMode === "resend" &&
+    (process.env.NODE_ENV !== "production" || environment.invitationResendSingleInstanceConfirmed)
+  ) ||
   (environment.invitationEmailMode === "stub" && process.env.NODE_ENV !== "production");
 
 export type OrganizationInvitationResendErrorCode =
@@ -269,11 +272,11 @@ export async function resendPendingOrganizationInvitation(
          invitation."expiresAt",
          organization."name" AS "organizationName",
          inviter."name" AS "inviterName",
-         inviter."email" AS "inviterEmail"
+         COALESCE(inviter."email", 'organization administrator') AS "inviterEmail"
        FROM auth.invitation AS invitation
        INNER JOIN auth.organization AS organization
          ON organization."id" = invitation."organizationId"
-       INNER JOIN auth."user" AS inviter
+       LEFT JOIN auth."user" AS inviter
          ON inviter."id" = invitation."inviterId"
        WHERE invitation."id" = $1
          AND invitation."organizationId" = $2
