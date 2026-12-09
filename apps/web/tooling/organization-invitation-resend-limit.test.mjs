@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  consumeOrganizationInvitationResendPreAuthSlot,
   consumeOrganizationInvitationResendRequestSlot,
   consumeOrganizationInvitationResendSlot,
 } from "../lib/organization-invitation-resend-limit.mjs";
@@ -91,4 +92,23 @@ test("fails closed rather than evicting active per-user quota entries", () => {
     firstWindow + 10,
   );
   assert.equal(existing.allowed, true);
+});
+
+
+test("caps pre-auth resend requests before the route resolves a user session", () => {
+  const preAuthWindow = Date.UTC(2026, 11, 9, 12, 30, 0);
+  for (let attempt = 0; attempt < 300; attempt += 1) {
+    assert.deepEqual(
+      consumeOrganizationInvitationResendPreAuthSlot(preAuthWindow + attempt),
+      { allowed: true, retryAfterSeconds: 0 },
+    );
+  }
+  const denied = consumeOrganizationInvitationResendPreAuthSlot(preAuthWindow + 301);
+  assert.equal(denied.allowed, false);
+  assert.ok(denied.retryAfterSeconds > 0);
+  assert.ok(denied.retryAfterSeconds <= 60);
+  assert.deepEqual(
+    consumeOrganizationInvitationResendPreAuthSlot(preAuthWindow + 60_000),
+    { allowed: true, retryAfterSeconds: 0 },
+  );
 });
