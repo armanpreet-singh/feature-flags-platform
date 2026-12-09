@@ -1,4 +1,4 @@
-import { createHash, createHmac } from "node:crypto";
+import { createHmac } from "node:crypto";
 
 import { MANAGEMENT_JWT_MAX_AGE } from "@feature-flags/contracts/auth";
 import { APIError } from "better-auth/api";
@@ -199,6 +199,9 @@ async function assertInvitationCreatePermission(
       throw error;
     }
     if (error instanceof ResendAuthCapacityError) {
+      console.warn("Organization invitation resend auth-operation capacity reached.", {
+        ...resendAuthOperationRunner.snapshot(),
+      });
       throw new OrganizationInvitationResendError("resend_capacity", 5);
     }
     console.warn("Organization invitation resend permission check failed.", {
@@ -252,6 +255,9 @@ export async function resendPendingOrganizationInvitation(
     ) as Awaited<ReturnType<typeof auth.api.getSession>>;
   } catch (error) {
     if (error instanceof ResendAuthCapacityError) {
+      console.warn("Organization invitation resend auth-operation capacity reached.", {
+        ...resendAuthOperationRunner.snapshot(),
+      });
       throw new OrganizationInvitationResendError("resend_capacity", 5);
     }
     console.warn("Organization invitation resend session check failed.", {
