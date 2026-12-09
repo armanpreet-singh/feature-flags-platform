@@ -2,8 +2,10 @@ import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
-const requireNext = createRequire(new URL("../node_modules/next/package.json", import.meta.url));
-const { loadEnvConfig } = requireNext("@next/env");
+// Resolve @next/env from the web workspace's dependency tree. Resolving from
+// Next's real package path bypasses pnpm's workspace symlinks on CI.
+const requireFromWeb = createRequire(import.meta.url);
+const { loadEnvConfig } = requireFromWeb("@next/env");
 
 import { getWebStartHost } from "../lib/web-start-host.mjs";
 
@@ -52,7 +54,10 @@ if (process.env.FEATURE_FLAGS_WEB_START_DRY_RUN === "true") {
       )
     )
   ) {
-    process.stderr.write("Refusing to run the web-start dry run outside confirmed GitHub Actions CI.\\n");
+    process.stderr.write(
+      "Refusing to run the web-start dry run outside confirmed GitHub Actions CI." +
+        String.fromCharCode(10),
+    );
     process.exit(1);
   }
   // Safe wrapper diagnostics for CI contract tests; this path never spawns Next.js.
