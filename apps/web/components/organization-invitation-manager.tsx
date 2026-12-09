@@ -182,6 +182,8 @@ export function OrganizationInvitationManager({
             const confirming = confirmingInvitationId === invitation.id;
             const pending = pendingInvitationId === invitation.id;
             const resending = pendingResendInvitationId === invitation.id;
+            const parsedExpiry = invitation.expiresAt ? new Date(invitation.expiresAt) : null;
+            const hasValidExpiry = parsedExpiry !== null && !Number.isNaN(parsedExpiry.getTime());
             const mutationPending = pendingInvitationId !== null || pendingResendInvitationId !== null;
 
             return (
@@ -190,8 +192,8 @@ export function OrganizationInvitationManager({
                   <h3>{invitation.email}</h3>
                   <p>Role: {invitation.role}</p>
                   <p>
-                    Expires: {invitation.expiresAt
-                      ? expiryFormatter.format(new Date(invitation.expiresAt))
+                    Expires: {hasValidExpiry
+                      ? expiryFormatter.format(parsedExpiry!)
                       : "Expiry unavailable"}
                   </p>
                   {invitation.expired ? (
@@ -200,7 +202,7 @@ export function OrganizationInvitationManager({
                 </div>
 
                 <div className="organization-invitation-actions">
-                  {canResend && !invitation.expired && invitation.expiresAt ? (
+                  {canResend && !invitation.expired && hasValidExpiry ? (
                     <button
                       aria-label={`Resend invitation for ${invitation.email}`}
                       className="organization-switch"
@@ -213,6 +215,11 @@ export function OrganizationInvitationManager({
                   ) : null}
                   {canResend && invitation.expired ? (
                     <p className="organization-help">Expired invitations cannot be resent. Create a new invitation instead.</p>
+                  ) : null}
+                  {canResend && !invitation.expired && !hasValidExpiry ? (
+                    <p className="organization-help">
+                      The expiry is unavailable, so this invitation cannot be resent yet. Refresh the page; create a new invitation if the expiry remains unavailable.
+                    </p>
                   ) : null}
                   {canCancel ? (
                     confirming ? (
