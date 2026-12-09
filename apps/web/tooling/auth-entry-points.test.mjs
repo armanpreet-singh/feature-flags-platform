@@ -258,18 +258,14 @@ test("bounds pending invitation reads and separates list from cancellation permi
 });
 
 
-test("fails disabled resend before ingress proof and validates ingress before reading request bodies", () => {
+test("runs resend preflight before reading request bodies or calling the resend service", () => {
   const postStart = invitationResendRouteSource.indexOf("export async function POST");
   const disabledCheck = invitationResendRouteSource.indexOf(
     "if (!organizationInvitationResendEnabled)",
     postStart,
   );
-  const ingressCheck = invitationResendRouteSource.indexOf(
-    "isOrganizationInvitationResendIngressAuthorized",
-    postStart,
-  );
-  const originCheck = invitationResendRouteSource.indexOf(
-    "if (!isSameOriginMutation(request))",
+  const preflightCall = invitationResendRouteSource.indexOf(
+    "evaluateOrganizationInvitationResendPreflight({",
     postStart,
   );
   const bodyRead = invitationResendRouteSource.indexOf(
@@ -283,31 +279,19 @@ test("fails disabled resend before ingress proof and validates ingress before re
 
   assert.ok(postStart >= 0);
   assert.ok(disabledCheck > postStart);
-  assert.ok(ingressCheck > disabledCheck);
-  assert.ok(originCheck > ingressCheck);
-  assert.ok(bodyRead > originCheck);
+  assert.ok(preflightCall > disabledCheck);
+  assert.ok(bodyRead > preflightCall);
   assert.ok(serviceCall > bodyRead);
-  assert.match(
-    invitationResendRouteSource,
-    /x-organization-invitation-resend-ingress/,
-  );
-  assert.ok(invitationResendRouteSource.includes("requestOrigin = new URL(request.url).origin;"));
-  assert.match(invitationResendRouteSource, /requestOrigin === expectedOrigin/);
-  assert.ok(
-    invitationResendRouteSource.includes("organizationInvitationResendIngressToken"),
-    "The route must receive the configured trusted ingress secret",
-  );
+  assert.ok(invitationResendRouteSource.includes("organizationInvitationResendIngressToken"));
   assert.ok(
     invitationResendRouteSource.includes('request.headers.get("x-organization-invitation-resend-ingress")'),
-    "The route must read trusted ingress proof from the dedicated header",
   );
   assert.ok(
-    invitationResendRouteSource.indexOf("isOrganizationInvitationResendIngressAuthorized") <
-      bodyRead,
-    "The trusted ingress proof must be checked before reading request bodies",
+    invitationResendRouteSource.includes('expectedOrigin: configuredPublicOrigin()'),
   );
-  const status429 = invitationResendRouteSource.indexOf("status: 429");
-  const retryAfter = invitationResendRouteSource.indexOf('"Retry-After"');
-  assert.ok(status429 > 0, "Rate-limited resend errors must return HTTP 429");
-  assert.ok(retryAfter > status429, "Rate-limited resend responses must include Retry-After");
+  assert.ok(
+    invitationResendRouteSource.includes("contentType: request.headers.get"),
+  );
+  assert.match(invitationResendRouteSource, /status: 429/);
+  assert.match(invitationResendRouteSource, /"Retry-After"/);
 });
