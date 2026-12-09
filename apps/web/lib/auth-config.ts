@@ -110,7 +110,7 @@ export class OrganizationInvitationResendError extends Error {
 }
 
 const INVITATION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1_000;
-const RESEND_IDEMPOTENCY_WINDOW_MS = 5 * 60 * 1_000;
+const RESEND_IDEMPOTENCY_WINDOW_MS = 60 * 60 * 1_000;
 
 export async function resendPendingOrganizationInvitation(
   organizationId: string,
@@ -183,7 +183,7 @@ export async function resendPendingOrganizationInvitation(
        SELECT
          now_at AS "nowAt",
          date_bin(
-           INTERVAL '5 minutes',
+           INTERVAL '1 hour',
            now_at,
            TIMESTAMPTZ '2000-01-01 00:00:00+00'
          ) AS "generationAt"
@@ -203,8 +203,9 @@ export async function resendPendingOrganizationInvitation(
     }
 
     // A successful resend stores this deterministic bucket-derived expiry.
-    // A repeat in the same generation sees it already persisted and does not
-    // make another provider request.
+    // A repeat in the same hourly generation sees it already persisted and
+    // does not make another provider request. The one-hour bucket is a
+    // per-invitation cooldown as well as the provider idempotency generation.
     const nextExpiry = new Date(
       Math.max(
         currentExpiry.getTime(),
@@ -274,7 +275,7 @@ export async function resendPendingOrganizationInvitation(
 
     // If the provider accepted the email but the commit response was lost,
     // make one idempotent expiry reconciliation attempt on the normal pool.
-    // A client retry uses the same five-minute provider idempotency key.
+    // A client retry in the same hour uses the same provider idempotency key.
     if (
       providerAccepted &&
       committedExpiry &&
