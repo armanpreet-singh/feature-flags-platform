@@ -7,7 +7,10 @@ import { jwt, organization } from "better-auth/plugins";
 import { PostgresDialect } from "kysely";
 import { Pool, type PoolClient } from "pg";
 
-import { loadBetterAuthEnvironment } from "./auth-environment";
+import {
+  isOrganizationInvitationResendRouteEnabled,
+  loadBetterAuthEnvironment,
+} from "./auth-environment";
 import { emailAndPasswordConfiguration, emailVerificationConfiguration, passwordResetConfiguration } from "./auth-methods";
 import {
   createOrganizationInvitationEmailSender,
@@ -116,17 +119,7 @@ const resendInvitationEmail = createOrganizationInvitationEmailSender({
 // CI's stub delivery is useful for exercising the flow without an external
 // provider. A production process may expose resend only with real delivery.
 export const organizationInvitationResendEnabled =
-  (
-    environment.invitationEmailMode === "resend" &&
-    (
-      process.env.NODE_ENV !== "production" ||
-      (
-        environment.invitationResendSingleInstanceConfirmed &&
-        environment.invitationResendIngressRateLimitConfirmed
-      )
-    )
-  ) ||
-  (environment.invitationEmailMode === "stub" && process.env.NODE_ENV !== "production");
+  isOrganizationInvitationResendRouteEnabled(environment, process.env.NODE_ENV);
 
 export type OrganizationInvitationResendErrorCode =
   | "unauthenticated"
