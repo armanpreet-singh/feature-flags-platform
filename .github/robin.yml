@@ -1,4 +1,4 @@
 # Keep reviews focused and limit provider usage.
 agent-mode: off
-max-diff-size: 120000
+max-diff-size: 180000
 max-comments: 12
