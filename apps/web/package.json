@@ -10,7 +10,7 @@
     "build": "next build",
     "start": "next start --hostname 0.0.0.0",
     "typecheck": "next typegen && tsc6 --noEmit",
-    "test:auth": "node --test ./tooling/auth-environment.test.mjs ./tooling/principal-mapping.test.mjs ./tooling/auth-entry-points.test.mjs ./tooling/organization-invitation-email.test.mjs ./tooling/password-reset-email.test.mjs ./tooling/auth-cli-environment.test.mjs ./tooling/organization-input.test.mjs ./tooling/feature-dashboard-input.test.mjs",
+    "test:auth": "node --test ./tooling/auth-environment.test.mjs ./tooling/principal-mapping.test.mjs ./tooling/auth-entry-points.test.mjs ./tooling/organization-invitation-email.test.mjs ./tooling/organization-invitation-resend-limit.test.mjs ./tooling/password-reset-email.test.mjs ./tooling/auth-cli-environment.test.mjs ./tooling/organization-input.test.mjs ./tooling/feature-dashboard-input.test.mjs",
     "auth:migrate": "node ./tooling/auth-cli.mjs migrate",
     "auth:check-schema": "node ./tooling/auth-cli.mjs check schema",
     "auth:apply-organization-constraints": "node ./tooling/apply-organization-constraints.mjs",
