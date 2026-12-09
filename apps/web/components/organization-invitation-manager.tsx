@@ -104,8 +104,7 @@ export function OrganizationInvitationManager({
   async function resendInvitation(invitationId: string) {
     // Share a synchronous guard across cancel/resend; React state can lag a
     // rapid interaction and must not permit competing lifecycle mutations.
-    if (activeInvitationMutationRef.current) return;
-    activeInvitationMutationRef.current = true;
+    if (!tryAcquireInvitationMutation(activeInvitationMutationRef)) return;
 
     setError(null);
     setNotice(null);
@@ -175,7 +174,7 @@ export function OrganizationInvitationManager({
       }
     } finally {
       clearTimeout(timeoutId);
-      activeInvitationMutationRef.current = false;
+      releaseInvitationMutation(activeInvitationMutationRef);
       if (activeResendControllerRef.current === controller) {
         activeResendControllerRef.current = null;
       }
