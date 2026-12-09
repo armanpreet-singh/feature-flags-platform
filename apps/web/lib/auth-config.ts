@@ -516,6 +516,20 @@ export async function resendPendingOrganizationInvitation(
              AND "status" = 'pending'`,
           [invitationId, organizationId, committedExpiry],
         );
+        let noLongerPending = false;
+        if ((reconciliation.rowCount ?? 0) !== 1) {
+          // Capture the lifecycle state under the same reconciliation
+          // transaction before commit; do not race a concurrent cancel/accept
+          // with a post-commit status read.
+          const currentState = await reconciliationClient.query<{ status: string }>(
+            `SELECT "status"
+             FROM auth.invitation
+             WHERE "id" = $1 AND "organizationId" = $2
+             FOR UPDATE`,
+            [invitationId, organizationId],
+          );
+          noLongerPending = currentState.rows[0]?.status !== "pending";
+        }
         await reconciliationClient.query("COMMIT");
         reconciliationTransactionOpen = false;
         if ((reconciliation.rowCount ?? 0) === 1) {
@@ -529,14 +543,7 @@ export async function resendPendingOrganizationInvitation(
           });
           return { expiresAt: committedExpiry, resent: true };
         }
-
-        const currentState = await reconciliationClient.query<{ status: string }>(
-          `SELECT "status"
-           FROM auth.invitation
-           WHERE "id" = $1 AND "organizationId" = $2`,
-          [invitationId, organizationId],
-        );
-        if (currentState.rows[0]?.status !== "pending") {
+        if (noLongerPending) {
           reconciliationLifecycleError =
             new OrganizationInvitationResendError("delivery_accepted_not_pending");
         }
