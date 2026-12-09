@@ -139,6 +139,7 @@ const acceptedResendGenerations = new Map<
 const MAX_ACCEPTED_RESEND_GENERATIONS = 10_000;
 
 function pruneAcceptedResendGenerations(now: number): void {
+  if (acceptedResendGenerations.size < MAX_ACCEPTED_RESEND_GENERATIONS) return;
   for (const [key, value] of acceptedResendGenerations) {
     if (now - value.generationAt >= RESEND_IDEMPOTENCY_WINDOW_MS) {
       acceptedResendGenerations.delete(key);
@@ -216,8 +217,13 @@ export async function resendPendingOrganizationInvitation(
   let committedGenerationAt: number | null = null;
   let releaseError: Error | undefined;
 
+  let beginAttempted = false;
+  let beginSucceeded = false;
+
   try {
+    beginAttempted = true;
     await client.query("BEGIN");
+    beginSucceeded = true;
     transactionOpen = true;
     // This transaction deliberately protects the invitation against a
     // concurrent cancellation/acceptance while the bounded provider request
@@ -395,6 +401,12 @@ export async function resendPendingOrganizationInvitation(
           ? rollbackError
           : new Error("Invitation resend transaction rollback failed.");
       }
+    } else if (beginAttempted && !beginSucceeded) {
+      // A failed BEGIN may reflect a transport error; do not return a connection
+      // with unknown transaction state to the reusable pool.
+      releaseError = error instanceof Error
+        ? error
+        : new Error("Invitation resend transaction could not be started.");
     }
 
     // If the provider accepted the email but the commit response was lost,
