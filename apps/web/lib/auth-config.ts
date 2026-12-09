@@ -158,8 +158,9 @@ export const organizationInvitationResendIngressToken =
 
 if (organizationInvitationResendEnabled && environment.invitationEmailMode === "resend") {
   console.warn(
-    "Organization invitation resend is enabled with process-local quotas/generation receipts. " +
-      "Keep exactly one web instance and verify trusted-ingress IP throttling/header injection before accepting traffic.",
+    "WARNING: organization invitation resend is enabled with process-local quotas/generation receipts. " +
+      "Keep exactly one web instance and verify trusted-ingress IP throttling/header injection before accepting traffic. " +
+      "Do not scale out until the durable quota/outbox follow-up is complete: https://github.com/armanpreet-singh/feature-flags-platform/issues/155.",
   );
 }
 
