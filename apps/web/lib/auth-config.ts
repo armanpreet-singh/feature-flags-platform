@@ -24,6 +24,29 @@ const pool = new Pool({
   idleTimeoutMillis: 30_000,
 });
 
+export interface PendingOrganizationInvitationRecord {
+  id: string;
+  email: string;
+  role: string | null;
+  expiresAt: Date;
+}
+
+// Better Auth 1.7.25's listInvitations endpoint has no pagination.
+// Keep this server-side query bounded before rows are materialized.
+export async function listPendingOrganizationInvitations(
+  organizationId: string,
+): Promise<PendingOrganizationInvitationRecord[]> {
+  const result = await pool.query<PendingOrganizationInvitationRecord>(
+    `SELECT "id", "email", "role", "expiresAt"
+     FROM auth.invitation
+     WHERE "organizationId" = $1 AND "status" = 'pending'
+     ORDER BY "createdAt" DESC, "id" DESC
+     LIMIT 101`,
+    [organizationId],
+  );
+  return result.rows;
+}
+
 const sendVerificationEmail = createVerificationEmailSender({
   configuration: environment,
 });

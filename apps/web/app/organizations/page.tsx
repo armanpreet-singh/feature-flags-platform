@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 
 import { OrganizationInvitationManager } from "@/components/organization-invitation-manager";
 import { OrganizationManager } from "@/components/organization-manager";
-import { auth } from "@/lib/auth";
+import { auth, listPendingOrganizationInvitations } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -26,56 +26,64 @@ export default async function OrganizationsPage() {
     headers: requestHeaders,
   });
   const activeOrganizationId = session.session.activeOrganizationId ?? null;
-  let canManageInvitations = false;
+  let canListInvitations = false;
+  let canCancelInvitations = false;
+  let hasMorePendingInvitations = false;
   let pendingInvitations: {
     id: string;
     email: string;
     role: string;
     expiresAt: string | null;
+    expired: boolean;
   }[] = [];
 
   if (activeOrganizationId) {
     try {
-      const permission = await auth.api.hasPermission({
+      // Better Auth authorizes organization invitation listing through
+      // invitation:create. Cancellation is an independent permission.
+      const listPermission = await auth.api.hasPermission({
         headers: requestHeaders,
         body: {
           organizationId: activeOrganizationId,
-          permissions: { invitation: ["create", "cancel"] },
+          permissions: { invitation: ["create"] },
         },
       });
-      canManageInvitations = permission.success;
+      canListInvitations = listPermission.success;
 
-      if (canManageInvitations) {
-        try {
-          const invitations = await auth.api.listInvitations({
-            headers: requestHeaders,
-            query: { organizationId: activeOrganizationId },
-          });
-          // Better Auth 1.7.25 does not expose pagination for listInvitations.
-          // Bound the server-rendered/client payload until the provider API supports it.
-          pendingInvitations = invitations
-            .filter((invitation) => invitation.status === "pending")
-            .slice(0, 100)
-            .map((invitation) => {
-              const expiry = new Date(invitation.expiresAt);
-              return {
-                id: invitation.id,
-                email: invitation.email,
-                role: invitation.role,
-                expiresAt: Number.isNaN(expiry.getTime()) ? null : expiry.toISOString(),
-              };
-            });
-        } catch {
-          // A stale membership or concurrent permission change must not
-          // make the organization switcher unavailable.
-          canManageInvitations = false;
-          pendingInvitations = [];
-        }
+      if (canListInvitations) {
+        const invitations = await listPendingOrganizationInvitations(activeOrganizationId);
+        hasMorePendingInvitations = invitations.length > 100;
+        pendingInvitations = invitations.slice(0, 100).map((invitation) => {
+          const expiry = new Date(invitation.expiresAt);
+          const invalidExpiry = Number.isNaN(expiry.getTime());
+          return {
+            id: invitation.id,
+            email: invitation.email,
+            role: invitation.role ?? "member",
+            expiresAt: invalidExpiry ? null : expiry.toISOString(),
+            expired: !invalidExpiry && expiry.getTime() <= Date.now(),
+          };
+        });
       }
     } catch {
-      // Fail closed if the active organization is no longer accessible.
-      canManageInvitations = false;
+      console.warn("Organization invitation listing failed.");
+      canListInvitations = false;
+      hasMorePendingInvitations = false;
       pendingInvitations = [];
+    }
+
+    try {
+      const cancelPermission = await auth.api.hasPermission({
+        headers: requestHeaders,
+        body: {
+          organizationId: activeOrganizationId,
+          permissions: { invitation: ["cancel"] },
+        },
+      });
+      canCancelInvitations = cancelPermission.success;
+    } catch {
+      console.warn("Organization invitation cancellation permission check failed.");
+      canCancelInvitations = false;
     }
   }
 
@@ -101,10 +109,12 @@ export default async function OrganizationsPage() {
             slug: organization.slug,
           }))}
         />
-        {canManageInvitations ? (
+        {canListInvitations ? (
           <OrganizationInvitationManager
             key={activeOrganizationId}
             invitations={pendingInvitations}
+            canCancel={canCancelInvitations}
+            hasMore={hasMorePendingInvitations}
           />
         ) : null}
 

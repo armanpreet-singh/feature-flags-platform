@@ -22,6 +22,7 @@ const authFormSource = await readFile(new URL("../components/auth-form.tsx", imp
 const verificationPageSource = await readFile(new URL("../app/email-verified/page.tsx", import.meta.url), "utf8");
 const verificationButtonSource = await readFile(new URL("../components/send-verification-email-button.tsx", import.meta.url), "utf8");
 const organizationsPageSource = await readFile(new URL("../app/organizations/page.tsx", import.meta.url), "utf8");
+const authConfigSource = await readFile(new URL("../lib/auth-config.ts", import.meta.url), "utf8");
 const invitationManagerSource = await readFile(new URL("../components/organization-invitation-manager.tsx", import.meta.url), "utf8");
 
 test("enables email/password auth with an explicit password policy", () => {
@@ -200,20 +201,26 @@ test("password reset enforces the existing 12-to-128 character policy and confir
 });
 
 
-test("limits pending invitation administration to Better Auth invitation permissions", () => {
-  assert.match(organizationsPageSource, /auth\.api\.hasPermission/);
-  assert.match(organizationsPageSource, /organizationId: activeOrganizationId/);
-  assert.match(organizationsPageSource, /permissions: \{ invitation: \["create", "cancel"\] \}/);
-  assert.match(organizationsPageSource, /auth\.api\.listInvitations/);
-  assert.match(organizationsPageSource, /invitation\.status === "pending"/);
-  assert.match(organizationsPageSource, /\.slice\(0, 100\)/);
-  assert.match(organizationsPageSource, /Number\.isNaN\(expiry\.getTime\(\)\)/);
-  assert.match(organizationsPageSource, /canManageInvitations \?\s*\(/);
-  assert.match(organizationsPageSource, /catch \{[\s\S]*?canManageInvitations = false/);
-  assert.match(organizationsPageSource, /key=\{activeOrganizationId\}/);
-  assert.match(invitationManagerSource, /authClient\.organization\.cancelInvitation/);
-  assert.match(invitationManagerSource, /Confirm cancellation/);
-  assert.match(invitationManagerSource, /setInvitations\(\(current\) => current\.filter/);
-  assert.match(invitationManagerSource, /useEffect\(\(\) => \{[\s\S]*?setInvitations\(\[\.\.\.initialInvitations\]\)/);
-  assert.match(invitationManagerSource, /toLocaleString\(\)/);
+test("bounds pending invitation reads and separates list from cancellation permissions", () => {
+  assert.ok(organizationsPageSource.includes('permissions: { invitation: ["create"] }'));
+  assert.ok(organizationsPageSource.includes('permissions: { invitation: ["cancel"] }'));
+  assert.ok(organizationsPageSource.includes("listPendingOrganizationInvitations"));
+  assert.ok(organizationsPageSource.includes("hasMorePendingInvitations = invitations.length > 100"));
+  assert.ok(organizationsPageSource.includes("expired: !invalidExpiry && expiry.getTime() <= Date.now()"));
+  assert.ok(organizationsPageSource.includes('console.warn("Organization invitation listing failed.")'));
+  assert.ok(organizationsPageSource.includes('console.warn("Organization invitation cancellation permission check failed.")'));
+  assert.ok(authConfigSource.includes("LIMIT 101"));
+  assert.ok(authConfigSource.includes('WHERE "organizationId" = $1 AND "status" = \'pending\''));
+  assert.ok(organizationsPageSource.includes("canListInvitations ?"));
+  assert.ok(organizationsPageSource.includes("canCancel={canCancelInvitations}"));
+  assert.ok(organizationsPageSource.includes("hasMore={hasMorePendingInvitations}"));
+  assert.ok(organizationsPageSource.includes("key={activeOrganizationId}"));
+  assert.ok(invitationManagerSource.includes("authClient.organization.cancelInvitation"));
+  assert.ok(invitationManagerSource.includes("Confirm cancellation"));
+  assert.ok(invitationManagerSource.includes("locallyCancelledInvitationIds.current.add"));
+  assert.ok(invitationManagerSource.includes('timeZone: "UTC"'));
+  assert.ok(invitationManagerSource.includes("expiryFormatter.format"));
+  assert.ok(invitationManagerSource.includes("Showing the newest 100 pending invitations"));
+  assert.ok(invitationManagerSource.includes("You can view invitations, but your organization permissions do not allow cancellation"));
+  assert.ok(invitationManagerSource.includes("invitation.expired"));
 });

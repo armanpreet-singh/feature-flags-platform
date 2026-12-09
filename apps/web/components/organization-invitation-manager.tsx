@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
 
@@ -9,24 +9,43 @@ export interface PendingOrganizationInvitation {
   readonly email: string;
   readonly role: string;
   readonly expiresAt: string | null;
+  readonly expired: boolean;
 }
+
+const expiryFormatter = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "UTC",
+  timeZoneName: "short",
+});
 
 export function OrganizationInvitationManager({
   invitations: initialInvitations,
+  canCancel,
+  hasMore,
 }: {
   readonly invitations: readonly PendingOrganizationInvitation[];
+  readonly canCancel: boolean;
+  readonly hasMore: boolean;
 }) {
   const [invitations, setInvitations] = useState([...initialInvitations]);
   const [confirmingInvitationId, setConfirmingInvitationId] = useState<string | null>(null);
   const [pendingInvitationId, setPendingInvitationId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const locallyCancelledInvitationIds = useRef(new Set<string>());
 
   useEffect(() => {
-    setInvitations([...initialInvitations]);
-    setConfirmingInvitationId(null);
-    setError(null);
-    setNotice(null);
+    // A refresh may return a stale copy while a cancellation is settling.
+    // Never resurrect a row already removed successfully in this component.
+    setInvitations(
+      initialInvitations.filter(
+        (invitation) => !locallyCancelledInvitationIds.current.has(invitation.id),
+      ),
+    );
   }, [initialInvitations]);
 
   async function cancelInvitation(invitationId: string) {
@@ -41,6 +60,7 @@ export function OrganizationInvitationManager({
         return;
       }
 
+      locallyCancelledInvitationIds.current.add(invitationId);
       setInvitations((current) => current.filter((invitation) => invitation.id !== invitationId));
       setConfirmingInvitationId(null);
       setNotice("Invitation canceled.");
@@ -55,8 +75,19 @@ export function OrganizationInvitationManager({
     <section className="organization-list" aria-labelledby="pending-invitations-title">
       <div className="organization-section-heading">
         <h2 id="pending-invitations-title">Pending invitations</h2>
-        <span>{invitations.length}</span>
+        <span>{hasMore ? "100+" : invitations.length}</span>
       </div>
+
+      {hasMore ? (
+        <p className="organization-help">
+          Showing the newest 100 pending invitations. Additional invitations are not shown here yet.
+        </p>
+      ) : null}
+      {!canCancel ? (
+        <p className="organization-help">
+          You can view invitations, but your organization permissions do not allow cancellation.
+        </p>
+      ) : null}
 
       {invitations.length === 0 ? (
         <p className="organization-empty">There are no pending invitations for this organization.</p>
@@ -73,41 +104,46 @@ export function OrganizationInvitationManager({
                   <p>Role: {invitation.role}</p>
                   <p>
                     Expires: {invitation.expiresAt
-                      ? new Date(invitation.expiresAt).toLocaleString()
+                      ? expiryFormatter.format(new Date(invitation.expiresAt))
                       : "Expiry unavailable"}
                   </p>
+                  {invitation.expired ? (
+                    <p className="auth-error" role="status">Expired</p>
+                  ) : null}
                 </div>
 
-                {confirming ? (
-                  <div className="organization-invitation-actions">
+                {canCancel ? (
+                  confirming ? (
+                    <div className="organization-invitation-actions">
+                      <button
+                        className="organization-switch"
+                        disabled={pendingInvitationId !== null}
+                        onClick={() => setConfirmingInvitationId(null)}
+                        type="button"
+                      >
+                        Keep invitation
+                      </button>
+                      <button
+                        className="organization-switch"
+                        disabled={pending}
+                        onClick={() => void cancelInvitation(invitation.id)}
+                        type="button"
+                      >
+                        {pending ? "Canceling…" : "Confirm cancellation"}
+                      </button>
+                    </div>
+                  ) : (
                     <button
+                      aria-label={`Cancel invitation for ${invitation.email}`}
                       className="organization-switch"
                       disabled={pendingInvitationId !== null}
-                      onClick={() => setConfirmingInvitationId(null)}
+                      onClick={() => setConfirmingInvitationId(invitation.id)}
                       type="button"
                     >
-                      Keep invitation
+                      Cancel invitation
                     </button>
-                    <button
-                      className="organization-switch"
-                      disabled={pending}
-                      onClick={() => void cancelInvitation(invitation.id)}
-                      type="button"
-                    >
-                      {pending ? "Canceling…" : "Confirm cancellation"}
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    aria-label={`Cancel invitation for ${invitation.email}`}
-                    className="organization-switch"
-                    disabled={pendingInvitationId !== null}
-                    onClick={() => setConfirmingInvitationId(invitation.id)}
-                    type="button"
-                  >
-                    Cancel invitation
-                  </button>
-                )}
+                  )
+                ) : null}
               </li>
             );
           })}

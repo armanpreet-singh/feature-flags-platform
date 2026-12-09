@@ -837,6 +837,36 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     [expiredInvitation.id],
   );
 
+  const activateExpiryOrganization = await authFetch("organization/set-active", {
+    method: "POST",
+    headers: {
+      cookie: ownerCookie,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ organizationId: expiryOrganizationId }),
+  });
+  assert.equal(activateExpiryOrganization.status, 200);
+  try {
+    const expiredOrganizationsPage = await fetch(new URL("/organizations", baseUrl), {
+      headers: { cookie: ownerCookie },
+      redirect: "manual",
+    });
+    assert.equal(expiredOrganizationsPage.status, 200);
+    const expiredOrganizationsHtml = await expiredOrganizationsPage.text();
+    assert.ok(expiredOrganizationsHtml.includes(recipientEmail));
+    assert.ok(expiredOrganizationsHtml.includes("Expired"), "Expired pending invitations must be labeled explicitly");
+  } finally {
+    const restoreOwnerOrganization = await authFetch("organization/set-active", {
+      method: "POST",
+      headers: {
+        cookie: ownerCookie,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ organizationId }),
+    });
+    assert.equal(restoreOwnerOrganization.status, 200);
+  }
+
   const expiredAcceptance = await postInvitationAction(
     "organization/accept-invitation",
     verifiedRecipientCookie,
@@ -855,6 +885,45 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     [expiryOrganizationId, ownerUserId],
   );
   await pool.query('DELETE FROM auth.organization WHERE "id" = $1', [expiryOrganizationId]);
+
+  // Create more pending invitations than the page is allowed to materialize.
+  const boundedInvitations = Array.from({ length: 101 }, (_, index) => ({
+    id: randomUUID(),
+    email: "bounded-" + index + "-" + randomUUID() + "@example.test",
+    sort_index: index,
+  }));
+  await pool.query(
+    `INSERT INTO auth.invitation
+      ("id", "email", "inviterId", "organizationId", "role", "status", "createdAt", "expiresAt")
+     SELECT generated.id, generated.email, $2, $1, 'member', 'pending',
+       NOW() + generated.sort_index * INTERVAL '1 second', NOW() + INTERVAL '7 days'
+     FROM jsonb_to_recordset($3::jsonb) AS generated(id text, email text, sort_index integer)`,
+    [organizationId, ownerUserId, JSON.stringify(boundedInvitations)],
+  );
+  const boundedPageResponse = await fetch(new URL("/organizations", baseUrl), {
+    headers: { cookie: ownerCookie },
+    redirect: "manual",
+  });
+  assert.equal(boundedPageResponse.status, 200);
+  const boundedPageHtml = await boundedPageResponse.text();
+  assert.ok(boundedPageHtml.includes("100+"), "The page must disclose that the pending invitation list is truncated");
+  assert.ok(
+    boundedPageHtml.includes("Showing the newest 100 pending invitations"),
+    "The page must explain that additional pending invitations are not shown",
+  );
+  assert.ok(
+    boundedPageHtml.includes(boundedInvitations[100].email),
+    "The newest pending invitation should be included in the bounded result",
+  );
+  assert.equal(
+    boundedPageHtml.includes(boundedInvitations[0].email),
+    false,
+    "The oldest invitation beyond the 100-row bound must not be rendered",
+  );
+  await pool.query(
+    'DELETE FROM auth.invitation WHERE "id" = ANY($1::text[])',
+    [boundedInvitations.map((invitation) => invitation.id)],
+  );
 
   const pendingRows = await pool.query(
     'SELECT COUNT(*)::integer AS count FROM auth.invitation WHERE "organizationId" = $1 AND "status" = $2',
