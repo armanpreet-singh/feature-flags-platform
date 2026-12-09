@@ -591,8 +591,9 @@ export async function resendPendingOrganizationInvitation(
     }
 
     // If the provider accepted the email but the commit response was lost,
-    // make one idempotent expiry reconciliation attempt on the normal pool.
-    // A client retry in the same hour uses the same provider idempotency key.
+    // make one idempotent expiry reconciliation attempt on the isolated resend
+    // pool. Reuse the rolled-back client when it is healthy; never consume
+    // shared sign-in/session pool capacity during recovery.
     if (
       error instanceof OrganizationInvitationResendError &&
       error.code === "delivery_accepted_not_pending"
