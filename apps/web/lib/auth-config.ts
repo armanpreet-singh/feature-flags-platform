@@ -153,6 +153,7 @@ export const organizationInvitationResendEnabled =
   isOrganizationInvitationResendRouteEnabled(environment);
 export const organizationInvitationResendIngressRequired =
   environment.invitationEmailMode === "resend";
+export const organizationInvitationResendPublicOrigin = environment.baseUrl;
 export const organizationInvitationResendIngressToken =
   environment.invitationResendIngressToken;
 
@@ -228,7 +229,6 @@ async function assertInvitationCreatePermission(
       throw new OrganizationInvitationResendError("resend_capacity", 5);
     }
     console.warn("Organization invitation resend permission check failed.", {
-      organizationId,
       errorName: error instanceof Error ? error.name : "unknown",
     });
     throw new OrganizationInvitationResendError("auth_unavailable");
@@ -326,6 +326,7 @@ export async function resendPendingOrganizationInvitation(
       Math.floor(MAX_ACCEPTED_RESEND_GENERATIONS * 0.75) &&
     Date.now() - lastAcceptedResendPrelockPruneAt >= ACCEPTED_RESEND_PRELOCK_PRUNE_INTERVAL_MS
   ) {
+    lastAcceptedResendPrelockPruneAt = Date.now();
     try {
       // The shared pool has a five-second checkout bound. A single clock query
       // avoids opening a second transaction on the auth pool under pressure.
@@ -355,7 +356,6 @@ export async function resendPendingOrganizationInvitation(
     // Treat every acquisition failure as a retryable resend-capacity outcome;
     // do not depend on driver-specific error message text.
     console.warn("Organization invitation resend pool acquisition unavailable.", {
-      organizationId,
       errorName: error instanceof Error ? error.name : "unknown",
     });
     throw new OrganizationInvitationResendError("resend_capacity", 5);
@@ -382,10 +382,17 @@ export async function resendPendingOrganizationInvitation(
     // This transaction deliberately protects the invitation against a
     // concurrent cancellation/acceptance while the bounded provider request
     // is in flight. It uses an isolated four-connection pool and strict timeouts.
-    await client.query(`SET LOCAL lock_timeout = '${RESEND_LOCK_TIMEOUT_MS}ms'`);
-    await client.query(`SET LOCAL statement_timeout = '${RESEND_STATEMENT_TIMEOUT_MS}ms'`);
     await client.query(
-      `SET LOCAL idle_in_transaction_session_timeout = '${RESEND_IDLE_TRANSACTION_TIMEOUT_MS}ms'`,
+      "SELECT set_config('lock_timeout', $1, true)",
+      [`${RESEND_LOCK_TIMEOUT_MS}ms`],
+    );
+    await client.query(
+      "SELECT set_config('statement_timeout', $1, true)",
+      [`${RESEND_STATEMENT_TIMEOUT_MS}ms`],
+    );
+    await client.query(
+      "SELECT set_config('idle_in_transaction_session_timeout', $1, true)",
+      [`${RESEND_IDLE_TRANSACTION_TIMEOUT_MS}ms`],
     );
 
     const invitationLockWaitStartedAt = Date.now();
@@ -571,8 +578,6 @@ export async function resendPendingOrganizationInvitation(
         reservedGenerationDigest = null;
       }
       console.warn("Organization invitation resend delivery failed.", {
-        invitationId,
-        organizationId,
         errorName: error instanceof Error ? error.name : "unknown",
       });
       throw new OrganizationInvitationResendError("delivery_failed");
@@ -684,7 +689,10 @@ export async function resendPendingOrganizationInvitation(
         await reconciliationClient.query("BEGIN");
         reconciliationBeginSucceeded = true;
         reconciliationTransactionOpen = true;
-        await reconciliationClient.query("SET LOCAL statement_timeout = '2s'");
+        await reconciliationClient.query(
+          "SELECT set_config('statement_timeout', $1, true)",
+          ["2s"],
+        );
         const reconciliation = await reconciliationClient.query(
           `UPDATE auth.invitation
            SET "expiresAt" = GREATEST("expiresAt", $3)
@@ -718,10 +726,7 @@ export async function resendPendingOrganizationInvitation(
         await reconciliationClient.query("COMMIT");
         reconciliationTransactionOpen = false;
         if ((reconciliation.rowCount ?? 0) === 1) {
-          console.warn("Organization invitation resend expiry was reconciled after commit failure.", {
-            invitationId,
-            organizationId,
-          });
+          console.warn("Organization invitation resend expiry was reconciled after commit failure.");
           return { expiresAt: committedExpiry, resent: true };
         }
         if (noLongerPending) {
@@ -746,8 +751,6 @@ export async function resendPendingOrganizationInvitation(
           releaseError ??= reconciliationReleaseError;
         }
         console.warn("Organization invitation resend expiry reconciliation failed.", {
-          invitationId,
-          organizationId,
           errorName: reconciliationError instanceof Error
             ? reconciliationError.name
             : "unknown",
@@ -787,8 +790,6 @@ export async function resendPendingOrganizationInvitation(
       throw new OrganizationInvitationResendError("resend_capacity", 5);
     }
     console.warn("Organization invitation resend transaction failed.", {
-      organizationId,
-      invitationId,
       errorName: error instanceof Error ? error.name : "unknown",
       errorCode: typeof postgresErrorCode === "string" ? postgresErrorCode : "unknown",
     });
