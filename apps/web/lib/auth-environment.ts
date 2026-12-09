@@ -111,21 +111,6 @@ export function loadBetterAuthEnvironment(
   }
 
   if (
-    source.NODE_ENV === "production" &&
-    invitationEmailMode === "resend" &&
-    !invitationResendSingleInstanceConfirmed
-  ) {
-    invalidFields.add("ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED");
-  }
-  if (
-    source.NODE_ENV === "production" &&
-    invitationEmailMode === "resend" &&
-    !invitationResendIngressRateLimitConfirmed
-  ) {
-    invalidFields.add("ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED");
-  }
-
-  if (
     invitationEmailMode === "stub" &&
     source.NODE_ENV === "production" &&
     source.CI !== "true"
