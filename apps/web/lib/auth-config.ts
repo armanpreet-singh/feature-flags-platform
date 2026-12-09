@@ -277,12 +277,16 @@ export async function resendPendingOrganizationInvitation(
   if (acceptedResendGenerations.size >= MAX_ACCEPTED_RESEND_GENERATIONS) {
     let pruneClient: PoolClient | null = null;
     let pruneTransactionOpen = false;
+    let pruneBeginAttempted = false;
+    let pruneBeginSucceeded = false;
     let pruneReleaseError: Error | undefined;
     try {
       // The shared auth pool bounds checkout at 5s; a local statement timeout
       // bounds the clock read to 2s without changing pooled connection state.
       pruneClient = await pool.connect();
+      pruneBeginAttempted = true;
       await pruneClient.query("BEGIN");
+      pruneBeginSucceeded = true;
       pruneTransactionOpen = true;
       await pruneClient.query("SET LOCAL statement_timeout = '2s'");
       const pruneClockResult = await pruneClient.query<{ nowAt: Date }>(
@@ -304,6 +308,12 @@ export async function resendPendingOrganizationInvitation(
             ? rollbackError
             : new Error("Invitation resend receipt cleanup rollback failed.");
         }
+      } else if (pruneBeginAttempted && !pruneBeginSucceeded) {
+        // A failed BEGIN may leave the pooled connection's transaction state
+        // unknown; destroy it instead of returning it to the shared auth pool.
+        pruneReleaseError = error instanceof Error
+          ? error
+          : new Error("Invitation resend receipt cleanup transaction could not start.");
       }
       console.warn("Organization invitation resend receipt cleanup failed.", {
         errorName: error instanceof Error ? error.name : "unknown",
@@ -686,15 +696,11 @@ export async function resendPendingOrganizationInvitation(
       });
       throw new OrganizationInvitationResendError("resend_capacity", 5);
     }
-    const errorCode =
-      typeof error === "object" && error !== null && "code" in error
-        ? (error as { code?: unknown }).code
-        : undefined;
     console.warn("Organization invitation resend transaction failed.", {
       organizationId,
       invitationId,
       errorName: error instanceof Error ? error.name : "unknown",
-      errorCode: typeof errorCode === "string" ? errorCode : "unknown",
+      errorCode: typeof postgresErrorCode === "string" ? postgresErrorCode : "unknown",
     });
     if (error instanceof Error) {
       releaseError ??= error;
