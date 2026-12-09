@@ -169,6 +169,23 @@ test("safe start wrapper refuses network stub before spawn and dry-runs CI stub 
   assert.equal(rejected.stdout, "");
   assert.match(rejected.stderr, /Refusing to start stub invitation delivery/);
 
+  const hostedDryRun = spawnSync(
+    process.execPath,
+    [startWebPath.pathname],
+    {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        FEATURE_FLAGS_WEB_START_DRY_RUN: "true",
+        ORGANIZATION_INVITATION_EMAIL_MODE: "disabled",
+      },
+    },
+  );
+  assert.equal(hostedDryRun.status, 1);
+  assert.equal(hostedDryRun.stdout, "");
+  assert.match(hostedDryRun.stderr, /Refusing to run the web-start dry run/);
+
   const ci = spawnSync(
     process.execPath,
     [startWebPath.pathname],
