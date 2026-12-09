@@ -1,8 +1,21 @@
 export type InvitationEmailMode = "disabled" | "resend" | "stub";
 
+function isLoopbackWebOrigin(origin: string): boolean {
+  try {
+    const url = new URL(origin);
+    return (
+      ["http:", "https:"].includes(url.protocol) &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function isOrganizationInvitationResendRouteEnabled(
   configuration: Pick<
     BetterAuthEnvironment,
+    | "baseUrl"
     | "invitationEmailMode"
     | "invitationResendSingleInstanceConfirmed"
     | "invitationResendIngressRateLimitConfirmed"
@@ -16,8 +29,11 @@ export function isOrganizationInvitationResendRouteEnabled(
 ): boolean {
   if (configuration.invitationEmailMode === "stub") {
     return (
-      configuration.nodeEnvironment === "development" ||
-      configuration.nodeEnvironment === "test" ||
+      (
+        (configuration.nodeEnvironment === "development" ||
+          configuration.nodeEnvironment === "test") &&
+        isLoopbackWebOrigin(configuration.baseUrl)
+      ) ||
       (
         configuration.nodeEnvironment === "production" &&
         configuration.isCi &&
