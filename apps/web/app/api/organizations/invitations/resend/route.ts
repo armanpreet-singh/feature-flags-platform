@@ -60,13 +60,17 @@ async function readBoundedJson(request: Request): Promise<ParsedRequestBody> {
       if (done) break;
       totalBytes += value.byteLength;
       if (totalBytes > MAX_REQUEST_BODY_BYTES) {
-        await reader.cancel().catch(() => undefined);
+        // Cancellation of an HTTP request stream can wait for the client to
+        // finish sending; never await it on the response path.
+        void reader.cancel().catch(() => undefined);
         return { kind: "too_large" };
       }
       chunks.push(value);
     }
   } catch (error) {
-    await reader.cancel().catch(() => undefined);
+    // Abort the incoming body without waiting for the remote sender to close
+    // the stream. The timeout response must not depend on reader.cancel().
+    void reader.cancel().catch(() => undefined);
     return error instanceof RequestBodyReadTimeoutError
       ? { kind: "timeout" }
       : { kind: "invalid" };
