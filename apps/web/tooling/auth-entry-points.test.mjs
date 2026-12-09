@@ -200,14 +200,20 @@ test("password reset enforces the existing 12-to-128 character policy and confir
 });
 
 
-test("limits pending invitation management to active organization owners and admins", () => {
-  assert.match(organizationsPageSource, /auth\.api\.getActiveMemberRole/);
-  assert.match(organizationsPageSource, /role === "owner" \|\| role === "admin"/);
+test("limits pending invitation administration to Better Auth invitation permissions", () => {
+  assert.match(organizationsPageSource, /auth\.api\.hasPermission/);
+  assert.match(organizationsPageSource, /organizationId: activeOrganizationId/);
+  assert.match(organizationsPageSource, /permissions: \{ invitation: \["create", "cancel"\] \}/);
   assert.match(organizationsPageSource, /auth\.api\.listInvitations/);
   assert.match(organizationsPageSource, /invitation\.status === "pending"/);
-  assert.match(organizationsPageSource, /key={activeOrganizationId}/);
+  assert.match(organizationsPageSource, /\.slice\(0, 100\)/);
+  assert.match(organizationsPageSource, /Number\.isNaN\(expiry\.getTime\(\)\)/);
   assert.match(organizationsPageSource, /canManageInvitations \?\s*\(/);
+  assert.match(organizationsPageSource, /catch \{[\s\S]*?canManageInvitations = false/);
+  assert.match(organizationsPageSource, /key=\{activeOrganizationId\}/);
   assert.match(invitationManagerSource, /authClient\.organization\.cancelInvitation/);
   assert.match(invitationManagerSource, /Confirm cancellation/);
   assert.match(invitationManagerSource, /setInvitations\(\(current\) => current\.filter/);
+  assert.match(invitationManagerSource, /useEffect\(\(\) => \{[\s\S]*?setInvitations\(\[\.\.\.initialInvitations\]\)/);
+  assert.match(invitationManagerSource, /toLocaleString\(\)/);
 });
