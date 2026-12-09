@@ -508,6 +508,8 @@ export async function resendPendingOrganizationInvitation(
       let reconciliationReleaseError: Error | undefined;
       let reconciliationLifecycleError: OrganizationInvitationResendError | null = null;
       try {
+        // This pool has AUTH_POOL_CONNECTION_TIMEOUT_MS (5s) acquisition bound;
+        // keep the client-facing resend deadline comfortably above this recovery path.
         reconciliationClient = await pool.connect();
         reconciliationBeginAttempted = true;
         await reconciliationClient.query("BEGIN");
