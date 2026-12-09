@@ -16,6 +16,12 @@ export function getWebStartHost(configuration = process.env) {
     configuration.NODE_ENV === "production" &&
     configuration.CI === "true" &&
     configuration.GITHUB_ACTIONS === "true" &&
+    Boolean(
+      configuration.GITHUB_RUN_ID &&
+      configuration.GITHUB_WORKFLOW &&
+      configuration.GITHUB_JOB &&
+      configuration.RUNNER_NAME
+    ) &&
     configuration.ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED === "true";
 
   if (
