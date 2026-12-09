@@ -318,6 +318,7 @@ jobs:
           OPS_DASHBOARD_API_METRICS_TOKEN: "ci-only-metrics-token-with-at-least-32-chars"
           AUTH_TEST_BASE_URL: "http://127.0.0.1:4317"
           ORGANIZATION_INVITATION_EMAIL_MODE: "stub"
+          ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED: "true"
           PLATFORM_OPERATOR_USER_IDS: "invalid operator id"
         run: pnpm smoke
 
