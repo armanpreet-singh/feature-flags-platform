@@ -203,7 +203,6 @@ export async function POST(request: Request): Promise<Response> {
     expectedIngressToken: organizationInvitationResendIngressToken,
     suppliedIngressToken: request.headers.get("x-organization-invitation-resend-ingress"),
     expectedOrigin: organizationInvitationResendPublicOrigin,
-    requestUrl: request.url,
     originHeader: request.headers.get("origin"),
     contentType: request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase(),
   });
