@@ -79,6 +79,9 @@ function getInvitationResendPool(): Pool {
       connectionString: environment.databaseUrl,
       max: RESEND_POOL_MAX_CONNECTIONS,
       connectionTimeoutMillis: RESEND_POOL_ACQUIRE_TIMEOUT_MS,
+      // Bound maintenance clock reads too; transaction code overrides this
+      // with its explicit SET LOCAL statement_timeout.
+      statement_timeout: 5_000,
       idleTimeoutMillis: 30_000,
     });
     resendPool.on("error", (error: Error) => {
@@ -319,13 +322,13 @@ export async function resendPendingOrganizationInvitation(
   if (
     acceptedResendGenerations.size + pendingResendGenerationReservations.size >=
       Math.floor(MAX_ACCEPTED_RESEND_GENERATIONS * 0.75) &&
-    Date.now() - lastAcceptedResendPrelockPruneAt >= ACCEPTED_RESEND_PRELOCK_PRUNE_INTERVAL_MS
+    performance.now() - lastAcceptedResendPrelockPruneAt >= ACCEPTED_RESEND_PRELOCK_PRUNE_INTERVAL_MS
   ) {
-    lastAcceptedResendPrelockPruneAt = Date.now();
+    lastAcceptedResendPrelockPruneAt = performance.now();
     try {
-      // The shared pool has a five-second checkout bound. A single clock query
-      // avoids opening a second transaction on the auth pool under pressure.
-      const pruneClockResult = await pool.query<{ nowAt: Date }>(
+      // Keep resend maintenance isolated from sign-in/session work on the
+      // shared Better Auth pool. The resend pool bounds this query at 5s.
+      const pruneClockResult = await getInvitationResendPool().query<{ nowAt: Date }>(
         "SELECT clock_timestamp() AS \"nowAt\"",
       );
       const pruneClock = pruneClockResult.rows[0];
@@ -333,7 +336,7 @@ export async function resendPendingOrganizationInvitation(
         throw new Error("The database clock could not be read for resend receipt cleanup.");
       }
       pruneAcceptedResendGenerations(pruneClock.nowAt.getTime());
-      lastAcceptedResendPrelockPruneAt = Date.now();
+      lastAcceptedResendPrelockPruneAt = performance.now();
     } catch (error) {
       console.warn("Organization invitation resend receipt cleanup failed.", {
         errorName: error instanceof Error ? error.name : "unknown",
