@@ -7,10 +7,10 @@ if (!connectionString) {
   throw new Error("AUTH_DATABASE_URL_DIRECT or AUTH_DATABASE_URL must be set");
 }
 
-const migration = await readFile(
-  new URL("../migrations/0001_organization_membership_constraints.sql", import.meta.url),
-  "utf8",
-);
+const migrations = await Promise.all([
+  "0001_organization_membership_constraints.sql",
+  "0002_pending_invitation_admin_index.sql",
+].map((name) => readFile(new URL(`../migrations/${name}`, import.meta.url), "utf8")));
 
 const pool = new Pool({
   connectionString,
@@ -20,7 +20,9 @@ const pool = new Pool({
 
 try {
   await pool.query("BEGIN");
-  await pool.query(migration);
+  for (const migration of migrations) {
+    await pool.query(migration);
+  }
   await pool.query("COMMIT");
   console.log("Organization membership constraints are applied.");
 } catch (error) {
