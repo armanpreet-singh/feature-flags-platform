@@ -30,14 +30,19 @@ const pool = new Pool({
   idleTimeoutMillis: 30_000,
 });
 
-// Keep invitation delivery latency isolated from Better Auth session/auth queries.
-// At most two resend transactions can hold invitation rows while the provider responds.
-const invitationResendPool = new Pool({
-  connectionString: environment.databaseUrl,
-  max: 2,
-  connectionTimeoutMillis: 2_000,
-  idleTimeoutMillis: 30_000,
-});
+// Avoid opening a resend-only pool during Better Auth CLI schema operations
+// or when outbound invitation delivery is disabled.
+let invitationResendPool: Pool | null = null;
+
+function getInvitationResendPool(): Pool {
+  invitationResendPool ??= new Pool({
+    connectionString: environment.databaseUrl,
+    max: 2,
+    connectionTimeoutMillis: 2_000,
+    idleTimeoutMillis: 30_000,
+  });
+  return invitationResendPool;
+}
 
 export interface PendingOrganizationInvitationRecord {
   id: string;
@@ -107,6 +112,7 @@ export type OrganizationInvitationResendErrorCode =
   | "auth_unavailable"
   | "delivery_disabled"
   | "delivery_accepted_unreconciled"
+  | "resend_capacity"
   | "rate_limited"
   | "not_found"
   | "not_pending"
@@ -130,17 +136,13 @@ const acceptedResendGenerations = new Map<
   { readonly expiresAt: Date; readonly generationAt: number }
 >();
 
+const MAX_ACCEPTED_RESEND_GENERATIONS = 10_000;
+
 function pruneAcceptedResendGenerations(now: number): void {
-  if (acceptedResendGenerations.size <= 10_000) return;
   for (const [key, value] of acceptedResendGenerations) {
-    if (now - value.generationAt >= 2 * RESEND_IDEMPOTENCY_WINDOW_MS) {
+    if (now - value.generationAt >= RESEND_IDEMPOTENCY_WINDOW_MS) {
       acceptedResendGenerations.delete(key);
     }
-  }
-  while (acceptedResendGenerations.size > 10_000) {
-    const oldestKey = acceptedResendGenerations.keys().next().value;
-    if (oldestKey === undefined) break;
-    acceptedResendGenerations.delete(oldestKey);
   }
 }
 
@@ -200,7 +202,7 @@ export async function resendPendingOrganizationInvitation(
     throw new OrganizationInvitationResendError("auth_unavailable");
   }
 
-  const client = await invitationResendPool.connect().catch((error: unknown) => {
+  const client = await getInvitationResendPool().connect().catch((error: unknown) => {
     console.warn("Organization invitation resend pool acquisition failed.", {
       organizationId,
       errorName: error instanceof Error ? error.name : "unknown",
@@ -300,11 +302,12 @@ export async function resendPendingOrganizationInvitation(
     const generationDigest = createHash("sha256")
       .update(invitation.id + "|" + clock.generationAt.toISOString())
       .digest("hex");
+    pruneAcceptedResendGenerations(clock.nowAt.getTime());
     const acceptedInProcess = acceptedResendGenerations.get(generationDigest);
     if (acceptedInProcess) {
-      const reconciledExpiry = acceptedInProcess
-        ? new Date(Math.max(currentExpiry.getTime(), acceptedInProcess.expiresAt.getTime()))
-        : currentExpiry;
+      const reconciledExpiry = new Date(
+        Math.max(currentExpiry.getTime(), acceptedInProcess.expiresAt.getTime()),
+      );
       if (reconciledExpiry.getTime() > currentExpiry.getTime()) {
         await client.query(
           `UPDATE auth.invitation
@@ -318,6 +321,13 @@ export async function resendPendingOrganizationInvitation(
       await client.query("COMMIT");
       transactionOpen = false;
       return { expiresAt: reconciledExpiry, resent: false };
+    }
+
+    // Never evict a receipt from the active idempotency window: losing one
+    // would permit a duplicate send for long-expiry invitations. Fail closed
+    // until old receipts age out instead of weakening duplicate suppression.
+    if (acceptedResendGenerations.size >= MAX_ACCEPTED_RESEND_GENERATIONS) {
+      throw new OrganizationInvitationResendError("resend_capacity");
     }
 
     const resendBudget = consumeOrganizationInvitationResendSlot(session.user.id);
@@ -396,22 +406,28 @@ export async function resendPendingOrganizationInvitation(
       committedGenerationDigest !== null &&
       committedGenerationAt !== null
     ) {
+      let reconciliationClient: Awaited<ReturnType<typeof pool.connect>> | null = null;
+      let reconciliationTransactionOpen = false;
       try {
-        const reconciliation = await pool.query({
-          text: `UPDATE auth.invitation
-             SET "expiresAt" = GREATEST("expiresAt", $3)
-             WHERE "id" = $1
-               AND "organizationId" = $2
-               AND "status" = 'pending'`,
-          values: [invitationId, organizationId, committedExpiry],
-          query_timeout: 2_000,
-        });
+        reconciliationClient = await pool.connect();
+        await reconciliationClient.query("BEGIN");
+        reconciliationTransactionOpen = true;
+        await reconciliationClient.query("SET LOCAL statement_timeout = '2s'");
+        const reconciliation = await reconciliationClient.query(
+          `UPDATE auth.invitation
+           SET "expiresAt" = GREATEST("expiresAt", $3)
+           WHERE "id" = $1
+             AND "organizationId" = $2
+             AND "status" = 'pending'`,
+          [invitationId, organizationId, committedExpiry],
+        );
+        await reconciliationClient.query("COMMIT");
+        reconciliationTransactionOpen = false;
         if ((reconciliation.rowCount ?? 0) === 1) {
           acceptedResendGenerations.set(committedGenerationDigest, {
             expiresAt: committedExpiry,
             generationAt: committedGenerationAt,
           });
-          pruneAcceptedResendGenerations(Date.now());
           console.warn("Organization invitation resend expiry was reconciled after commit failure.", {
             invitationId,
             organizationId,
@@ -419,10 +435,15 @@ export async function resendPendingOrganizationInvitation(
           return { expiresAt: committedExpiry, resent: true };
         }
       } catch {
+        if (reconciliationTransactionOpen && reconciliationClient) {
+          await reconciliationClient.query("ROLLBACK").catch(() => undefined);
+        }
         console.warn("Organization invitation resend expiry reconciliation failed.", {
           invitationId,
           organizationId,
         });
+      } finally {
+        reconciliationClient?.release();
       }
       throw new OrganizationInvitationResendError("delivery_accepted_unreconciled");
     }
