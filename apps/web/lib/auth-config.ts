@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, hkdfSync } from "node:crypto";
 
 import { MANAGEMENT_JWT_MAX_AGE } from "@feature-flags/contracts/auth";
 import { APIError } from "better-auth/api";
@@ -458,7 +458,7 @@ export async function resendPendingOrganizationInvitation(
       clock.generationAt.getTime() + INVITATION_LIFETIME_MS + RESEND_IDEMPOTENCY_WINDOW_MS,
     );
     const nextExpiry = new Date(Math.max(currentExpiry.getTime(), bucketExpiry.getTime()));
-    const generationDigest = createHmac("sha256", environment.secret)
+    const generationDigest = createHmac("sha256", invitationResendIdempotencySecret)
       .update(organizationId + "|" + invitation.id + "|" + clock.generationAt.toISOString())
       .digest("hex");
     const acceptedInProcess = acceptedResendGenerations.get(generationDigest);
