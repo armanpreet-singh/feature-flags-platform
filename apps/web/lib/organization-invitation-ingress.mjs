@@ -22,3 +22,17 @@ export function hasTrustedInvitationResendIngressToken(
   const supplied = Buffer.from(suppliedToken, "utf8");
   return expected.length === supplied.length && timingSafeEqual(expected, supplied);
 }
+
+
+/**
+ * Stub mode is intentionally exempt because it is restricted to local test
+ * adapters and isolated GitHub Actions. Real provider mode requires proof.
+ */
+export function isOrganizationInvitationResendIngressAuthorized({
+  required,
+  expectedToken,
+  suppliedToken,
+}) {
+  return !required ||
+    hasTrustedInvitationResendIngressToken(expectedToken, suppliedToken);
+}
