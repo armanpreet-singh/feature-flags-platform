@@ -85,7 +85,7 @@ export function OrganizationInvitationManager({
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ invitationId }),
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.timeout(20_000),
       });
       const payload = await response.json().catch(() => ({})) as {
         expiresAt?: string;
