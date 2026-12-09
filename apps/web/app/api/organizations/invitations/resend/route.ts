@@ -48,6 +48,9 @@ async function readBoundedJson(request: Request): Promise<ParsedRequestBody> {
         MAX_REQUEST_BODY_READ_MS,
       );
     });
+    // The deadline may fire just after the read loop finishes but before the
+    // finally block clears the timer. Handle that late rejection explicitly.
+    void readDeadline.catch(() => undefined);
     while (true) {
       const pendingRead = reader.read();
       // The read may reject after the deadline wins. Attach a handler now so
