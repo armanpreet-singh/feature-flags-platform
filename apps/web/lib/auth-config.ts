@@ -5,7 +5,7 @@ import { APIError } from "better-auth/api";
 import { betterAuth } from "better-auth";
 import { jwt, organization } from "better-auth/plugins";
 import { PostgresDialect } from "kysely";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 
 import { loadBetterAuthEnvironment } from "./auth-environment";
 import { emailAndPasswordConfiguration, emailVerificationConfiguration, passwordResetConfiguration } from "./auth-methods";
@@ -35,12 +35,20 @@ const pool = new Pool({
 let invitationResendPool: Pool | null = null;
 
 function getInvitationResendPool(): Pool {
-  invitationResendPool ??= new Pool({
-    connectionString: environment.databaseUrl,
-    max: 2,
-    connectionTimeoutMillis: 2_000,
-    idleTimeoutMillis: 30_000,
-  });
+  if (!invitationResendPool) {
+    const resendPool = new Pool({
+      connectionString: environment.databaseUrl,
+      max: 2,
+      connectionTimeoutMillis: 2_000,
+      idleTimeoutMillis: 30_000,
+    });
+    resendPool.on("error", (error: Error) => {
+      console.warn("Organization invitation resend pool error.", {
+        errorName: error.name,
+      });
+    });
+    invitationResendPool = resendPool;
+  }
   return invitationResendPool;
 }
 
@@ -418,7 +426,7 @@ export async function resendPendingOrganizationInvitation(
       committedGenerationDigest !== null &&
       committedGenerationAt !== null
     ) {
-      let reconciliationClient: Awaited<ReturnType<typeof pool.connect>> | null = null;
+      let reconciliationClient: PoolClient | null = null;
       let reconciliationTransactionOpen = false;
       let reconciliationBeginAttempted = false;
       let reconciliationBeginSucceeded = false;
