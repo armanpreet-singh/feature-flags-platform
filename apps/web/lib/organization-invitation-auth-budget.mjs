@@ -30,6 +30,7 @@ export function createResendAuthOperationRunner({
   }
 
   let outstanding = 0;
+  const inFlightWork = new Set();
 
   return {
     async run(operation, operationName) {
@@ -40,9 +41,12 @@ export function createResendAuthOperationRunner({
       outstanding += 1;
       let timeoutId;
       const work = Promise.resolve().then(operation);
-      const trackedWork = work.finally(() => {
+      let trackedWork;
+      trackedWork = work.finally(() => {
         outstanding -= 1;
+        inFlightWork.delete(trackedWork);
       });
+      inFlightWork.add(trackedWork);
       const deadline = new Promise((_, reject) => {
         timeoutId = setTimeout(
           () => reject(new ResendAuthTimeoutError(operationName)),
@@ -55,6 +59,10 @@ export function createResendAuthOperationRunner({
       } finally {
         clearTimeout(timeoutId);
       }
+    },
+
+    async waitForIdle() {
+      await Promise.allSettled([...inFlightWork]);
     },
 
     get outstanding() {
