@@ -40,10 +40,13 @@ function consumeWindowSlot(windows, userKey, now, limit) {
         windows.delete(trackedKey);
       }
     }
-    while (windows.size > MAX_TRACKED_USERS) {
-      const oldestKey = windows.keys().next().value;
-      if (oldestKey === undefined) break;
-      windows.delete(oldestKey);
+    if (windows.size > MAX_TRACKED_USERS) {
+      // Never evict an active subject counter: fail closed for new subjects.
+      windows.delete(userKey);
+      return {
+        allowed: false,
+        retryAfterSeconds: Math.max(1, Math.ceil(RESEND_WINDOW_MS / 1_000)),
+      };
     }
   }
 
