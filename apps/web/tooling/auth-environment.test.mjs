@@ -122,9 +122,11 @@ test("keeps initial Resend delivery configured while the invitation resend route
     ...productionResend,
     ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED: "true",
     ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED: "true",
+    ORGANIZATION_INVITATION_RESEND_LIFETIME_POLICY_CONFIRMED: "true",
   });
   assert.equal(confirmed.invitationResendSingleInstanceConfirmed, true);
   assert.equal(confirmed.invitationResendIngressRateLimitConfirmed, true);
+  assert.equal(confirmed.invitationResendLifetimePolicyConfirmed, true);
   assert.equal(confirmed.invitationEmailMode, "resend");
 });
 
@@ -208,6 +210,7 @@ test("enables the resend route only in known safe runtime modes", () => {
   });
 
   assert.equal(isOrganizationInvitationResendRouteEnabled(parsed), false);
+  assert.equal(parsed.invitationResendLifetimePolicyConfirmed, false);
   assert.equal(
     isOrganizationInvitationResendRouteEnabled(loadBetterAuthEnvironment({
       ...productionResend,
@@ -229,6 +232,7 @@ test("enables the resend route only in known safe runtime modes", () => {
       ...productionResend,
       ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED: "true",
       ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED: "true",
+      ORGANIZATION_INVITATION_RESEND_LIFETIME_POLICY_CONFIRMED: "true",
     })),
     true,
   );
