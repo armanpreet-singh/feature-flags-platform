@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { loadBetterAuthEnvironment } from "../lib/auth-environment.ts";
+import {
+  isOrganizationInvitationResendRouteEnabled,
+  loadBetterAuthEnvironment,
+} from "../lib/auth-environment.ts";
 
 const validEnvironment = {
   BETTER_AUTH_SECRET: "local-test-secret-with-at-least-32-characters",
@@ -191,4 +194,30 @@ test("rejects unknown invitation delivery modes", () => {
     }),
     /ORGANIZATION_INVITATION_EMAIL_MODE/,
   );
+});
+
+
+test("enables the resend route only in known safe runtime modes", () => {
+  const parsed = loadBetterAuthEnvironment({
+    ...validEnvironment,
+    BETTER_AUTH_URL: "https://auth.example.test",
+    NODE_ENV: "production",
+    ORGANIZATION_INVITATION_EMAIL_MODE: "resend",
+    RESEND_API_KEY: "re_ci-only-secret",
+    RESEND_FROM_EMAIL: "Feature Flags <invites@example.test>",
+  });
+
+  assert.equal(isOrganizationInvitationResendRouteEnabled(parsed, "production"), false);
+  assert.equal(isOrganizationInvitationResendRouteEnabled(parsed, undefined), false);
+  assert.equal(isOrganizationInvitationResendRouteEnabled(parsed, "preview"), false);
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled({
+      ...parsed,
+      invitationResendSingleInstanceConfirmed: true,
+      invitationResendIngressRateLimitConfirmed: true,
+    }, "production"),
+    true,
+  );
+  assert.equal(isOrganizationInvitationResendRouteEnabled(parsed, "development"), true);
+  assert.equal(isOrganizationInvitationResendRouteEnabled(parsed, "test"), true);
 });
