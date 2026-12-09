@@ -5,6 +5,7 @@ import {
   consumeOrganizationInvitationResendRequestSlot,
   pruneOrganizationInvitationResendLimitWindows,
   consumeOrganizationInvitationResendSlot,
+  createOrganizationInvitationResendLimiters,
 } from "../lib/organization-invitation-resend-limit.mjs";
 
 const hour = 60 * 60 * 1_000;
@@ -75,19 +76,20 @@ test("rejects invalid request-quota identities and timestamps", () => {
 });
 
 test("fails closed rather than evicting active per-user quota entries", () => {
-  for (let index = 0; index < 4_999; index += 1) {
-    const result = consumeOrganizationInvitationResendRequestSlot(
+  const limiters = createOrganizationInvitationResendLimiters();
+  for (let index = 0; index < 5_000; index += 1) {
+    const result = limiters.consumeRequestSlot(
       "capacity-user-" + index,
       firstWindow,
     );
     assert.equal(result.allowed, true);
   }
-  const overflow = consumeOrganizationInvitationResendRequestSlot(
+  const overflow = limiters.consumeRequestSlot(
     "capacity-user-overflow",
     firstWindow,
   );
   assert.equal(overflow.allowed, false);
-  const existing = consumeOrganizationInvitationResendRequestSlot(
+  const existing = limiters.consumeRequestSlot(
     "capacity-user-0",
     firstWindow + 10,
   );
@@ -95,11 +97,19 @@ test("fails closed rather than evicting active per-user quota entries", () => {
 });
 
 
-test("prunes expired authenticated quota buckets before new invitations are locked", () => {
+test("prunes expired quota buckets at capacity before new invitations are locked", () => {
+  const limiters = createOrganizationInvitationResendLimiters();
+  for (let index = 0; index < 5_000; index += 1) {
+    assert.equal(
+      limiters.consumeRequestSlot("prune-user-" + index, firstWindow).allowed,
+      true,
+    );
+  }
+
   const nextWindow = firstWindow + hour;
-  pruneOrganizationInvitationResendLimitWindows(nextWindow);
+  limiters.prune(nextWindow);
   assert.deepEqual(
-    consumeOrganizationInvitationResendRequestSlot("capacity-user-after-prune", nextWindow),
+    limiters.consumeRequestSlot("capacity-user-after-prune", nextWindow),
     { allowed: true, retryAfterSeconds: 0 },
   );
 });
