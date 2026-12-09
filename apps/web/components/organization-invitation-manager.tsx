@@ -96,10 +96,11 @@ export function OrganizationInvitationManager({
         setError(payload.message ?? "We could not resend this invitation. Refresh and try again.");
         return;
       }
+      const expiresAt = payload.expiresAt;
 
       setInvitations((current) => current.map((invitation) =>
         invitation.id === invitationId
-          ? { ...invitation, expiresAt: payload.expiresAt!, expired: false }
+          ? { ...invitation, expiresAt, expired: false }
           : invitation,
       ));
       setNotice(
