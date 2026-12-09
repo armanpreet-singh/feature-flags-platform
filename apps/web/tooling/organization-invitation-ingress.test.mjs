@@ -15,6 +15,11 @@ test("accepts only an exact trusted ingress token", () => {
     true,
   );
   assert.equal(
+    hasTrustedInvitationResendIngressToken(ingressSecret.toUpperCase(), ingressSecret),
+    true,
+    "Hexadecimal ingress tokens are compared independent of letter case",
+  );
+  assert.equal(
     hasTrustedInvitationResendIngressToken(ingressSecret, "wrong-ingress-secret"),
     false,
   );
