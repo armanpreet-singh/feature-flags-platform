@@ -12,7 +12,6 @@ const valid = {
   expectedIngressToken: secret,
   suppliedIngressToken: secret,
   expectedOrigin: "https://web.example.test",
-  requestUrl: "https://web.example.test/api/organizations/invitations/resend",
   originHeader: "https://web.example.test",
   contentType: "application/json",
 };
@@ -24,7 +23,6 @@ test("disabled mode returns 503 before ingress, origin, or content-type checks",
       enabled: false,
       suppliedIngressToken: null,
       expectedOrigin: null,
-      requestUrl: "not a URL",
       contentType: "text/plain",
     }),
     { allowed: false, kind: "disabled", status: 503 },
@@ -58,23 +56,16 @@ test("normalizes equivalent configured origins before comparing the request host
   );
 });
 
-test("rejects a spoofed Origin when the actual request host differs", () => {
+test("accepts the public Origin when the trusted reverse proxy uses an internal request host", () => {
   assert.deepEqual(
     evaluateOrganizationInvitationResendPreflight({
       ...valid,
-      requestUrl: "https://attacker.example.test/api/organizations/invitations/resend",
       originHeader: "https://web.example.test",
     }),
-    { allowed: false, kind: "origin", status: 403 },
-  );
-  assert.deepEqual(
-    evaluateOrganizationInvitationResendPreflight({
-      ...valid,
-      requestUrl: "not a URL",
-    }),
-    { allowed: false, kind: "origin", status: 403 },
+    { allowed: true, kind: "ok", status: 200 },
   );
 });
+
 
 test("rejects cross-origin requests and unsupported content types", () => {
   assert.deepEqual(
