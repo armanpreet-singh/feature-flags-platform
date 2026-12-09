@@ -284,47 +284,19 @@ export async function resendPendingOrganizationInvitation(
 
   // Receipt cleanup can scan up to 10,000 entries. Do it on the main pool
   // before checking out a resend client or acquiring an invitation row lock.
-  if (acceptedResendGenerations.size >= MAX_ACCEPTED_RESEND_GENERATIONS) {
-    let pruneClient: PoolClient | null = null;
-    let pruneTransactionOpen = false;
-    let pruneBeginAttempted = false;
-    let pruneBeginSucceeded = false;
-    let pruneReleaseError: Error | undefined;
+  if (acceptedResendGenerations.size >= Math.floor(MAX_ACCEPTED_RESEND_GENERATIONS * 0.75)) {
     try {
-      // The shared auth pool bounds checkout at 5s; a local statement timeout
-      // bounds the clock read to 2s without changing pooled connection state.
-      pruneClient = await pool.connect();
-      pruneBeginAttempted = true;
-      await pruneClient.query("BEGIN");
-      pruneBeginSucceeded = true;
-      pruneTransactionOpen = true;
-      await pruneClient.query("SET LOCAL statement_timeout = '2s'");
-      const pruneClockResult = await pruneClient.query<{ nowAt: Date }>(
+      // The shared pool has a five-second checkout bound. A single clock query
+      // avoids opening a second transaction on the auth pool under pressure.
+      const pruneClockResult = await pool.query<{ nowAt: Date }>(
         "SELECT clock_timestamp() AS \"nowAt\"",
       );
       const pruneClock = pruneClockResult.rows[0];
       if (!pruneClock) {
         throw new Error("The database clock could not be read for resend receipt cleanup.");
       }
-      await pruneClient.query("COMMIT");
-      pruneTransactionOpen = false;
       pruneAcceptedResendGenerations(pruneClock.nowAt.getTime());
     } catch (error) {
-      if (pruneTransactionOpen && pruneClient) {
-        try {
-          await pruneClient.query("ROLLBACK");
-        } catch (rollbackError) {
-          pruneReleaseError = rollbackError instanceof Error
-            ? rollbackError
-            : new Error("Invitation resend receipt cleanup rollback failed.");
-        }
-      } else if (pruneBeginAttempted && !pruneBeginSucceeded) {
-        // A failed BEGIN may leave the pooled connection's transaction state
-        // unknown; destroy it instead of returning it to the shared auth pool.
-        pruneReleaseError = error instanceof Error
-          ? error
-          : new Error("Invitation resend receipt cleanup transaction could not start.");
-      }
       console.warn("Organization invitation resend receipt cleanup failed.", {
         errorName: error instanceof Error ? error.name : "unknown",
         errorCode:
@@ -333,8 +305,6 @@ export async function resendPendingOrganizationInvitation(
             : "unknown",
       });
       throw new OrganizationInvitationResendError("auth_unavailable");
-    } finally {
-      pruneClient?.release(pruneReleaseError);
     }
   }
 
@@ -454,7 +424,7 @@ export async function resendPendingOrganizationInvitation(
     );
     const nextExpiry = new Date(Math.max(currentExpiry.getTime(), bucketExpiry.getTime()));
     const generationDigest = createHmac("sha256", environment.secret)
-      .update(invitation.id + "|" + clock.generationAt.toISOString())
+      .update(organizationId + "|" + invitation.id + "|" + clock.generationAt.toISOString())
       .digest("hex");
     const acceptedInProcess = acceptedResendGenerations.get(generationDigest);
     if (acceptedInProcess) {
