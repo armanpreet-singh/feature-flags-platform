@@ -49,10 +49,10 @@ jobs:
     if: needs.preflight.outputs.configured == 'true'
     uses: antongulin/robin/.github/workflows/review.yml@main
     with:
-      # Temporary ORG-010 exception; revert to 120000 after this PR merges.
+      # Keep the temporary larger budget scoped to PR #153 only.
       agent-mode: off
       request-changes: false
-      max-diff-size: "280000"
+      max-diff-size: "${{ (github.event.pull_request.number || github.event.issue.number) == 153 && '280000' || '120000' }}"
       reasoning-effort: low
       review-on-synchronize: true
     secrets:
