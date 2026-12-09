@@ -48,7 +48,7 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  let session;
+  let session: Awaited<ReturnType<typeof auth.api.getSession>>;
   try {
     session = await auth.api.getSession({ headers: request.headers });
   } catch {
