@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
 
@@ -8,7 +8,7 @@ export interface PendingOrganizationInvitation {
   readonly id: string;
   readonly email: string;
   readonly role: string;
-  readonly expiresAt: string;
+  readonly expiresAt: string | null;
 }
 
 export function OrganizationInvitationManager({
@@ -21,6 +21,13 @@ export function OrganizationInvitationManager({
   const [pendingInvitationId, setPendingInvitationId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setInvitations([...initialInvitations]);
+    setConfirmingInvitationId(null);
+    setError(null);
+    setNotice(null);
+  }, [initialInvitations]);
 
   async function cancelInvitation(invitationId: string) {
     setError(null);
@@ -64,7 +71,11 @@ export function OrganizationInvitationManager({
                 <div className="organization-card-copy">
                   <h3>{invitation.email}</h3>
                   <p>Role: {invitation.role}</p>
-                  <p>Expires: {invitation.expiresAt}</p>
+                  <p>
+                    Expires: {invitation.expiresAt
+                      ? new Date(invitation.expiresAt).toLocaleString()
+                      : "Expiry unavailable"}
+                  </p>
                 </div>
 
                 {confirming ? (
