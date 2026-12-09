@@ -1,3 +1,5 @@
+import { isValidTrustedInvitationResendIngressToken } from "./organization-invitation-ingress.mjs";
+
 export type InvitationEmailMode = "disabled" | "resend" | "stub";
 
 function isLoopbackWebOrigin(origin: string): boolean {
@@ -49,11 +51,9 @@ export function isOrganizationInvitationResendRouteEnabled(
   const knownRuntime = ["development", "test", "production"].includes(
     configuration.nodeEnvironment ?? "",
   );
-  const hasValidIngressToken =
-    typeof configuration.invitationResendIngressToken === "string" &&
-    configuration.invitationResendIngressToken.length >= 32 &&
-    configuration.invitationResendIngressToken.trim() ===
-      configuration.invitationResendIngressToken;
+  const hasValidIngressToken = isValidTrustedInvitationResendIngressToken(
+    configuration.invitationResendIngressToken,
+  );
 
   // Quotas and idempotency receipts are process-local, so real delivery is
   // fail-closed unless every runtime has the same ingress and topology gates.
