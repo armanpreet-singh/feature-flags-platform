@@ -6,10 +6,21 @@ import { createHash, timingSafeEqual } from "node:crypto";
  * and store it in a protected secret manager; format validation cannot prove it.
  */
 export function isValidTrustedInvitationResendIngressToken(expectedToken) {
-  return (
-    typeof expectedToken === "string" &&
-    /^[a-f0-9]{64}$/i.test(expectedToken)
-  );
+  if (
+    typeof expectedToken !== "string" ||
+    !/^[a-f0-9]{64}$/i.test(expectedToken)
+  ) {
+    return false;
+  }
+
+  const normalized = expectedToken.toLowerCase();
+  if (/^([a-f0-9])\\1{63}$/.test(normalized)) {
+    return false;
+  }
+
+  const ascending = "0123456789abcdef".repeat(4);
+  const descending = "fedcba9876543210".repeat(4);
+  return normalized !== ascending && normalized !== descending;
 }
 
 /**
