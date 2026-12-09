@@ -33,9 +33,30 @@ function consumeWindowSlot(windows, userKey, now, limit) {
   windows.delete(userKey);
   windows.set(userKey, { windowStart, count: 1, lastSeenAt: now });
 
-  // Prune only when the map reaches its hard bound; normal insertion stays
-  // O(1) and does not scan thousands of users while an invitation is locked.
   if (windows.size > MAX_TRACKED_USERS) {
+    // Expired buckets are pruned by the exported pre-lock cleanup below.
+    // Never scan while the invitation row lock is held; fail closed if the map
+    // remains full after that cleanup.
+    windows.delete(userKey);
+    return {
+      allowed: false,
+      retryAfterSeconds: Math.max(1, Math.ceil(RESEND_WINDOW_MS / 1_000)),
+    };
+  }
+
+  return { allowed: true, retryAfterSeconds: 0 };
+}
+
+/**
+ * Remove expired subject windows before any invitation database row is locked.
+ * The scan runs only when a map reaches its hard bound.
+ */
+export function pruneOrganizationInvitationResendLimitWindows(now = Date.now()) {
+  if (!Number.isFinite(now)) return;
+  const windowStart = Math.floor(now / RESEND_WINDOW_MS) * RESEND_WINDOW_MS;
+
+  for (const windows of [requestWindows, providerAttemptWindows]) {
+    if (windows.size <= MAX_TRACKED_USERS) continue;
     for (const [trackedKey, tracked] of windows) {
       if (
         tracked.windowStart !== windowStart &&
@@ -44,17 +65,7 @@ function consumeWindowSlot(windows, userKey, now, limit) {
         windows.delete(trackedKey);
       }
     }
-    if (windows.size > MAX_TRACKED_USERS) {
-      // Never evict an active subject counter: fail closed for new subjects.
-      windows.delete(userKey);
-      return {
-        allowed: false,
-        retryAfterSeconds: Math.max(1, Math.ceil(RESEND_WINDOW_MS / 1_000)),
-      };
-    }
   }
-
-  return { allowed: true, retryAfterSeconds: 0 };
 }
 
 function userKey(userId) {
