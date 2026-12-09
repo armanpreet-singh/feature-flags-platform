@@ -55,8 +55,9 @@ function isSameOriginMutation(request: Request): boolean {
     return false;
   }
 
-  // Require both the browser Origin and the actual request host to match the
-  // configured origin. A spoofed Origin header cannot expose loopback stub mode.
+  // Browser CSRF boundary only: compare the browser-supplied Origin and the
+  // framework-derived request URL with the configured origin. This is not
+  // authentication or client-IP proof; real delivery also requires ingress proof.
   return Boolean(
     expectedOrigin &&
     requestOrigin === expectedOrigin &&
