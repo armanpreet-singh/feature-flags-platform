@@ -29,6 +29,10 @@ test("timed-out auth operations keep their bounded slots until the underlying wo
   ]);
 
   assert.equal(runner.outstanding, 2);
+  const saturatedSnapshot = runner.snapshot();
+  assert.equal(saturatedSnapshot.outstanding, 2);
+  assert.ok(saturatedSnapshot.oldestOperationAgeMs >= 0);
+  assert.deepEqual(saturatedSnapshot.operationNames, ["session lookup", "permission check"]);
   await assert.rejects(
     runner.run(() => Promise.resolve("unbounded"), "additional lookup"),
     ResendAuthCapacityError,
