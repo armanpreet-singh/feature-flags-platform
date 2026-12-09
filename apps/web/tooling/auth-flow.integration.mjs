@@ -1301,6 +1301,7 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     'SELECT "expiresAt" FROM auth.invitation WHERE "id" = $1',
     [adminCancellationInvitation.id],
   );
+  const adminFirstResendWindow = Math.floor(Date.now() / (60 * 60 * 1_000));
   const adminResendResponse = await resendInvitationAction(
     verifiedRecipientCookie,
     adminCancellationInvitation.id,
@@ -1318,7 +1319,8 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   // administrator identity. Keep the fixed-window loop boundary-aware so a
   // UTC-hour rollover never makes this integration assertion flaky.
   let providerQuotaWindow = Math.floor(Date.now() / (60 * 60 * 1_000));
-  let providerAttemptsInWindow = 1;
+  let providerAttemptsInWindow =
+    providerQuotaWindow === adminFirstResendWindow ? 1 : 0;
   let providerQuotaAttemptsTotal = 0;
   while (providerAttemptsInWindow < 10 && providerQuotaAttemptsTotal < 25) {
     const windowBeforeAttempt = Math.floor(Date.now() / (60 * 60 * 1_000));
