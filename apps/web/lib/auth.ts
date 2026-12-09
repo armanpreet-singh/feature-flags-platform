@@ -6,6 +6,8 @@ export {
   auth,
   listPendingOrganizationInvitations,
   organizationInvitationResendEnabled,
+  organizationInvitationResendIngressRequired,
+  organizationInvitationResendIngressToken,
   OrganizationInvitationResendError,
   resendPendingOrganizationInvitation,
 } from "./auth-config";
