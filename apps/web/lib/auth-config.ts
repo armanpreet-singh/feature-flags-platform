@@ -120,6 +120,23 @@ export class OrganizationInvitationResendError extends Error {
 
 const INVITATION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1_000;
 const RESEND_IDEMPOTENCY_WINDOW_MS = 60 * 60 * 1_000;
+const acceptedResendGenerations = new Map<
+  string,
+  { readonly expiresAt: Date; readonly generationAt: number }
+>();
+
+function pruneAcceptedResendGenerations(now: number): void {
+  for (const [key, value] of acceptedResendGenerations) {
+    if (now - value.generationAt >= 2 * RESEND_IDEMPOTENCY_WINDOW_MS) {
+      acceptedResendGenerations.delete(key);
+    }
+  }
+  while (acceptedResendGenerations.size > 10_000) {
+    const oldestKey = acceptedResendGenerations.keys().next().value;
+    if (oldestKey === undefined) break;
+    acceptedResendGenerations.delete(oldestKey);
+  }
+}
 
 export async function resendPendingOrganizationInvitation(
   requestHeaders: Headers,
@@ -251,17 +268,38 @@ export async function resendPendingOrganizationInvitation(
       throw new OrganizationInvitationResendError("expired");
     }
 
-    // Persist an exact bucket marker when this operation sends the first email
-    // in the hour. Equality avoids confusing a pre-existing long expiry with
-    // an invitation that was actually re-sent in the current generation.
+    // Persist an exact bucket marker where possible, while also retaining a
+    // bounded process-local receipt for invitations whose prior expiry is
+    // already later than the bucket. Never shorten an existing expiry.
     const bucketExpiry = new Date(
       clock.generationAt.getTime() + INVITATION_LIFETIME_MS + RESEND_IDEMPOTENCY_WINDOW_MS,
     );
     const nextExpiry = new Date(Math.max(currentExpiry.getTime(), bucketExpiry.getTime()));
-    if (currentExpiry.getTime() === bucketExpiry.getTime()) {
+    const generationDigest = createHash("sha256")
+      .update(invitation.id + "|" + clock.generationAt.toISOString())
+      .digest("hex");
+    pruneAcceptedResendGenerations(clock.nowAt.getTime());
+    const acceptedInProcess = acceptedResendGenerations.get(generationDigest);
+    if (
+      currentExpiry.getTime() === bucketExpiry.getTime() ||
+      acceptedInProcess
+    ) {
+      const reconciledExpiry = acceptedInProcess
+        ? new Date(Math.max(currentExpiry.getTime(), acceptedInProcess.expiresAt.getTime()))
+        : currentExpiry;
+      if (reconciledExpiry.getTime() > currentExpiry.getTime()) {
+        await client.query(
+          `UPDATE auth.invitation
+           SET "expiresAt" = GREATEST("expiresAt", $3)
+           WHERE "id" = $1
+             AND "organizationId" = $2
+             AND "status" = 'pending'`,
+          [invitation.id, organizationId, reconciledExpiry],
+        );
+      }
       await client.query("COMMIT");
       transactionOpen = false;
-      return { expiresAt: currentExpiry, resent: false };
+      return { expiresAt: reconciledExpiry, resent: false };
     }
 
     const resendBudget = consumeOrganizationInvitationResendSlot(session.user.id);
@@ -271,10 +309,6 @@ export async function resendPendingOrganizationInvitation(
         resendBudget.retryAfterSeconds,
       );
     }
-
-    const generationDigest = createHash("sha256")
-      .update(invitation.id + "|" + clock.generationAt.toISOString())
-      .digest("hex");
 
     try {
       await resendInvitationEmail({
@@ -301,6 +335,10 @@ export async function resendPendingOrganizationInvitation(
     }
     providerAccepted = true;
     committedExpiry = nextExpiry;
+    acceptedResendGenerations.set(generationDigest, {
+      expiresAt: nextExpiry,
+      generationAt: clock.generationAt.getTime(),
+    });
 
     const update = await client.query(
       `UPDATE auth.invitation
