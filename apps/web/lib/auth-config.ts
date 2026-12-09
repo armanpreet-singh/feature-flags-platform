@@ -42,9 +42,18 @@ const pool = new Pool({
 
 // Avoid opening a resend-only pool during Better Auth CLI schema operations
 // or when outbound invitation delivery is disabled.
+type ResendPoolGlobal = typeof globalThis & {
+  __organizationInvitationResendPool?: Pool;
+};
+
+const resendPoolGlobal = globalThis as ResendPoolGlobal;
 let invitationResendPool: Pool | null = null;
 
 function getInvitationResendPool(): Pool {
+  if (!invitationResendPool && process.env.NODE_ENV === "development") {
+    invitationResendPool = resendPoolGlobal.__organizationInvitationResendPool ?? null;
+  }
+
   if (!invitationResendPool) {
     const resendPool = new Pool({
       connectionString: environment.databaseUrl,
@@ -58,6 +67,9 @@ function getInvitationResendPool(): Pool {
       });
     });
     invitationResendPool = resendPool;
+    if (process.env.NODE_ENV === "development") {
+      resendPoolGlobal.__organizationInvitationResendPool = resendPool;
+    }
   }
   return invitationResendPool;
 }
