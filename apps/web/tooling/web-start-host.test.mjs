@@ -146,6 +146,7 @@ test("routes both supported Next.js scripts through the safe host wrapper", () =
     "Environment files must load before the wrapper chooses the bind host",
   );
   assert.match(startWebSource, /--hostname", host/);
+  assert.match(startWebSource, /FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true"/);
 });
 
 test("safe start wrapper refuses network stub before spawn and dry-runs CI stub on loopback", () => {
@@ -178,6 +179,7 @@ test("safe start wrapper refuses network stub before spawn and dry-runs CI stub 
         NODE_ENV: "production",
         CI: "true",
         GITHUB_ACTIONS: "true",
+        FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
         GITHUB_RUN_ID: "123456",
         GITHUB_WORKFLOW: "CI",
         GITHUB_JOB: "verify",
@@ -192,6 +194,7 @@ test("safe start wrapper refuses network stub before spawn and dry-runs CI stub 
   assert.equal(ci.status, 0, ci.stderr);
   const invocation = JSON.parse(ci.stdout);
   assert.equal(invocation.host, "127.0.0.1");
+  assert.equal(invocation.wrapperConfirmed, true);
   assert.deepEqual(invocation.args.slice(-4), [
     "--hostname",
     "127.0.0.1",
