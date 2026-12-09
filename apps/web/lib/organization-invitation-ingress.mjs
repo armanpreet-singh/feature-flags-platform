@@ -1,14 +1,14 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
 /**
- * Require the 64-character hexadecimal form emitted by `openssl rand -hex 32`.
- * A minimum-length check alone would accept predictable repeated characters.
+ * Require the 64-character hexadecimal representation of 32 random bytes.
+ * Entropy is a provisioning responsibility: generate the value with a CSPRNG
+ * and store it in a protected secret manager; format validation cannot prove it.
  */
 export function isValidTrustedInvitationResendIngressToken(expectedToken) {
   return (
     typeof expectedToken === "string" &&
-    /^[a-f0-9]{64}$/i.test(expectedToken) &&
-    new Set(expectedToken.toLowerCase()).size >= 8
+    /^[a-f0-9]{64}$/i.test(expectedToken)
   );
 }
 
