@@ -25,6 +25,9 @@ const verificationPageSource = await readFile(new URL("../app/email-verified/pag
 const verificationButtonSource = await readFile(new URL("../components/send-verification-email-button.tsx", import.meta.url), "utf8");
 const organizationsPageSource = await readFile(new URL("../app/organizations/page.tsx", import.meta.url), "utf8");
 const authConfigSource = await readFile(new URL("../lib/auth-config.ts", import.meta.url), "utf8");
+const pendingInvitationServiceSource = await readFile(new URL("../lib/pending-organization-invitation-manager.mjs", import.meta.url), "utf8");
+const invitationIndexMigrationSource = await readFile(new URL("../migrations/0002_pending_invitation_admin_index.sql", import.meta.url), "utf8");
+const applyOrganizationConstraintsSource = await readFile(new URL("./apply-organization-constraints.mjs", import.meta.url), "utf8");
 const invitationManagerSource = await readFile(new URL("../components/organization-invitation-manager.tsx", import.meta.url), "utf8");
 
 test("enables email/password auth with an explicit password policy", () => {
@@ -210,7 +213,7 @@ test("requires create permission to list invitation emails and gates cancellatio
   );
   assert.deepEqual(
     resolveOrganizationInvitationPermissions({ canCreate: false, canCancel: true }),
-    { canList: false, canCancel: true },
+    { canList: false, canCancel: false },
   );
   assert.deepEqual(
     resolveOrganizationInvitationPermissions({ canCreate: false, canCancel: false }),
@@ -222,13 +225,9 @@ test("bounds pending invitation reads behind an internal create-permission check
   assert.ok(authConfigSource.includes('permissions: { invitation: ["create"] }'));
   assert.ok(authConfigSource.includes('permissions: { invitation: ["cancel"] }'));
   assert.ok(authConfigSource.includes("getPendingOrganizationInvitationManagerData"));
-  assert.ok(
-    authConfigSource.indexOf("auth.api.hasPermission") <
-      authConfigSource.indexOf("pool.query<PendingOrganizationInvitationRecord>"),
-    "Invitation rows must not be queried before the internal permission check",
-  );
   assert.ok(!authConfigSource.includes("export async function listPendingOrganizationInvitations"));
-  assert.ok(authConfigSource.includes("Organization invitation capabilities denied"));
+  assert.ok(pendingInvitationServiceSource.includes("hasPermission(requestHeaders, organizationId, \"create\")"));
+  assert.ok(pendingInvitationServiceSource.indexOf("hasPermission(requestHeaders") < pendingInvitationServiceSource.indexOf("await query(organizationId)"));
   assert.ok(authConfigSource.includes("LIMIT 101"));
   assert.ok(authConfigSource.includes('WHERE "organizationId" = $1 AND "status" = \'pending\''));
   assert.ok(organizationsPageSource.includes("getPendingOrganizationInvitationManagerData"));
@@ -243,11 +242,15 @@ test("bounds pending invitation reads behind an internal create-permission check
   assert.ok(invitationManagerSource.includes("Confirm cancellation"));
   assert.ok(invitationManagerSource.includes("locallyCancelledInvitationIds.current.add"));
   assert.ok(invitationManagerSource.includes("inFlightCancellationIds.current.add"));
-  assert.ok(invitationManagerSource.includes("inFlightCancellationIds.current.has"));
+  assert.ok(invitationManagerSource.includes("reconcilePendingOrganizationInvitations"));
   assert.ok(invitationManagerSource.includes("router.refresh()"));
+  assert.ok(invitationManagerSource.includes("15_000"));
+  assert.ok(invitationIndexMigrationSource.includes("CREATE INDEX CONCURRENTLY IF NOT EXISTS"));
+  assert.ok(applyOrganizationConstraintsSource.includes("indisvalid"));
+  assert.ok(applyOrganizationConstraintsSource.includes("Organization membership constraints and pending-invitation index are applied"));
   assert.ok(invitationManagerSource.includes('timeZone: "UTC"'));
   assert.ok(invitationManagerSource.includes("expiryFormatter.format"));
-  assert.ok(invitationManagerSource.includes('hasMore && invitations.length === 100'));
+  assert.ok(invitationManagerSource.includes("getPendingOrganizationInvitationCountLabel"));
   assert.ok(invitationManagerSource.includes("Showing the newest 100 pending invitations"));
   assert.ok(invitationManagerSource.includes("You can view invitations, but your organization permissions do not allow cancellation"));
   assert.ok(invitationManagerSource.includes("invitation.expired"));
