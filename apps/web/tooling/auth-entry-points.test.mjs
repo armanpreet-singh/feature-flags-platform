@@ -25,6 +25,7 @@ const verificationPageSource = await readFile(new URL("../app/email-verified/pag
 const verificationButtonSource = await readFile(new URL("../components/send-verification-email-button.tsx", import.meta.url), "utf8");
 const organizationsPageSource = await readFile(new URL("../app/organizations/page.tsx", import.meta.url), "utf8");
 const authConfigSource = await readFile(new URL("../lib/auth-config.ts", import.meta.url), "utf8");
+const invitationResendRouteSource = await readFile(new URL("../app/api/organizations/invitations/resend/route.ts", import.meta.url), "utf8");
 const invitationManagerSource = await readFile(new URL("../components/organization-invitation-manager.tsx", import.meta.url), "utf8");
 
 test("enables email/password auth with an explicit password policy", () => {
@@ -240,4 +241,15 @@ test("bounds pending invitation reads and separates list from cancellation permi
   assert.ok(invitationManagerSource.includes("Showing the newest 100 pending invitations"));
   assert.ok(invitationManagerSource.includes("You can view invitations, but your organization permissions do not allow cancellation"));
   assert.ok(invitationManagerSource.includes("invitation.expired"));
+  assert.ok(invitationManagerSource.includes('fetch("/api/organizations/invitations/resend"'));
+  assert.ok(invitationManagerSource.includes("canResend && !invitation.expired"));
+  assert.ok(invitationResendRouteSource.includes('request.headers.get("origin") === expectedOrigin'));
+  assert.ok(invitationResendRouteSource.includes('permissions: { invitation: ["create"] }'));
+  assert.ok(invitationResendRouteSource.includes("session.session.activeOrganizationId"));
+  assert.ok(invitationResendRouteSource.includes("parseInvitationId(payload)"));
+  assert.ok(invitationResendRouteSource.includes("resendPendingOrganizationInvitation("));
+  assert.ok(authConfigSource.includes("FOR UPDATE OF invitation"));
+  assert.ok(authConfigSource.includes("date_bin("));
+  assert.ok(authConfigSource.includes('failureMode: "preserve"'));
+  assert.ok(authConfigSource.includes("organizationInvitationResendEnabled"));
 });
