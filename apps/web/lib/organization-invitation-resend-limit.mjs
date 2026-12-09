@@ -56,7 +56,7 @@ export function pruneOrganizationInvitationResendLimitWindows(now = Date.now()) 
   const windowStart = Math.floor(now / RESEND_WINDOW_MS) * RESEND_WINDOW_MS;
 
   for (const windows of [requestWindows, providerAttemptWindows]) {
-    if (windows.size <= MAX_TRACKED_USERS) continue;
+    if (windows.size < MAX_TRACKED_USERS) continue;
     for (const [trackedKey, tracked] of windows) {
       if (
         tracked.windowStart !== windowStart &&
