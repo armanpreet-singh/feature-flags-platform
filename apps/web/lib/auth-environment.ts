@@ -17,7 +17,12 @@ export function isOrganizationInvitationResendRouteEnabled(
     return (
       configuration.nodeEnvironment === "development" ||
       configuration.nodeEnvironment === "test" ||
-      (configuration.nodeEnvironment === "production" && configuration.isCi && configuration.isGitHubActions)
+      (
+        configuration.nodeEnvironment === "production" &&
+        configuration.isCi &&
+        configuration.isGitHubActions &&
+        configuration.isResendCiStubConfirmed
+      )
     );
   }
   if (configuration.invitationEmailMode !== "resend") {
@@ -162,7 +167,11 @@ export function loadBetterAuthEnvironment(
   if (
     invitationEmailMode === "stub" &&
     source.NODE_ENV === "production" &&
-    (source.CI !== "true" || source.GITHUB_ACTIONS !== "true")
+    (
+      source.CI !== "true" ||
+      source.GITHUB_ACTIONS !== "true" ||
+      !isResendCiStubConfirmed
+    )
   ) {
     invalidFields.add("ORGANIZATION_INVITATION_EMAIL_MODE");
   }
