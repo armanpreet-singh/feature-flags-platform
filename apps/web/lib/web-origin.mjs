@@ -7,7 +7,7 @@ import { isIP } from "node:net";
 export function getLoopbackWebHost(value) {
   try {
     const parsed = new URL(value);
-    const hostname = parsed.hostname.replace(/^\\[|\\]$/g, "");
+    const hostname = parsed.hostname.replace(/^\[|\]$/g, "");
     if (!["http:", "https:"].includes(parsed.protocol)) return null;
     if (hostname === "localhost") return "127.0.0.1";
     if (hostname === "::1" && isIP(hostname) === 6) return "::1";
