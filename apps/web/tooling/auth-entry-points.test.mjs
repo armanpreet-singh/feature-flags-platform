@@ -289,4 +289,17 @@ test("fails disabled resend before ingress proof and validates ingress before re
   );
   assert.match(invitationResendRouteSource, /new URL\\(request\\.url\\)\\.origin/);
   assert.match(invitationResendRouteSource, /requestOrigin === expectedOrigin/);
+  assert.ok(
+    invitationResendRouteSource.includes("organizationInvitationResendIngressToken"),
+    "The route must receive the configured trusted ingress secret",
+  );
+  assert.ok(
+    invitationResendRouteSource.includes('request.headers.get("x-organization-invitation-resend-ingress")'),
+    "The route must read trusted ingress proof from the dedicated header",
+  );
+  assert.ok(
+    invitationResendRouteSource.indexOf("isOrganizationInvitationResendIngressAuthorized") <
+      bodyRead,
+    "The trusted ingress proof must be checked before reading request bodies",
+  );
 });
