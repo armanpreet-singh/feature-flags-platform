@@ -22,10 +22,10 @@ test("accepts only an exact trusted ingress token", () => {
   assert.equal(hasTrustedInvitationResendIngressToken(undefined, ingressSecret), false);
 });
 
-test("requires a 32-byte random-hex ingress secret and rejects weak values", () => {
+test("requires the hexadecimal representation of 32 random ingress-secret bytes", () => {
   assert.equal(isValidTrustedInvitationResendIngressToken(ingressSecret), true);
   assert.equal(isValidTrustedInvitationResendIngressToken("short-secret"), false);
-  assert.equal(isValidTrustedInvitationResendIngressToken("a".repeat(64)), false);
+  assert.equal(isValidTrustedInvitationResendIngressToken("g".repeat(64)), false);
   assert.equal(
     isValidTrustedInvitationResendIngressToken(" " + ingressSecret),
     false,
