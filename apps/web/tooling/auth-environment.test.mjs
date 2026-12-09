@@ -209,13 +209,6 @@ test("enables the resend route only in known safe runtime modes", () => {
     RESEND_FROM_EMAIL: "Feature Flags <invites@example.test>",
   };
   const parsed = loadBetterAuthEnvironment(productionResend);
-    ...validEnvironment,
-    BETTER_AUTH_URL: "https://auth.example.test",
-    NODE_ENV: "production",
-    ORGANIZATION_INVITATION_EMAIL_MODE: "resend",
-    RESEND_API_KEY: "re_ci-only-secret",
-    RESEND_FROM_EMAIL: "Feature Flags <invites@example.test>",
-  });
 
   assert.equal(isOrganizationInvitationResendRouteEnabled(parsed), false);
   assert.equal(parsed.invitationResendLifetimePolicyConfirmed, false);
