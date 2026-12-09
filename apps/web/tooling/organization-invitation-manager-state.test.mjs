@@ -92,6 +92,22 @@ test("prunes a local resend receipt after its expiry passes", () => {
   assert.equal(result.locallyResentInvitationExpiries.has("invite-expired"), false);
 });
 
+test("prunes an invalid local expiry receipt instead of overriding a valid server expiry", () => {
+  const invalidExpiry = "not-a-date";
+  const localExpiry = new Map([["invite-invalid", invalidExpiry]]);
+  const result = mergePendingOrganizationInvitations({
+    initialInvitations: [invitation("invite-invalid", newExpiry)],
+    locallyCancelledInvitationIds: new Set(),
+    locallyResentInvitationExpiries: localExpiry,
+    hasMore: false,
+    now: Date.parse("2026-12-09T12:00:00.000Z"),
+  });
+
+  assert.equal(result.invitations[0].expiresAt, newExpiry);
+  assert.equal(localExpiry.get("invite-invalid"), invalidExpiry, "the input map must remain unchanged");
+  assert.equal(result.locallyResentInvitationExpiries.has("invite-invalid"), false);
+});
+
 test("uses one synchronous lock to prevent concurrent cancel/resend mutations", () => {
   const mutationRef = { current: false };
 
