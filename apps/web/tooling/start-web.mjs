@@ -33,12 +33,22 @@ const nextArguments = [nextCli, command, "--hostname", host, "--port", port];
 
 if (process.env.FEATURE_FLAGS_WEB_START_DRY_RUN === "true") {
   // Safe wrapper diagnostics for CI contract tests; this path never spawns Next.js.
-  const dryRunRecord = JSON.stringify({ host, args: nextArguments.slice(1) }) + String.fromCharCode(10);
+  const dryRunRecord = JSON.stringify({
+    host,
+    args: nextArguments.slice(1),
+    wrapperConfirmed: true,
+  }) + String.fromCharCode(10);
   await new Promise((resolve) => process.stdout.write(dryRunRecord, resolve));
   process.exit(0);
 }
 
-const child = spawn(process.execPath, nextArguments, { stdio: "inherit" });
+const child = spawn(process.execPath, nextArguments, {
+  stdio: "inherit",
+  env: {
+    ...process.env,
+    FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
+  },
+});
 
 let stopping = false;
 let forceKillTimer;
