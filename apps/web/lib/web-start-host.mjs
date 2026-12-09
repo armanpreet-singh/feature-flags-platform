@@ -4,8 +4,12 @@
  */
 function isLoopbackWebOrigin(value) {
   try {
-    const host = new URL(value).hostname.replace(/^\\[|\\]$/g, "");
-    return ["localhost", "127.0.0.1", "::1"].includes(host);
+    const parsed = new URL(value);
+    const host = parsed.hostname.replace(/^\\[|\\]$/g, "");
+    return (
+      ["http:", "https:"].includes(parsed.protocol) &&
+      ["localhost", "127.0.0.1", "::1"].includes(host)
+    );
   } catch {
     return false;
   }
