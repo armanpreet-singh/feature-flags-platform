@@ -3,6 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
+import {
+  abortInvitationResendOnUnmount,
+  mergePendingOrganizationInvitations,
+  releaseInvitationMutation,
+  tryAcquireInvitationMutation,
+} from "@/lib/organization-invitation-manager-state.mjs";
 
 export interface PendingOrganizationInvitation {
   readonly id: string;
@@ -49,49 +55,23 @@ export function OrganizationInvitationManager({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      activeResendControllerRef.current?.abort("unmounted");
-      activeResendControllerRef.current = null;
+      abortInvitationResendOnUnmount(activeResendControllerRef);
     };
   }, []);
 
   useEffect(() => {
-    // A refresh may return a stale copy while a mutation is settling. Never
-    // resurrect a locally cancelled row or lose a confirmed resend expiry.
-    const incomingIds = new Set(initialInvitations.map((invitation) => invitation.id));
-    for (const [invitationId, localExpiry] of locallyResentInvitationExpiries.current) {
-      const expiryPassed = new Date(localExpiry).getTime() <= Date.now();
-      if ((!hasMore && !incomingIds.has(invitationId)) || expiryPassed) {
-        locallyResentInvitationExpiries.current.delete(invitationId);
-      }
-    }
-
     setInvitations(
-      initialInvitations
-        .filter(
-          (invitation) => !locallyCancelledInvitationIds.current.has(invitation.id),
-        )
-        .map((invitation) => {
-          const locallyResentExpiry =
-            locallyResentInvitationExpiries.current.get(invitation.id);
-          if (!locallyResentExpiry) {
-            return invitation;
-          }
-          if (locallyResentExpiry === invitation.expiresAt) {
-            locallyResentInvitationExpiries.current.delete(invitation.id);
-            return invitation;
-          }
-          return {
-            ...invitation,
-            expiresAt: locallyResentExpiry,
-            expired: false,
-          };
-        }),
+      mergePendingOrganizationInvitations({
+        initialInvitations,
+        locallyCancelledInvitationIds: locallyCancelledInvitationIds.current,
+        locallyResentInvitationExpiries: locallyResentInvitationExpiries.current,
+        hasMore,
+      }),
     );
   }, [initialInvitations, hasMore]);
 
   async function cancelInvitation(invitationId: string) {
-    if (activeInvitationMutationRef.current) return;
-    activeInvitationMutationRef.current = true;
+    if (!tryAcquireInvitationMutation(activeInvitationMutationRef)) return;
     setError(null);
     setNotice(null);
     setPendingInvitationId(invitationId);
@@ -114,7 +94,7 @@ export function OrganizationInvitationManager({
         setError("We could not cancel this invitation. Check your connection and try again.");
       }
     } finally {
-      activeInvitationMutationRef.current = false;
+      releaseInvitationMutation(activeInvitationMutationRef);
       if (mountedRef.current) {
         setPendingInvitationId(null);
       }
