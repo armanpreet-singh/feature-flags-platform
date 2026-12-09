@@ -158,6 +158,10 @@ test("the cross-browser approval lifecycle smoke is wired into the disposable ap
   const signInHelper = approvalLifecycleRunner.slice(signInStart, signInEnd);
   assert.ok(signInStart >= 0 && signInEnd > signInStart);
   assert.ok(signInHelper.includes("page.waitForFunction((address) =>"));
+  const signInHydration = signInHelper.indexOf('form.auth-form[data-hydrated="true"]');
+  const signInSubmit = signInHelper.indexOf('await page.locator(\'form button[type="submit"]\').click()');
+  assert.ok(signInHydration >= 0 && signInSubmit > signInHydration,
+    "the lifecycle smoke must wait for React auth-form hydration before submitting credentials");
   assert.ok(signInHelper.includes('window.location.pathname === "/profile" && body.includes(address)'));
   assert.ok(signInHelper.includes('const profileUrl = new URL("/profile", baseUrl).toString()'));
   assert.ok(signInHelper.includes('await page.goto(profileUrl, { waitUntil: "domcontentloaded" })'));
