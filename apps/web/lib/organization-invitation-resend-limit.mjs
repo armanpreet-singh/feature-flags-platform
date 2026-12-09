@@ -47,32 +47,59 @@ function consumeWindowSlot(windows, subjectKey, now, limit) {
   return { allowed: true, retryAfterSeconds: 0 };
 }
 
-function pruneWindows(requestWindows, providerAttemptWindows, now) {
-  if (!Number.isFinite(now)) return;
+function pruneWindows(
+  requestWindows,
+  providerAttemptWindows,
+  now,
+  force = false,
+) {
+  if (!Number.isFinite(now)) return false;
   const windowStart = Math.floor(now / RESEND_WINDOW_MS) * RESEND_WINDOW_MS;
+  let scanned = false;
 
   for (const windows of [requestWindows, providerAttemptWindows]) {
-    if (windows.size < Math.floor(MAX_TRACKED_USERS * 0.75)) continue;
+    if (!force && windows.size < Math.floor(MAX_TRACKED_USERS * 0.75)) continue;
+    scanned = true;
     for (const [trackedKey, tracked] of windows) {
       if (tracked.windowStart !== windowStart) {
         windows.delete(trackedKey);
       }
     }
   }
+  return scanned;
 }
 
 export function createOrganizationInvitationResendLimiters() {
   const requestWindows = new Map();
   const providerAttemptWindows = new Map();
   let lastPrunedWindowStart = null;
+  let lastCapacityPruneAt = Number.NEGATIVE_INFINITY;
+
+  function pruneAtCapacity(windows, subjectKey, now) {
+    if (
+      windows.has(subjectKey) ||
+      windows.size < MAX_TRACKED_USERS ||
+      !Number.isFinite(now) ||
+      now - lastCapacityPruneAt < 5_000
+    ) {
+      return;
+    }
+
+    // A rollover may have arrived when the map was below its high-water mark.
+    // Reclaim stale windows when a new subject actually encounters capacity.
+    pruneWindows(requestWindows, providerAttemptWindows, now, true);
+    lastCapacityPruneAt = now;
+    lastPrunedWindowStart = Math.floor(now / RESEND_WINDOW_MS) * RESEND_WINDOW_MS;
+  }
 
   return {
     prune(now = Date.now()) {
       if (!Number.isFinite(now)) return;
       const windowStart = Math.floor(now / RESEND_WINDOW_MS) * RESEND_WINDOW_MS;
       if (lastPrunedWindowStart === windowStart) return;
-      lastPrunedWindowStart = windowStart;
-      pruneWindows(requestWindows, providerAttemptWindows, now);
+      if (pruneWindows(requestWindows, providerAttemptWindows, now)) {
+        lastPrunedWindowStart = windowStart;
+      }
     },
 
     consumeRequestSlot(userId, now = Date.now()) {
@@ -80,6 +107,7 @@ export function createOrganizationInvitationResendLimiters() {
       if (!key) {
         return { allowed: false, retryAfterSeconds: Math.ceil(RESEND_WINDOW_MS / 1_000) };
       }
+      pruneAtCapacity(requestWindows, key, now);
       return consumeWindowSlot(
         requestWindows,
         key,
@@ -93,6 +121,7 @@ export function createOrganizationInvitationResendLimiters() {
       if (!key) {
         return { allowed: false, retryAfterSeconds: Math.ceil(RESEND_WINDOW_MS / 1_000) };
       }
+      pruneAtCapacity(providerAttemptWindows, key, now);
       return consumeWindowSlot(
         providerAttemptWindows,
         key,
