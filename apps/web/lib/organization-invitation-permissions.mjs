@@ -8,6 +8,6 @@
 export function resolveOrganizationInvitationPermissions({ canCreate, canCancel }) {
   return {
     canList: canCreate,
-    canCancel,
+    canCancel: canCreate && canCancel,
   };
 }
