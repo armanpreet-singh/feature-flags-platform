@@ -124,7 +124,7 @@ export function OrganizationInvitationManager({
         return;
       }
       const expiresAtDate = new Date(payload.expiresAt);
-      if (Number.isNaN(expiresAtDate.getTime()) || expiresAtDate.getTime() <= Date.now()) {
+      if (Number.isNaN(expiresAtDate.getTime())) {
         setError("The invitation response was invalid. Refresh and try again.");
         return;
       }
