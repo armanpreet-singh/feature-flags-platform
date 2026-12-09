@@ -14,6 +14,7 @@ import {
   createVerificationEmailSender,
 } from "./organization-invitation-email";
 import { createPasswordResetEmailSender } from "./password-reset-email";
+import { consumeOrganizationInvitationResendSlot } from "./organization-invitation-resend-limit.mjs";
 
 const environment = loadBetterAuthEnvironment();
 
@@ -97,13 +98,21 @@ export const organizationInvitationResendEnabled =
   (environment.invitationEmailMode === "stub" && process.env.NODE_ENV !== "production");
 
 export type OrganizationInvitationResendErrorCode =
+  | "unauthenticated"
+  | "not_authorized"
+  | "no_active_organization"
+  | "auth_unavailable"
+  | "rate_limited"
   | "not_found"
   | "not_pending"
   | "expired"
   | "delivery_failed";
 
 export class OrganizationInvitationResendError extends Error {
-  constructor(readonly code: OrganizationInvitationResendErrorCode) {
+  constructor(
+    readonly code: OrganizationInvitationResendErrorCode,
+    readonly retryAfterSeconds?: number,
+  ) {
     super("The organization invitation could not be resent.");
     this.name = "OrganizationInvitationResendError";
   }
@@ -113,11 +122,51 @@ const INVITATION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1_000;
 const RESEND_IDEMPOTENCY_WINDOW_MS = 60 * 60 * 1_000;
 
 export async function resendPendingOrganizationInvitation(
-  organizationId: string,
+  requestHeaders: Headers,
   invitationId: string,
 ): Promise<{ expiresAt: Date; resent: boolean }> {
   if (!organizationInvitationResendEnabled) {
     throw new OrganizationInvitationResendError("delivery_failed");
+  }
+
+  let session: Awaited<ReturnType<typeof auth.api.getSession>>;
+  try {
+    session = await auth.api.getSession({ headers: requestHeaders });
+  } catch (error) {
+    console.warn("Organization invitation resend session check failed.", {
+      errorName: error instanceof Error ? error.name : "unknown",
+    });
+    throw new OrganizationInvitationResendError("auth_unavailable");
+  }
+  if (!session) {
+    throw new OrganizationInvitationResendError("unauthenticated");
+  }
+
+  const organizationId = session.session.activeOrganizationId;
+  if (!organizationId) {
+    throw new OrganizationInvitationResendError("no_active_organization");
+  }
+
+  try {
+    const permission = await auth.api.hasPermission({
+      headers: requestHeaders,
+      body: {
+        organizationId,
+        permissions: { invitation: ["create"] },
+      },
+    });
+    if (!permission.success) {
+      throw new OrganizationInvitationResendError("not_authorized");
+    }
+  } catch (error) {
+    if (error instanceof OrganizationInvitationResendError) {
+      throw error;
+    }
+    console.warn("Organization invitation resend permission check failed.", {
+      organizationId,
+      errorName: error instanceof Error ? error.name : "unknown",
+    });
+    throw new OrganizationInvitationResendError("auth_unavailable");
   }
 
   const client = await invitationResendPool.connect();
@@ -202,20 +251,25 @@ export async function resendPendingOrganizationInvitation(
       throw new OrganizationInvitationResendError("expired");
     }
 
-    // A successful resend stores this deterministic bucket-derived expiry.
-    // A repeat in the same hourly generation sees it already persisted and
-    // does not make another provider request. The one-hour bucket is a
-    // per-invitation cooldown as well as the provider idempotency generation.
-    const nextExpiry = new Date(
-      Math.max(
-        currentExpiry.getTime(),
-        clock.generationAt.getTime() + INVITATION_LIFETIME_MS + RESEND_IDEMPOTENCY_WINDOW_MS,
-      ),
+    // Persist an exact bucket marker when this operation sends the first email
+    // in the hour. Equality avoids confusing a pre-existing long expiry with
+    // an invitation that was actually re-sent in the current generation.
+    const bucketExpiry = new Date(
+      clock.generationAt.getTime() + INVITATION_LIFETIME_MS + RESEND_IDEMPOTENCY_WINDOW_MS,
     );
-    if (currentExpiry.getTime() >= nextExpiry.getTime()) {
+    const nextExpiry = new Date(Math.max(currentExpiry.getTime(), bucketExpiry.getTime()));
+    if (currentExpiry.getTime() === bucketExpiry.getTime()) {
       await client.query("COMMIT");
       transactionOpen = false;
       return { expiresAt: currentExpiry, resent: false };
+    }
+
+    const resendBudget = consumeOrganizationInvitationResendSlot(session.user.id);
+    if (!resendBudget.allowed) {
+      throw new OrganizationInvitationResendError(
+        "rate_limited",
+        resendBudget.retryAfterSeconds,
+      );
     }
 
     const generationDigest = createHash("sha256")
