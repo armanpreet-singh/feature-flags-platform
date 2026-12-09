@@ -536,6 +536,26 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   );
   assert.equal(paddedInvitationId.status, 400, "Resend must reject whitespace-padded invitation identifiers");
 
+  const stalledBody = new ReadableStream({
+    start() {
+      // Deliberately keep the stream open to exercise the route's read deadline.
+    },
+  });
+  const stalledBodyResponse = await fetch(
+    new URL("/api/organizations/invitations/resend", baseUrl),
+    {
+      method: "POST",
+      headers: {
+        origin: authOrigin.origin,
+        cookie: ownerCookie,
+        "content-type": "application/json",
+      },
+      body: stalledBody,
+      duplex: "half",
+    },
+  );
+  assert.equal(stalledBodyResponse.status, 408, "A stalled resend body must hit the bounded read deadline");
+
   const extraFields = await fetch(
     new URL("/api/organizations/invitations/resend", baseUrl),
     {
@@ -572,12 +592,13 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   const anonymousResend = await resendInvitationAction(null, invitation.id);
   assert.equal(anonymousResend.status, 401, "Invitation resend must require a signed-in session");
 
-  const remainingWindowResult = await pool.query(
-    `SELECT EXTRACT(
-      EPOCH FROM (date_trunc('hour', clock_timestamp()) + INTERVAL '1 hour' - clock_timestamp())
-    ) AS "secondsRemaining"`,
+  const generationBeforeFirstResend = await pool.query(
+    `SELECT date_bin(
+      INTERVAL '1 hour',
+      clock_timestamp(),
+      TIMESTAMPTZ '2000-01-01 00:00:00+00'
+    ) AS "generationAt"`,
   );
-  const secondsRemainingInResendWindow = Number(remainingWindowResult.rows[0].secondsRemaining);
   const firstResend = await resendInvitationAction(ownerCookie, invitation.id);
   assert.equal(firstResend.status, 200, "An owner can resend an active pending invitation");
   const firstResendData = await firstResend.json();
@@ -594,9 +615,19 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     "Resend must keep expiry within the seven-day window and one-hour bucket allowance",
   );
 
-  // Avoid a wall-clock boundary race in CI. Provider idempotency and
-  // the fixed-bucket logic are also covered by deterministic sender tests.
-  if (secondsRemainingInResendWindow > 15) {
+  const generationAfterFirstResend = await pool.query(
+    `SELECT date_bin(
+      INTERVAL '1 hour',
+      clock_timestamp(),
+      TIMESTAMPTZ '2000-01-01 00:00:00+00'
+    ) AS "generationAt"`,
+  );
+  // Only compare duplicate behavior if PostgreSQL confirms the first request
+  // began and completed in the same database-clock bucket.
+  if (
+    generationBeforeFirstResend.rows[0].generationAt.getTime() ===
+    generationAfterFirstResend.rows[0].generationAt.getTime()
+  ) {
     const repeatedResend = await resendInvitationAction(ownerCookie, invitation.id);
     assert.equal(repeatedResend.status, 200);
     const repeatedResendData = await repeatedResend.json();
