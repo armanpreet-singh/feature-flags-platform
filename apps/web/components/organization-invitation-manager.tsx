@@ -87,7 +87,7 @@ export function OrganizationInvitationManager({
           };
         }),
     );
-  }, [initialInvitations]);
+  }, [initialInvitations, hasMore]);
 
   async function cancelInvitation(invitationId: string) {
     if (activeInvitationMutationRef.current) return;
