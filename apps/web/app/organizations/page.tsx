@@ -80,7 +80,10 @@ export default async function OrganizationsPage() {
           }))}
         />
         {canManageInvitations ? (
-          <OrganizationInvitationManager invitations={pendingInvitations} />
+          <OrganizationInvitationManager
+            key={activeOrganizationId}
+            invitations={pendingInvitations}
+          />
         ) : null}
 
         <p className="auth-back">
