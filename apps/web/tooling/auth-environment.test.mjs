@@ -178,6 +178,7 @@ test("permits stub delivery in development and explicitly confirmed GitHub Actio
     ...validEnvironment,
     BETTER_AUTH_URL: "http://127.0.0.1:3000",
     NODE_ENV: "development",
+    FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
     ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
   });
   assert.equal(isOrganizationInvitationResendRouteEnabled(loopbackStub), true);
