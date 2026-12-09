@@ -19,10 +19,15 @@ test("reserves each receipt slot before provider work and never exceeds the hard
   assert.equal(tryReserveResendGeneration(reservations, "generation-a", acceptedReceipts, maximum), false);
 
   // Provider acceptance converts a reserved slot into an accepted receipt.
+  // It does not free capacity: the accepted receipt still suppresses duplicates.
   releaseResendGenerationReservation(reservations, "generation-a");
   acceptedReceipts += 1;
-  assert.equal(tryReserveResendGeneration(reservations, "generation-d", acceptedReceipts, maximum), true);
   assert.equal(reservations.size + acceptedReceipts, maximum);
+  assert.equal(
+    tryReserveResendGeneration(reservations, "generation-d", acceptedReceipts, maximum),
+    false,
+    "Accepted receipts continue to consume the bounded generation capacity",
+  );
 });
 
 test("releases reservations after provider rejection so capacity is reusable", () => {
