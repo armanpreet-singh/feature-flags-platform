@@ -84,6 +84,10 @@ export function OrganizationInvitationManager({
   }
 
   async function resendInvitation(invitationId: string) {
+    // State updates can lag a rapid double click; the ref is the synchronous
+    // mutation guard for the active network request.
+    if (activeResendControllerRef.current !== null) return;
+
     setError(null);
     setNotice(null);
     setConfirmingInvitationId(null);
