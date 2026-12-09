@@ -14,7 +14,10 @@ import {
   createVerificationEmailSender,
 } from "./organization-invitation-email";
 import { createPasswordResetEmailSender } from "./password-reset-email";
-import { consumeOrganizationInvitationResendSlot } from "./organization-invitation-resend-limit.mjs";
+import {
+  consumeOrganizationInvitationResendRequestSlot,
+  consumeOrganizationInvitationResendSlot,
+} from "./organization-invitation-resend-limit.mjs";
 
 const environment = loadBetterAuthEnvironment();
 
@@ -187,6 +190,14 @@ export async function resendPendingOrganizationInvitation(
     throw new OrganizationInvitationResendError("auth_unavailable");
   }
 
+  const requestBudget = consumeOrganizationInvitationResendRequestSlot(session.user.id);
+  if (!requestBudget.allowed) {
+    throw new OrganizationInvitationResendError(
+      "rate_limited",
+      requestBudget.retryAfterSeconds,
+    );
+  }
+
   const client = await invitationResendPool.connect().catch((error: unknown) => {
     console.warn("Organization invitation resend pool acquisition failed.", {
       organizationId,
@@ -342,10 +353,6 @@ export async function resendPendingOrganizationInvitation(
     }
     providerAccepted = true;
     committedExpiry = nextExpiry;
-    acceptedResendGenerations.set(generationDigest, {
-      expiresAt: nextExpiry,
-      generationAt: clock.generationAt.getTime(),
-    });
 
     const update = await client.query(
       `UPDATE auth.invitation
@@ -361,6 +368,10 @@ export async function resendPendingOrganizationInvitation(
 
     await client.query("COMMIT");
     transactionOpen = false;
+    acceptedResendGenerations.set(generationDigest, {
+      expiresAt: nextExpiry,
+      generationAt: clock.generationAt.getTime(),
+    });
     return { expiresAt: nextExpiry, resent: true };
   } catch (error) {
     if (transactionOpen) {
@@ -382,15 +393,25 @@ export async function resendPendingOrganizationInvitation(
       !(error instanceof OrganizationInvitationResendError)
     ) {
       try {
-        const reconciliation = await pool.query(
-          `UPDATE auth.invitation
-           SET "expiresAt" = GREATEST("expiresAt", $3)
-           WHERE "id" = $1
-             AND "organizationId" = $2
-             AND "status" = 'pending'`,
-          [invitationId, organizationId, committedExpiry],
-        );
+        const reconciliation = await pool.query({
+          text: `UPDATE auth.invitation
+             SET "expiresAt" = GREATEST("expiresAt", $3)
+             WHERE "id" = $1
+               AND "organizationId" = $2
+               AND "status" = 'pending'`,
+          values: [invitationId, organizationId, committedExpiry],
+          query_timeout: 2_000,
+        });
         if ((reconciliation.rowCount ?? 0) === 1) {
+          acceptedResendGenerations.set(
+            createHash("sha256")
+              .update(invitationId + "|" + committedExpiry.toISOString())
+              .digest("hex"),
+            {
+              expiresAt: committedExpiry,
+              generationAt: Date.now(),
+            },
+          );
           console.warn("Organization invitation resend expiry was reconciled after commit failure.", {
             invitationId,
             organizationId,
