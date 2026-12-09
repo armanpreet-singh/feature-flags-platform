@@ -21,17 +21,26 @@ export function evaluateOrganizationInvitationResendPreflight({
     return { allowed: false, kind: "ingress", status: 403 };
   }
 
+  let canonicalExpectedOrigin;
   let requestOrigin;
   try {
+    const configuredUrl = new URL(expectedOrigin);
+    if (
+      !["http:", "https:"].includes(configuredUrl.protocol) ||
+      !configuredUrl.origin ||
+      configuredUrl.origin === "null"
+    ) {
+      return { allowed: false, kind: "origin", status: 403 };
+    }
+    canonicalExpectedOrigin = configuredUrl.origin;
     requestOrigin = new URL(requestUrl).origin;
   } catch {
     return { allowed: false, kind: "origin", status: 403 };
   }
 
   if (
-    typeof expectedOrigin !== "string" ||
-    requestOrigin !== expectedOrigin ||
-    originHeader !== expectedOrigin
+    requestOrigin !== canonicalExpectedOrigin ||
+    originHeader !== canonicalExpectedOrigin
   ) {
     return { allowed: false, kind: "origin", status: 403 };
   }
