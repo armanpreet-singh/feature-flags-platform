@@ -119,7 +119,11 @@ async function readBoundedJson(request: Request): Promise<ParsedRequestBody> {
     if (readTimeout !== undefined) {
       clearTimeout(readTimeout);
     }
-    reader.releaseLock();
+    try {
+      reader.releaseLock();
+    } catch {
+      // A timeout/size cancellation may already have released the stream lock.
+    }
   }
 
   const bytes = new Uint8Array(totalBytes);
