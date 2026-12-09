@@ -2,18 +2,7 @@
  * Stub delivery is only safe on loopback. This helper is shared with the
  * start script so a stub-enabled web process cannot bind a public interface.
  */
-function isLoopbackWebOrigin(value) {
-  try {
-    const parsed = new URL(value);
-    const host = parsed.hostname.replace(/^\\[|\\]$/g, "");
-    return (
-      ["http:", "https:"].includes(parsed.protocol) &&
-      ["localhost", "127.0.0.1", "::1"].includes(host)
-    );
-  } catch {
-    return false;
-  }
-}
+import { isLoopbackWebOrigin } from "./web-origin.mjs";
 
 export function getWebStartHost(configuration = process.env) {
   const localStub =
