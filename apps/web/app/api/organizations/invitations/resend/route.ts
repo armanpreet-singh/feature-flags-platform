@@ -12,23 +12,25 @@ const privateHeaders = { "Cache-Control": "private, no-store" };
 const MAX_REQUEST_BODY_BYTES = 1_024;
 const MAX_REQUEST_BODY_READ_MS = 5_000;
 
-let publicOriginWarningLogged = false;
+let lastWarnedPublicOriginConfiguration: string | null = null;
 
 function configuredPublicOrigin(): string | null {
   const value = process.env.BETTER_AUTH_URL;
   if (!value) {
-    if (!publicOriginWarningLogged) {
+    if (lastWarnedPublicOriginConfiguration !== "<missing>") {
       console.warn("Invitation resend route has no configured public origin.");
-      publicOriginWarningLogged = true;
+      lastWarnedPublicOriginConfiguration = "<missing>";
     }
     return null;
   }
   try {
-    return new URL(value).origin;
+    const origin = new URL(value).origin;
+    lastWarnedPublicOriginConfiguration = null;
+    return origin;
   } catch {
-    if (!publicOriginWarningLogged) {
+    if (lastWarnedPublicOriginConfiguration !== value) {
       console.warn("Invitation resend route public origin is invalid.");
-      publicOriginWarningLogged = true;
+      lastWarnedPublicOriginConfiguration = value;
     }
     return null;
   }
