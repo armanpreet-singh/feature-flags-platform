@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { authClient } from "@/lib/auth-client";
 
@@ -31,42 +32,66 @@ export function OrganizationInvitationManager({
   readonly canCancel: boolean;
   readonly hasMore: boolean;
 }) {
+  const router = useRouter();
   const [invitations, setInvitations] = useState([...initialInvitations]);
   const [confirmingInvitationId, setConfirmingInvitationId] = useState<string | null>(null);
   const [pendingInvitationId, setPendingInvitationId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const locallyCancelledInvitationIds = useRef(new Set<string>());
+  const inFlightCancellationIds = useRef(new Set<string>());
 
   useEffect(() => {
-    // A refresh may return a stale copy while a cancellation is settling.
-    // Never resurrect a row already removed successfully in this component.
-    setInvitations(
-      initialInvitations.filter(
+    setInvitations((current) => {
+      const next = initialInvitations.filter(
         (invitation) => !locallyCancelledInvitationIds.current.has(invitation.id),
-      ),
-    );
+      );
+      const nextIds = new Set(next.map((invitation) => invitation.id));
+
+      // Preserve rows whose cancellation is unresolved even if a background
+      // refresh temporarily omits them. The mutation result decides their fate.
+      for (const invitation of current) {
+        if (
+          inFlightCancellationIds.current.has(invitation.id) &&
+          !nextIds.has(invitation.id) &&
+          !locallyCancelledInvitationIds.current.has(invitation.id)
+        ) {
+          next.push(invitation);
+          nextIds.add(invitation.id);
+        }
+      }
+      return next;
+    });
   }, [initialInvitations]);
 
   async function cancelInvitation(invitationId: string) {
     setError(null);
     setNotice(null);
+    inFlightCancellationIds.current.add(invitationId);
     setPendingInvitationId(invitationId);
 
     try {
       const result = await authClient.organization.cancelInvitation({ invitationId });
       if (result.error) {
+        inFlightCancellationIds.current.delete(invitationId);
         setError("We could not cancel this invitation. Refresh and try again.");
+        router.refresh();
         return;
       }
 
+      inFlightCancellationIds.current.delete(invitationId);
       locallyCancelledInvitationIds.current.add(invitationId);
       setInvitations((current) => current.filter((invitation) => invitation.id !== invitationId));
       setConfirmingInvitationId(null);
       setNotice("Invitation canceled.");
+      // Refill the bounded list and recalculate its 100+ indicator.
+      router.refresh();
     } catch {
+      inFlightCancellationIds.current.delete(invitationId);
       setError("We could not cancel this invitation. Check your connection and try again.");
+      router.refresh();
     } finally {
+      inFlightCancellationIds.current.delete(invitationId);
       setPendingInvitationId(null);
     }
   }
@@ -75,13 +100,15 @@ export function OrganizationInvitationManager({
     <section className="organization-list" aria-labelledby="pending-invitations-title">
       <div className="organization-section-heading">
         <h2 id="pending-invitations-title">Pending invitations</h2>
-        <span>{hasMore ? "100+" : invitations.length}</span>
+        <span>{hasMore && invitations.length === 100 ? "100+" : invitations.length}</span>
       </div>
 
-      {hasMore ? (
+      {hasMore && invitations.length === 100 ? (
         <p className="organization-help">
           Showing the newest 100 pending invitations. Additional invitations are not shown here yet.
         </p>
+      ) : hasMore ? (
+        <p className="organization-help">Refreshing the remaining pending invitations…</p>
       ) : null}
       {!canCancel ? (
         <p className="organization-help">
