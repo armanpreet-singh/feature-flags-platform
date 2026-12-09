@@ -33,7 +33,7 @@ const nextArguments = [nextCli, command, "--hostname", host, "--port", port];
 
 if (process.env.FEATURE_FLAGS_WEB_START_DRY_RUN === "true") {
   // Safe wrapper diagnostics for CI contract tests; this path never spawns Next.js.
-  process.stdout.write(JSON.stringify({ host, args: nextArguments.slice(1) }) + "\\n");
+  process.stdout.write(`${JSON.stringify({ host, args: nextArguments.slice(1) })}\n`);
   process.exit(0);
 }
 
