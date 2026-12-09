@@ -434,6 +434,65 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   assert.equal(invitation.inviterId, ownerUserId);
   assert.equal(invitation.status, "pending");
 
+  const invitationListResponse = await authFetch(
+    "organization/list-invitations?organizationId=" + encodeURIComponent(organizationId),
+    { headers: { cookie: ownerCookie } },
+  );
+  const listedInvitations = await readJson(invitationListResponse, "List organization invitations");
+  assert.ok(Array.isArray(listedInvitations));
+  assert.ok(
+    listedInvitations.some((listed) => listed.id === invitation.id && listed.email === invitedEmail),
+    "An organization owner must see its pending invitation",
+  );
+
+  const ownerOrganizationsPage = await fetch(new URL("/organizations", baseUrl), {
+    headers: { cookie: ownerCookie },
+    redirect: "manual",
+  });
+  assert.equal(ownerOrganizationsPage.status, 200);
+  const ownerOrganizationsHtml = await ownerOrganizationsPage.text();
+  assert.ok(ownerOrganizationsHtml.includes("Pending invitations"));
+  assert.ok(ownerOrganizationsHtml.includes(invitedEmail));
+  assert.ok(ownerOrganizationsHtml.includes("Cancel invitation"));
+
+  const memberInvitationList = await authFetch(
+    "organization/list-invitations?organizationId=" + encodeURIComponent(memberOnlyOrganizationId),
+    { headers: { cookie: ownerCookie } },
+  );
+  assert.equal(
+    memberInvitationList.status,
+    403,
+    "A member must not list invitations for an organization where they lack invitation-create permission",
+  );
+
+  const switchToMemberOrganization = await authFetch("organization/set-active", {
+    method: "POST",
+    headers: {
+      cookie: ownerCookie,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ organizationId: memberOnlyOrganizationId }),
+  });
+  assert.equal(switchToMemberOrganization.status, 200);
+  const memberOrganizationsPage = await fetch(new URL("/organizations", baseUrl), {
+    headers: { cookie: ownerCookie },
+    redirect: "manual",
+  });
+  assert.equal(memberOrganizationsPage.status, 200);
+  const memberOrganizationsHtml = await memberOrganizationsPage.text();
+  assert.equal(memberOrganizationsHtml.includes("Pending invitations"), false);
+  assert.equal(memberOrganizationsHtml.includes(invitedEmail), false);
+
+  const restoreOwnerOrganization = await authFetch("organization/set-active", {
+    method: "POST",
+    headers: {
+      cookie: ownerCookie,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ organizationId }),
+  });
+  assert.equal(restoreOwnerOrganization.status, 200);
+
   const persistedInvitation = await pool.query(
     'SELECT "id", "email", "role", "organizationId", "inviterId", "status", "expiresAt" FROM auth.invitation WHERE "id" = $1',
     [invitation.id],
