@@ -1,18 +1,7 @@
 import { isValidTrustedInvitationResendIngressToken } from "./organization-invitation-ingress.mjs";
+import { isLoopbackWebOrigin } from "./web-origin.mjs";
 
 export type InvitationEmailMode = "disabled" | "resend" | "stub";
-
-function isLoopbackWebOrigin(origin: string): boolean {
-  try {
-    const url = new URL(origin);
-    return (
-      ["http:", "https:"].includes(url.protocol) &&
-      ["localhost", "127.0.0.1", "::1", "[::1]"].includes(url.hostname.replace(/^\[|\]$/g, ""))
-    );
-  } catch {
-    return false;
-  }
-}
 
 export function isOrganizationInvitationResendRouteEnabled(
   configuration: Pick<
