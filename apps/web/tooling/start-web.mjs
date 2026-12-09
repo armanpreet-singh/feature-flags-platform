@@ -1,11 +1,15 @@
 import { spawn } from "node:child_process";
-import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { getWebStartHost } from "../lib/web-start-host.mjs";
 
-const host = getWebStartHost();
 const port = process.env.PORT ?? "3000";
-const nextCli = resolve("node_modules/next/dist/bin/next");
+if (!/^\\d+$/.test(port) || Number(port) < 1 || Number(port) > 65_535) {
+  process.stderr.write("Invalid PORT: expected an integer from 1 through 65535.\\n");
+  process.exit(1);
+}
+const host = getWebStartHost();
+const nextCli = fileURLToPath(new URL("../node_modules/next/dist/bin/next", import.meta.url));
 const child = spawn(
   process.execPath,
   [nextCli, "start", "--hostname", host, "--port", port],
@@ -13,11 +17,14 @@ const child = spawn(
 );
 
 let stopping = false;
+let forceKillTimer;
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => {
     if (stopping) return;
     stopping = true;
     child.kill(signal);
+    forceKillTimer = setTimeout(() => child.kill("SIGKILL"), 10_000);
+    forceKillTimer.unref();
   });
 }
 
@@ -27,6 +34,7 @@ child.on("error", (error) => {
 });
 
 child.on("exit", (code, signal) => {
+  if (forceKillTimer !== undefined) clearTimeout(forceKillTimer);
   if (signal && !stopping) {
     process.kill(process.pid, signal);
     return;
