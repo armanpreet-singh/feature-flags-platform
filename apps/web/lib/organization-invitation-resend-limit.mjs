@@ -79,17 +79,23 @@ export function createOrganizationInvitationResendLimiters() {
     if (
       windows.has(subjectKey) ||
       windows.size < MAX_TRACKED_USERS ||
-      !Number.isFinite(now) ||
-      now - lastCapacityPruneAt < 5_000
+      !Number.isFinite(now)
     ) {
       return;
     }
 
-    // A rollover may have arrived when the map was below its high-water mark.
-    // Reclaim stale windows when a new subject actually encounters capacity.
+    const windowStart = Math.floor(now / RESEND_WINDOW_MS) * RESEND_WINDOW_MS;
+    const crossedWindow = lastPrunedWindowStart !== windowStart;
+    if (!crossedWindow && now - lastCapacityPruneAt < 5_000) {
+      return;
+    }
+
+    // A fixed-window rollover overrides the capacity-prune throttle. Otherwise
+    // stale subjects can occupy all slots for up to five seconds after a UTC
+    // hour boundary and reject users whose new window should be available.
     pruneWindows(requestWindows, providerAttemptWindows, now, true);
     lastCapacityPruneAt = now;
-    lastPrunedWindowStart = Math.floor(now / RESEND_WINDOW_MS) * RESEND_WINDOW_MS;
+    lastPrunedWindowStart = windowStart;
   }
 
   return {
