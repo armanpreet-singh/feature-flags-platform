@@ -12,24 +12,31 @@ const privateHeaders = { "Cache-Control": "private, no-store" };
 const MAX_REQUEST_BODY_BYTES = 1_024;
 const MAX_REQUEST_BODY_READ_MS = 5_000;
 
-const configuredPublicOrigin = (() => {
+let publicOriginWarningLogged = false;
+
+function configuredPublicOrigin(): string | null {
   const value = process.env.BETTER_AUTH_URL;
   if (!value) {
-    console.warn("Invitation resend route has no configured public origin.");
+    if (!publicOriginWarningLogged) {
+      console.warn("Invitation resend route has no configured public origin.");
+      publicOriginWarningLogged = true;
+    }
     return null;
   }
   try {
     return new URL(value).origin;
   } catch {
-    console.warn("Invitation resend route public origin is invalid.");
+    if (!publicOriginWarningLogged) {
+      console.warn("Invitation resend route public origin is invalid.");
+      publicOriginWarningLogged = true;
+    }
     return null;
   }
-})();
+}
 
 function isSameOriginMutation(request: Request): boolean {
-  return Boolean(
-    configuredPublicOrigin && request.headers.get("origin") === configuredPublicOrigin,
-  );
+  const expectedOrigin = configuredPublicOrigin();
+  return Boolean(expectedOrigin && request.headers.get("origin") === expectedOrigin);
 }
 
 type ParsedRequestBody =
