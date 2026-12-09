@@ -236,20 +236,46 @@ export async function resendPendingOrganizationInvitation(
   // Receipt cleanup can scan up to 10,000 entries. Do it on the main pool
   // before checking out a resend client or acquiring an invitation row lock.
   if (acceptedResendGenerations.size >= MAX_ACCEPTED_RESEND_GENERATIONS) {
+    let pruneClient: PoolClient | null = null;
+    let pruneTransactionOpen = false;
+    let pruneReleaseError: Error | undefined;
     try {
-      const pruneClockResult = await pool.query<{ nowAt: Date }>(
+      // The shared auth pool bounds checkout at 5s; a local statement timeout
+      // bounds the clock read to 2s without changing pooled connection state.
+      pruneClient = await pool.connect();
+      await pruneClient.query("BEGIN");
+      pruneTransactionOpen = true;
+      await pruneClient.query("SET LOCAL statement_timeout = '2s'");
+      const pruneClockResult = await pruneClient.query<{ nowAt: Date }>(
         "SELECT clock_timestamp() AS \"nowAt\"",
       );
       const pruneClock = pruneClockResult.rows[0];
       if (!pruneClock) {
         throw new Error("The database clock could not be read for resend receipt cleanup.");
       }
+      await pruneClient.query("COMMIT");
+      pruneTransactionOpen = false;
       pruneAcceptedResendGenerations(pruneClock.nowAt.getTime());
     } catch (error) {
+      if (pruneTransactionOpen && pruneClient) {
+        try {
+          await pruneClient.query("ROLLBACK");
+        } catch (rollbackError) {
+          pruneReleaseError = rollbackError instanceof Error
+            ? rollbackError
+            : new Error("Invitation resend receipt cleanup rollback failed.");
+        }
+      }
       console.warn("Organization invitation resend receipt cleanup failed.", {
         errorName: error instanceof Error ? error.name : "unknown",
+        errorCode:
+          typeof error === "object" && error !== null && "code" in error
+            ? String((error as { code?: unknown }).code ?? "unknown")
+            : "unknown",
       });
       throw new OrganizationInvitationResendError("auth_unavailable");
+    } finally {
+      pruneClient?.release(pruneReleaseError);
     }
   }
 
