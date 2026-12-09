@@ -6,6 +6,7 @@ export interface BetterAuthEnvironment {
   databaseUrl: string;
   jwtAudience: string;
   invitationEmailMode: InvitationEmailMode;
+  invitationResendSingleInstanceConfirmed: boolean;
   resendApiKey?: string;
   resendFromEmail?: string;
 }
@@ -35,6 +36,8 @@ export function loadBetterAuthEnvironment(
   const resendApiKey = source.RESEND_API_KEY;
   const resendFromEmail = source.RESEND_FROM_EMAIL;
   const configuredEmailMode = source.ORGANIZATION_INVITATION_EMAIL_MODE;
+  const invitationResendSingleInstanceConfirmed =
+    source.ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED === "true";
   const invitationEmailMode =
     configuredEmailMode ??
     (resendApiKey || resendFromEmail ? "resend" : "disabled");
@@ -105,6 +108,14 @@ export function loadBetterAuthEnvironment(
   }
 
   if (
+    source.NODE_ENV === "production" &&
+    invitationEmailMode === "resend" &&
+    !invitationResendSingleInstanceConfirmed
+  ) {
+    invalidFields.add("ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED");
+  }
+
+  if (
     invitationEmailMode === "stub" &&
     source.NODE_ENV === "production" &&
     source.CI !== "true"
@@ -124,6 +135,7 @@ export function loadBetterAuthEnvironment(
     databaseUrl: source.AUTH_DATABASE_URL!,
     jwtAudience: jwtAudience!,
     invitationEmailMode: invitationEmailMode as InvitationEmailMode,
+    invitationResendSingleInstanceConfirmed,
     ...(invitationEmailMode === "resend"
       ? { resendApiKey: resendApiKey!, resendFromEmail: resendFromEmail! }
       : {}),
