@@ -6,6 +6,7 @@ import { PostgresDialect } from "kysely";
 import { Pool } from "pg";
 
 import { loadBetterAuthEnvironment } from "./auth-environment";
+import { resolveOrganizationInvitationPermissions } from "./organization-invitation-permissions.mjs";
 import { emailAndPasswordConfiguration, emailVerificationConfiguration, passwordResetConfiguration } from "./auth-methods";
 import {
   createOrganizationInvitationEmailSender,
@@ -161,3 +162,58 @@ export const auth = betterAuth({
     }),
   ],
 });
+
+export interface PendingOrganizationInvitationManagerData {
+  canList: boolean;
+  canCancel: boolean;
+  invitations: PendingOrganizationInvitationRecord[];
+}
+
+/**
+ * Check permissions inside the data-access boundary before reading invitation
+ * email addresses. Listing requires invitation:create; cancellation is separate.
+ */
+export async function getPendingOrganizationInvitationManagerData(
+  requestHeaders: Headers,
+  organizationId: string,
+): Promise<PendingOrganizationInvitationManagerData> {
+  const [listPermission, cancelPermission] = await Promise.all([
+    auth.api.hasPermission({
+      headers: requestHeaders,
+      body: {
+        organizationId,
+        permissions: { invitation: ["create"] },
+      },
+    }),
+    auth.api.hasPermission({
+      headers: requestHeaders,
+      body: {
+        organizationId,
+        permissions: { invitation: ["cancel"] },
+      },
+    }),
+  ]);
+
+  const permissions = resolveOrganizationInvitationPermissions({
+    canCreate: listPermission.success,
+    canCancel: cancelPermission.success,
+  });
+
+  if (!permissions.canList) {
+    return { ...permissions, invitations: [] };
+  }
+
+  // Better Auth 1.7.25's listInvitations endpoint has no pagination.
+  // Bound the query before rows are materialized in application memory.
+  const result = await pool.query<PendingOrganizationInvitationRecord>(
+    `SELECT "id", "email", "role", "expiresAt"
+     FROM auth.invitation
+     WHERE "organizationId" = $1 AND "status" = 'pending'
+     ORDER BY "createdAt" DESC, "id" DESC
+     LIMIT 101`,
+    [organizationId],
+  );
+
+  return { ...permissions, invitations: result.rows };
+}
+
