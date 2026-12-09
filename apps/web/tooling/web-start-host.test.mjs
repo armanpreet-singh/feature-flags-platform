@@ -133,5 +133,10 @@ test("routes both supported Next.js scripts through the safe host wrapper", () =
   assert.equal(packageManifest.scripts.dev, "node ./tooling/start-web.mjs dev");
   assert.equal(packageManifest.scripts.start, "node ./tooling/start-web.mjs");
   assert.match(startWebSource, /command === "dev" \? "development" : process\.env\.NODE_ENV/);
+  assert.match(startWebSource, /loadEnvConfig\(process\.cwd\(\), command === "dev"\)/);
+  assert.ok(
+    startWebSource.indexOf("loadEnvConfig(") < startWebSource.indexOf("getWebStartHost("),
+    "Environment files must load before the wrapper chooses the bind host",
+  );
   assert.match(startWebSource, /--hostname", host/);
 });
