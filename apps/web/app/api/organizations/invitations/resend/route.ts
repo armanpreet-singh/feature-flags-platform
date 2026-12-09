@@ -110,6 +110,80 @@ function parseInvitationId(value: unknown): string | null {
     : null;
 }
 
+function resendErrorResponse(error: OrganizationInvitationResendError): Response {
+  switch (error.code) {
+    case "unauthenticated":
+      return Response.json(
+        { message: "Sign in before resending an invitation." },
+        { status: 401, headers: privateHeaders },
+      );
+    case "not_authorized":
+    case "no_active_organization":
+      return Response.json(
+        { message: "Your active organization role cannot resend invitations." },
+        { status: 403, headers: privateHeaders },
+      );
+    case "auth_unavailable":
+    case "delivery_disabled":
+      return Response.json(
+        { message: "Invitation management is temporarily unavailable." },
+        { status: 503, headers: privateHeaders },
+      );
+    case "resend_capacity":
+      return Response.json(
+        { message: "Invitation resend is temporarily at capacity. Try again later." },
+        { status: 503, headers: privateHeaders },
+      );
+    case "delivery_accepted_unreconciled":
+      return Response.json(
+        { message: "The invitation email provider accepted the resend, but its updated expiry could not be confirmed. Refresh before retrying." },
+        { status: 503, headers: privateHeaders },
+      );
+    case "delivery_accepted_not_pending":
+      return Response.json(
+        { message: "The invitation is no longer pending. The email provider may already have accepted this resend; refresh the invitation list before taking further action." },
+        { status: 409, headers: privateHeaders },
+      );
+    case "rate_limited":
+      return Response.json(
+        { message: "You have reached this service instance's hourly invitation resend attempt limit. Try again later." },
+        {
+          status: 429,
+          headers: {
+            ...privateHeaders,
+            "Retry-After": String(error.retryAfterSeconds ?? 3_600),
+          },
+        },
+      );
+    case "not_found":
+      return Response.json(
+        { message: "The invitation could not be found in the active organization." },
+        { status: 404, headers: privateHeaders },
+      );
+    case "expired":
+      return Response.json(
+        { message: "Expired invitations cannot be resent. Create a new invitation instead." },
+        { status: 409, headers: privateHeaders },
+      );
+    case "not_pending":
+      return Response.json(
+        { message: "Only pending invitations can be resent." },
+        { status: 409, headers: privateHeaders },
+      );
+    case "delivery_failed":
+      return Response.json(
+        { message: "Invitation email delivery failed. The existing invitation remains unchanged." },
+        { status: 502, headers: privateHeaders },
+      );
+  }
+
+  const exhaustive: never = error.code;
+  return Response.json(
+    { message: "The invitation could not be resent." },
+    { status: 503, headers: privateHeaders },
+  );
+}
+
 export async function POST(request: Request): Promise<Response> {
   if (!isSameOriginMutation(request)) {
     return Response.json(
@@ -160,70 +234,7 @@ export async function POST(request: Request): Promise<Response> {
     );
   } catch (error) {
     if (error instanceof OrganizationInvitationResendError) {
-      if (error.code === "unauthenticated") {
-        return Response.json(
-          { message: "Sign in before resending an invitation." },
-          { status: 401, headers: privateHeaders },
-        );
-      }
-      if (error.code === "not_authorized" || error.code === "no_active_organization") {
-        return Response.json(
-          { message: "Your active organization role cannot resend invitations." },
-          { status: 403, headers: privateHeaders },
-        );
-      }
-      if (error.code === "auth_unavailable" || error.code === "delivery_disabled") {
-        return Response.json(
-          { message: "Invitation management is temporarily unavailable." },
-          { status: 503, headers: privateHeaders },
-        );
-      }
-      if (error.code === "resend_capacity") {
-        return Response.json(
-          { message: "Invitation resend is temporarily at capacity. Try again later." },
-          { status: 503, headers: privateHeaders },
-        );
-      }
-      if (error.code === "delivery_accepted_unreconciled") {
-        return Response.json(
-          { message: "The invitation email provider accepted the resend, but its updated expiry could not be confirmed. Refresh before retrying." },
-          { status: 503, headers: privateHeaders },
-        );
-      }
-      if (error.code === "rate_limited") {
-        return Response.json(
-          { message: "You have reached this service instance's hourly invitation resend attempt limit. Try again later." },
-          {
-            status: 429,
-            headers: {
-              ...privateHeaders,
-              "Retry-After": String(error.retryAfterSeconds ?? 3_600),
-            },
-          },
-        );
-      }
-      if (error.code === "not_found") {
-        return Response.json(
-          { message: "The invitation could not be found in the active organization." },
-          { status: 404, headers: privateHeaders },
-        );
-      }
-      if (error.code === "expired") {
-        return Response.json(
-          { message: "Expired invitations cannot be resent. Create a new invitation instead." },
-          { status: 409, headers: privateHeaders },
-        );
-      }
-      if (error.code === "not_pending") {
-        return Response.json(
-          { message: "Only pending invitations can be resent." },
-          { status: 409, headers: privateHeaders },
-        );
-      }
-      return Response.json(
-        { message: "Invitation email delivery failed. The existing invitation remains unchanged." },
-        { status: 502, headers: privateHeaders },
-      );
+      return resendErrorResponse(error);
     }
     return Response.json(
       { message: "The invitation could not be resent. Refresh and try again." },
