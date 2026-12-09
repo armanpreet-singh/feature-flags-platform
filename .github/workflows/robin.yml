@@ -49,6 +49,7 @@ jobs:
     if: needs.preflight.outputs.configured == 'true'
     uses: antongulin/robin/.github/workflows/review.yml@main
     with:
+      # ORG-010's complete diff exceeds 120k; keep the review complete.
       agent-mode: off
       request-changes: false
       max-diff-size: "240000"
