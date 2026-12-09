@@ -5,7 +5,7 @@ import {
   evaluateOrganizationInvitationResendPreflight,
 } from "../lib/organization-invitation-resend-preflight.mjs";
 
-const secret = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+const secret = "8f3a1c6e9b2d4f70a5c8e1f304769b2d6c0f8a3e1d5b9c72e4a7d1f8053b6c92";
 const valid = {
   enabled: true,
   ingressRequired: true,
