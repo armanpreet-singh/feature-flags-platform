@@ -794,6 +794,22 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     "An admin with cancellation permission must see the cancel control",
   );
 
+  const adminInvitationBeforeResend = await pool.query(
+    'SELECT "expiresAt" FROM auth.invitation WHERE "id" = $1',
+    [adminCancellationInvitation.id],
+  );
+  const adminResendResponse = await resendInvitationAction(
+    verifiedRecipientCookie,
+    adminCancellationInvitation.id,
+  );
+  assert.equal(adminResendResponse.status, 200, "An admin with invitation:create permission can resend");
+  const adminResendData = await adminResendResponse.json();
+  assert.ok(
+    new Date(adminResendData.expiresAt).getTime() >=
+      new Date(adminInvitationBeforeResend.rows[0].expiresAt).getTime(),
+    "Admin resend must not shorten the invitation expiry",
+  );
+
   const adminCancelResponse = await postInvitationAction(
     "organization/cancel-invitation",
     verifiedRecipientCookie,
