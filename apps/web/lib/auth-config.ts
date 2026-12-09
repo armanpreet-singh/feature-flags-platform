@@ -237,10 +237,11 @@ export async function resendPendingOrganizationInvitation(
         },
         idempotencyKey: "organization-invitation-resend/" + generationDigest,
       });
-    } catch {
+    } catch (error) {
       console.warn("Organization invitation resend delivery failed.", {
         invitationId,
         organizationId,
+        errorName: error instanceof Error ? error.name : "unknown",
       });
       throw new OrganizationInvitationResendError("delivery_failed");
     }
