@@ -6,6 +6,7 @@ export function evaluateOrganizationInvitationResendPreflight({
   expectedIngressToken,
   suppliedIngressToken,
   expectedOrigin,
+  requestUrl,
   originHeader,
   contentType,
 }) {
@@ -20,8 +21,16 @@ export function evaluateOrganizationInvitationResendPreflight({
     return { allowed: false, kind: "ingress", status: 403 };
   }
 
+  let requestOrigin;
+  try {
+    requestOrigin = new URL(requestUrl).origin;
+  } catch {
+    return { allowed: false, kind: "origin", status: 403 };
+  }
+
   if (
     typeof expectedOrigin !== "string" ||
+    requestOrigin !== expectedOrigin ||
     originHeader !== expectedOrigin
   ) {
     return { allowed: false, kind: "origin", status: 403 };
