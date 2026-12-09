@@ -15,6 +15,7 @@ export function isOrganizationInvitationResendRouteEnabled(
     | "nodeEnvironment"
     | "isCi"
     | "isGitHubActions"
+    | "isGitHubActionsRunner"
     | "isResendCiStubConfirmed"
   >,
 ): boolean {
@@ -29,6 +30,7 @@ export function isOrganizationInvitationResendRouteEnabled(
         configuration.nodeEnvironment === "production" &&
         configuration.isCi &&
         configuration.isGitHubActions &&
+        configuration.isGitHubActionsRunner &&
         configuration.isResendCiStubConfirmed
       )
     );
@@ -68,6 +70,7 @@ export interface BetterAuthEnvironment {
   nodeEnvironment: string | undefined;
   isCi: boolean;
   isGitHubActions: boolean;
+  isGitHubActionsRunner: boolean;
   isResendCiStubConfirmed: boolean;
   resendApiKey?: string;
   resendFromEmail?: string;
@@ -189,6 +192,7 @@ export function loadBetterAuthEnvironment(
         source.NODE_ENV === "production" &&
         source.CI === "true" &&
         source.GITHUB_ACTIONS === "true" &&
+        Boolean(source.GITHUB_RUN_ID && source.GITHUB_WORKFLOW && source.GITHUB_JOB && source.RUNNER_NAME) &&
         isResendCiStubConfirmed
       )
     )
@@ -217,6 +221,9 @@ export function loadBetterAuthEnvironment(
     nodeEnvironment: source.NODE_ENV,
     isCi: source.CI === "true",
     isGitHubActions: source.GITHUB_ACTIONS === "true",
+    isGitHubActionsRunner: Boolean(
+      source.GITHUB_RUN_ID && source.GITHUB_WORKFLOW && source.GITHUB_JOB && source.RUNNER_NAME
+    ),
     isResendCiStubConfirmed,
     ...(invitationEmailMode === "resend"
       ? { resendApiKey: resendApiKey!, resendFromEmail: resendFromEmail! }
