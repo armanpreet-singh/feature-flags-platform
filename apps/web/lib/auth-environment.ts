@@ -3,29 +3,34 @@ export type InvitationEmailMode = "disabled" | "resend" | "stub";
 export function isOrganizationInvitationResendRouteEnabled(
   configuration: Pick<
     BetterAuthEnvironment,
-    "invitationEmailMode" | "invitationResendSingleInstanceConfirmed" | "invitationResendIngressRateLimitConfirmed"
+    | "invitationEmailMode"
+    | "invitationResendSingleInstanceConfirmed"
+    | "invitationResendIngressRateLimitConfirmed"
+    | "nodeEnvironment"
+    | "isCi"
   >,
-  nodeEnvironment: string | undefined,
-  isCi: boolean = false,
 ): boolean {
   if (configuration.invitationEmailMode === "stub") {
     return (
-      nodeEnvironment === "development" ||
-      nodeEnvironment === "test" ||
-      (nodeEnvironment === "production" && isCi)
+      configuration.nodeEnvironment === "development" ||
+      configuration.nodeEnvironment === "test" ||
+      (configuration.nodeEnvironment === "production" && configuration.isCi)
     );
   }
   if (configuration.invitationEmailMode !== "resend") {
     return false;
   }
 
-  if (nodeEnvironment === "development" || nodeEnvironment === "test") {
+  if (
+    configuration.nodeEnvironment === "development" ||
+    configuration.nodeEnvironment === "test"
+  ) {
     return true;
   }
 
   // Production and any unknown/unset runtime mode fail closed.
   return (
-    nodeEnvironment === "production" &&
+    configuration.nodeEnvironment === "production" &&
     configuration.invitationResendSingleInstanceConfirmed &&
     configuration.invitationResendIngressRateLimitConfirmed
   );
@@ -39,6 +44,8 @@ export interface BetterAuthEnvironment {
   invitationEmailMode: InvitationEmailMode;
   invitationResendSingleInstanceConfirmed: boolean;
   invitationResendIngressRateLimitConfirmed: boolean;
+  nodeEnvironment: string | undefined;
+  isCi: boolean;
   resendApiKey?: string;
   resendFromEmail?: string;
 }
@@ -163,6 +170,8 @@ export function loadBetterAuthEnvironment(
     invitationEmailMode: invitationEmailMode as InvitationEmailMode,
     invitationResendSingleInstanceConfirmed,
     invitationResendIngressRateLimitConfirmed,
+    nodeEnvironment: source.NODE_ENV,
+    isCi: source.CI === "true",
     ...(invitationEmailMode === "resend"
       ? { resendApiKey: resendApiKey!, resendFromEmail: resendFromEmail! }
       : {}),
