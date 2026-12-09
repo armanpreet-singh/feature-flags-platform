@@ -38,8 +38,8 @@ function getInvitationResendPool(): Pool {
   if (!invitationResendPool) {
     const resendPool = new Pool({
       connectionString: environment.databaseUrl,
-      max: 2,
-      connectionTimeoutMillis: 2_000,
+      max: 4,
+      connectionTimeoutMillis: 5_000,
       idleTimeoutMillis: 30_000,
     });
     resendPool.on("error", (error: Error) => {
