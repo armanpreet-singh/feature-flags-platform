@@ -20,6 +20,7 @@ import { createPasswordResetEmailSender } from "./password-reset-email";
 import {
   consumeOrganizationInvitationResendRequestSlot,
   consumeOrganizationInvitationResendSlot,
+  pruneOrganizationInvitationResendLimitWindows,
 } from "./organization-invitation-resend-limit.mjs";
 
 const environment = loadBetterAuthEnvironment();
@@ -191,6 +192,9 @@ export async function resendPendingOrganizationInvitation(
   if (!organizationInvitationResendEnabled) {
     throw new OrganizationInvitationResendError("delivery_disabled");
   }
+
+  // Expired quota-map cleanup is performed before any invitation row lock.
+  pruneOrganizationInvitationResendLimitWindows();
 
   let session: Awaited<ReturnType<typeof auth.api.getSession>>;
   try {
@@ -593,6 +597,15 @@ export async function resendPendingOrganizationInvitation(
         console.warn("Organization invitation resend expiry reconciliation failed.", {
           invitationId,
           organizationId,
+          errorName: reconciliationError instanceof Error
+            ? reconciliationError.name
+            : "unknown",
+          errorCode:
+            typeof reconciliationError === "object" &&
+            reconciliationError !== null &&
+            "code" in reconciliationError
+              ? String((reconciliationError as { code?: unknown }).code ?? "unknown")
+              : "unknown",
         });
       } finally {
         reconciliationClient?.release(reconciliationReleaseError);
@@ -620,6 +633,16 @@ export async function resendPendingOrganizationInvitation(
       });
       throw new OrganizationInvitationResendError("resend_capacity", 5);
     }
+    const errorCode =
+      typeof error === "object" && error !== null && "code" in error
+        ? (error as { code?: unknown }).code
+        : undefined;
+    console.warn("Organization invitation resend transaction failed.", {
+      organizationId,
+      invitationId,
+      errorName: error instanceof Error ? error.name : "unknown",
+      errorCode: typeof errorCode === "string" ? errorCode : "unknown",
+    });
     if (error instanceof Error) {
       releaseError ??= error;
     } else {
