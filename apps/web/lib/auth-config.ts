@@ -143,6 +143,14 @@ export const organizationInvitationResendIngressRequired =
 export const organizationInvitationResendIngressToken =
   environment.invitationResendIngressToken;
 
+if (organizationInvitationResendEnabled && environment.invitationEmailMode === "resend") {
+  console.warn(
+    "Organization invitation resend is enabled with process-local quotas/generation receipts. " +
+      "Keep exactly one web instance and verify trusted-ingress IP throttling/header injection before accepting traffic.",
+  );
+}
+
+
 export type OrganizationInvitationResendErrorCode =
   | "unauthenticated"
   | "not_authorized"
@@ -278,6 +286,9 @@ export async function resendPendingOrganizationInvitation(
 
   const requestBudget = consumeOrganizationInvitationResendRequestSlot(session.user.id);
   if (!requestBudget.allowed) {
+    if (requestBudget.reason === "capacity") {
+      console.warn("Organization invitation resend request-quota subject capacity reached.");
+    }
     throw new OrganizationInvitationResendError(
       "rate_limited",
       requestBudget.retryAfterSeconds,
@@ -479,6 +490,9 @@ export async function resendPendingOrganizationInvitation(
 
     const resendBudget = consumeOrganizationInvitationResendSlot(session.user.id);
     if (!resendBudget.allowed) {
+      if (resendBudget.reason === "capacity") {
+        console.warn("Organization invitation resend provider-quota subject capacity reached.");
+      }
       throw new OrganizationInvitationResendError(
         "rate_limited",
         resendBudget.retryAfterSeconds,
