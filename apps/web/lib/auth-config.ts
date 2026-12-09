@@ -26,6 +26,15 @@ const pool = new Pool({
   idleTimeoutMillis: 30_000,
 });
 
+// Keep invitation delivery latency isolated from Better Auth session/auth queries.
+// At most two resend transactions can hold invitation rows while the provider responds.
+const invitationResendPool = new Pool({
+  connectionString: environment.databaseUrl,
+  max: 2,
+  connectionTimeoutMillis: 2_000,
+  idleTimeoutMillis: 30_000,
+});
+
 export interface PendingOrganizationInvitationRecord {
   id: string;
   email: string;
@@ -106,13 +115,26 @@ const RESEND_IDEMPOTENCY_WINDOW_MS = 5 * 60 * 1_000;
 export async function resendPendingOrganizationInvitation(
   organizationId: string,
   invitationId: string,
-): Promise<Date> {
-  const client = await pool.connect();
+): Promise<{ expiresAt: Date; resent: boolean }> {
+  if (!organizationInvitationResendEnabled) {
+    throw new OrganizationInvitationResendError("delivery_failed");
+  }
+
+  const client = await invitationResendPool.connect();
   let transactionOpen = false;
+  let providerAccepted = false;
+  let committedExpiry: Date | null = null;
+  let releaseError: Error | undefined;
 
   try {
     await client.query("BEGIN");
     transactionOpen = true;
+    // This transaction deliberately protects the invitation against a
+    // concurrent cancellation/acceptance while the bounded provider request
+    // is in flight. It uses an isolated two-connection pool and strict timeouts.
+    await client.query("SET LOCAL lock_timeout = '2s'");
+    await client.query("SET LOCAL statement_timeout = '3s'");
+    await client.query("SET LOCAL idle_in_transaction_session_timeout = '12s'");
 
     const invitationResult = await client.query<{
       id: string;
@@ -151,8 +173,6 @@ export async function resendPendingOrganizationInvitation(
       throw new OrganizationInvitationResendError("not_pending");
     }
 
-    // Use PostgreSQL's clock and a fixed five-minute generation bucket.
-    // Retries in one bucket reuse the provider idempotency key and expiry.
     const clockResult = await client.query<{
       nowAt: Date;
       generationAt: Date;
@@ -173,6 +193,7 @@ export async function resendPendingOrganizationInvitation(
     if (!clock) {
       throw new Error("The database clock could not be read.");
     }
+
     const currentExpiry = new Date(invitation.expiresAt);
     if (
       Number.isNaN(currentExpiry.getTime()) ||
@@ -181,14 +202,21 @@ export async function resendPendingOrganizationInvitation(
       throw new OrganizationInvitationResendError("expired");
     }
 
-    // Add one bucket width so the refreshed invitation remains valid for at
-    // least seven full days from the call while staying idempotent per bucket.
+    // A successful resend stores this deterministic bucket-derived expiry.
+    // A repeat in the same generation sees it already persisted and does not
+    // make another provider request.
     const nextExpiry = new Date(
       Math.max(
         currentExpiry.getTime(),
         clock.generationAt.getTime() + INVITATION_LIFETIME_MS + RESEND_IDEMPOTENCY_WINDOW_MS,
       ),
     );
+    if (currentExpiry.getTime() >= nextExpiry.getTime()) {
+      await client.query("COMMIT");
+      transactionOpen = false;
+      return { expiresAt: currentExpiry, resent: false };
+    }
+
     const generationDigest = createHash("sha256")
       .update(invitation.id + "|" + clock.generationAt.toISOString())
       .digest("hex");
@@ -209,10 +237,14 @@ export async function resendPendingOrganizationInvitation(
         idempotencyKey: "organization-invitation-resend/" + generationDigest,
       });
     } catch {
-      // Do not compensate by canceling an existing invitation. The database
-      // transaction rolls back and retains the original pending row/expiry.
+      console.warn("Organization invitation resend delivery failed.", {
+        invitationId,
+        organizationId,
+      });
       throw new OrganizationInvitationResendError("delivery_failed");
     }
+    providerAccepted = true;
+    committedExpiry = nextExpiry;
 
     const update = await client.query(
       `UPDATE auth.invitation
@@ -228,17 +260,61 @@ export async function resendPendingOrganizationInvitation(
 
     await client.query("COMMIT");
     transactionOpen = false;
-    return nextExpiry;
+    return { expiresAt: nextExpiry, resent: true };
   } catch (error) {
     if (transactionOpen) {
-      await client.query("ROLLBACK").catch(() => undefined);
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        releaseError = rollbackError instanceof Error
+          ? rollbackError
+          : new Error("Invitation resend transaction rollback failed.");
+      }
     }
+
+    // If the provider accepted the email but the commit response was lost,
+    // make one idempotent expiry reconciliation attempt on the normal pool.
+    // A client retry uses the same five-minute provider idempotency key.
+    if (
+      providerAccepted &&
+      committedExpiry &&
+      !(error instanceof OrganizationInvitationResendError)
+    ) {
+      try {
+        const reconciliation = await pool.query(
+          `UPDATE auth.invitation
+           SET "expiresAt" = GREATEST("expiresAt", $3)
+           WHERE "id" = $1
+             AND "organizationId" = $2
+             AND "status" = 'pending'`,
+          [invitationId, organizationId, committedExpiry],
+        );
+        if ((reconciliation.rowCount ?? 0) === 1) {
+          console.warn("Organization invitation resend expiry was reconciled after commit failure.", {
+            invitationId,
+            organizationId,
+          });
+          return { expiresAt: committedExpiry, resent: true };
+        }
+      } catch {
+        console.warn("Organization invitation resend expiry reconciliation failed.", {
+          invitationId,
+          organizationId,
+        });
+      }
+    }
+
     if (error instanceof OrganizationInvitationResendError) {
       throw error;
     }
+    if (error instanceof Error) {
+      releaseError ??= error;
+    } else {
+      releaseError ??= new Error("Organization invitation resend failed.");
+    }
     throw new Error("Organization invitation resend could not be completed.");
   } finally {
-    client.release();
+    client.release(releaseError);
   }
 }
 
