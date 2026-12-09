@@ -115,11 +115,21 @@ test("requires explicit single-instance confirmation before production resend ca
     /ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED/,
   );
 
+  assert.throws(
+    () => loadBetterAuthEnvironment({
+      ...productionResend,
+      ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED: "true",
+    }),
+    /ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED/,
+  );
+
   const confirmed = loadBetterAuthEnvironment({
     ...productionResend,
     ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED: "true",
+    ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED: "true",
   });
   assert.equal(confirmed.invitationResendSingleInstanceConfirmed, true);
+  assert.equal(confirmed.invitationResendIngressRateLimitConfirmed, true);
   assert.equal(confirmed.invitationEmailMode, "resend");
 });
 
