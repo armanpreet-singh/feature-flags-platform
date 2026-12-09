@@ -211,6 +211,9 @@ export async function resendPendingOrganizationInvitation(
     throw new OrganizationInvitationResendError("auth_unavailable");
   }
 
+  // Opportunistically prune stale receipts before taking a database row lock.
+  pruneAcceptedResendGenerations(Date.now());
+
   const client = await getInvitationResendPool().connect().catch((error: unknown) => {
     console.warn("Organization invitation resend pool acquisition failed.", {
       organizationId,
@@ -316,7 +319,6 @@ export async function resendPendingOrganizationInvitation(
     const generationDigest = createHash("sha256")
       .update(invitation.id + "|" + clock.generationAt.toISOString())
       .digest("hex");
-    pruneAcceptedResendGenerations(clock.nowAt.getTime());
     const acceptedInProcess = acceptedResendGenerations.get(generationDigest);
     if (acceptedInProcess) {
       const reconciledExpiry = new Date(
