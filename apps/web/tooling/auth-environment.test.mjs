@@ -200,7 +200,15 @@ test("rejects unknown invitation delivery modes", () => {
 
 
 test("enables the resend route only in known safe runtime modes", () => {
-  const parsed = loadBetterAuthEnvironment({
+  const productionResend = {
+    ...validEnvironment,
+    BETTER_AUTH_URL: "https://auth.example.test",
+    NODE_ENV: "production",
+    ORGANIZATION_INVITATION_EMAIL_MODE: "resend",
+    RESEND_API_KEY: "re_ci-only-secret",
+    RESEND_FROM_EMAIL: "Feature Flags <invites@example.test>",
+  };
+  const parsed = loadBetterAuthEnvironment(productionResend);
     ...validEnvironment,
     BETTER_AUTH_URL: "https://auth.example.test",
     NODE_ENV: "production",
@@ -265,13 +273,17 @@ test("enables the resend route only in known safe runtime modes", () => {
   });
   assert.equal(isOrganizationInvitationResendRouteEnabled(stub), true);
   assert.equal(
-    isOrganizationInvitationResendRouteEnabled(loadBetterAuthEnvironment({
+    isOrganizationInvitationResendRouteEnabled({ ...stub, isCi: false }),
+    false,
+  );
+  assert.throws(
+    () => loadBetterAuthEnvironment({
       ...validEnvironment,
       BETTER_AUTH_URL: "https://auth.example.test",
       NODE_ENV: "production",
       CI: "false",
       ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
-    })),
-    false,
+    }),
+    /ORGANIZATION_INVITATION_EMAIL_MODE/,
   );
 });
