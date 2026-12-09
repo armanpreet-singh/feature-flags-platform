@@ -756,6 +756,8 @@ test("QA-021 verifies allowlisted operator access and safe operations status ren
   assert.match(operationsOperatorSetup, /wait_for_web_port_release "\$WEB_PORT"/);
   assert.match(operationsOperatorSetup, /PLATFORM_OPERATOR_USER_IDS="\$operator_id"/);
   assert.match(operationsOperatorSetup, /wait_for_http/);
+  assert.match(operationsOperatorSetup, /PORT="\$WEB_PORT" node tooling\/start-web\.mjs dev/);
+  assert.doesNotMatch(operationsOperatorSetup, /node_modules\/next\/dist\/bin\/next dev/);
   assert.match(operationsOperatorSetup, /multi-browser-operations-operator-smoke\.mjs/);
   assert.match(operationsOperatorFixture, /127\.0\.0\.1/);
   assert.match(operationsOperatorFixture, /\/api\/auth\/sign-up\/email/);
