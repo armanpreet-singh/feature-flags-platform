@@ -43,7 +43,6 @@ export function OrganizationInvitationManager({
   const activeResendControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    setPendingResendInvitationId(null);
     return () => {
       activeResendControllerRef.current?.abort("unmounted");
       activeResendControllerRef.current = null;
