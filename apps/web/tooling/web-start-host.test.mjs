@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { getWebStartHost } from "../lib/web-start-host.mjs";
+
+const packageManifest = JSON.parse(
+  await readFile(new URL("../package.json", import.meta.url), "utf8"),
+);
+const startWebSource = await readFile(new URL("./start-web.mjs", import.meta.url), "utf8");
 
 test("binds development and test stub servers to loopback", () => {
   for (const nodeEnvironment of ["development", "test"]) {
@@ -101,3 +107,10 @@ test("rejects non-web protocols for loopback stub binding", () => {
   );
 });
 
+
+test("routes both supported Next.js scripts through the safe host wrapper", () => {
+  assert.equal(packageManifest.scripts.dev, "node ./tooling/start-web.mjs dev");
+  assert.equal(packageManifest.scripts.start, "node ./tooling/start-web.mjs");
+  assert.match(startWebSource, /command === "dev" \? "development" : process\.env\.NODE_ENV/);
+  assert.match(startWebSource, /--hostname", host/);
+});
