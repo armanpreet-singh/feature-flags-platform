@@ -1257,6 +1257,26 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     [boundedInvitations.map((invitation) => invitation.id)],
   );
 
+  // Exhaust the authenticated per-user request-probe window using unknown IDs
+  // so this test exercises the route's 429 mapping without provider sends.
+  let requestRateLimitResponse = null;
+  for (let attempt = 0; attempt < 70; attempt += 1) {
+    const response = await resendInvitationAction(
+      ownerCookie,
+      "unknown-resend-" + randomUUID(),
+    );
+    if (response.status === 429) {
+      requestRateLimitResponse = response;
+      break;
+    }
+    assert.equal(response.status, 404, "Unknown invitation probes should remain tenant-safe until the quota is reached");
+  }
+  assert.ok(requestRateLimitResponse, "The resend route must return 429 after the per-user request quota is exhausted");
+  assert.ok(
+    Number(requestRateLimitResponse.headers.get("retry-after")) > 0,
+    "A rate-limited resend response must expose a positive Retry-After value",
+  );
+
   const pendingRows = await pool.query(
     'SELECT COUNT(*)::integer AS count FROM auth.invitation WHERE "organizationId" = $1 AND "status" = $2',
     [organizationId, "pending"],
