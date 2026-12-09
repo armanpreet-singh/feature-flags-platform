@@ -146,7 +146,13 @@ function resendErrorResponse(error: OrganizationInvitationResendError): Response
     case "resend_capacity":
       return Response.json(
         { message: "Invitation resend is temporarily at capacity. Try again later." },
-        { status: 503, headers: privateHeaders },
+        {
+          status: 503,
+          headers: {
+            ...privateHeaders,
+            "Retry-After": String(error.retryAfterSeconds ?? 5),
+          },
+        },
       );
     case "delivery_accepted_unreconciled":
       return Response.json(
