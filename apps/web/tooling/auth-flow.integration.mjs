@@ -963,6 +963,16 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     new Date(retryUnreconciledPayload.expiresAt).getTime() >=
       new Date(unreconciledBefore.rows[0].expiresAt).getTime(),
   );
+  const retryUnreconciledPersisted = await pool.query(
+    'SELECT "expiresAt" FROM auth.invitation WHERE "id" = $1',
+    [unreconciledInvitation.id],
+  );
+  assert.equal(retryUnreconciledPersisted.rowCount, 1);
+  assert.equal(
+    new Date(retryUnreconciledPersisted.rows[0].expiresAt).getTime(),
+    new Date(retryUnreconciledPayload.expiresAt).getTime(),
+    "A successful same-hour retry must persist the expiry before returning it to the client",
+  );
 
   const invitationListResponse = await authFetch(
     "organization/list-invitations?organizationId=" + encodeURIComponent(organizationId),
