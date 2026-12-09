@@ -110,6 +110,14 @@ function parseInvitationId(value: unknown): string | null {
     : null;
 }
 
+function unreachableResendErrorCode(code: never): Response {
+  void code;
+  return Response.json(
+    { message: "The invitation could not be resent." },
+    { status: 503, headers: privateHeaders },
+  );
+}
+
 function resendErrorResponse(error: OrganizationInvitationResendError): Response {
   switch (error.code) {
     case "unauthenticated":
@@ -177,11 +185,7 @@ function resendErrorResponse(error: OrganizationInvitationResendError): Response
       );
   }
 
-  const exhaustive: never = error.code;
-  return Response.json(
-    { message: "The invitation could not be resent." },
-    { status: 503, headers: privateHeaders },
-  );
+  return unreachableResendErrorCode(error.code);
 }
 
 export async function POST(request: Request): Promise<Response> {
