@@ -187,7 +187,13 @@ export async function resendPendingOrganizationInvitation(
     throw new OrganizationInvitationResendError("auth_unavailable");
   }
 
-  const client = await invitationResendPool.connect();
+  const client = await invitationResendPool.connect().catch((error: unknown) => {
+    console.warn("Organization invitation resend pool acquisition failed.", {
+      organizationId,
+      errorName: error instanceof Error ? error.name : "unknown",
+    });
+    throw new OrganizationInvitationResendError("auth_unavailable");
+  });
   let transactionOpen = false;
   let providerAccepted = false;
   let committedExpiry: Date | null = null;
@@ -199,8 +205,8 @@ export async function resendPendingOrganizationInvitation(
     // This transaction deliberately protects the invitation against a
     // concurrent cancellation/acceptance while the bounded provider request
     // is in flight. It uses an isolated two-connection pool and strict timeouts.
-    await client.query("SET LOCAL lock_timeout = '2s'");
-    await client.query("SET LOCAL statement_timeout = '3s'");
+    await client.query("SET LOCAL lock_timeout = '12s'");
+    await client.query("SET LOCAL statement_timeout = '15s'");
     await client.query("SET LOCAL idle_in_transaction_session_timeout = '12s'");
 
     const invitationResult = await client.query<{
