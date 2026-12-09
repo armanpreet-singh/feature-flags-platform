@@ -125,3 +125,70 @@ test("keeps initial Resend delivery configured while the invitation resend route
   assert.equal(confirmed.invitationEmailMode, "resend");
 });
 
+
+test("rejects partial Resend configuration without echoing secret values", () => {
+  assert.throws(
+    () => loadBetterAuthEnvironment({
+      ...validEnvironment,
+      RESEND_API_KEY: "do-not-echo-this-key",
+    }),
+    (error) => {
+      assert.match(error.message, /RESEND_FROM_EMAIL/);
+      assert.equal(error.message.includes("do-not-echo-this-key"), false);
+      return true;
+    },
+  );
+});
+
+test("rejects an invalid Resend sender address", () => {
+  assert.throws(
+    () => loadBetterAuthEnvironment({
+      ...validEnvironment,
+      RESEND_API_KEY: "re_ci-only-secret",
+      RESEND_FROM_EMAIL: "not-an-email",
+    }),
+    /RESEND_FROM_EMAIL/,
+  );
+});
+
+test("permits stub delivery in development and CI only", () => {
+  assert.equal(
+    loadBetterAuthEnvironment({
+      ...validEnvironment,
+      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+    }).invitationEmailMode,
+    "stub",
+  );
+
+  assert.equal(
+    loadBetterAuthEnvironment({
+      ...validEnvironment,
+      BETTER_AUTH_URL: "https://auth.example.test",
+      NODE_ENV: "production",
+      CI: "true",
+      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+    }).invitationEmailMode,
+    "stub",
+  );
+
+  assert.throws(
+    () => loadBetterAuthEnvironment({
+      ...validEnvironment,
+      BETTER_AUTH_URL: "https://auth.example.test",
+      NODE_ENV: "production",
+      CI: "false",
+      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+    }),
+    /ORGANIZATION_INVITATION_EMAIL_MODE/,
+  );
+});
+
+test("rejects unknown invitation delivery modes", () => {
+  assert.throws(
+    () => loadBetterAuthEnvironment({
+      ...validEnvironment,
+      ORGANIZATION_INVITATION_EMAIL_MODE: "mailgun",
+    }),
+    /ORGANIZATION_INVITATION_EMAIL_MODE/,
+  );
+});
