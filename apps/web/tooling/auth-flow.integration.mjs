@@ -480,6 +480,48 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   );
   await pool.query('DELETE FROM auth.invitation WHERE "id" = $1', [crossOrganizationInvitationId]);
 
+  const wrongContentType = await fetch(
+    new URL("/api/organizations/invitations/resend", baseUrl),
+    {
+      method: "POST",
+      headers: {
+        origin: authOrigin.origin,
+        cookie: ownerCookie,
+        "content-type": "text/plain",
+      },
+      body: JSON.stringify({ invitationId: invitation.id }),
+    },
+  );
+  assert.equal(wrongContentType.status, 415, "Resend route must require application/json");
+
+  const malformedJson = await fetch(
+    new URL("/api/organizations/invitations/resend", baseUrl),
+    {
+      method: "POST",
+      headers: {
+        origin: authOrigin.origin,
+        cookie: ownerCookie,
+        "content-type": "application/json",
+      },
+      body: "{",
+    },
+  );
+  assert.equal(malformedJson.status, 400, "Malformed JSON must be rejected");
+
+  const extraFields = await fetch(
+    new URL("/api/organizations/invitations/resend", baseUrl),
+    {
+      method: "POST",
+      headers: {
+        origin: authOrigin.origin,
+        cookie: ownerCookie,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ invitationId: invitation.id, organizationId }),
+    },
+  );
+  assert.equal(extraFields.status, 400, "Resend must reject browser-supplied tenant selectors");
+
   const oversizedBody = JSON.stringify({ invitationId: "x".repeat(1_100) });
   const oversizedResend = await fetch(
     new URL("/api/organizations/invitations/resend", baseUrl),
