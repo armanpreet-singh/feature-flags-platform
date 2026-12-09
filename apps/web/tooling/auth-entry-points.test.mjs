@@ -244,8 +244,13 @@ test("bounds pending invitation reads and separates list from cancellation permi
   assert.ok(invitationManagerSource.includes('fetch("/api/organizations/invitations/resend"'));
   assert.ok(invitationManagerSource.includes("canResend && !invitation.expired"));
   assert.ok(invitationResendRouteSource.includes('request.headers.get("origin") === expectedOrigin'));
-  assert.ok(invitationResendRouteSource.includes('permissions: { invitation: ["create"] }'));
-  assert.ok(invitationResendRouteSource.includes("session.session.activeOrganizationId"));
+  assert.ok(authConfigSource.includes('permissions: { invitation: ["create"] }'));
+  assert.ok(authConfigSource.includes("session.session.activeOrganizationId"));
+  assert.ok(invitationResendRouteSource.includes("MAX_REQUEST_BODY_BYTES = 1_024"));
+  assert.ok(invitationResendRouteSource.includes("readBoundedJson(request)"));
+  assert.ok(authConfigSource.includes("consumeOrganizationInvitationResendSlot(session.user.id)"));
+  assert.ok(authConfigSource.includes("requestHeaders: Headers"));
+  assert.ok(authConfigSource.includes("currentExpiry.getTime() === bucketExpiry.getTime()"));
   assert.ok(invitationResendRouteSource.includes("parseInvitationId(payload)"));
   assert.ok(invitationResendRouteSource.includes("resendPendingOrganizationInvitation("));
   assert.ok(authConfigSource.includes("FOR UPDATE OF invitation"));
@@ -255,7 +260,7 @@ test("bounds pending invitation reads and separates list from cancellation permi
   assert.ok(authConfigSource.includes("SET LOCAL lock_timeout = '2s'"));
   assert.ok(authConfigSource.includes("SET LOCAL idle_in_transaction_session_timeout = '12s'"));
   assert.ok(authConfigSource.includes("new Pool({") && authConfigSource.includes("max: 2"));
-  assert.ok(authConfigSource.includes("currentExpiry.getTime() >= nextExpiry.getTime()"));
+
   assert.ok(authConfigSource.includes('failureMode: "preserve"'));
   assert.ok(authConfigSource.includes("organizationInvitationResendEnabled"));
 });
