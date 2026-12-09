@@ -1,4 +1,5 @@
-# Keep reviews focused and limit provider usage.
+# Keep reviews focused and limit provider usage. The ORG-010 patch is ~182k;
+# 240k lets Robin review the full diff rather than skipping a partial review.
 agent-mode: off
 max-diff-size: 240000
 max-comments: 12
