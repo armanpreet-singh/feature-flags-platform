@@ -45,6 +45,7 @@ export function OrganizationInvitationManager({
 
   useEffect(() => {
     mountedRef.current = true;
+    setPendingResendInvitationId(null);
     return () => {
       mountedRef.current = false;
       activeResendControllerRef.current?.abort();
