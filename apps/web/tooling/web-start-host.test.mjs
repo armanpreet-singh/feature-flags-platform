@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
@@ -28,6 +29,10 @@ test("binds only explicitly confirmed GitHub Actions production stub to loopback
       NODE_ENV: "production",
       CI: "true",
       GITHUB_ACTIONS: "true",
+      GITHUB_RUN_ID: "123456",
+      GITHUB_WORKFLOW: "CI",
+      GITHUB_JOB: "verify",
+      RUNNER_NAME: "GitHub Actions 1",
       ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
       ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED: "true",
       BETTER_AUTH_URL: "https://auth.example.test",
@@ -141,4 +146,56 @@ test("routes both supported Next.js scripts through the safe host wrapper", () =
     "Environment files must load before the wrapper chooses the bind host",
   );
   assert.match(startWebSource, /--hostname", host/);
+});
+
+test("safe start wrapper refuses network stub before spawn and dry-runs CI stub on loopback", () => {
+  const startWebPath = new URL("./start-web.mjs", import.meta.url);
+  const rejected = spawnSync(
+    process.execPath,
+    [startWebPath.pathname, "dev"],
+    {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        NODE_ENV: "development",
+        BETTER_AUTH_URL: "https://web.example.test",
+        ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+        FEATURE_FLAGS_WEB_START_DRY_RUN: "true",
+      },
+    },
+  );
+  assert.equal(rejected.status, 1);
+  assert.equal(rejected.stdout, "");
+  assert.match(rejected.stderr, /Refusing to start stub invitation delivery/);
+
+  const ci = spawnSync(
+    process.execPath,
+    [startWebPath.pathname],
+    {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        CI: "true",
+        GITHUB_ACTIONS: "true",
+        GITHUB_RUN_ID: "123456",
+        GITHUB_WORKFLOW: "CI",
+        GITHUB_JOB: "verify",
+        RUNNER_NAME: "GitHub Actions 1",
+        ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+        ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED: "true",
+        BETTER_AUTH_URL: "https://auth.example.test",
+        FEATURE_FLAGS_WEB_START_DRY_RUN: "true",
+      },
+    },
+  );
+  assert.equal(ci.status, 0, ci.stderr);
+  const invocation = JSON.parse(ci.stdout);
+  assert.equal(invocation.host, "127.0.0.1");
+  assert.deepEqual(invocation.args.slice(-4), [
+    "--hostname",
+    "127.0.0.1",
+    "--port",
+    "3000",
+  ]);
 });
