@@ -813,6 +813,18 @@ test("QA-022 verifies configured operations metrics rendering and server-only sc
   assert.match(operationsMetricsRunner, /browserRequests/);
 });
 
+test("approval cancellation smoke waits for the client control to hydrate", () => {
+  assert.match(
+    dashboardForms,
+    /const \[hydrated, setHydrated\] = useState\(false\);[\s\S]*?setHydrated\(true\)/,
+  );
+  assert.match(dashboardForms, /data-hydrated=\{hydrated \? "true" : "false"\}/);
+  assert.match(
+    approvalLifecycleRunner,
+    /button\.dashboard-danger-submit\[data-hydrated="true"\]/,
+  );
+});
+
 test("AUTH-010 requires verified email before all disposable browser sign-ins", () => {
   assert.match(emailVerificationFixture, /send-verification-email/);
   assert.match(emailVerificationFixture, /verify-email/);
