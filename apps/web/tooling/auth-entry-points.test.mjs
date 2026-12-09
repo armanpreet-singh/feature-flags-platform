@@ -251,7 +251,7 @@ test("bounds pending invitation reads and separates list from cancellation permi
   assert.ok(authConfigSource.includes("consumeOrganizationInvitationResendSlot(session.user.id)"));
   assert.ok(authConfigSource.includes("requestHeaders: Headers"));
   assert.ok(authConfigSource.includes("currentExpiry.getTime() === bucketExpiry.getTime()"));
-  assert.ok(invitationResendRouteSource.includes("parseInvitationId(payload)"));
+  assert.ok(invitationResendRouteSource.includes("parseInvitationId(parsedBody.value)"));
   assert.ok(invitationResendRouteSource.includes("resendPendingOrganizationInvitation("));
   assert.ok(authConfigSource.includes("FOR UPDATE OF invitation"));
   assert.ok(authConfigSource.includes("date_bin("));
