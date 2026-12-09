@@ -205,6 +205,7 @@ test("limits pending invitation management to active organization owners and adm
   assert.match(organizationsPageSource, /role === "owner" \|\| role === "admin"/);
   assert.match(organizationsPageSource, /auth\.api\.listInvitations/);
   assert.match(organizationsPageSource, /invitation\.status === "pending"/);
+  assert.match(organizationsPageSource, /key={activeOrganizationId}/);
   assert.match(organizationsPageSource, /canManageInvitations \?\s*\(/);
   assert.match(invitationManagerSource, /authClient\.organization\.cancelInvitation/);
   assert.match(invitationManagerSource, /Confirm cancellation/);
