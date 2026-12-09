@@ -33,7 +33,9 @@ export function isOrganizationInvitationResendRouteEnabled(
     configuration.nodeEnvironment === "development" ||
     configuration.nodeEnvironment === "test"
   ) {
-    return true;
+    // Real mail in development/test must still opt in to the no-cumulative-
+    // lifetime-cap policy. Local stub delivery is handled above.
+    return configuration.invitationResendLifetimePolicyConfirmed;
   }
 
   // Production and any unknown/unset runtime mode fail closed.
