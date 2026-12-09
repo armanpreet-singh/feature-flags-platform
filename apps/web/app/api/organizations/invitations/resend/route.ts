@@ -95,6 +95,13 @@ export async function POST(request: Request): Promise<Response> {
       { status: 403, headers: privateHeaders },
     );
   }
+  const contentType = request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
+  if (contentType !== "application/json") {
+    return Response.json(
+      { message: "The invitation request must use application/json." },
+      { status: 415, headers: privateHeaders },
+    );
+  }
 
   const parsedBody = await readBoundedJson(request);
   if (parsedBody.kind === "too_large") {
@@ -140,6 +147,12 @@ export async function POST(request: Request): Promise<Response> {
       if (error.code === "auth_unavailable" || error.code === "delivery_disabled") {
         return Response.json(
           { message: "Invitation management is temporarily unavailable." },
+          { status: 503, headers: privateHeaders },
+        );
+      }
+      if (error.code === "delivery_accepted_unreconciled") {
+        return Response.json(
+          { message: "The invitation email provider accepted the resend, but its updated expiry could not be confirmed. Refresh before retrying." },
           { status: 503, headers: privateHeaders },
         );
       }
