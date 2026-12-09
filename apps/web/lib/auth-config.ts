@@ -170,6 +170,9 @@ export async function resendPendingOrganizationInvitation(
        FROM clock`,
     );
     const clock = clockResult.rows[0];
+    if (!clock) {
+      throw new Error("The database clock could not be read.");
+    }
     const currentExpiry = new Date(invitation.expiresAt);
     if (
       Number.isNaN(currentExpiry.getTime()) ||
@@ -216,8 +219,7 @@ export async function resendPendingOrganizationInvitation(
        SET "expiresAt" = $3
        WHERE "id" = $1
          AND "organizationId" = $2
-         AND "status" = 'pending'
-         AND "expiresAt" > NOW()`,
+         AND "status" = 'pending'`,
       [invitation.id, organizationId, nextExpiry],
     );
     if ((update.rowCount ?? 0) !== 1) {
