@@ -225,22 +225,14 @@ export async function resendPendingOrganizationInvitation(
   }
 
   const client = await getInvitationResendPool().connect().catch((error: unknown) => {
-    const isPoolTimeout =
-      error instanceof Error &&
-      error.message.toLowerCase().includes("timeout exceeded when trying to connect");
-    console.warn(
-      isPoolTimeout
-        ? "Organization invitation resend pool capacity reached."
-        : "Organization invitation resend pool acquisition failed.",
-      {
-        organizationId,
-        errorName: error instanceof Error ? error.name : "unknown",
-      },
-    );
-    throw new OrganizationInvitationResendError(
-      isPoolTimeout ? "resend_capacity" : "auth_unavailable",
-      isPoolTimeout ? 5 : undefined,
-    );
+    // The pool's configured 5s acquisition deadline bounds this operation.
+    // Treat every acquisition failure as a retryable resend-capacity outcome;
+    // do not depend on driver-specific error message text.
+    console.warn("Organization invitation resend pool acquisition unavailable.", {
+      organizationId,
+      errorName: error instanceof Error ? error.name : "unknown",
+    });
+    throw new OrganizationInvitationResendError("resend_capacity", 5);
   });
   let transactionOpen = false;
   let providerAccepted = false;
