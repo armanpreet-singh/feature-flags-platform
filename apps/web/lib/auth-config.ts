@@ -229,33 +229,9 @@ export async function resendPendingOrganizationInvitation(
     );
   }
 
-  try {
-    const permission = await resendAuthOperationRunner.run(
-      () => auth.api.hasPermission({
-        headers: requestHeaders,
-        body: {
-          organizationId,
-          permissions: { invitation: ["create"] },
-        },
-      }),
-      "permission check",
-    ) as Awaited<ReturnType<typeof auth.api.hasPermission>>;
-    if (!permission.success) {
-      throw new OrganizationInvitationResendError("not_authorized");
-    }
-  } catch (error) {
-    if (error instanceof OrganizationInvitationResendError) {
-      throw error;
-    }
-    if (error instanceof ResendAuthCapacityError) {
-      throw new OrganizationInvitationResendError("resend_capacity", 5);
-    }
-    console.warn("Organization invitation resend permission check failed.", {
-      organizationId,
-      errorName: error instanceof Error ? error.name : "unknown",
-    });
-    throw new OrganizationInvitationResendError("auth_unavailable");
-  }
+
+  // The active-organization permission is checked after the invitation row is
+  // locked below. This avoids a stale grant during pool/row-lock waiting.
 
   // Receipt cleanup can scan up to 10,000 entries. Do it on the main pool
   // before checking out a resend client or acquiring an invitation row lock.
@@ -348,10 +324,35 @@ export async function resendPendingOrganizationInvitation(
       throw new OrganizationInvitationResendError("not_pending");
     }
 
-    // The active-organization invitation:create check completed before
-    // pool checkout and before locking this row. Avoid another auth-service
-    // network call while holding FOR UPDATE; the transaction now protects the
-    // pending row and provider mutation from concurrent lifecycle changes.
+    // Re-check after acquiring the row lock. This prevents a permission
+    // revoked while the request waited for the row from authorizing delivery.
+    try {
+      const permission = await resendAuthOperationRunner.run(
+        () => auth.api.hasPermission({
+          headers: requestHeaders,
+          body: {
+            organizationId,
+            permissions: { invitation: ["create"] },
+          },
+        }),
+        "locked permission check",
+      ) as Awaited<ReturnType<typeof auth.api.hasPermission>>;
+      if (!permission.success) {
+        throw new OrganizationInvitationResendError("not_authorized");
+      }
+    } catch (error) {
+      if (error instanceof OrganizationInvitationResendError) {
+        throw error;
+      }
+      if (error instanceof ResendAuthCapacityError) {
+        throw new OrganizationInvitationResendError("resend_capacity", 5);
+      }
+      console.warn("Organization invitation resend locked permission check failed.", {
+        organizationId,
+        errorName: error instanceof Error ? error.name : "unknown",
+      });
+      throw new OrganizationInvitationResendError("auth_unavailable");
+    }
 
     const clockResult = await client.query<{
       nowAt: Date;
