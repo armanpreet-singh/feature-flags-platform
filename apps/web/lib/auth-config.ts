@@ -45,7 +45,11 @@ const resendAuthOperationRunner = createResendAuthOperationRunner({
 const pool = new Pool({
   connectionString: environment.databaseUrl,
   max: 10,
-  connectionTimeoutMillis: 5_000,
+  connectionTimeoutMillis: AUTH_POOL_CONNECTION_TIMEOUT_MS,
+  // Bound Better Auth session/permission operations that use this pool. A
+  // timed-out API operation retains its semaphore slot until it actually
+  // settles, so every underlying statement must also have a server deadline.
+  statement_timeout: 8_000,
   idleTimeoutMillis: 30_000,
 });
 
@@ -546,6 +550,10 @@ export async function resendPendingOrganizationInvitation(
         [invitation.id, organizationId],
       );
       if (currentState.rows[0]?.status !== "pending") {
+        acceptedResendGenerations.set(generationDigest, {
+          expiresAt: nextExpiry,
+          generationAt: clock.generationAt.getTime(),
+        });
         throw new OrganizationInvitationResendError("delivery_accepted_not_pending");
       }
       throw new Error("The invitation expiry update did not affect the pending row.");
