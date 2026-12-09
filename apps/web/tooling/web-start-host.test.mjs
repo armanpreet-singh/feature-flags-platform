@@ -40,6 +40,27 @@ test("binds only explicitly confirmed GitHub Actions production stub to loopback
   );
 });
 
+test("binds IPv6 loopback stub origins to the loopback interface", () => {
+  for (const nodeEnvironment of ["development", "test"]) {
+    assert.equal(
+      getWebStartHost({
+        NODE_ENV: nodeEnvironment,
+        BETTER_AUTH_URL: "http://[::1]:3000",
+        ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+      }),
+      "127.0.0.1",
+    );
+  }
+  assert.equal(
+    getWebStartHost({
+      NODE_ENV: "development",
+      BETTER_AUTH_URL: "ftp://[::1]:3000",
+      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+    }),
+    "0.0.0.0",
+  );
+});
+
 test("binds real Resend and disabled modes to the hosted interface", () => {
   assert.equal(
     getWebStartHost({
