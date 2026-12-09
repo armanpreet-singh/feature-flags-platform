@@ -499,8 +499,8 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     "Resend must not shorten the existing invitation expiry",
   );
   assert.ok(
-    firstResendExpiry.getTime() <= Date.now() + 7 * 24 * 60 * 60 * 1000 + 6 * 60 * 1000,
-    "Resend must keep expiry within the seven-day window and five-minute bucket allowance",
+    firstResendExpiry.getTime() <= Date.now() + 7 * 24 * 60 * 60 * 1000 + 60 * 60 * 1000 + 60_000,
+    "Resend must keep expiry within the seven-day window and one-hour bucket allowance",
   );
 
   const repeatedResend = await resendInvitationAction(ownerCookie, invitation.id);
@@ -510,7 +510,7 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   assert.equal(
     repeatedResendData.expiresAt,
     firstResendData.expiresAt,
-    "Requests in one five-minute bucket must reuse the same expiry/idempotency generation",
+    "Requests in one one-hour bucket must reuse the same expiry/idempotency generation",
   );
   const pendingAfterResend = await pool.query(
     'SELECT "status", "expiresAt" FROM auth.invitation WHERE "id" = $1',
@@ -596,7 +596,7 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   assert.equal(persistedInvitation.rows[0].role, "member");
   const expiryDelta = new Date(persistedInvitation.rows[0].expiresAt).getTime() - Date.now();
   assert.ok(expiryDelta > 6 * 24 * 60 * 60 * 1000, "Invitation expires earlier than the configured seven-day window");
-  assert.ok(expiryDelta <= 7 * 24 * 60 * 60 * 1000 + 6 * 60 * 1000, "Invitation expires later than the seven-day window and resend idempotency allowance");
+  assert.ok(expiryDelta <= 7 * 24 * 60 * 60 * 1000 + 60 * 60 * 1000 + 60_000, "Invitation expires later than the seven-day window and resend idempotency allowance");
 
   const duplicateResponse = await postInvitationAction(
     "organization/invite-member",
