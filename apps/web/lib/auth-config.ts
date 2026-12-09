@@ -263,6 +263,26 @@ export async function resendPendingOrganizationInvitation(
     throw new OrganizationInvitationResendError("auth_unavailable");
   }
 
+  // Receipt cleanup can scan up to 10,000 entries. Do it on the main pool
+  // before checking out a resend client or acquiring an invitation row lock.
+  if (acceptedResendGenerations.size >= MAX_ACCEPTED_RESEND_GENERATIONS) {
+    try {
+      const pruneClockResult = await pool.query<{ nowAt: Date }>(
+        "SELECT clock_timestamp() AS \"nowAt\"",
+      );
+      const pruneClock = pruneClockResult.rows[0];
+      if (!pruneClock) {
+        throw new Error("The database clock could not be read for resend receipt cleanup.");
+      }
+      pruneAcceptedResendGenerations(pruneClock.nowAt.getTime());
+    } catch (error) {
+      console.warn("Organization invitation resend receipt cleanup failed.", {
+        errorName: error instanceof Error ? error.name : "unknown",
+      });
+      throw new OrganizationInvitationResendError("auth_unavailable");
+    }
+  }
+
   const client = await getInvitationResendPool().connect().catch((error: unknown) => {
     // The pool's configured 5s acquisition deadline bounds this operation.
     // Treat every acquisition failure as a retryable resend-capacity outcome;
@@ -296,16 +316,6 @@ export async function resendPendingOrganizationInvitation(
     await client.query(
       `SET LOCAL idle_in_transaction_session_timeout = '${RESEND_IDLE_TRANSACTION_TIMEOUT_MS}ms'`,
     );
-
-    // Use the database clock for receipt expiry, before locking the invitation.
-    const pruneClockResult = await client.query<{ nowAt: Date }>(
-      "SELECT clock_timestamp() AS \"nowAt\"",
-    );
-    const pruneClock = pruneClockResult.rows[0];
-    if (!pruneClock) {
-      throw new Error("The database clock could not be read for resend receipt cleanup.");
-    }
-    pruneAcceptedResendGenerations(pruneClock.nowAt.getTime());
 
     const invitationResult = await client.query<{
       id: string;
@@ -344,31 +354,10 @@ export async function resendPendingOrganizationInvitation(
       throw new OrganizationInvitationResendError("not_pending");
     }
 
-    // Re-check after acquiring the invitation lock so a revoked session or
-    // invitation:create permission is not honored after lock contention.
-    try {
-      const currentPermission = await withResendDependencyTimeout(
-        auth.api.hasPermission({
-          headers: requestHeaders,
-          body: {
-            organizationId,
-            permissions: { invitation: ["create"] },
-          },
-        }),
-        "locked permission re-check",
-      );
-      if (!currentPermission.success) {
-        throw new OrganizationInvitationResendError("not_authorized");
-      }
-    } catch (permissionError) {
-      if (permissionError instanceof OrganizationInvitationResendError) {
-        throw permissionError;
-      }
-      console.warn("Organization invitation resend permission re-check failed.", {
-        errorName: permissionError instanceof Error ? permissionError.name : "unknown",
-      });
-      throw new OrganizationInvitationResendError("auth_unavailable");
-    }
+    // The active-organization invitation:create check completed before
+    // pool checkout and before locking this row. Avoid another auth-service
+    // network call while holding FOR UPDATE; the transaction now protects the
+    // pending row and provider mutation from concurrent lifecycle changes.
 
     const clockResult = await client.query<{
       nowAt: Date;
@@ -415,7 +404,7 @@ export async function resendPendingOrganizationInvitation(
         Math.max(currentExpiry.getTime(), acceptedInProcess.expiresAt.getTime()),
       );
       if (reconciledExpiry.getTime() > currentExpiry.getTime()) {
-        await client.query(
+        const reconcileExpiryUpdate = await client.query(
           `UPDATE auth.invitation
            SET "expiresAt" = GREATEST("expiresAt", $3)
            WHERE "id" = $1
@@ -423,6 +412,9 @@ export async function resendPendingOrganizationInvitation(
              AND "status" = 'pending'`,
           [invitation.id, organizationId, reconciledExpiry],
         );
+        if ((reconcileExpiryUpdate.rowCount ?? 0) !== 1) {
+          throw new Error("The accepted resend receipt could not be persisted.");
+        }
       }
       await client.query("COMMIT");
       transactionOpen = false;
