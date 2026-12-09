@@ -222,8 +222,9 @@ test("requires create permission to list invitation emails and gates cancellatio
 });
 
 test("bounds pending invitation reads behind an internal create-permission check", () => {
-  assert.ok(authConfigSource.includes('permissions: { invitation: ["create"] }'));
-  assert.ok(authConfigSource.includes('permissions: { invitation: ["cancel"] }'));
+  assert.ok(authConfigSource.includes("permissions: { invitation: [permission] }"));
+  assert.ok(pendingInvitationServiceSource.includes('hasPermission(requestHeaders, organizationId, "create")'));
+  assert.ok(pendingInvitationServiceSource.includes('hasPermission(requestHeaders, organizationId, "cancel")'));
   assert.ok(authConfigSource.includes("getPendingOrganizationInvitationManagerData"));
   assert.ok(!authConfigSource.includes("export async function listPendingOrganizationInvitations"));
   assert.ok(pendingInvitationServiceSource.includes("hasPermission(requestHeaders, organizationId, \"create\")"));
