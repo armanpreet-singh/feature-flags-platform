@@ -54,11 +54,12 @@ NODE
 ) >"$API_LOG" 2>&1 &
 api_pid=$!
 if [[ "${APPROVAL_BROWSER_E2E:-false}" == "true" ]]; then
-  (cd apps/web && NODE_ENV=development NEXT_TELEMETRY_DISABLED=1 exec node node_modules/next/dist/bin/next dev \
-    --hostname 127.0.0.1 --port "$WEB_PORT") >"$WEB_LOG" 2>&1 &
+  # Use the supported wrapper so loopback stub gating and the actual bind host
+  # are derived from the same validated BETTER_AUTH_URL.
+  (cd apps/web && NODE_ENV=development NEXT_TELEMETRY_DISABLED=1 PORT="$WEB_PORT" \
+    exec node tooling/start-web.mjs dev) >"$WEB_LOG" 2>&1 &
 else
-  (cd apps/web && PORT="$WEB_PORT" exec node node_modules/next/dist/bin/next start \
-    --hostname 127.0.0.1 --port "$WEB_PORT") >"$WEB_LOG" 2>&1 &
+  (cd apps/web && PORT="$WEB_PORT" exec node tooling/start-web.mjs start) >"$WEB_LOG" 2>&1 &
 fi
 web_pid=$!
 
