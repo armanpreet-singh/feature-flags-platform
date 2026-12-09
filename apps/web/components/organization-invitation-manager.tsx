@@ -40,6 +40,7 @@ export function OrganizationInvitationManager({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const locallyCancelledInvitationIds = useRef(new Set<string>());
+  const activeInvitationMutationRef = useRef(false);
   const activeResendControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -60,6 +61,8 @@ export function OrganizationInvitationManager({
   }, [initialInvitations]);
 
   async function cancelInvitation(invitationId: string) {
+    if (activeInvitationMutationRef.current) return;
+    activeInvitationMutationRef.current = true;
     setError(null);
     setNotice(null);
     setPendingInvitationId(invitationId);
@@ -78,14 +81,16 @@ export function OrganizationInvitationManager({
     } catch {
       setError("We could not cancel this invitation. Check your connection and try again.");
     } finally {
+      activeInvitationMutationRef.current = false;
       setPendingInvitationId(null);
     }
   }
 
   async function resendInvitation(invitationId: string) {
-    // State updates can lag a rapid double click; the ref is the synchronous
-    // mutation guard for the active network request.
-    if (pendingInvitationId !== null || activeResendControllerRef.current !== null) return;
+    // Share a synchronous guard across cancel/resend; React state can lag a
+    // rapid interaction and must not permit competing lifecycle mutations.
+    if (activeInvitationMutationRef.current) return;
+    activeInvitationMutationRef.current = true;
 
     setError(null);
     setNotice(null);
@@ -154,6 +159,7 @@ export function OrganizationInvitationManager({
       }
     } finally {
       clearTimeout(timeoutId);
+      activeInvitationMutationRef.current = false;
       if (activeResendControllerRef.current === controller) {
         activeResendControllerRef.current = null;
       }
