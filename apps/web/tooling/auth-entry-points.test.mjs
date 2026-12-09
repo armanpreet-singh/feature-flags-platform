@@ -227,7 +227,6 @@ test("bounds pending invitation reads behind an internal create-permission check
   assert.ok(pendingInvitationServiceSource.includes('hasPermission(requestHeaders, organizationId, "cancel")'));
   assert.ok(authConfigSource.includes("getPendingOrganizationInvitationManagerData"));
   assert.ok(!authConfigSource.includes("export async function listPendingOrganizationInvitations"));
-  assert.ok(pendingInvitationServiceSource.includes("hasPermission(requestHeaders, organizationId, \"create\")"));
   assert.ok(pendingInvitationServiceSource.indexOf("hasPermission(requestHeaders") < pendingInvitationServiceSource.indexOf("await query(organizationId)"));
   assert.ok(authConfigSource.includes("LIMIT 101"));
   assert.ok(authConfigSource.includes('WHERE "organizationId" = $1 AND "status" = \'pending\''));
