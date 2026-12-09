@@ -47,10 +47,6 @@ const pool = new Pool({
   connectionString: environment.databaseUrl,
   max: 10,
   connectionTimeoutMillis: AUTH_POOL_CONNECTION_TIMEOUT_MS,
-  // Bound Better Auth session/permission operations that use this pool. A
-  // timed-out API operation retains its semaphore slot until it actually
-  // settles, so every underlying statement must also have a server deadline.
-  statement_timeout: 8_000,
   idleTimeoutMillis: 30_000,
 });
 
