@@ -177,7 +177,11 @@ export function OrganizationInvitationManager({
             const pending = pendingInvitationId === invitation.id;
             const resending = pendingResendInvitationId === invitation.id;
             const parsedExpiry = invitation.expiresAt ? new Date(invitation.expiresAt) : null;
-            const hasValidExpiry = parsedExpiry !== null && !Number.isNaN(parsedExpiry.getTime());
+            const validExpiry =
+              parsedExpiry !== null && !Number.isNaN(parsedExpiry.getTime())
+                ? parsedExpiry
+                : null;
+            const hasValidExpiry = validExpiry !== null;
             const mutationPending = pendingInvitationId !== null || pendingResendInvitationId !== null;
 
             return (
@@ -187,7 +191,7 @@ export function OrganizationInvitationManager({
                   <p>Role: {invitation.role}</p>
                   <p>
                     Expires: {hasValidExpiry
-                      ? expiryFormatter.format(parsedExpiry!)
+                      ? expiryFormatter.format(validExpiry!)
                       : "Expiry unavailable"}
                   </p>
                   {invitation.expired ? (
