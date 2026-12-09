@@ -48,7 +48,15 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const session = await auth.api.getSession({ headers: request.headers });
+  let session;
+  try {
+    session = await auth.api.getSession({ headers: request.headers });
+  } catch {
+    return Response.json(
+      { message: "Invitation management is temporarily unavailable." },
+      { status: 503, headers: privateHeaders },
+    );
+  }
   if (!session) {
     return Response.json(
       { message: "Sign in before resending an invitation." },
@@ -102,9 +110,9 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    const expiresAt = await resendPendingOrganizationInvitation(organizationId, invitationId);
+    const result = await resendPendingOrganizationInvitation(organizationId, invitationId);
     return Response.json(
-      { expiresAt: expiresAt.toISOString() },
+      { expiresAt: result.expiresAt.toISOString(), resent: result.resent },
       { headers: privateHeaders },
     );
   } catch (error) {
