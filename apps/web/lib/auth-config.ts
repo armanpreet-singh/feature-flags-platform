@@ -213,6 +213,8 @@ async function assertInvitationCreatePermission(
 }
 
 const MAX_ACCEPTED_RESEND_GENERATIONS = 10_000;
+const ACCEPTED_RESEND_PRELOCK_PRUNE_INTERVAL_MS = 5_000;
+let lastAcceptedResendPrelockPruneAt = 0;
 
 function pruneAcceptedResendGenerations(
   now: number,
@@ -293,7 +295,10 @@ export async function resendPendingOrganizationInvitation(
 
   // Receipt cleanup can scan up to 10,000 entries. Do it on the main pool
   // before checking out a resend client or acquiring an invitation row lock.
-  if (acceptedResendGenerations.size >= Math.floor(MAX_ACCEPTED_RESEND_GENERATIONS * 0.75)) {
+  if (
+    acceptedResendGenerations.size >= Math.floor(MAX_ACCEPTED_RESEND_GENERATIONS * 0.75) &&
+    Date.now() - lastAcceptedResendPrelockPruneAt >= ACCEPTED_RESEND_PRELOCK_PRUNE_INTERVAL_MS
+  ) {
     try {
       // The shared pool has a five-second checkout bound. A single clock query
       // avoids opening a second transaction on the auth pool under pressure.
@@ -305,6 +310,7 @@ export async function resendPendingOrganizationInvitation(
         throw new Error("The database clock could not be read for resend receipt cleanup.");
       }
       pruneAcceptedResendGenerations(pruneClock.nowAt.getTime());
+      lastAcceptedResendPrelockPruneAt = Date.now();
     } catch (error) {
       console.warn("Organization invitation resend receipt cleanup failed.", {
         errorName: error instanceof Error ? error.name : "unknown",
