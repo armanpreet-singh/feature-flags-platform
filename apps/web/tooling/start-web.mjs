@@ -20,7 +20,10 @@ let stopping = false;
 let forceKillTimer;
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => {
-    if (stopping) return;
+    if (stopping) {
+      child.kill("SIGKILL");
+      return;
+    }
     stopping = true;
     child.kill(signal);
     forceKillTimer = setTimeout(() => child.kill("SIGKILL"), 10_000);
@@ -30,7 +33,7 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 
 child.on("error", (error) => {
   process.stderr.write(`Failed to start Next.js: ${error.message}\n`);
-  process.exitCode = 1;
+  process.exit(1);
 });
 
 child.on("exit", (code, signal) => {
