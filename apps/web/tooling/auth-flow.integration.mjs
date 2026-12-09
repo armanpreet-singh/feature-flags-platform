@@ -588,6 +588,34 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     "Concurrent resend attempts must converge on the same stored expiry",
   );
 
+  // The owner has successfully resent three distinct invitations above:
+  // the original, long-expiry and concurrent-resend fixtures. Seven more
+  // distinct invitation sends reach the ten-per-user hourly cap.
+  for (let index = 0; index < 7; index += 1) {
+    const quotaEmail = "quota-" + index + "-" + randomUUID() + "@example.test";
+    const quotaCreate = await postInvitationAction(
+      "organization/invite-member",
+      ownerCookie,
+      { email: quotaEmail, role: "member", organizationId },
+    );
+    const quotaInvitation = await readJson(quotaCreate, "Create quota invitation " + index);
+    const quotaResend = await resendInvitationAction(ownerCookie, quotaInvitation.id);
+    assert.equal(quotaResend.status, 200, "Resend quota should permit the first ten hourly sends");
+    const quotaPayload = await quotaResend.json();
+    assert.equal(quotaPayload.resent, true);
+  }
+
+  const overQuotaEmail = "over-quota-" + randomUUID() + "@example.test";
+  const overQuotaCreate = await postInvitationAction(
+    "organization/invite-member",
+    ownerCookie,
+    { email: overQuotaEmail, role: "member", organizationId },
+  );
+  const overQuotaInvitation = await readJson(overQuotaCreate, "Create over-quota invitation");
+  const overQuotaResend = await resendInvitationAction(ownerCookie, overQuotaInvitation.id);
+  assert.equal(overQuotaResend.status, 429, "The eleventh distinct resend in one hour must be rate limited");
+  assert.ok(Number(overQuotaResend.headers.get("retry-after")) > 0);
+
   const invitationListResponse = await authFetch(
     "organization/list-invitations?organizationId=" + encodeURIComponent(organizationId),
     { headers: { cookie: ownerCookie } },
