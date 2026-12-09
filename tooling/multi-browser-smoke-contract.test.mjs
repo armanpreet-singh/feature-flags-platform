@@ -47,9 +47,11 @@ test("the smoke runner keeps the deep Chromium journey and gates the new browser
 
 test("authenticated browser smoke enables the integrated Next.js development server", () => {
   const serverSelection = smokeRunner.indexOf('if [[ "${APPROVAL_BROWSER_E2E:-false}" == "true" ]]');
-  const devStart = smokeRunner.indexOf("next dev", serverSelection);
-  const productionStart = smokeRunner.indexOf("next start", serverSelection);
+  const devStart = smokeRunner.indexOf("node tooling/start-web.mjs dev", serverSelection);
+  const productionStart = smokeRunner.indexOf("node tooling/start-web.mjs start", serverSelection);
   assert.ok(serverSelection >= 0 && devStart > serverSelection && productionStart > devStart);
+  assert.match(smokeRunner, /PORT="$WEB_PORT"[^\n]*node tooling\/start-web\.mjs dev/);
+  assert.match(smokeRunner, /PORT="$WEB_PORT" exec node tooling\/start-web\.mjs start/);
   const elseIndex = smokeRunner.indexOf("\nelse\n", serverSelection);
   assert.ok(elseIndex >= 0 && elseIndex < productionStart,
     "the auth integration and browser journeys must share the same hydrated app server mode");
