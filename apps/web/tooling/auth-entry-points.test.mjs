@@ -21,6 +21,8 @@ import {
 const authFormSource = await readFile(new URL("../components/auth-form.tsx", import.meta.url), "utf8");
 const verificationPageSource = await readFile(new URL("../app/email-verified/page.tsx", import.meta.url), "utf8");
 const verificationButtonSource = await readFile(new URL("../components/send-verification-email-button.tsx", import.meta.url), "utf8");
+const organizationsPageSource = await readFile(new URL("../app/organizations/page.tsx", import.meta.url), "utf8");
+const invitationManagerSource = await readFile(new URL("../components/organization-invitation-manager.tsx", import.meta.url), "utf8");
 
 test("enables email/password auth with an explicit password policy", () => {
   assert.deepEqual(emailAndPasswordConfiguration, {
@@ -195,4 +197,16 @@ test("password reset enforces the existing 12-to-128 character policy and confir
     }) ?? "",
     /do not match/i,
   );
+});
+
+
+test("limits pending invitation management to active organization owners and admins", () => {
+  assert.match(organizationsPageSource, /auth\.api\.getActiveMemberRole/);
+  assert.match(organizationsPageSource, /role === "owner" \|\| role === "admin"/);
+  assert.match(organizationsPageSource, /auth\.api\.listInvitations/);
+  assert.match(organizationsPageSource, /invitation\.status === "pending"/);
+  assert.match(organizationsPageSource, /canManageInvitations \?\s*\(/);
+  assert.match(invitationManagerSource, /authClient\.organization\.cancelInvitation/);
+  assert.match(invitationManagerSource, /Confirm cancellation/);
+  assert.match(invitationManagerSource, /setInvitations\(\(current\) => current\.filter/);
 });
