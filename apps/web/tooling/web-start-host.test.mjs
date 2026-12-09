@@ -161,7 +161,7 @@ test("safe start wrapper rejects unknown commands instead of silently defaulting
   });
   assert.equal(invalid.status, 2);
   assert.equal(invalid.stdout, "");
-  assert.match(invalid.stderr, /Usage: node tooling\\/start-web\\.mjs/);
+  assert.match(invalid.stderr, /Usage: node tooling\/start-web\.mjs/);
 });
 
 test("safe start wrapper refuses network stub before spawn and dry-runs CI stub on loopback", () => {
