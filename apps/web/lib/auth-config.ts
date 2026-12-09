@@ -36,6 +36,7 @@ const RESEND_POOL_ACQUIRE_TIMEOUT_MS = 5_000;
 const RESEND_LOCK_TIMEOUT_MS = 15_000;
 const RESEND_STATEMENT_TIMEOUT_MS = 25_000;
 const RESEND_IDLE_TRANSACTION_TIMEOUT_MS = 25_000;
+const AUTH_POOL_CONNECTION_TIMEOUT_MS = 5_000;
 const AUTH_API_OPERATION_TIMEOUT_MS = 3_000;
 const resendAuthOperationRunner = createResendAuthOperationRunner({
   maxOutstanding: 8,
@@ -221,18 +222,20 @@ const MAX_ACCEPTED_RESEND_GENERATIONS = 10_000;
 
 function pruneAcceptedResendGenerations(
   now: number,
-  maxEntriesToPrune = Number.POSITIVE_INFINITY,
+  maxEntriesToInspect = Number.POSITIVE_INFINITY,
 ): void {
   if (acceptedResendGenerations.size < MAX_ACCEPTED_RESEND_GENERATIONS) return;
 
-  let pruned = 0;
-  // Receipts are inserted in database-generation order. Once the oldest
-  // remaining receipt is active, every later receipt is active as well.
+  let inspected = 0;
+  // Map insertion order is not generation order because reconciliation can
+  // update older digests after newer ones. Inspect each selected entry rather
+  // than assuming expired receipts form a prefix.
   for (const [key, value] of acceptedResendGenerations) {
-    if (now - value.generationAt < RESEND_IDEMPOTENCY_WINDOW_MS) break;
-    acceptedResendGenerations.delete(key);
-    pruned += 1;
-    if (pruned >= maxEntriesToPrune) break;
+    if (now - value.generationAt >= RESEND_IDEMPOTENCY_WINDOW_MS) {
+      acceptedResendGenerations.delete(key);
+    }
+    inspected += 1;
+    if (inspected >= maxEntriesToInspect) break;
   }
 }
 
@@ -641,13 +644,17 @@ export async function resendPendingOrganizationInvitation(
           );
           noLongerPending = currentState.rows[0]?.status !== "pending";
         }
+        // Provider acceptance is durable at the provider even if either
+        // database transaction fails. Publish the receipt before COMMIT
+        // releases the reconciliation row lock so same-hour retries do not
+        // call the provider again.
+        acceptedResendGenerations.set(committedGenerationDigest, {
+          expiresAt: committedExpiry,
+          generationAt: committedGenerationAt,
+        });
         await reconciliationClient.query("COMMIT");
         reconciliationTransactionOpen = false;
         if ((reconciliation.rowCount ?? 0) === 1) {
-          acceptedResendGenerations.set(committedGenerationDigest, {
-            expiresAt: committedExpiry,
-            generationAt: committedGenerationAt,
-          });
           console.warn("Organization invitation resend expiry was reconciled after commit failure.", {
             invitationId,
             organizationId,
