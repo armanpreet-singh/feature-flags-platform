@@ -1,7 +1,9 @@
 import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
-import { loadEnvConfig } from "@next/env";
+const requireNext = createRequire(new URL("../node_modules/next/package.json", import.meta.url));
+const { loadEnvConfig } = requireNext("@next/env");
 
 import { getWebStartHost } from "../lib/web-start-host.mjs";
 
