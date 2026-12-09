@@ -434,6 +434,67 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   assert.equal(invitation.inviterId, ownerUserId);
   assert.equal(invitation.status, "pending");
 
+  const invitationListResponse = await authFetch(
+    "organization/list-invitations?organizationId=" + encodeURIComponent(organizationId),
+    { headers: { cookie: ownerCookie } },
+  );
+  const listedInvitations = await readJson(invitationListResponse, "List organization invitations");
+  assert.ok(Array.isArray(listedInvitations));
+  assert.ok(
+    listedInvitations.some((listed) => listed.id === invitation.id && listed.email === invitedEmail),
+    "An organization owner must see its pending invitation",
+  );
+
+  const ownerOrganizationsPage = await fetch(new URL("/organizations", baseUrl), {
+    headers: { cookie: ownerCookie },
+    redirect: "manual",
+  });
+  assert.equal(ownerOrganizationsPage.status, 200);
+  const ownerOrganizationsHtml = await ownerOrganizationsPage.text();
+  assert.ok(ownerOrganizationsHtml.includes("Pending invitations"));
+  assert.ok(ownerOrganizationsHtml.includes(invitedEmail));
+  assert.ok(ownerOrganizationsHtml.includes("Cancel invitation"));
+
+  const memberInvitationList = await authFetch(
+    "organization/list-invitations?organizationId=" + encodeURIComponent(memberOnlyOrganizationId),
+    { headers: { cookie: ownerCookie } },
+  );
+  assert.equal(
+    memberInvitationList.status,
+    403,
+    "A member must not list invitations for an organization where they lack invitation-create permission",
+  );
+
+  const switchToMemberOrganization = await authFetch("organization/set-active", {
+    method: "POST",
+    headers: {
+      cookie: ownerCookie,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ organizationId: memberOnlyOrganizationId }),
+  });
+  assert.equal(switchToMemberOrganization.status, 200);
+  try {
+    const memberOrganizationsPage = await fetch(new URL("/organizations", baseUrl), {
+      headers: { cookie: ownerCookie },
+      redirect: "manual",
+    });
+    assert.equal(memberOrganizationsPage.status, 200);
+    const memberOrganizationsHtml = await memberOrganizationsPage.text();
+    assert.equal(memberOrganizationsHtml.includes("Pending invitations"), false);
+    assert.equal(memberOrganizationsHtml.includes(invitedEmail), false);
+  } finally {
+    const restoreOwnerOrganization = await authFetch("organization/set-active", {
+      method: "POST",
+      headers: {
+        cookie: ownerCookie,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ organizationId }),
+    });
+    assert.equal(restoreOwnerOrganization.status, 200);
+  }
+
   const persistedInvitation = await pool.query(
     'SELECT "id", "email", "role", "organizationId", "inviterId", "status", "expiresAt" FROM auth.invitation WHERE "id" = $1',
     [invitation.id],
@@ -609,6 +670,80 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   assert.equal(acceptedMembership.rowCount, 1, "Accepting an invitation did not create exactly one canonical membership");
   assert.equal(acceptedMembership.rows[0].role, "member");
 
+  const memberCancelAttempt = await postInvitationAction(
+    "organization/cancel-invitation",
+    verifiedRecipientCookie,
+    { invitationId: invitation.id },
+  );
+  assert.equal(memberCancelAttempt.status, 403, "A member must not cancel an organization's pending invitation");
+  const stillPendingAfterMemberCancel = await pool.query(
+    'SELECT "status" FROM auth.invitation WHERE "id" = $1',
+    [invitation.id],
+  );
+  assert.equal(stillPendingAfterMemberCancel.rows[0].status, "pending");
+
+  // Create a separate pending invitation for the admin cancellation path.
+  // Keep the first invitation pending to preserve the lifecycle-audit assertion below.
+  const adminCancellationEmail = "admin-cancel-" + randomUUID() + "@example.test";
+  const adminCancellationCreate = await postInvitationAction(
+    "organization/invite-member",
+    ownerCookie,
+    { email: adminCancellationEmail, role: "member", organizationId },
+  );
+  const adminCancellationInvitation = await readJson(
+    adminCancellationCreate,
+    "Create invitation for admin cancellation",
+  );
+
+  // Elevate only the disposable fixture membership to verify the real admin
+  // permission path without exposing a role-editing feature in the product.
+  await pool.query(
+    'UPDATE auth.member SET "role" = $1 WHERE "organizationId" = $2 AND "userId" = $3',
+    ["admin", organizationId, acceptedUser.rows[0].id],
+  );
+  const activateAdminOrganization = await authFetch("organization/set-active", {
+    method: "POST",
+    headers: {
+      cookie: verifiedRecipientCookie,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ organizationId }),
+  });
+  assert.equal(activateAdminOrganization.status, 200);
+  const adminOrganizationsPage = await fetch(new URL("/organizations", baseUrl), {
+    headers: { cookie: verifiedRecipientCookie },
+    redirect: "manual",
+  });
+  assert.equal(adminOrganizationsPage.status, 200);
+  const adminOrganizationsHtml = await adminOrganizationsPage.text();
+  assert.ok(adminOrganizationsHtml.includes("Pending invitations"));
+  assert.ok(adminOrganizationsHtml.includes(invitedEmail));
+  assert.ok(adminOrganizationsHtml.includes(adminCancellationEmail));
+  assert.ok(
+    adminOrganizationsHtml.includes("Cancel invitation for " + adminCancellationEmail),
+    "An admin with cancellation permission must see the cancel control",
+  );
+
+  const adminCancelResponse = await postInvitationAction(
+    "organization/cancel-invitation",
+    verifiedRecipientCookie,
+    { invitationId: adminCancellationInvitation.id },
+  );
+  await readJson(adminCancelResponse, "Admin cancels a pending organization invitation");
+  const canceledByAdmin = await pool.query(
+    'SELECT "status" FROM auth.invitation WHERE "id" = $1',
+    [adminCancellationInvitation.id],
+  );
+  assert.equal(canceledByAdmin.rows[0].status, "canceled");
+  const adminPageAfterCancel = await fetch(new URL("/organizations", baseUrl), {
+    headers: { cookie: verifiedRecipientCookie },
+    redirect: "manual",
+  });
+  assert.equal(adminPageAfterCancel.status, 200);
+  const adminHtmlAfterCancel = await adminPageAfterCancel.text();
+  assert.equal(adminHtmlAfterCancel.includes(adminCancellationEmail), false);
+  assert.ok(adminHtmlAfterCancel.includes(invitedEmail), "Admin cancellation must not remove another pending invitation");
+
   const recipientOrganizationResponse = await organizationApiRequest(
     "GET",
     verifiedRecipientCookie,
@@ -635,6 +770,53 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   );
   assert.equal(repeatedAcceptance.status, 400, "A consumed invitation must not be accepted twice");
 
+  const staleOrganizationId = randomUUID();
+  await pool.query(
+    'INSERT INTO auth.organization ("id", "name", "slug", "createdAt") VALUES ($1, $2, $3, NOW())',
+    [staleOrganizationId, "Stale Active Organization", "stale-" + staleOrganizationId],
+  );
+  await pool.query(
+    'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
+    [randomUUID(), staleOrganizationId, ownerUserId, "owner"],
+  );
+  const setStaleActiveOrganization = await authFetch("organization/set-active", {
+    method: "POST",
+    headers: {
+      cookie: ownerCookie,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ organizationId: staleOrganizationId }),
+  });
+  assert.equal(setStaleActiveOrganization.status, 200);
+  await pool.query(
+    'DELETE FROM auth.member WHERE "organizationId" = $1 AND "userId" = $2',
+    [staleOrganizationId, ownerUserId],
+  );
+  try {
+    const staleOrganizationPage = await fetch(new URL("/organizations", baseUrl), {
+      headers: { cookie: ownerCookie },
+      redirect: "manual",
+    });
+    assert.equal(staleOrganizationPage.status, 200, "A stale active organization must not break the organization switcher");
+    const staleOrganizationHtml = await staleOrganizationPage.text();
+    assert.ok(staleOrganizationHtml.includes("Your organizations"));
+    assert.equal(staleOrganizationHtml.includes("Pending invitations"), false);
+  } finally {
+    await pool.query(
+      'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
+      [randomUUID(), staleOrganizationId, ownerUserId, "owner"],
+    );
+    const restoreFromStaleOrganization = await authFetch("organization/set-active", {
+      method: "POST",
+      headers: {
+        cookie: ownerCookie,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ organizationId }),
+    });
+    assert.equal(restoreFromStaleOrganization.status, 200);
+  }
+
   // Use a separate disposable organization so the same already verified
   // recipient session can exercise expiry without another sign-in request.
   const expiryOrganizationId = randomUUID();
@@ -659,6 +841,36 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     [expiredInvitation.id],
   );
 
+  const activateExpiryOrganization = await authFetch("organization/set-active", {
+    method: "POST",
+    headers: {
+      cookie: ownerCookie,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ organizationId: expiryOrganizationId }),
+  });
+  assert.equal(activateExpiryOrganization.status, 200);
+  try {
+    const expiredOrganizationsPage = await fetch(new URL("/organizations", baseUrl), {
+      headers: { cookie: ownerCookie },
+      redirect: "manual",
+    });
+    assert.equal(expiredOrganizationsPage.status, 200);
+    const expiredOrganizationsHtml = await expiredOrganizationsPage.text();
+    assert.ok(expiredOrganizationsHtml.includes(recipientEmail));
+    assert.ok(expiredOrganizationsHtml.includes("Expired"), "Expired pending invitations must be labeled explicitly");
+  } finally {
+    const restoreOwnerOrganization = await authFetch("organization/set-active", {
+      method: "POST",
+      headers: {
+        cookie: ownerCookie,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ organizationId }),
+    });
+    assert.equal(restoreOwnerOrganization.status, 200);
+  }
+
   const expiredAcceptance = await postInvitationAction(
     "organization/accept-invitation",
     verifiedRecipientCookie,
@@ -677,6 +889,45 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     [expiryOrganizationId, ownerUserId],
   );
   await pool.query('DELETE FROM auth.organization WHERE "id" = $1', [expiryOrganizationId]);
+
+  // Create more pending invitations than the page is allowed to materialize.
+  const boundedInvitations = Array.from({ length: 101 }, (_, index) => ({
+    id: randomUUID(),
+    email: "bounded-" + index + "-" + randomUUID() + "@example.test",
+    sort_index: index,
+  }));
+  await pool.query(
+    `INSERT INTO auth.invitation
+      ("id", "email", "inviterId", "organizationId", "role", "status", "createdAt", "expiresAt")
+     SELECT generated.id, generated.email, $2, $1, 'member', 'pending',
+       NOW() + generated.sort_index * INTERVAL '1 second', NOW() + INTERVAL '7 days'
+     FROM jsonb_to_recordset($3::jsonb) AS generated(id text, email text, sort_index integer)`,
+    [organizationId, ownerUserId, JSON.stringify(boundedInvitations)],
+  );
+  const boundedPageResponse = await fetch(new URL("/organizations", baseUrl), {
+    headers: { cookie: ownerCookie },
+    redirect: "manual",
+  });
+  assert.equal(boundedPageResponse.status, 200);
+  const boundedPageHtml = await boundedPageResponse.text();
+  assert.ok(boundedPageHtml.includes("100+"), "The page must disclose that the pending invitation list is truncated");
+  assert.ok(
+    boundedPageHtml.includes("Showing the newest 100 pending invitations"),
+    "The page must explain that additional pending invitations are not shown",
+  );
+  assert.ok(
+    boundedPageHtml.includes(boundedInvitations[100].email),
+    "The newest pending invitation should be included in the bounded result",
+  );
+  assert.equal(
+    boundedPageHtml.includes(boundedInvitations[0].email),
+    false,
+    "The oldest invitation beyond the 100-row bound must not be rendered",
+  );
+  await pool.query(
+    'DELETE FROM auth.invitation WHERE "id" = ANY($1::text[])',
+    [boundedInvitations.map((invitation) => invitation.id)],
+  );
 
   const pendingRows = await pool.query(
     'SELECT COUNT(*)::integer AS count FROM auth.invitation WHERE "organizationId" = $1 AND "status" = $2',

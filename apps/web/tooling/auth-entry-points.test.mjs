@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
+import { resolveOrganizationInvitationPermissions } from "../lib/organization-invitation-permissions.mjs";
+
 import {
   emailAndPasswordConfiguration,
   emailVerificationConfiguration,
@@ -21,6 +23,9 @@ import {
 const authFormSource = await readFile(new URL("../components/auth-form.tsx", import.meta.url), "utf8");
 const verificationPageSource = await readFile(new URL("../app/email-verified/page.tsx", import.meta.url), "utf8");
 const verificationButtonSource = await readFile(new URL("../components/send-verification-email-button.tsx", import.meta.url), "utf8");
+const organizationsPageSource = await readFile(new URL("../app/organizations/page.tsx", import.meta.url), "utf8");
+const authConfigSource = await readFile(new URL("../lib/auth-config.ts", import.meta.url), "utf8");
+const invitationManagerSource = await readFile(new URL("../components/organization-invitation-manager.tsx", import.meta.url), "utf8");
 
 test("enables email/password auth with an explicit password policy", () => {
   assert.deepEqual(emailAndPasswordConfiguration, {
@@ -195,4 +200,44 @@ test("password reset enforces the existing 12-to-128 character policy and confir
     }) ?? "",
     /do not match/i,
   );
+});
+
+
+test("shows invitation management to create- or cancel-capable custom roles", () => {
+  assert.deepEqual(
+    resolveOrganizationInvitationPermissions({ canCreate: true, canCancel: false }),
+    { canList: true, canCancel: false },
+  );
+  assert.deepEqual(
+    resolveOrganizationInvitationPermissions({ canCreate: false, canCancel: true }),
+    { canList: true, canCancel: true },
+  );
+  assert.deepEqual(
+    resolveOrganizationInvitationPermissions({ canCreate: false, canCancel: false }),
+    { canList: false, canCancel: false },
+  );
+});
+
+test("bounds pending invitation reads and separates list from cancellation permissions", () => {
+  assert.ok(organizationsPageSource.includes('permissions: { invitation: ["create"] }'));
+  assert.ok(organizationsPageSource.includes('permissions: { invitation: ["cancel"] }'));
+  assert.ok(organizationsPageSource.includes("listPendingOrganizationInvitations"));
+  assert.ok(organizationsPageSource.includes("hasMorePendingInvitations = invitations.length > 100"));
+  assert.ok(organizationsPageSource.includes("expired: !invalidExpiry && expiry.getTime() <= Date.now()"));
+  assert.ok(organizationsPageSource.includes("resolveOrganizationInvitationPermissions"));
+  assert.ok(organizationsPageSource.includes('console.warn("Organization invitation permission or listing check failed.")'));
+  assert.ok(authConfigSource.includes("LIMIT 101"));
+  assert.ok(authConfigSource.includes('WHERE "organizationId" = $1 AND "status" = \'pending\''));
+  assert.ok(organizationsPageSource.includes("canListInvitations ?"));
+  assert.ok(organizationsPageSource.includes("canCancel={canCancelInvitations}"));
+  assert.ok(organizationsPageSource.includes("hasMore={hasMorePendingInvitations}"));
+  assert.ok(organizationsPageSource.includes("key={activeOrganizationId}"));
+  assert.ok(invitationManagerSource.includes("authClient.organization.cancelInvitation"));
+  assert.ok(invitationManagerSource.includes("Confirm cancellation"));
+  assert.ok(invitationManagerSource.includes("locallyCancelledInvitationIds.current.add"));
+  assert.ok(invitationManagerSource.includes('timeZone: "UTC"'));
+  assert.ok(invitationManagerSource.includes("expiryFormatter.format"));
+  assert.ok(invitationManagerSource.includes("Showing the newest 100 pending invitations"));
+  assert.ok(invitationManagerSource.includes("You can view invitations, but your organization permissions do not allow cancellation"));
+  assert.ok(invitationManagerSource.includes("invitation.expired"));
 });

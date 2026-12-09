@@ -353,6 +353,14 @@ h1 {
   opacity: 0.65;
 }
 
+.organization-invitation-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
 .organization-empty,
 .organization-help {
   margin: 0.8rem 0 0;
