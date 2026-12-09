@@ -5,7 +5,7 @@ function isLoopbackWebOrigin(origin: string): boolean {
     const url = new URL(origin);
     return (
       ["http:", "https:"].includes(url.protocol) &&
-      ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+      ["localhost", "127.0.0.1", "::1", "[::1]"].includes(url.hostname.replace(/^\[|\]$/g, ""))
     );
   } catch {
     return false;
@@ -202,13 +202,22 @@ export function loadBetterAuthEnvironment(
 
   if (
     invitationEmailMode === "stub" &&
-    source.NODE_ENV === "production" &&
-    (
-      source.CI !== "true" ||
-      source.GITHUB_ACTIONS !== "true" ||
-      !isResendCiStubConfirmed
+    !(
+      (
+        (source.NODE_ENV === "development" || source.NODE_ENV === "test") &&
+        baseUrl &&
+        isLoopbackWebOrigin(baseUrl.origin)
+      ) ||
+      (
+        source.NODE_ENV === "production" &&
+        source.CI === "true" &&
+        source.GITHUB_ACTIONS === "true" &&
+        isResendCiStubConfirmed
+      )
     )
   ) {
+    // Stub email is a loopback-only local test adapter or an explicitly
+    // isolated GitHub Actions exception. Unknown/preview/hosted runtimes fail closed.
     invalidFields.add("ORGANIZATION_INVITATION_EMAIL_MODE");
   }
 
