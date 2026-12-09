@@ -268,6 +268,7 @@ test("enables the resend route only in known safe runtime modes", () => {
       ...validEnvironment,
       NODE_ENV: "development",
       ORGANIZATION_INVITATION_EMAIL_MODE: "resend",
+      ORGANIZATION_INVITATION_RESEND_LIFETIME_POLICY_CONFIRMED: "true",
       RESEND_API_KEY: "re_ci-only-secret",
       RESEND_FROM_EMAIL: "Feature Flags <invites@example.test>",
     })),
@@ -278,10 +279,21 @@ test("enables the resend route only in known safe runtime modes", () => {
       ...validEnvironment,
       NODE_ENV: "test",
       ORGANIZATION_INVITATION_EMAIL_MODE: "resend",
+      ORGANIZATION_INVITATION_RESEND_LIFETIME_POLICY_CONFIRMED: "true",
       RESEND_API_KEY: "re_ci-only-secret",
       RESEND_FROM_EMAIL: "Feature Flags <invites@example.test>",
     })),
     true,
+  );
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled(loadBetterAuthEnvironment({
+      ...validEnvironment,
+      NODE_ENV: "development",
+      ORGANIZATION_INVITATION_EMAIL_MODE: "resend",
+      RESEND_API_KEY: "re_ci-only-secret",
+      RESEND_FROM_EMAIL: "Feature Flags <invites@example.test>",
+    })),
+    false,
   );
   const stub = loadBetterAuthEnvironment({
     ...validEnvironment,
