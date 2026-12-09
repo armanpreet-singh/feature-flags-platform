@@ -9,6 +9,8 @@ export function isOrganizationInvitationResendRouteEnabled(
     | "invitationResendLifetimePolicyConfirmed"
     | "nodeEnvironment"
     | "isCi"
+    | "isGitHubActions"
+    | "isResendCiStubConfirmed"
   >,
 ): boolean {
   if (configuration.invitationEmailMode === "stub") {
@@ -50,6 +52,7 @@ export interface BetterAuthEnvironment {
   nodeEnvironment: string | undefined;
   isCi: boolean;
   isGitHubActions: boolean;
+  isResendCiStubConfirmed: boolean;
   resendApiKey?: string;
   resendFromEmail?: string;
 }
@@ -85,6 +88,8 @@ export function loadBetterAuthEnvironment(
     source.ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED === "true";
   const invitationResendLifetimePolicyConfirmed =
     source.ORGANIZATION_INVITATION_RESEND_LIFETIME_POLICY_CONFIRMED === "true";
+  const isResendCiStubConfirmed =
+    source.ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED === "true";
   const invitationEmailMode =
     configuredEmailMode ??
     (resendApiKey || resendFromEmail ? "resend" : "disabled");
@@ -180,6 +185,7 @@ export function loadBetterAuthEnvironment(
     nodeEnvironment: source.NODE_ENV,
     isCi: source.CI === "true",
     isGitHubActions: source.GITHUB_ACTIONS === "true",
+    isResendCiStubConfirmed,
     ...(invitationEmailMode === "resend"
       ? { resendApiKey: resendApiKey!, resendFromEmail: resendFromEmail! }
       : {}),
