@@ -555,6 +555,15 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     },
   );
   assert.equal(stalledBodyResponse.status, 408, "A stalled resend body must hit the bounded read deadline");
+  const afterStalledBody = await resendInvitationAction(
+    ownerCookie,
+    "not-found-after-stalled-body-" + randomUUID(),
+  );
+  assert.equal(
+    afterStalledBody.status,
+    404,
+    "A normal request after a stalled body must remain healthy",
+  );
 
   const extraFields = await fetch(
     new URL("/api/organizations/invitations/resend", baseUrl),
