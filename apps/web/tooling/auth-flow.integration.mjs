@@ -451,6 +451,35 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   );
   assert.equal(invitationBeforeResend.rowCount, 1);
 
+  const crossOrganizationInvitationId = randomUUID();
+  const crossOrganizationExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  await pool.query(
+    `INSERT INTO auth.invitation
+      ("id", "email", "role", "organizationId", "inviterId", "status", "createdAt", "expiresAt")
+     VALUES ($1, $2, $3, $4, $5, $6, NOW(), $7)`,
+    [
+      crossOrganizationInvitationId,
+      "cross-tenant-" + randomUUID() + "@example.test",
+      "member",
+      memberOnlyOrganizationId,
+      ownerUserId,
+      "pending",
+      crossOrganizationExpiry,
+    ],
+  );
+  const crossTenantResend = await resendInvitationAction(ownerCookie, crossOrganizationInvitationId);
+  assert.equal(crossTenantResend.status, 404, "An owner must not resend an invitation belonging to another organization");
+  const crossTenantAfterAttempt = await pool.query(
+    'SELECT "status", "expiresAt" FROM auth.invitation WHERE "id" = $1',
+    [crossOrganizationInvitationId],
+  );
+  assert.equal(crossTenantAfterAttempt.rows[0].status, "pending");
+  assert.equal(
+    new Date(crossTenantAfterAttempt.rows[0].expiresAt).getTime(),
+    crossOrganizationExpiry.getTime(),
+  );
+  await pool.query('DELETE FROM auth.invitation WHERE "id" = $1', [crossOrganizationInvitationId]);
+
   const missingOriginResend = await resendInvitationAction(ownerCookie, invitation.id, {
     includeOrigin: false,
   });
@@ -461,6 +490,7 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   const firstResend = await resendInvitationAction(ownerCookie, invitation.id);
   assert.equal(firstResend.status, 200, "An owner can resend an active pending invitation");
   const firstResendData = await firstResend.json();
+  assert.equal(firstResendData.resent, true);
   assert.equal(typeof firstResendData.expiresAt, "string");
   const firstResendExpiry = new Date(firstResendData.expiresAt);
   assert.equal(Number.isNaN(firstResendExpiry.getTime()), false);
@@ -476,6 +506,7 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   const repeatedResend = await resendInvitationAction(ownerCookie, invitation.id);
   assert.equal(repeatedResend.status, 200);
   const repeatedResendData = await repeatedResend.json();
+  assert.equal(repeatedResendData.resent, false);
   assert.equal(
     repeatedResendData.expiresAt,
     firstResendData.expiresAt,
@@ -736,6 +767,18 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   assert.equal(acceptedMembership.rowCount, 1, "Accepting an invitation did not create exactly one canonical membership");
   assert.equal(acceptedMembership.rows[0].role, "member");
 
+  const activateRecipientMemberOrganization = await authFetch("organization/set-active", {
+    method: "POST",
+    headers: {
+      cookie: verifiedRecipientCookie,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ organizationId }),
+  });
+  assert.equal(activateRecipientMemberOrganization.status, 200);
+  const actualMemberResend = await resendInvitationAction(verifiedRecipientCookie, invitation.id);
+  assert.equal(actualMemberResend.status, 403, "An actual organization-member session must not resend an invitation");
+
   const memberCancelAttempt = await postInvitationAction(
     "organization/cancel-invitation",
     verifiedRecipientCookie,
@@ -804,6 +847,7 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   );
   assert.equal(adminResendResponse.status, 200, "An admin with invitation:create permission can resend");
   const adminResendData = await adminResendResponse.json();
+  assert.equal(adminResendData.resent, true);
   assert.ok(
     new Date(adminResendData.expiresAt).getTime() >=
       new Date(adminInvitationBeforeResend.rows[0].expiresAt).getTime(),
