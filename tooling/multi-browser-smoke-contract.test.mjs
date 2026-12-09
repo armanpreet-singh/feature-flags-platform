@@ -50,9 +50,9 @@ test("authenticated browser smoke enables the integrated Next.js development ser
   const devStart = smokeRunner.indexOf("node tooling/start-web.mjs dev", serverSelection);
   const productionStart = smokeRunner.indexOf("node tooling/start-web.mjs start", serverSelection);
   assert.ok(serverSelection >= 0 && devStart > serverSelection && productionStart > devStart);
-  const normalizedSmokeRunner = smokeRunner.replace(/\\\r?\n[ \t]*/g, " ");
-  assert.match(normalizedSmokeRunner, /PORT="$WEB_PORT" exec node tooling\/start-web\.mjs dev/);
-  assert.match(smokeRunner, /PORT="$WEB_PORT" exec node tooling\/start-web\.mjs start/);
+  const normalizedSmokeRunner = smokeRunner.replaceAll(String.fromCharCode(92) + "\n", " ");
+  assert.match(normalizedSmokeRunner, /PORT="\$WEB_PORT"\s+exec node tooling\/start-web\.mjs dev/);
+  assert.match(normalizedSmokeRunner, /PORT="\$WEB_PORT" exec node tooling\/start-web\.mjs start/);
   const elseIndex = smokeRunner.indexOf("\nelse\n", serverSelection);
   assert.ok(elseIndex >= 0 && elseIndex < productionStart,
     "the auth integration and browser journeys must share the same hydrated app server mode");
