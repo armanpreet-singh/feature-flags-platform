@@ -375,6 +375,13 @@ export async function resendPendingOrganizationInvitation(
       throw new Error("The database clock could not be read.");
     }
 
+    // At capacity, discard only receipts older than the active generation
+    // window. This may run under the invitation lock, but only on the rare
+    // capacity path and never evicts a live idempotency receipt.
+    if (acceptedResendGenerations.size >= MAX_ACCEPTED_RESEND_GENERATIONS) {
+      pruneAcceptedResendGenerations(clock.nowAt.getTime());
+    }
+
     const currentExpiry = new Date(invitation.expiresAt);
     if (
       Number.isNaN(currentExpiry.getTime()) ||
@@ -419,6 +426,9 @@ export async function resendPendingOrganizationInvitation(
     // Never evict a receipt from the active idempotency window: losing one
     // would permit a duplicate send for long-expiry invitations. Fail closed
     // until old receipts age out instead of weakening duplicate suppression.
+    if (acceptedResendGenerations.size >= MAX_ACCEPTED_RESEND_GENERATIONS) {
+      pruneAcceptedResendGenerations(clock.nowAt.getTime());
+    }
     if (acceptedResendGenerations.size >= MAX_ACCEPTED_RESEND_GENERATIONS) {
       console.warn("Organization invitation resend generation capacity reached.");
       throw new OrganizationInvitationResendError("resend_capacity");
