@@ -153,6 +153,26 @@ const acceptedResendGenerations = new Map<
   { readonly expiresAt: Date; readonly generationAt: number }
 >();
 
+async function withResendDependencyTimeout<T>(
+  operation: Promise<T>,
+  operationName: string,
+): Promise<T> {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(
+      () => reject(new Error(`Organization invitation resend ${operationName} timed out.`)),
+      AUTH_API_OPERATION_TIMEOUT_MS,
+    );
+  });
+  try {
+    return await Promise.race([operation, deadline]);
+  } finally {
+    if (timeoutId !== undefined) {
+      clearTimeout(timeoutId);
+    }
+  }
+}
+
 const MAX_ACCEPTED_RESEND_GENERATIONS = 10_000;
 
 function pruneAcceptedResendGenerations(now: number): void {
@@ -174,7 +194,10 @@ export async function resendPendingOrganizationInvitation(
 
   let session: Awaited<ReturnType<typeof auth.api.getSession>>;
   try {
-    session = await auth.api.getSession({ headers: requestHeaders });
+    session = await withResendDependencyTimeout(
+      auth.api.getSession({ headers: requestHeaders }),
+      "session lookup",
+    );
   } catch (error) {
     console.warn("Organization invitation resend session check failed.", {
       errorName: error instanceof Error ? error.name : "unknown",
@@ -199,13 +222,16 @@ export async function resendPendingOrganizationInvitation(
   }
 
   try {
-    const permission = await auth.api.hasPermission({
-      headers: requestHeaders,
-      body: {
-        organizationId,
-        permissions: { invitation: ["create"] },
-      },
-    });
+    const permission = await withResendDependencyTimeout(
+      auth.api.hasPermission({
+        headers: requestHeaders,
+        body: {
+          organizationId,
+          permissions: { invitation: ["create"] },
+        },
+      }),
+      "permission check",
+    );
     if (!permission.success) {
       throw new OrganizationInvitationResendError("not_authorized");
     }
@@ -304,13 +330,16 @@ export async function resendPendingOrganizationInvitation(
     // Re-check after acquiring the invitation lock so a revoked session or
     // invitation:create permission is not honored after lock contention.
     try {
-      const currentPermission = await auth.api.hasPermission({
-        headers: requestHeaders,
-        body: {
-          organizationId,
-          permissions: { invitation: ["create"] },
-        },
-      });
+      const currentPermission = await withResendDependencyTimeout(
+        auth.api.hasPermission({
+          headers: requestHeaders,
+          body: {
+            organizationId,
+            permissions: { invitation: ["create"] },
+          },
+        }),
+        "locked permission re-check",
+      );
       if (!currentPermission.success) {
         throw new OrganizationInvitationResendError("not_authorized");
       }
