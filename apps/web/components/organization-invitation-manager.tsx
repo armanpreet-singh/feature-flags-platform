@@ -82,7 +82,7 @@ export function OrganizationInvitationManager({
 
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 60_000);
+      const timeoutId = setTimeout(() => controller.abort(), 90_000);
       let response: Response;
       try {
         response = await fetch("/api/organizations/invitations/resend", {
