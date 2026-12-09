@@ -58,8 +58,9 @@ export function OrganizationInvitationManager({
     // A refresh may return a stale copy while a mutation is settling. Never
     // resurrect a locally cancelled row or lose a confirmed resend expiry.
     const incomingIds = new Set(initialInvitations.map((invitation) => invitation.id));
-    for (const invitationId of locallyResentInvitationExpiries.current.keys()) {
-      if (!incomingIds.has(invitationId)) {
+    for (const [invitationId, localExpiry] of locallyResentInvitationExpiries.current) {
+      const expiryPassed = new Date(localExpiry).getTime() <= Date.now();
+      if ((!hasMore && !incomingIds.has(invitationId)) || expiryPassed) {
         locallyResentInvitationExpiries.current.delete(invitationId);
       }
     }
@@ -141,8 +142,8 @@ export function OrganizationInvitationManager({
         body: JSON.stringify({ invitationId }),
         signal: controller.signal,
       });
-      if (controller.signal.aborted) {
-        if (controller.signal.reason !== "unmounted") {
+      if (!mountedRef.current || controller.signal.aborted) {
+        if (mountedRef.current && controller.signal.reason !== "unmounted") {
           setError("The resend could not be confirmed. Refresh the page to verify its status before retrying.");
         }
         return;
@@ -153,8 +154,8 @@ export function OrganizationInvitationManager({
         resent?: boolean;
         message?: string;
       };
-      if (controller.signal.aborted) {
-        if (controller.signal.reason !== "unmounted") {
+      if (!mountedRef.current || controller.signal.aborted) {
+        if (mountedRef.current && controller.signal.reason !== "unmounted") {
           setError("The resend could not be confirmed. Refresh the page to verify its status before retrying.");
         }
         return;
@@ -187,7 +188,7 @@ export function OrganizationInvitationManager({
           : "This invitation was resent recently. No additional email was sent.",
       );
     } catch {
-      if (controller.signal.reason !== "unmounted") {
+      if (mountedRef.current && controller.signal.reason !== "unmounted") {
         setError(
           "The resend could not be confirmed. Refresh the page to verify its status before retrying.",
         );
@@ -198,7 +199,7 @@ export function OrganizationInvitationManager({
       if (activeResendControllerRef.current === controller) {
         activeResendControllerRef.current = null;
       }
-      if (controller.signal.reason !== "unmounted") {
+      if (mountedRef.current && controller.signal.reason !== "unmounted") {
         setPendingResendInvitationId(null);
       }
     }
