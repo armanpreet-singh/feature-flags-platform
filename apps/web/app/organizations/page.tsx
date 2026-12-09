@@ -39,16 +39,27 @@ export default async function OrganizationsPage() {
 
   if (activeOrganizationId) {
     try {
-      // Better Auth authorizes organization invitation listing through
-      // invitation:create. Cancellation is an independent permission.
-      const listPermission = await auth.api.hasPermission({
-        headers: requestHeaders,
-        body: {
-          organizationId: activeOrganizationId,
-          permissions: { invitation: ["create"] },
-        },
-      });
-      canListInvitations = listPermission.success;
+      const [listPermission, cancelPermission] = await Promise.all([
+        auth.api.hasPermission({
+          headers: requestHeaders,
+          body: {
+            organizationId: activeOrganizationId,
+            permissions: { invitation: ["create"] },
+          },
+        }),
+        auth.api.hasPermission({
+          headers: requestHeaders,
+          body: {
+            organizationId: activeOrganizationId,
+            permissions: { invitation: ["cancel"] },
+          },
+        }),
+      ]);
+      canCancelInvitations = cancelPermission.success;
+      // The application-owned bounded read can serve either role that
+      // manages invitations; Better Auth's list endpoint itself only allows
+      // invitation:create, so it is not used for this query.
+      canListInvitations = listPermission.success || cancelPermission.success;
 
       if (canListInvitations) {
         const invitations = await listPendingOrganizationInvitations(activeOrganizationId);
@@ -66,24 +77,13 @@ export default async function OrganizationsPage() {
         });
       }
     } catch {
-      console.warn("Organization invitation listing failed.");
+      // Keep the page usable when a stale membership or provider/database
+      // error prevents a safe invitation-management decision.
+      console.warn("Organization invitation permission or listing check failed.");
       canListInvitations = false;
+      canCancelInvitations = false;
       hasMorePendingInvitations = false;
       pendingInvitations = [];
-    }
-
-    try {
-      const cancelPermission = await auth.api.hasPermission({
-        headers: requestHeaders,
-        body: {
-          organizationId: activeOrganizationId,
-          permissions: { invitation: ["cancel"] },
-        },
-      });
-      canCancelInvitations = cancelPermission.success;
-    } catch {
-      console.warn("Organization invitation cancellation permission check failed.");
-      canCancelInvitations = false;
     }
   }
 

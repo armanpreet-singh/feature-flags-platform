@@ -719,6 +719,10 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   assert.ok(adminOrganizationsHtml.includes("Pending invitations"));
   assert.ok(adminOrganizationsHtml.includes(invitedEmail));
   assert.ok(adminOrganizationsHtml.includes(adminCancellationEmail));
+  assert.ok(
+    adminOrganizationsHtml.includes("Cancel invitation for " + adminCancellationEmail),
+    "An admin with cancellation permission must see the cancel control",
+  );
 
   const adminCancelResponse = await postInvitationAction(
     "organization/cancel-invitation",

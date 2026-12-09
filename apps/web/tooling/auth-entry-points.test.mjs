@@ -207,8 +207,8 @@ test("bounds pending invitation reads and separates list from cancellation permi
   assert.ok(organizationsPageSource.includes("listPendingOrganizationInvitations"));
   assert.ok(organizationsPageSource.includes("hasMorePendingInvitations = invitations.length > 100"));
   assert.ok(organizationsPageSource.includes("expired: !invalidExpiry && expiry.getTime() <= Date.now()"));
-  assert.ok(organizationsPageSource.includes('console.warn("Organization invitation listing failed.")'));
-  assert.ok(organizationsPageSource.includes('console.warn("Organization invitation cancellation permission check failed.")'));
+  assert.ok(organizationsPageSource.includes('canListInvitations = listPermission.success || cancelPermission.success'));
+  assert.ok(organizationsPageSource.includes('console.warn("Organization invitation permission or listing check failed.")'));
   assert.ok(authConfigSource.includes("LIMIT 101"));
   assert.ok(authConfigSource.includes('WHERE "organizationId" = $1 AND "status" = \'pending\''));
   assert.ok(organizationsPageSource.includes("canListInvitations ?"));
