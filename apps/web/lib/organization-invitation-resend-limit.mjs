@@ -63,9 +63,14 @@ function pruneWindows(requestWindows, providerAttemptWindows, now) {
 export function createOrganizationInvitationResendLimiters() {
   const requestWindows = new Map();
   const providerAttemptWindows = new Map();
+  let lastPrunedWindowStart = null;
 
   return {
     prune(now = Date.now()) {
+      if (!Number.isFinite(now)) return;
+      const windowStart = Math.floor(now / RESEND_WINDOW_MS) * RESEND_WINDOW_MS;
+      if (lastPrunedWindowStart === windowStart) return;
+      lastPrunedWindowStart = windowStart;
       pruneWindows(requestWindows, providerAttemptWindows, now);
     },
 
