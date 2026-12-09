@@ -29,6 +29,7 @@ function isSameOriginMutation(request: Request): boolean {
 type ParsedRequestBody =
   | { readonly kind: "ok"; readonly value: unknown }
   | { readonly kind: "too_large" }
+  | { readonly kind: "timeout" }
   | { readonly kind: "invalid" };
 
 async function readBoundedJson(request: Request): Promise<ParsedRequestBody> {
@@ -60,9 +61,12 @@ async function readBoundedJson(request: Request): Promise<ParsedRequestBody> {
       }
       chunks.push(value);
     }
-  } catch {
+  } catch (error) {
     await reader.cancel().catch(() => undefined);
-    return { kind: "invalid" };
+    return error instanceof Error &&
+      error.message === "Invitation request body read timed out."
+      ? { kind: "timeout" }
+      : { kind: "invalid" };
   } finally {
     if (readTimeout !== undefined) {
       clearTimeout(readTimeout);
@@ -122,6 +126,12 @@ export async function POST(request: Request): Promise<Response> {
       { status: 413, headers: privateHeaders },
     );
   }
+  if (parsedBody.kind === "timeout") {
+    return Response.json(
+      { message: "The invitation request body was not received in time." },
+      { status: 408, headers: privateHeaders },
+    );
+  }
   if (parsedBody.kind !== "ok") {
     return Response.json(
       { message: "A valid invitation identifier is required." },
@@ -159,6 +169,12 @@ export async function POST(request: Request): Promise<Response> {
       if (error.code === "auth_unavailable" || error.code === "delivery_disabled") {
         return Response.json(
           { message: "Invitation management is temporarily unavailable." },
+          { status: 503, headers: privateHeaders },
+        );
+      }
+      if (error.code === "resend_capacity") {
+        return Response.json(
+          { message: "Invitation resend is temporarily at capacity. Try again later." },
           { status: 503, headers: privateHeaders },
         );
       }
