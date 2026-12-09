@@ -336,7 +336,6 @@ export async function resendPendingOrganizationInvitation(
         throw new Error("The database clock could not be read for resend receipt cleanup.");
       }
       pruneAcceptedResendGenerations(pruneClock.nowAt.getTime());
-      lastAcceptedResendPrelockPruneAt = performance.now();
     } catch (error) {
       console.warn("Organization invitation resend receipt cleanup failed; the bounded in-lock capacity check remains active.", {
         errorName: error instanceof Error ? error.name : "unknown",
