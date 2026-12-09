@@ -279,4 +279,6 @@ test("fails disabled resend before ingress proof and validates ingress before re
     invitationResendRouteSource,
     /x-organization-invitation-resend-ingress/,
   );
+  assert.match(invitationResendRouteSource, /new URL\\(request\\.url\\)\\.origin/);
+  assert.match(invitationResendRouteSource, /requestOrigin === expectedOrigin/);
 });
