@@ -26,6 +26,7 @@ const verificationButtonSource = await readFile(new URL("../components/send-veri
 const organizationsPageSource = await readFile(new URL("../app/organizations/page.tsx", import.meta.url), "utf8");
 const authConfigSource = await readFile(new URL("../lib/auth-config.ts", import.meta.url), "utf8");
 const invitationManagerSource = await readFile(new URL("../components/organization-invitation-manager.tsx", import.meta.url), "utf8");
+const invitationManagerStateSource = await readFile(new URL("../lib/organization-invitation-manager-state.mjs", import.meta.url), "utf8");
 const invitationResendRouteSource = await readFile(new URL("../app/api/organizations/invitations/resend/route.ts", import.meta.url), "utf8");
 
 test("enables email/password auth with an explicit password policy", () => {
@@ -248,16 +249,17 @@ test("bounds pending invitation reads and separates list from cancellation permi
   assert.ok(cancelStart >= 0 && resendStart > cancelStart);
   assert.match(invitationManagerSource, /activeInvitationMutationRef\.current/);
   assert.match(invitationManagerSource, /if \(activeInvitationMutationRef\.current\) return/);
-  assert.match(invitationManagerSource, /activeResendControllerRef\.current\?\.abort\("unmounted"\)/);
+  assert.match(invitationManagerSource, /abortInvitationResendOnUnmount\(activeResendControllerRef\)/);
   assert.match(invitationManagerSource, /mountedRef\.current = false/);
   assert.match(invitationManagerSource, /if \(!mountedRef\.current\) return/);
-  assert.match(invitationManagerSource, /locallyResentInvitationExpiries\.current\.set/);
-  assert.match(invitationManagerSource, /locallyResentInvitationExpiries\.current\.get/);
-  assert.match(invitationManagerSource, /locallyResentInvitationExpiries\.current\.delete/);
-  assert.match(invitationManagerSource, /!hasMore && !incomingIds\.has\(invitationId\)/);
+  assert.match(invitationManagerManagerStateSource, /function mergePendingOrganizationInvitations/);
+  assert.match(invitationManagerStateSource, /function tryAcquireInvitationMutation/);
+  assert.match(invitationManagerStateSource, /function releaseInvitationMutation/);
+  assert.match(invitationManagerStateSource, /function abortInvitationResendOnUnmount/);
+  assert.match(invitationManagerSource, /mergePendingOrganizationInvitations\(/);
   assert.match(invitationManagerSource, /if \(!mountedRef\.current \|\| controller\.signal\.aborted\)/);
   const cancelMutationLock = invitationManagerSource.indexOf(
-    "activeInvitationMutationRef.current = true",
+    "tryAcquireInvitationMutation(activeInvitationMutationRef)",
     cancelStart,
   );
   const cancelRequest = invitationManagerSource.indexOf(
@@ -265,7 +267,7 @@ test("bounds pending invitation reads and separates list from cancellation permi
     cancelStart,
   );
   const resendMutationLock = invitationManagerSource.indexOf(
-    "activeInvitationMutationRef.current = true",
+    "tryAcquireInvitationMutation(activeInvitationMutationRef)",
     resendStart,
   );
   const resendRequest = invitationManagerSource.indexOf(
@@ -274,7 +276,8 @@ test("bounds pending invitation reads and separates list from cancellation permi
   );
   assert.ok(cancelMutationLock >= 0 && cancelMutationLock < cancelRequest);
   assert.ok(resendMutationLock >= 0 && resendMutationLock < resendRequest);
-  assert.match(invitationManagerSource, /activeInvitationMutationRef.current = false/);
+  assert.match(invitationManagerSource, /releaseInvitationMutation\(activeInvitationMutationRef\)/);
+
   assert.match(invitationManagerSource, /controller\.signal\.aborted/);
   assert.match(invitationManagerSource, /controller\.signal\.reason !== "unmounted"/);
   assert.match(invitationManagerSource, /controller\.abort\("timeout"\)/);
