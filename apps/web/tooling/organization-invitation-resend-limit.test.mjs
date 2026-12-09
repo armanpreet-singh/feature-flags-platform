@@ -64,3 +64,31 @@ test("limits authenticated request probes before invitation lookup", () => {
   assert.equal(denied.allowed, false);
   assert.ok(denied.retryAfterSeconds > 0);
 });
+
+test("rejects invalid request-quota identities and timestamps", () => {
+  assert.equal(consumeOrganizationInvitationResendRequestSlot("", firstWindow).allowed, false);
+  assert.equal(
+    consumeOrganizationInvitationResendRequestSlot("invalid-request-clock", Number.NaN).allowed,
+    false,
+  );
+});
+
+test("fails closed rather than evicting active per-user quota entries", () => {
+  for (let index = 0; index < 5_000; index += 1) {
+    const result = consumeOrganizationInvitationResendRequestSlot(
+      "capacity-user-" + index,
+      firstWindow,
+    );
+    assert.equal(result.allowed, true);
+  }
+  const overflow = consumeOrganizationInvitationResendRequestSlot(
+    "capacity-user-overflow",
+    firstWindow,
+  );
+  assert.equal(overflow.allowed, false);
+  const existing = consumeOrganizationInvitationResendRequestSlot(
+    "capacity-user-0",
+    firstWindow + 10,
+  );
+  assert.equal(existing.allowed, true);
+});
