@@ -40,6 +40,17 @@ export function OrganizationInvitationManager({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const locallyCancelledInvitationIds = useRef(new Set<string>());
+  const mountedRef = useRef(true);
+  const activeResendControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      activeResendControllerRef.current?.abort();
+      activeResendControllerRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     // A refresh may return a stale copy while a cancellation is settling.
@@ -80,8 +91,9 @@ export function OrganizationInvitationManager({
     setConfirmingInvitationId(null);
     setPendingResendInvitationId(invitationId);
 
+    const controller = new AbortController();
+    activeResendControllerRef.current = controller;
     try {
-      const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 90_000);
       let response: Response;
       try {
@@ -94,11 +106,14 @@ export function OrganizationInvitationManager({
       } finally {
         clearTimeout(timeoutId);
       }
+      if (!mountedRef.current) return;
+
       const payload = await response.json().catch(() => ({})) as {
         expiresAt?: string;
         resent?: boolean;
         message?: string;
       };
+      if (!mountedRef.current) return;
 
       if (
         !response.ok ||
@@ -126,11 +141,18 @@ export function OrganizationInvitationManager({
           : "This invitation was resent recently. No additional email was sent.",
       );
     } catch {
-      setError(
-        "The resend could not be confirmed. Refresh the page to verify its status before retrying.",
-      );
+      if (mountedRef.current) {
+        setError(
+          "The resend could not be confirmed. Refresh the page to verify its status before retrying.",
+        );
+      }
     } finally {
-      setPendingResendInvitationId(null);
+      if (activeResendControllerRef.current === controller) {
+        activeResendControllerRef.current = null;
+      }
+      if (mountedRef.current) {
+        setPendingResendInvitationId(null);
+      }
     }
   }
 
