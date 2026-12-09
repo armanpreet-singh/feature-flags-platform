@@ -1,5 +1,6 @@
 import {
   OrganizationInvitationResendError,
+  organizationInvitationResendEnabled,
   resendPendingOrganizationInvitation,
 } from "@/lib/auth";
 import { consumeOrganizationInvitationResendPreAuthSlot } from "@/lib/organization-invitation-resend-limit.mjs";
@@ -212,6 +213,13 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json(
       { message: "This invitation request is not allowed." },
       { status: 403, headers: privateHeaders },
+    );
+  }
+
+  if (!organizationInvitationResendEnabled) {
+    return Response.json(
+      { message: "Invitation management is temporarily unavailable." },
+      { status: 503, headers: privateHeaders },
     );
   }
 
