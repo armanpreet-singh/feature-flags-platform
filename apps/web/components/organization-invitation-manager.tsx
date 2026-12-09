@@ -77,6 +77,7 @@ export function OrganizationInvitationManager({
   async function resendInvitation(invitationId: string) {
     setError(null);
     setNotice(null);
+    setConfirmingInvitationId(null);
     setPendingResendInvitationId(invitationId);
 
     try {
@@ -92,8 +93,17 @@ export function OrganizationInvitationManager({
         message?: string;
       };
 
-      if (!response.ok || typeof payload.expiresAt !== "string") {
+      if (
+        !response.ok ||
+        typeof payload.expiresAt !== "string" ||
+        typeof payload.resent !== "boolean"
+      ) {
         setError(payload.message ?? "We could not resend this invitation. Refresh and try again.");
+        return;
+      }
+      const expiresAtDate = new Date(payload.expiresAt);
+      if (Number.isNaN(expiresAtDate.getTime()) || expiresAtDate.getTime() <= Date.now()) {
+        setError("The invitation response was invalid. Refresh and try again.");
         return;
       }
       const expiresAt = payload.expiresAt;
