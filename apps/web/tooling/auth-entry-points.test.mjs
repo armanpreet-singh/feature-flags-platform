@@ -287,7 +287,7 @@ test("fails disabled resend before ingress proof and validates ingress before re
     invitationResendRouteSource,
     /x-organization-invitation-resend-ingress/,
   );
-  assert.match(invitationResendRouteSource, /new URL\\(request\\.url\\)\\.origin/);
+  assert.ok(invitationResendRouteSource.includes("requestOrigin = new URL(request.url).origin;"));
   assert.match(invitationResendRouteSource, /requestOrigin === expectedOrigin/);
   assert.ok(
     invitationResendRouteSource.includes("organizationInvitationResendIngressToken"),
@@ -302,4 +302,8 @@ test("fails disabled resend before ingress proof and validates ingress before re
       bodyRead,
     "The trusted ingress proof must be checked before reading request bodies",
   );
+  const status429 = invitationResendRouteSource.indexOf("status: 429");
+  const retryAfter = invitationResendRouteSource.indexOf('"Retry-After"');
+  assert.ok(status429 > 0, "Rate-limited resend errors must return HTTP 429");
+  assert.ok(retryAfter > status429, "Rate-limited resend responses must include Retry-After");
 });
