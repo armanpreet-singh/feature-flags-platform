@@ -1277,3 +1277,6 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Controls:** Authorized managers can cancel a pending invitation through Better Auth `cancelInvitation` after a confirmation step. The component removes the canceled row, reports success/failure and does not display provider details.
 - **Validation:** Disposable-PostgreSQL auth integration proves owners and admins can list pending invitations, members cannot list or cancel them, and the page renders without invitation details when an active membership has become stale. It restores active-organization state in `finally` blocks. Source contracts cover canonical permission use, safe list/expiry handling and UI cancellation/state refresh. Exact-head CI, CodeQL, dependency audit and Robin review results are pending.
 - **Boundaries:** No re-send support; the existing creation sender's failure compensation is not assumed safe for re-send. No role editing, organization rename/delete, migration, dependency, live email send, provider secret, Neon/production database operation or deployment.
+
+
+Review-budget cleanup: the workflow uses a 280,000-character Robin input cap only for PR #153; all other pull requests retain the 120,000-character default. Remove the PR #153 conditional and keep both Robin configs at 120,000 after this PR merges.
