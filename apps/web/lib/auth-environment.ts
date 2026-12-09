@@ -6,6 +6,7 @@ export function isOrganizationInvitationResendRouteEnabled(
     | "invitationEmailMode"
     | "invitationResendSingleInstanceConfirmed"
     | "invitationResendIngressRateLimitConfirmed"
+    | "invitationResendIngressToken"
     | "invitationResendLifetimePolicyConfirmed"
     | "nodeEnvironment"
     | "isCi"
@@ -37,6 +38,11 @@ export function isOrganizationInvitationResendRouteEnabled(
     // acknowledgements; local stub delivery is handled above.
     return (
       configuration.invitationResendIngressRateLimitConfirmed &&
+      Boolean(
+        configuration.invitationResendIngressToken &&
+        configuration.invitationResendIngressToken.length >= 32 &&
+        configuration.invitationResendIngressToken.trim() === configuration.invitationResendIngressToken
+      ) &&
       configuration.invitationResendLifetimePolicyConfirmed
     );
   }
@@ -46,6 +52,11 @@ export function isOrganizationInvitationResendRouteEnabled(
     configuration.nodeEnvironment === "production" &&
     configuration.invitationResendSingleInstanceConfirmed &&
     configuration.invitationResendIngressRateLimitConfirmed &&
+    Boolean(
+      configuration.invitationResendIngressToken &&
+      configuration.invitationResendIngressToken.length >= 32 &&
+      configuration.invitationResendIngressToken.trim() === configuration.invitationResendIngressToken
+    ) &&
     configuration.invitationResendLifetimePolicyConfirmed
   );
 }
@@ -58,6 +69,7 @@ export interface BetterAuthEnvironment {
   invitationEmailMode: InvitationEmailMode;
   invitationResendSingleInstanceConfirmed: boolean;
   invitationResendIngressRateLimitConfirmed: boolean;
+  invitationResendIngressToken?: string;
   invitationResendLifetimePolicyConfirmed: boolean;
   nodeEnvironment: string | undefined;
   isCi: boolean;
@@ -96,6 +108,8 @@ export function loadBetterAuthEnvironment(
     source.ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED === "true";
   const invitationResendIngressRateLimitConfirmed =
     source.ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED === "true";
+  const invitationResendIngressToken =
+    source.ORGANIZATION_INVITATION_RESEND_INGRESS_TOKEN;
   const invitationResendLifetimePolicyConfirmed =
     source.ORGANIZATION_INVITATION_RESEND_LIFETIME_POLICY_CONFIRMED === "true";
   const isResendCiStubConfirmed =
@@ -195,6 +209,7 @@ export function loadBetterAuthEnvironment(
     invitationEmailMode: invitationEmailMode as InvitationEmailMode,
     invitationResendSingleInstanceConfirmed,
     invitationResendIngressRateLimitConfirmed,
+    ...(invitationResendIngressToken ? { invitationResendIngressToken } : {}),
     invitationResendLifetimePolicyConfirmed,
     nodeEnvironment: source.NODE_ENV,
     isCi: source.CI === "true",
