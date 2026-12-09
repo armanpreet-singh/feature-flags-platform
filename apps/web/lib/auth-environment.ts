@@ -46,34 +46,22 @@ export function isOrganizationInvitationResendRouteEnabled(
     return false;
   }
 
-  if (
-    configuration.nodeEnvironment === "development" ||
-    configuration.nodeEnvironment === "test"
-  ) {
-    // Real mail outside production still requires the two external policy
-    // acknowledgements; local stub delivery is handled above.
-    return (
-      configuration.invitationResendSingleInstanceConfirmed &&
-      configuration.invitationResendIngressRateLimitConfirmed &&
-      Boolean(
-        configuration.invitationResendIngressToken &&
-        configuration.invitationResendIngressToken.length >= 32 &&
-        configuration.invitationResendIngressToken.trim() === configuration.invitationResendIngressToken
-      ) &&
-      configuration.invitationResendLifetimePolicyConfirmed
-    );
-  }
+  const knownRuntime = ["development", "test", "production"].includes(
+    configuration.nodeEnvironment ?? "",
+  );
+  const hasValidIngressToken =
+    typeof configuration.invitationResendIngressToken === "string" &&
+    configuration.invitationResendIngressToken.length >= 32 &&
+    configuration.invitationResendIngressToken.trim() ===
+      configuration.invitationResendIngressToken;
 
-  // Production and any unknown/unset runtime mode fail closed.
+  // Quotas and idempotency receipts are process-local, so real delivery is
+  // fail-closed unless every runtime has the same ingress and topology gates.
   return (
-    configuration.nodeEnvironment === "production" &&
+    knownRuntime &&
     configuration.invitationResendSingleInstanceConfirmed &&
     configuration.invitationResendIngressRateLimitConfirmed &&
-    Boolean(
-      configuration.invitationResendIngressToken &&
-      configuration.invitationResendIngressToken.length >= 32 &&
-      configuration.invitationResendIngressToken.trim() === configuration.invitationResendIngressToken
-    ) &&
+    hasValidIngressToken &&
     configuration.invitationResendLifetimePolicyConfirmed
   );
 }
