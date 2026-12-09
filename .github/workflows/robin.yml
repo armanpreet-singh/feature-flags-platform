@@ -51,7 +51,7 @@ jobs:
     with:
       agent-mode: off
       request-changes: false
-      max-diff-size: "70000"
+      max-diff-size: "120000"
       reasoning-effort: low
       review-on-synchronize: true
     secrets:
