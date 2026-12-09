@@ -7,7 +7,7 @@ import {
   isValidTrustedInvitationResendIngressToken,
 } from "../lib/organization-invitation-ingress.mjs";
 
-const ingressSecret = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+const ingressSecret = "8f3a1c6e9b2d4f70a5c8e1f304769b2d6c0f8a3e1d5b9c72e4a7d1f8053b6c92";
 
 test("accepts only an exact trusted ingress token", () => {
   assert.equal(
