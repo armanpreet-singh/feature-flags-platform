@@ -2,9 +2,9 @@ import {
   OrganizationInvitationResendError,
   organizationInvitationResendEnabled,
   organizationInvitationResendIngressRequired,
-  organizationInvitationResendIngressToken,
   resendPendingOrganizationInvitation,
 } from "@/lib/auth";
+import { organizationInvitationResendIngressToken } from "@/lib/auth-config";
 import { isOrganizationInvitationResendIngressAuthorized } from "@/lib/organization-invitation-ingress.mjs";
 
 export const runtime = "nodejs";
