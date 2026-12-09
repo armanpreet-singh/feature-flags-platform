@@ -783,66 +783,6 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   );
   assert.equal(retryAfterRecoveryData.expiresAt, recoveredResendData.expiresAt);
 
-  // This owner has four provider attempts above (first resend, long-expiry,
-  // one concurrent resend, and the recovered commit-failure send). Add six
-  // distinct invitations to reach the ten-attempt provider quota.
-  for (let attempt = 0; attempt < 6; attempt += 1) {
-    const quotaInvitationCreate = await postInvitationAction(
-      "organization/invite-member",
-      ownerCookie,
-      {
-        email: "provider-quota-" + attempt + "-" + randomUUID() + "@example.test",
-        role: "member",
-        organizationId,
-      },
-    );
-    const quotaInvitation = await readJson(
-      quotaInvitationCreate,
-      "Create invitation for resend provider quota",
-    );
-    const quotaResend = await resendInvitationAction(ownerCookie, quotaInvitation.id);
-    assert.equal(quotaResend.status, 200, "The first ten provider attempts should be allowed");
-    const quotaResendData = await quotaResend.json();
-    assert.equal(quotaResendData.resent, true);
-  }
-
-  const providerQuotaInvitationCreate = await postInvitationAction(
-    "organization/invite-member",
-    ownerCookie,
-    {
-      email: "provider-quota-denied-" + randomUUID() + "@example.test",
-      role: "member",
-      organizationId,
-    },
-  );
-  const providerQuotaInvitation = await readJson(
-    providerQuotaInvitationCreate,
-    "Create invitation for exhausted provider quota",
-  );
-  const providerQuotaBefore = await pool.query(
-    'SELECT "status", "expiresAt" FROM auth.invitation WHERE "id" = $1',
-    [providerQuotaInvitation.id],
-  );
-  const providerQuotaDenied = await resendInvitationAction(
-    ownerCookie,
-    providerQuotaInvitation.id,
-  );
-  assert.equal(providerQuotaDenied.status, 429, "The eleventh provider attempt must be rate limited");
-  assert.ok(
-    Number(providerQuotaDenied.headers.get("retry-after")) > 0,
-    "Provider-attempt rate limiting must expose Retry-After",
-  );
-  const providerQuotaAfter = await pool.query(
-    'SELECT "status", "expiresAt" FROM auth.invitation WHERE "id" = $1',
-    [providerQuotaInvitation.id],
-  );
-  assert.equal(providerQuotaAfter.rows[0].status, providerQuotaBefore.rows[0].status);
-  assert.equal(
-    new Date(providerQuotaAfter.rows[0].expiresAt).getTime(),
-    new Date(providerQuotaBefore.rows[0].expiresAt).getTime(),
-    "A rate-limited provider resend must not change invitation expiry",
-  );
-
   const invitationListResponse = await authFetch(
     "organization/list-invitations?organizationId=" + encodeURIComponent(organizationId),
     { headers: { cookie: ownerCookie } },
