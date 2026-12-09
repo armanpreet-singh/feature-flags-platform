@@ -2,16 +2,14 @@
 
 Repository: https://github.com/armanpreet-singh/feature-flags-platform
 
-## Current authoritative state (2026-12-05)
+## Current authoritative state (2026-12-09)
 
-- `main` is at QA-010 merge commit `7c702d4dcf0758746ee8b83a36ceb71d056db779`.
-- PR [#125](https://github.com/armanpreet-singh/feature-flags-platform/pull/125) / QA-010 is merged. Final PR head `3b10a632630c684c0e76b9c6bacc9abbf76dbe36` passed CI [#47525635958](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47525635958) (all 65 steps) and Security [#47525635988](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/47525635988) (dependency audit and CodeQL).
-- PR [#127](https://github.com/armanpreet-singh/feature-flags-platform/pull/127) was closed as superseded; its browser-mouse checkbox correction was ported into #125.
-- All 3 inline review threads on PR #125 were resolved. QA-010 includes accepted/revoked lifecycle verification, shared query helper, independent browser/database cleanup, all-engine failure aggregation and strict state-scoped selectors.
-- **Current chunk:** QA-011 — cross-browser approval delegation decline and expiry lifecycle smoke on `test/qa-011-cross-browser-delegation-decline-expiry`, based on the merge commit above.
-- **QA-011 acceptance:** in Chromium, Firefox and WebKit, verify the intended delegate can decline a pending grant (persisted `declined_at` and delegate audit actor); force only a disposable CI grant's expiry deadline into the past; verify expired UI/action suppression; trigger the existing lazy-expiry API path by creating a replacement; verify persisted expiry and the service audit actor; then release the replacement slot. Preserve every earlier QA browser journey and pass exact-head CI/Security.
-- **Guardrails:** Test harness/CI/docs only. Do not change application routes, permissions, product runtime or schema. Use loopback app/API, disposable CI PostgreSQL and stub email only. No Neon/production database writes/migrations, live email, provider/secret changes or deployments. Do not merge without explicit owner instruction.
-- Older chunk notes below are historical. For the current baseline, acceptance and implementation state, use `docs/DEVELOPMENT_HANDOFF.md` and `docs/DEVELOPMENT_ROADMAP.md`.
+- `main` is at ORG-009 / PR #152 merge commit `34613fcc51211891854367293b7cc4175e261348`.
+- ORG-009 adds bounded pending-invitation administration on `/organizations`; PR #152 final-head CI [#48251372024](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48251372024) and Security [#48251372037](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48251372037) passed.
+- **Current chunk:** ORG-010 — safe pending-invitation re-send on `feat/org-010-safe-invitation-resend`, based on the ORG-009 merge above. The branch contains the guarded route, locked-row sender, resend UI and disposable-PostgreSQL/source/unit coverage. Open/verify the PR and fix any exact-head CI or Security findings before considering the chunk complete.
+- **ORG-010 acceptance:** active-organization session scope and Better Auth `invitation:create`; same-origin mutation; no browser-supplied organization ID; only active, unexpired pending invitation; preserve recipient/role and single canonical row; five-minute database-clock idempotency; expiry extended only after provider acceptance and never shortened; failure preserves existing pending row/expiry. Verify owner/admin success, member denial, anonymous/cross-origin rejection, canceled/expired denial and retry behavior.
+- **Guardrails:** Do not use Better Auth's built-in `resend: true` path. Do not configure a real sender/key, send live email, change provider resources/secrets, apply Neon/production migrations or deploy. CI uses the mail stub; the production stub path remains disabled. Do not merge without explicit owner instruction.
+- ORG-010 must not add a schema migration or dependency. Production readiness remains BLOCKED with 12 open gates.
 
 ## Read before changing anything
 
