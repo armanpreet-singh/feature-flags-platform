@@ -133,3 +133,37 @@ test("prunes prior fixed-window entries immediately after rollover", () => {
     { allowed: true, retryAfterSeconds: 0 },
   );
 });
+
+
+test("reclaims stale entries when rollover happened below high-water mark", () => {
+  const limiters = createOrganizationInvitationResendLimiters();
+  const beforeRollover = firstWindow - 1;
+
+  for (let index = 0; index < 3_000; index += 1) {
+    assert.equal(
+      limiters.consumeRequestSlot("stale-user-" + index, beforeRollover).allowed,
+      true,
+    );
+  }
+
+  const currentWindow = firstWindow + hour;
+  // This first new-window prune runs below the 75% threshold and must not mark
+  // the window as fully pruned because no map scan occurred.
+  limiters.prune(currentWindow);
+  for (let index = 0; index < 2_000; index += 1) {
+    assert.equal(
+      limiters.consumeRequestSlot("current-user-" + index, currentWindow).allowed,
+      true,
+    );
+  }
+
+  // At capacity, a new subject triggers a forced stale-window sweep.
+  const recovered = limiters.consumeRequestSlot("after-capacity-reclaim", currentWindow);
+  assert.deepEqual(recovered, { allowed: true, retryAfterSeconds: 0 });
+  // Existing active-window subjects remain tracked and can continue to use
+  // their own per-user quota without being evicted by capacity recovery.
+  assert.deepEqual(
+    limiters.consumeRequestSlot("current-user-0", currentWindow + 1),
+    { allowed: true, retryAfterSeconds: 0 },
+  );
+});
