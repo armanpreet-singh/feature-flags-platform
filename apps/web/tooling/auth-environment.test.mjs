@@ -207,19 +207,51 @@ test("enables the resend route only in known safe runtime modes", () => {
     RESEND_FROM_EMAIL: "Feature Flags <invites@example.test>",
   });
 
-  assert.equal(isOrganizationInvitationResendRouteEnabled(parsed, "production"), false);
-  assert.equal(isOrganizationInvitationResendRouteEnabled(parsed, undefined), false);
-  assert.equal(isOrganizationInvitationResendRouteEnabled(parsed, "preview"), false);
+  assert.equal(isOrganizationInvitationResendRouteEnabled(parsed), false);
   assert.equal(
-    isOrganizationInvitationResendRouteEnabled({
-      ...parsed,
-      invitationResendSingleInstanceConfirmed: true,
-      invitationResendIngressRateLimitConfirmed: true,
-    }, "production"),
+    isOrganizationInvitationResendRouteEnabled(loadBetterAuthEnvironment({
+      ...productionResend,
+      NODE_ENV: undefined,
+    })),
+    false,
+  );
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled(loadBetterAuthEnvironment({
+      ...productionResend,
+      NODE_ENV: "preview",
+      ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED: "true",
+      ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED: "true",
+    })),
+    false,
+  );
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled(loadBetterAuthEnvironment({
+      ...productionResend,
+      ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED: "true",
+      ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED: "true",
+    })),
     true,
   );
-  assert.equal(isOrganizationInvitationResendRouteEnabled(parsed, "development"), true);
-  assert.equal(isOrganizationInvitationResendRouteEnabled(parsed, "test"), true);
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled(loadBetterAuthEnvironment({
+      ...validEnvironment,
+      NODE_ENV: "development",
+      ORGANIZATION_INVITATION_EMAIL_MODE: "resend",
+      RESEND_API_KEY: "re_ci-only-secret",
+      RESEND_FROM_EMAIL: "Feature Flags <invites@example.test>",
+    })),
+    true,
+  );
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled(loadBetterAuthEnvironment({
+      ...validEnvironment,
+      NODE_ENV: "test",
+      ORGANIZATION_INVITATION_EMAIL_MODE: "resend",
+      RESEND_API_KEY: "re_ci-only-secret",
+      RESEND_FROM_EMAIL: "Feature Flags <invites@example.test>",
+    })),
+    true,
+  );
   const stub = loadBetterAuthEnvironment({
     ...validEnvironment,
     BETTER_AUTH_URL: "https://auth.example.test",
@@ -227,6 +259,15 @@ test("enables the resend route only in known safe runtime modes", () => {
     CI: "true",
     ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
   });
-  assert.equal(isOrganizationInvitationResendRouteEnabled(stub, "production", true), true);
-  assert.equal(isOrganizationInvitationResendRouteEnabled(stub, "production", false), false);
+  assert.equal(isOrganizationInvitationResendRouteEnabled(stub), true);
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled(loadBetterAuthEnvironment({
+      ...validEnvironment,
+      BETTER_AUTH_URL: "https://auth.example.test",
+      NODE_ENV: "production",
+      CI: "false",
+      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+    })),
+    false,
+  );
 });
