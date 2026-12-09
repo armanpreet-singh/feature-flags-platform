@@ -14,7 +14,15 @@ const { loadEnvConfig } = requireNext("@next/env");
 
 import { getWebStartHost } from "../lib/web-start-host.mjs";
 
-const command = process.argv[2] === "dev" ? "dev" : "start";
+const wrapperArguments = process.argv.slice(2);
+if (
+  wrapperArguments.length > 1 ||
+  (wrapperArguments.length === 1 && !["dev", "start"].includes(wrapperArguments[0]))
+) {
+  process.stderr.write("Usage: node tooling/start-web.mjs [dev|start]\\n");
+  process.exit(2);
+}
+const command = wrapperArguments[0] ?? "start";
 // Match Next.js environment-file loading before making a bind/security decision.
 // Existing process.env values retain precedence over .env.local/.env files.
 loadEnvConfig(process.cwd(), command === "dev");
@@ -66,10 +74,14 @@ if (process.env.FEATURE_FLAGS_WEB_START_DRY_RUN === "true") {
     process.exit(1);
   }
   // Safe wrapper diagnostics for CI contract tests; this path never spawns Next.js.
+  const stubMode = process.env.ORGANIZATION_INVITATION_EMAIL_MODE === "stub";
+  const loopbackBound = ["127.0.0.1", "::1", "localhost"].includes(host);
   const dryRunRecord = JSON.stringify({
     host,
     args: nextArguments.slice(1),
-    wrapperConfirmed: true,
+    stubMode,
+    loopbackBound,
+    wrapperConfirmed: !stubMode || loopbackBound,
   }) + String.fromCharCode(10);
   await new Promise((resolve) => process.stdout.write(dryRunRecord, resolve));
   process.exit(0);
