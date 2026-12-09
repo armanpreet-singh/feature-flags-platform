@@ -1,5 +1,31 @@
 export type InvitationEmailMode = "disabled" | "resend" | "stub";
 
+export function isOrganizationInvitationResendRouteEnabled(
+  configuration: Pick<
+    BetterAuthEnvironment,
+    "invitationEmailMode" | "invitationResendSingleInstanceConfirmed" | "invitationResendIngressRateLimitConfirmed"
+  >,
+  nodeEnvironment: string | undefined,
+): boolean {
+  if (configuration.invitationEmailMode === "stub") {
+    return nodeEnvironment === "development" || nodeEnvironment === "test";
+  }
+  if (configuration.invitationEmailMode !== "resend") {
+    return false;
+  }
+
+  if (nodeEnvironment === "development" || nodeEnvironment === "test") {
+    return true;
+  }
+
+  // Production and any unknown/unset runtime mode fail closed.
+  return (
+    nodeEnvironment === "production" &&
+    configuration.invitationResendSingleInstanceConfirmed &&
+    configuration.invitationResendIngressRateLimitConfirmed
+  );
+}
+
 export interface BetterAuthEnvironment {
   secret: string;
   baseUrl: string;
