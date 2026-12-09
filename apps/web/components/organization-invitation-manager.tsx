@@ -40,15 +40,12 @@ export function OrganizationInvitationManager({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const locallyCancelledInvitationIds = useRef(new Set<string>());
-  const mountedRef = useRef(true);
   const activeResendControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    mountedRef.current = true;
     setPendingResendInvitationId(null);
     return () => {
-      mountedRef.current = false;
-      activeResendControllerRef.current?.abort();
+      activeResendControllerRef.current?.abort("unmounted");
       activeResendControllerRef.current = null;
     };
   }, []);
@@ -95,7 +92,7 @@ export function OrganizationInvitationManager({
     const controller = new AbortController();
     activeResendControllerRef.current = controller;
     try {
-      const timeoutId = setTimeout(() => controller.abort(), 90_000);
+      const timeoutId = setTimeout(() => controller.abort("timeout"), 90_000);
       let response: Response;
       try {
         response = await fetch("/api/organizations/invitations/resend", {
@@ -107,7 +104,7 @@ export function OrganizationInvitationManager({
       } finally {
         clearTimeout(timeoutId);
       }
-      if (!mountedRef.current) return;
+      if (controller.signal.reason === "unmounted") return;
 
       const payload = await response.json().catch(() => ({})) as {
         expiresAt?: string;
@@ -142,7 +139,7 @@ export function OrganizationInvitationManager({
           : "This invitation was resent recently. No additional email was sent.",
       );
     } catch {
-      if (mountedRef.current) {
+      if (controller.signal.reason !== "unmounted") {
         setError(
           "The resend could not be confirmed. Refresh the page to verify its status before retrying.",
         );
@@ -151,7 +148,7 @@ export function OrganizationInvitationManager({
       if (activeResendControllerRef.current === controller) {
         activeResendControllerRef.current = null;
       }
-      if (mountedRef.current) {
+      if (controller.signal.reason !== "unmounted") {
         setPendingResendInvitationId(null);
       }
     }
