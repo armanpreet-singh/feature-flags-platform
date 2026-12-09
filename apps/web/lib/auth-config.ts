@@ -61,13 +61,10 @@ type ResendPoolGlobal = typeof globalThis & {
 };
 
 const resendPoolGlobal = globalThis as ResendPoolGlobal;
-let invitationResendPool: Pool | null = null;
+let invitationResendPool: Pool | null =
+  resendPoolGlobal.__organizationInvitationResendPool ?? null;
 
 function getInvitationResendPool(): Pool {
-  if (!invitationResendPool && process.env.NODE_ENV === "development") {
-    invitationResendPool = resendPoolGlobal.__organizationInvitationResendPool ?? null;
-  }
-
   if (!invitationResendPool) {
     const resendPool = new Pool({
       connectionString: environment.databaseUrl,
@@ -81,9 +78,7 @@ function getInvitationResendPool(): Pool {
       });
     });
     invitationResendPool = resendPool;
-    if (process.env.NODE_ENV === "development") {
-      resendPoolGlobal.__organizationInvitationResendPool = resendPool;
-    }
+    resendPoolGlobal.__organizationInvitationResendPool = resendPool;
   }
   return invitationResendPool;
 }
