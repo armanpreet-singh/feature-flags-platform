@@ -33,6 +33,7 @@ const RESEND_LOCK_TIMEOUT_MS = 15_000;
 const RESEND_STATEMENT_TIMEOUT_MS = 25_000;
 const RESEND_IDLE_TRANSACTION_TIMEOUT_MS = 25_000;
 const AUTH_API_OPERATION_TIMEOUT_MS = 3_000;
+const AUTH_API_OPERATION_TIMEOUT_MS = 3_000;
 
 const pool = new Pool({
   connectionString: environment.databaseUrl,
