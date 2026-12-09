@@ -18,6 +18,10 @@ import {
 } from "./organization-invitation-email";
 import { createPasswordResetEmailSender } from "./password-reset-email";
 import {
+  createResendAuthOperationRunner,
+  ResendAuthCapacityError,
+} from "./organization-invitation-auth-budget.mjs";
+import {
   consumeOrganizationInvitationResendRequestSlot,
   consumeOrganizationInvitationResendSlot,
   pruneOrganizationInvitationResendLimitWindows,
@@ -33,6 +37,10 @@ const RESEND_LOCK_TIMEOUT_MS = 15_000;
 const RESEND_STATEMENT_TIMEOUT_MS = 25_000;
 const RESEND_IDLE_TRANSACTION_TIMEOUT_MS = 25_000;
 const AUTH_API_OPERATION_TIMEOUT_MS = 3_000;
+const resendAuthOperationRunner = createResendAuthOperationRunner({
+  maxOutstanding: 8,
+  timeoutMs: AUTH_API_OPERATION_TIMEOUT_MS,
+});
 
 const pool = new Pool({
   connectionString: environment.databaseUrl,
@@ -167,26 +175,6 @@ const acceptedResendGenerations = new Map<
   { readonly expiresAt: Date; readonly generationAt: number }
 >();
 
-async function withResendDependencyTimeout<T>(
-  operation: Promise<T>,
-  operationName: string,
-): Promise<T> {
-  let timeoutId: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<never>((_, reject) => {
-    timeoutId = setTimeout(
-      () => reject(new Error(`Organization invitation resend ${operationName} timed out.`)),
-      AUTH_API_OPERATION_TIMEOUT_MS,
-    );
-  });
-  try {
-    return await Promise.race([operation, deadline]);
-  } finally {
-    if (timeoutId !== undefined) {
-      clearTimeout(timeoutId);
-    }
-  }
-}
-
 const MAX_ACCEPTED_RESEND_GENERATIONS = 10_000;
 
 function pruneAcceptedResendGenerations(now: number): void {
@@ -211,11 +199,14 @@ export async function resendPendingOrganizationInvitation(
 
   let session: Awaited<ReturnType<typeof auth.api.getSession>>;
   try {
-    session = await withResendDependencyTimeout(
-      auth.api.getSession({ headers: requestHeaders }),
+    session = await resendAuthOperationRunner.run(
+      () => auth.api.getSession({ headers: requestHeaders }),
       "session lookup",
-    );
+    ) as Awaited<ReturnType<typeof auth.api.getSession>>;
   } catch (error) {
+    if (error instanceof ResendAuthCapacityError) {
+      throw new OrganizationInvitationResendError("resend_capacity", 5);
+    }
     console.warn("Organization invitation resend session check failed.", {
       errorName: error instanceof Error ? error.name : "unknown",
     });
@@ -239,8 +230,8 @@ export async function resendPendingOrganizationInvitation(
   }
 
   try {
-    const permission = await withResendDependencyTimeout(
-      auth.api.hasPermission({
+    const permission = await resendAuthOperationRunner.run(
+      () => auth.api.hasPermission({
         headers: requestHeaders,
         body: {
           organizationId,
@@ -248,13 +239,16 @@ export async function resendPendingOrganizationInvitation(
         },
       }),
       "permission check",
-    );
+    ) as Awaited<ReturnType<typeof auth.api.hasPermission>>;
     if (!permission.success) {
       throw new OrganizationInvitationResendError("not_authorized");
     }
   } catch (error) {
     if (error instanceof OrganizationInvitationResendError) {
       throw error;
+    }
+    if (error instanceof ResendAuthCapacityError) {
+      throw new OrganizationInvitationResendError("resend_capacity", 5);
     }
     console.warn("Organization invitation resend permission check failed.", {
       organizationId,
