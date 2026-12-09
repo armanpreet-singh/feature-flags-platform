@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   consumeOrganizationInvitationResendPreAuthSlot,
   consumeOrganizationInvitationResendRequestSlot,
+  pruneOrganizationInvitationResendLimitWindows,
   consumeOrganizationInvitationResendSlot,
 } from "../lib/organization-invitation-resend-limit.mjs";
 
@@ -109,6 +110,16 @@ test("caps pre-auth resend requests before the route resolves a user session", (
   assert.ok(denied.retryAfterSeconds <= 60);
   assert.deepEqual(
     consumeOrganizationInvitationResendPreAuthSlot(preAuthWindow + 60_000),
+    { allowed: true, retryAfterSeconds: 0 },
+  );
+});
+
+
+test("prunes expired authenticated quota buckets before new invitations are locked", () => {
+  const nextWindow = firstWindow + hour;
+  pruneOrganizationInvitationResendLimitWindows(nextWindow);
+  assert.deepEqual(
+    consumeOrganizationInvitationResendRequestSlot("capacity-user-after-prune", nextWindow),
     { allowed: true, retryAfterSeconds: 0 },
   );
 });
