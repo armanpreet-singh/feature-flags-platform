@@ -212,9 +212,6 @@ export async function resendPendingOrganizationInvitation(
     throw new OrganizationInvitationResendError("auth_unavailable");
   }
 
-  // Opportunistically prune stale receipts before taking a database row lock.
-  pruneAcceptedResendGenerations(Date.now());
-
   const client = await getInvitationResendPool().connect().catch((error: unknown) => {
     console.warn("Organization invitation resend pool acquisition failed.", {
       organizationId,
@@ -243,6 +240,16 @@ export async function resendPendingOrganizationInvitation(
     await client.query("SET LOCAL lock_timeout = '15s'");
     await client.query("SET LOCAL statement_timeout = '25s'");
     await client.query("SET LOCAL idle_in_transaction_session_timeout = '25s'");
+
+    // Use the database clock for receipt expiry, before locking the invitation.
+    const pruneClockResult = await client.query<{ nowAt: Date }>(
+      "SELECT clock_timestamp() AS \"nowAt\"",
+    );
+    const pruneClock = pruneClockResult.rows[0];
+    if (!pruneClock) {
+      throw new Error("The database clock could not be read for resend receipt cleanup.");
+    }
+    pruneAcceptedResendGenerations(pruneClock.nowAt.getTime());
 
     const invitationResult = await client.query<{
       id: string;
@@ -279,6 +286,29 @@ export async function resendPendingOrganizationInvitation(
     }
     if (invitation.status !== "pending") {
       throw new OrganizationInvitationResendError("not_pending");
+    }
+
+    // Re-check after acquiring the invitation lock so a revoked session or
+    // invitation:create permission is not honored after lock contention.
+    try {
+      const currentPermission = await auth.api.hasPermission({
+        headers: requestHeaders,
+        body: {
+          organizationId,
+          permissions: { invitation: ["create"] },
+        },
+      });
+      if (!currentPermission.success) {
+        throw new OrganizationInvitationResendError("not_authorized");
+      }
+    } catch (permissionError) {
+      if (permissionError instanceof OrganizationInvitationResendError) {
+        throw permissionError;
+      }
+      console.warn("Organization invitation resend permission re-check failed.", {
+        errorName: permissionError instanceof Error ? permissionError.name : "unknown",
+      });
+      throw new OrganizationInvitationResendError("auth_unavailable");
     }
 
     const clockResult = await client.query<{
@@ -405,12 +435,15 @@ export async function resendPendingOrganizationInvitation(
       throw new Error("The invitation expiry update did not affect the pending row.");
     }
 
-    await client.query("COMMIT");
-    transactionOpen = false;
+    // Publish the in-process receipt before COMMIT releases the row lock.
+    // A concurrent request then sees the accepted generation after it acquires
+    // the lock. If COMMIT fails, keep the receipt for the reconciliation path.
     acceptedResendGenerations.set(generationDigest, {
       expiresAt: nextExpiry,
       generationAt: clock.generationAt.getTime(),
     });
+    await client.query("COMMIT");
+    transactionOpen = false;
     pruneAcceptedResendGenerations(clock.nowAt.getTime());
     return { expiresAt: nextExpiry, resent: true };
   } catch (error) {
