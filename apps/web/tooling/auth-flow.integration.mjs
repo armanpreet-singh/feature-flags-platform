@@ -1325,7 +1325,104 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     "Admin resend must not shorten the invitation expiry",
   );
 
-  // Provider-attempt quota and 429/Retry-After mapping are covered deterministically by the auth unit suite.
+  // Exercise provider quota and HTTP 429/Retry-After mapping through the
+  // disposable-PostgreSQL route. Keep retrying across an hour boundary so the
+  // assertion never silently skips the quota branch.
+  let providerQuotaWindow = Math.floor(Date.now() / (60 * 60 * 1_000));
+  let providerAttemptsInWindow =
+    providerQuotaWindow === adminFirstResendWindow ? 1 : 0;
+  let providerQuotaAttemptsTotal = 0;
+  const providerQuotaInvitationIds = [];
+  while (providerAttemptsInWindow < 10 && providerQuotaAttemptsTotal < 100) {
+    const windowBeforeAttempt = Math.floor(Date.now() / (60 * 60 * 1_000));
+    if (windowBeforeAttempt !== providerQuotaWindow) {
+      providerQuotaWindow = windowBeforeAttempt;
+      providerAttemptsInWindow = 0;
+    }
+
+    const quotaInvitationCreate = await postInvitationAction(
+      "organization/invite-member",
+      ownerCookie,
+      {
+        email: "admin-provider-quota-" + providerQuotaAttemptsTotal + "-" + randomUUID() + "@example.test",
+        role: "member",
+        organizationId,
+      },
+    );
+    const quotaInvitation = await readJson(
+      quotaInvitationCreate,
+      "Create invitation for admin provider quota",
+    );
+    providerQuotaInvitationIds.push(quotaInvitation.id);
+    const quotaResend = await resendInvitationAction(
+      verifiedRecipientCookie,
+      quotaInvitation.id,
+    );
+    assert.equal(quotaResend.status, 200, "Provider quota setup resend should succeed");
+    assert.equal((await quotaResend.json()).resent, true);
+    const windowAfterAttempt = Math.floor(Date.now() / (60 * 60 * 1_000));
+    if (windowAfterAttempt === providerQuotaWindow) {
+      providerAttemptsInWindow += 1;
+    } else {
+      providerQuotaWindow = windowAfterAttempt;
+      providerAttemptsInWindow = 0;
+    }
+    providerQuotaAttemptsTotal += 1;
+  }
+  assert.equal(
+    providerAttemptsInWindow,
+    10,
+    "The integration test must collect ten provider attempts in one UTC-hour window before asserting the eleventh",
+  );
+
+  const providerQuotaDeniedCreate = await postInvitationAction(
+    "organization/invite-member",
+    ownerCookie,
+    {
+      email: "admin-provider-quota-denied-" + randomUUID() + "@example.test",
+      role: "member",
+      organizationId,
+    },
+  );
+  const providerQuotaDeniedInvitation = await readJson(
+    providerQuotaDeniedCreate,
+    "Create invitation after exhausting admin provider quota",
+  );
+  const providerQuotaExpiryBefore = await pool.query(
+    'SELECT "status", "expiresAt" FROM auth.invitation WHERE "id" = $1',
+    [providerQuotaDeniedInvitation.id],
+  );
+  const providerQuotaDenied = await resendInvitationAction(
+    verifiedRecipientCookie,
+    providerQuotaDeniedInvitation.id,
+  );
+  assert.equal(providerQuotaDenied.status, 429, "The eleventh provider attempt must be rate limited");
+  assert.ok(Number(providerQuotaDenied.headers.get("retry-after")) > 0);
+  const providerQuotaExpiryAfter = await pool.query(
+    'SELECT "status", "expiresAt" FROM auth.invitation WHERE "id" = $1',
+    [providerQuotaDeniedInvitation.id],
+  );
+  assert.equal(providerQuotaExpiryAfter.rows[0].status, providerQuotaExpiryBefore.rows[0].status);
+  assert.equal(
+    new Date(providerQuotaExpiryAfter.rows[0].expiresAt).getTime(),
+    new Date(providerQuotaExpiryBefore.rows[0].expiresAt).getTime(),
+    "Provider quota rejection must not mutate invitation expiry",
+  );
+
+  for (const quotaInvitationId of providerQuotaInvitationIds) {
+    const quotaInvitationCancel = await postInvitationAction(
+      "organization/cancel-invitation",
+      verifiedRecipientCookie,
+      { invitationId: quotaInvitationId },
+    );
+    await readJson(quotaInvitationCancel, "Clean up provider quota invitation");
+  }
+  const providerQuotaDeniedCancel = await postInvitationAction(
+    "organization/cancel-invitation",
+    verifiedRecipientCookie,
+    { invitationId: providerQuotaDeniedInvitation.id },
+  );
+  await readJson(providerQuotaDeniedCancel, "Clean up provider quota rejected invitation");
 
   const adminCancelResponse = await postInvitationAction(
     "organization/cancel-invitation",
