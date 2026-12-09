@@ -262,7 +262,7 @@ test("enables the resend route only in known safe runtime modes", () => {
     ORGANIZATION_INVITATION_EMAIL_MODE: "resend",
     RESEND_API_KEY: "re_ci-only-secret",
     RESEND_FROM_EMAIL: "Feature Flags <invites@example.test>",
-    ORGANIZATION_INVITATION_RESEND_INGRESS_TOKEN: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    ORGANIZATION_INVITATION_RESEND_INGRESS_TOKEN: "8f3a1c6e9b2d4f70a5c8e1f304769b2d6c0f8a3e1d5b9c72e4a7d1f8053b6c92",
   };
   const parsed = loadBetterAuthEnvironment(productionResend);
 
@@ -310,7 +310,7 @@ test("enables the resend route only in known safe runtime modes", () => {
       ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED: "true",
       ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED: "true",
       ORGANIZATION_INVITATION_RESEND_LIFETIME_POLICY_CONFIRMED: "true",
-      ORGANIZATION_INVITATION_RESEND_INGRESS_TOKEN: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      ORGANIZATION_INVITATION_RESEND_INGRESS_TOKEN: "8f3a1c6e9b2d4f70a5c8e1f304769b2d6c0f8a3e1d5b9c72e4a7d1f8053b6c92",
       RESEND_API_KEY: "re_ci-only-secret",
       RESEND_FROM_EMAIL: "Feature Flags <invites@example.test>",
     })),
