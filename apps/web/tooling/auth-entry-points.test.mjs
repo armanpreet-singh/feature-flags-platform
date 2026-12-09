@@ -26,6 +26,7 @@ const verificationButtonSource = await readFile(new URL("../components/send-veri
 const organizationsPageSource = await readFile(new URL("../app/organizations/page.tsx", import.meta.url), "utf8");
 const authConfigSource = await readFile(new URL("../lib/auth-config.ts", import.meta.url), "utf8");
 const invitationManagerSource = await readFile(new URL("../components/organization-invitation-manager.tsx", import.meta.url), "utf8");
+const invitationResendRouteSource = await readFile(new URL("../app/api/organizations/invitations/resend/route.ts", import.meta.url), "utf8");
 
 test("enables email/password auth with an explicit password policy", () => {
   assert.deepEqual(emailAndPasswordConfiguration, {
@@ -242,4 +243,40 @@ test("bounds pending invitation reads and separates list from cancellation permi
   assert.ok(invitationManagerSource.includes("invitation.expired"));
   assert.ok(invitationManagerSource.includes('fetch("/api/organizations/invitations/resend"'));
   assert.ok(invitationManagerSource.includes("canResend && !invitation.expired"));
+});
+
+
+test("fails disabled resend before ingress proof and validates ingress before reading request bodies", () => {
+  const postStart = invitationResendRouteSource.indexOf("export async function POST");
+  const disabledCheck = invitationResendRouteSource.indexOf(
+    "if (!organizationInvitationResendEnabled)",
+    postStart,
+  );
+  const ingressCheck = invitationResendRouteSource.indexOf(
+    "isOrganizationInvitationResendIngressAuthorized",
+    postStart,
+  );
+  const originCheck = invitationResendRouteSource.indexOf(
+    "if (!isSameOriginMutation(request))",
+    postStart,
+  );
+  const bodyRead = invitationResendRouteSource.indexOf(
+    "readBoundedJson(request)",
+    postStart,
+  );
+  const serviceCall = invitationResendRouteSource.indexOf(
+    "resendPendingOrganizationInvitation(",
+    postStart,
+  );
+
+  assert.ok(postStart >= 0);
+  assert.ok(disabledCheck > postStart);
+  assert.ok(ingressCheck > disabledCheck);
+  assert.ok(originCheck > ingressCheck);
+  assert.ok(bodyRead > originCheck);
+  assert.ok(serviceCall > bodyRead);
+  assert.match(
+    invitationResendRouteSource,
+    /x-organization-invitation-resend-ingress/,
+  );
 });
