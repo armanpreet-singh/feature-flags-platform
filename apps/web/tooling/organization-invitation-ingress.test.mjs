@@ -4,9 +4,10 @@ import test from "node:test";
 import {
   hasTrustedInvitationResendIngressToken,
   isOrganizationInvitationResendIngressAuthorized,
+  isValidTrustedInvitationResendIngressToken,
 } from "../lib/organization-invitation-ingress.mjs";
 
-const ingressSecret = "trusted-ingress-test-secret-with-32-bytes";
+const ingressSecret = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
 test("accepts only an exact trusted ingress token", () => {
   assert.equal(
@@ -21,8 +22,14 @@ test("accepts only an exact trusted ingress token", () => {
   assert.equal(hasTrustedInvitationResendIngressToken(undefined, ingressSecret), false);
 });
 
-test("rejects short or whitespace-padded configured ingress secrets", () => {
-  assert.equal(hasTrustedInvitationResendIngressToken("short-secret", "short-secret"), false);
+test("requires a 32-byte random-hex ingress secret and rejects weak values", () => {
+  assert.equal(isValidTrustedInvitationResendIngressToken(ingressSecret), true);
+  assert.equal(isValidTrustedInvitationResendIngressToken("short-secret"), false);
+  assert.equal(isValidTrustedInvitationResendIngressToken("a".repeat(64)), false);
+  assert.equal(
+    isValidTrustedInvitationResendIngressToken(" " + ingressSecret),
+    false,
+  );
   assert.equal(
     hasTrustedInvitationResendIngressToken(" " + ingressSecret, " " + ingressSecret),
     false,
