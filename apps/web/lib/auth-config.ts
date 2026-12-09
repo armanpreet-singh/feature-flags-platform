@@ -142,6 +142,10 @@ const resendInvitationEmail = createOrganizationInvitationEmailSender({
 // provider. A production process may expose resend only with real delivery.
 export const organizationInvitationResendEnabled =
   isOrganizationInvitationResendRouteEnabled(environment);
+export const organizationInvitationResendIngressRequired =
+  environment.invitationEmailMode === "resend";
+export const organizationInvitationResendIngressToken =
+  environment.invitationResendIngressToken;
 
 export type OrganizationInvitationResendErrorCode =
   | "unauthenticated"
