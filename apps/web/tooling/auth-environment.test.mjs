@@ -173,16 +173,35 @@ test("permits stub delivery in development and explicitly confirmed GitHub Actio
   });
   assert.equal(isOrganizationInvitationResendRouteEnabled(loopbackStub), true);
 
-  const networkStub = loadBetterAuthEnvironment({
+  assert.throws(
+    () => loadBetterAuthEnvironment({
+      ...validEnvironment,
+      BETTER_AUTH_URL: "https://web.example.test",
+      NODE_ENV: "development",
+      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+    }),
+    /ORGANIZATION_INVITATION_EMAIL_MODE/,
+    "Stub email mode must be rejected for a network-facing development origin",
+  );
+  assert.throws(
+    () => loadBetterAuthEnvironment({
+      ...validEnvironment,
+      NODE_ENV: "preview",
+      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+    }),
+    /ORGANIZATION_INVITATION_EMAIL_MODE/,
+    "Stub email mode must fail closed for unknown runtime modes",
+  );
+  const ipv6LoopbackStub = loadBetterAuthEnvironment({
     ...validEnvironment,
-    BETTER_AUTH_URL: "https://web.example.test",
+    BETTER_AUTH_URL: "http://[::1]:3000",
     NODE_ENV: "development",
     ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
   });
   assert.equal(
-    isOrganizationInvitationResendRouteEnabled(networkStub),
-    false,
-    "A development stub resend route must not enable on a network-facing origin",
+    isOrganizationInvitationResendRouteEnabled(ipv6LoopbackStub),
+    true,
+    "IPv6 loopback must be recognized as local stub development",
   );
 
   const ciStub = loadBetterAuthEnvironment({
