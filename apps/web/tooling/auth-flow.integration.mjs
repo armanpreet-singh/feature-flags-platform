@@ -783,6 +783,98 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   );
   assert.equal(retryAfterRecoveryData.expiresAt, recoveredResendData.expiresAt);
 
+  // Fail both the initial provider-accepted transaction commit and the one
+  // reconciliation commit. The service must return an explicit ambiguous
+  // delivery result without persisting expiry, then deduplicate a retry.
+  const unreconciledCreate = await postInvitationAction(
+    "organization/invite-member",
+    ownerCookie,
+    {
+      email: "unreconciled-" + randomUUID() + "@example.test",
+      role: "member",
+      organizationId,
+    },
+  );
+  const unreconciledInvitation = await readJson(
+    unreconciledCreate,
+    "Create invitation for failed resend reconciliation",
+  );
+  const unreconciledBefore = await pool.query(
+    'SELECT "status", "expiresAt" FROM auth.invitation WHERE "id" = $1',
+    [unreconciledInvitation.id],
+  );
+  await pool.query("CREATE SEQUENCE public.invitation_resend_unreconciled_seq");
+  await pool.query(`
+    CREATE OR REPLACE FUNCTION public.fail_resend_reconciliation_commits()
+    RETURNS trigger
+    LANGUAGE plpgsql
+    AS $
+    BEGIN
+      IF NEW."expiresAt" IS DISTINCT FROM OLD."expiresAt"
+         AND nextval('public.invitation_resend_unreconciled_seq') <= 2 THEN
+        RAISE EXCEPTION 'forced resend expiry commit failure';
+      END IF;
+      RETURN NEW;
+    END;
+    $;
+  `);
+  await pool.query(`
+    CREATE CONSTRAINT TRIGGER invitation_resend_unreconciled_fault
+    AFTER UPDATE ON auth.invitation
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW
+    EXECUTE FUNCTION public.fail_resend_reconciliation_commits()
+  `);
+  let unreconciledResponse;
+  try {
+    unreconciledResponse = await resendInvitationAction(
+      ownerCookie,
+      unreconciledInvitation.id,
+    );
+  } finally {
+    await pool.query(
+      "DROP TRIGGER IF EXISTS invitation_resend_unreconciled_fault ON auth.invitation",
+    );
+    await pool.query(
+      "DROP FUNCTION IF EXISTS public.fail_resend_reconciliation_commits()",
+    );
+    await pool.query(
+      "DROP SEQUENCE IF EXISTS public.invitation_resend_unreconciled_seq",
+    );
+  }
+  assert.equal(
+    unreconciledResponse.status,
+    503,
+    "Two expiry commit failures after provider acceptance must return 503",
+  );
+  const unreconciledPayload = await unreconciledResponse.json();
+  assert.match(unreconciledPayload.message, /provider accepted the resend/i);
+  const unreconciledAfter = await pool.query(
+    'SELECT "status", "expiresAt" FROM auth.invitation WHERE "id" = $1',
+    [unreconciledInvitation.id],
+  );
+  assert.equal(unreconciledAfter.rows[0].status, "pending");
+  assert.equal(
+    new Date(unreconciledAfter.rows[0].expiresAt).getTime(),
+    new Date(unreconciledBefore.rows[0].expiresAt).getTime(),
+    "Failed reconciliation must not change the persisted expiry",
+  );
+  const retryUnreconciled = await resendInvitationAction(
+    ownerCookie,
+    unreconciledInvitation.id,
+  );
+  assert.equal(retryUnreconciled.status, 200);
+  const retryUnreconciledPayload = await retryUnreconciled.json();
+  assert.equal(
+    retryUnreconciledPayload.resent,
+    false,
+    "A same-hour retry must reuse the receipt from the accepted but unpersisted send",
+  );
+  assert.ok(
+    new Date(retryUnreconciledPayload.expiresAt).getTime() >=
+      new Date(unreconciledBefore.rows[0].expiresAt).getTime(),
+  );
+
   const invitationListResponse = await authFetch(
     "organization/list-invitations?organizationId=" + encodeURIComponent(organizationId),
     { headers: { cookie: ownerCookie } },
