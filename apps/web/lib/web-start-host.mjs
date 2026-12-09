@@ -26,5 +26,6 @@ export function getWebStartHost(configuration = process.env) {
     throw new Error("Stub invitation delivery requires a loopback development/test origin or isolated GitHub Actions CI.");
   }
 
-  return localDevelopment ?? (isolatedGitHubActionsStub ? "127.0.0.1" : "0.0.0.0");
+  return localDevelopment ??
+    (developmentOrTest || isolatedGitHubActionsStub ? "127.0.0.1" : "0.0.0.0");
 }
