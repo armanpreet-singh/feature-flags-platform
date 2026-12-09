@@ -102,6 +102,7 @@ export type OrganizationInvitationResendErrorCode =
   | "not_authorized"
   | "no_active_organization"
   | "auth_unavailable"
+  | "delivery_disabled"
   | "rate_limited"
   | "not_found"
   | "not_pending"
@@ -143,7 +144,7 @@ export async function resendPendingOrganizationInvitation(
   invitationId: string,
 ): Promise<{ expiresAt: Date; resent: boolean }> {
   if (!organizationInvitationResendEnabled) {
-    throw new OrganizationInvitationResendError("delivery_failed");
+    throw new OrganizationInvitationResendError("delivery_disabled");
   }
 
   let session: Awaited<ReturnType<typeof auth.api.getSession>>;
