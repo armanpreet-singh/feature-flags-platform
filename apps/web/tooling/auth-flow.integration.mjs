@@ -508,6 +508,34 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   );
   assert.equal(malformedJson.status, 400, "Malformed JSON must be rejected");
 
+  const nonObjectBody = await fetch(
+    new URL("/api/organizations/invitations/resend", baseUrl),
+    {
+      method: "POST",
+      headers: {
+        origin: authOrigin.origin,
+        cookie: ownerCookie,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify([invitation.id]),
+    },
+  );
+  assert.equal(nonObjectBody.status, 400, "Resend must reject non-object JSON bodies");
+
+  const paddedInvitationId = await fetch(
+    new URL("/api/organizations/invitations/resend", baseUrl),
+    {
+      method: "POST",
+      headers: {
+        origin: authOrigin.origin,
+        cookie: ownerCookie,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ invitationId: " " + invitation.id }),
+    },
+  );
+  assert.equal(paddedInvitationId.status, 400, "Resend must reject whitespace-padded invitation identifiers");
+
   const extraFields = await fetch(
     new URL("/api/organizations/invitations/resend", baseUrl),
     {
