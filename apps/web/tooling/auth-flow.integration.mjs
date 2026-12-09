@@ -85,11 +85,10 @@ async function verifyOrganizationModel(userId, cookieHeader) {
   );
 
   const invitationAdminIndex = await pool.query(
-    `SELECT indexdef
-     FROM pg_indexes
-     WHERE schemaname = 'auth'
-       AND tablename = 'invitation'
-       AND indexname = 'invitation_org_status_created_id_idx'`,
+    `SELECT pg_get_indexdef(indexrelid) AS indexdef, indisvalid
+     FROM pg_index
+     WHERE indexrelid = to_regclass($1)`,
+    ["auth.invitation_org_status_created_id_idx"],
   );
   assert.equal(
     invitationAdminIndex.rowCount,
