@@ -100,6 +100,29 @@ test("accepts Resend delivery with a complete server-side configuration", () => 
   assert.equal(config.resendFromEmail, "Feature Flags <invites@example.test>");
 });
 
+test("requires explicit single-instance confirmation before production resend can start", () => {
+  const productionResend = {
+    ...validEnvironment,
+    BETTER_AUTH_URL: "https://auth.example.test",
+    NODE_ENV: "production",
+    ORGANIZATION_INVITATION_EMAIL_MODE: "resend",
+    RESEND_API_KEY: "re_ci-only-secret",
+    RESEND_FROM_EMAIL: "Feature Flags <invites@example.test>",
+  };
+
+  assert.throws(
+    () => loadBetterAuthEnvironment(productionResend),
+    /ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED/,
+  );
+
+  const confirmed = loadBetterAuthEnvironment({
+    ...productionResend,
+    ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED: "true",
+  });
+  assert.equal(confirmed.invitationResendSingleInstanceConfirmed, true);
+  assert.equal(confirmed.invitationEmailMode, "resend");
+});
+
 test("rejects a partial Resend configuration without echoing secret values", () => {
   assert.throws(
     () =>
