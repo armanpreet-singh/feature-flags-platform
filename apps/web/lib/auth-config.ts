@@ -221,8 +221,8 @@ export async function resendPendingOrganizationInvitation(
     // concurrent cancellation/acceptance while the bounded provider request
     // is in flight. It uses an isolated two-connection pool and strict timeouts.
     await client.query("SET LOCAL lock_timeout = '12s'");
-    await client.query("SET LOCAL statement_timeout = '15s'");
-    await client.query("SET LOCAL idle_in_transaction_session_timeout = '12s'");
+    await client.query("SET LOCAL statement_timeout = '25s'");
+    await client.query("SET LOCAL idle_in_transaction_session_timeout = '20s'");
 
     const invitationResult = await client.query<{
       id: string;
