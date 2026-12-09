@@ -11,7 +11,8 @@ export function mergePendingOrganizationInvitations({
   const incomingIds = new Set(initialInvitations.map((invitation) => invitation.id));
 
   for (const [invitationId, localExpiry] of nextLocalExpiries) {
-    const expiryPassed = new Date(localExpiry).getTime() <= now;
+    const expiryTime = new Date(localExpiry).getTime();
+    const expiryPassed = Number.isNaN(expiryTime) || expiryTime <= now;
     if ((!hasMore && !incomingIds.has(invitationId)) || expiryPassed) {
       nextLocalExpiries.delete(invitationId);
     }
