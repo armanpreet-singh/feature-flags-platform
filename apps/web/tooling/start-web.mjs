@@ -9,7 +9,10 @@ if (!/^[0-9]+$/.test(port) || Number(port) < 1 || Number(port) > 65_535) {
   process.stderr.write("Invalid PORT: expected an integer from 1 through 65535.\n");
   process.exit(1);
 }
-const host = getWebStartHost();
+const host = getWebStartHost({
+  ...process.env,
+  NODE_ENV: command === "dev" ? "development" : process.env.NODE_ENV,
+});
 const nextCli = fileURLToPath(new URL("../node_modules/next/dist/bin/next", import.meta.url));
 const child = spawn(
   process.execPath,
