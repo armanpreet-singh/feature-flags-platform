@@ -154,6 +154,30 @@ test("resend delivery failure preserves the existing pending invitation", async 
   assert.equal(request.init.body.includes("private provider error"), false);
 });
 
+test("preserve-mode leaves the invitation unchanged when the provider request aborts", async () => {
+  let cancelCalled = false;
+  const sender = createOrganizationInvitationEmailSender({
+    configuration,
+    failureMode: "preserve",
+    cancelInvitation: async () => {
+      cancelCalled = true;
+      return true;
+    },
+    fetchImplementation: async () => {
+      throw new DOMException("The provider request timed out.", "TimeoutError");
+    },
+  });
+
+  await assert.rejects(
+    () => sender({
+      ...invitation,
+      idempotencyKey: "organization-invitation-resend/timeout-generation",
+    }),
+    /pending invitation remains unchanged/i,
+  );
+  assert.equal(cancelCalled, false);
+});
+
 test("repeated resend calls in one generation reuse the provider idempotency key", async () => {
   const keys = [];
   const sender = createOrganizationInvitationEmailSender({
