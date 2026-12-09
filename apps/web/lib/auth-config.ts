@@ -613,9 +613,12 @@ export async function resendPendingOrganizationInvitation(
       let reconciliationReleaseError: Error | undefined;
       let reconciliationLifecycleError: OrganizationInvitationResendError | null = null;
       try {
-        // This pool has AUTH_POOL_CONNECTION_TIMEOUT_MS (5s) acquisition bound;
-        // keep the client-facing resend deadline comfortably above this recovery path.
-        reconciliationClient = await pool.connect();
+        // Reuse the isolated resend client after a successful rollback. If
+        // rollback failed, acquire a fresh connection from the resend-only pool;
+        // never consume shared sign-in/session pool capacity during recovery.
+        reconciliationClient = releaseError
+          ? await getInvitationResendPool().connect()
+          : client;
         reconciliationBeginAttempted = true;
         await reconciliationClient.query("BEGIN");
         reconciliationBeginSucceeded = true;
@@ -678,6 +681,9 @@ export async function resendPendingOrganizationInvitation(
             ? reconciliationError
             : new Error("Invitation expiry reconciliation could not be started.");
         }
+        if (reconciliationClient === client) {
+          releaseError ??= reconciliationReleaseError;
+        }
         console.warn("Organization invitation resend expiry reconciliation failed.", {
           invitationId,
           organizationId,
@@ -692,7 +698,9 @@ export async function resendPendingOrganizationInvitation(
               : "unknown",
         });
       } finally {
-        reconciliationClient?.release(reconciliationReleaseError);
+        if (reconciliationClient && reconciliationClient !== client) {
+          reconciliationClient.release(reconciliationReleaseError);
+        }
       }
       if (reconciliationLifecycleError) {
         throw reconciliationLifecycleError;
