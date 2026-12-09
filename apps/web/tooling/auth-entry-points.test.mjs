@@ -243,6 +243,9 @@ test("bounds pending invitation reads and separates list from cancellation permi
   assert.ok(invitationManagerSource.includes("invitation.expired"));
   assert.ok(invitationManagerSource.includes('fetch("/api/organizations/invitations/resend"'));
   assert.ok(invitationManagerSource.includes("canResend && !invitation.expired"));
+  const cancelStart = invitationManagerSource.indexOf("async function cancelInvitation");
+  const resendStart = invitationManagerSource.indexOf("async function resendInvitation");
+  assert.ok(cancelStart >= 0 && resendStart > cancelStart);
   assert.match(invitationManagerSource, /activeInvitationMutationRef\.current/);
   assert.match(invitationManagerSource, /if \(activeInvitationMutationRef\.current\) return/);
   assert.match(invitationManagerSource, /activeResendControllerRef\.current\?\.abort\("unmounted"\)/);
