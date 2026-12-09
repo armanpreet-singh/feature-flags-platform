@@ -48,6 +48,16 @@ test("real Resend mode rejects missing and incorrect ingress tokens", () => {
   );
 });
 
+test("normalizes equivalent configured origins before comparing the request host", () => {
+  assert.deepEqual(
+    evaluateOrganizationInvitationResendPreflight({
+      ...valid,
+      expectedOrigin: "https://web.example.test/",
+    }),
+    { allowed: true, kind: "ok", status: 200 },
+  );
+});
+
 test("rejects a spoofed Origin when the actual request host differs", () => {
   assert.deepEqual(
     evaluateOrganizationInvitationResendPreflight({
