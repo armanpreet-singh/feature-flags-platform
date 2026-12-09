@@ -119,11 +119,7 @@ const resendInvitationEmail = createOrganizationInvitationEmailSender({
 // CI's stub delivery is useful for exercising the flow without an external
 // provider. A production process may expose resend only with real delivery.
 export const organizationInvitationResendEnabled =
-  isOrganizationInvitationResendRouteEnabled(
-    environment,
-    process.env.NODE_ENV,
-    process.env.CI === "true",
-  );
+  isOrganizationInvitationResendRouteEnabled(environment);
 
 export type OrganizationInvitationResendErrorCode =
   | "unauthenticated"
