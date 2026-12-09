@@ -39,6 +39,7 @@ function consumeWindowSlot(windows, subjectKey, now, limit) {
     windows.delete(subjectKey);
     return {
       allowed: false,
+      reason: "capacity",
       retryAfterSeconds: Math.max(1, Math.ceil(RESEND_WINDOW_MS / 1_000)),
     };
   }
