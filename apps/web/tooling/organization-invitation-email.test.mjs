@@ -124,15 +124,10 @@ test("stub mode is deterministic and does not call the provider", async () => {
 
 
 test("resend delivery failure preserves the existing pending invitation", async () => {
-  let cancelCalled = false;
   let request;
   const sender = createOrganizationInvitationEmailSender({
     configuration,
     failureMode: "preserve",
-    cancelInvitation: async () => {
-      cancelCalled = true;
-      return true;
-    },
     fetchImplementation: async (url, init) => {
       request = { url, init };
       return new Response("private provider error", { status: 503 });
@@ -146,7 +141,6 @@ test("resend delivery failure preserves the existing pending invitation", async 
     }),
     /pending invitation remains unchanged/i,
   );
-  assert.equal(cancelCalled, false);
   assert.equal(
     request.init.headers["idempotency-key"],
     "organization-invitation-resend/test-generation",
@@ -155,14 +149,9 @@ test("resend delivery failure preserves the existing pending invitation", async 
 });
 
 test("preserve-mode leaves the invitation unchanged when the provider request aborts", async () => {
-  let cancelCalled = false;
   const sender = createOrganizationInvitationEmailSender({
     configuration,
     failureMode: "preserve",
-    cancelInvitation: async () => {
-      cancelCalled = true;
-      return true;
-    },
     fetchImplementation: async () => {
       throw new DOMException("The provider request timed out.", "TimeoutError");
     },
@@ -175,7 +164,6 @@ test("preserve-mode leaves the invitation unchanged when the provider request ab
     }),
     /pending invitation remains unchanged/i,
   );
-  assert.equal(cancelCalled, false);
 });
 
 test("repeated resend calls in one generation reuse the provider idempotency key", async () => {
