@@ -220,4 +220,13 @@ test("enables the resend route only in known safe runtime modes", () => {
   );
   assert.equal(isOrganizationInvitationResendRouteEnabled(parsed, "development"), true);
   assert.equal(isOrganizationInvitationResendRouteEnabled(parsed, "test"), true);
+  const stub = loadBetterAuthEnvironment({
+    ...validEnvironment,
+    BETTER_AUTH_URL: "https://auth.example.test",
+    NODE_ENV: "production",
+    CI: "true",
+    ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+  });
+  assert.equal(isOrganizationInvitationResendRouteEnabled(stub, "production", true), true);
+  assert.equal(isOrganizationInvitationResendRouteEnabled(stub, "production", false), false);
 });
