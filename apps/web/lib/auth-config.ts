@@ -168,6 +168,14 @@ export async function resendPendingOrganizationInvitation(
     throw new OrganizationInvitationResendError("no_active_organization");
   }
 
+  const requestBudget = consumeOrganizationInvitationResendRequestSlot(session.user.id);
+  if (!requestBudget.allowed) {
+    throw new OrganizationInvitationResendError(
+      "rate_limited",
+      requestBudget.retryAfterSeconds,
+    );
+  }
+
   try {
     const permission = await auth.api.hasPermission({
       headers: requestHeaders,
@@ -188,14 +196,6 @@ export async function resendPendingOrganizationInvitation(
       errorName: error instanceof Error ? error.name : "unknown",
     });
     throw new OrganizationInvitationResendError("auth_unavailable");
-  }
-
-  const requestBudget = consumeOrganizationInvitationResendRequestSlot(session.user.id);
-  if (!requestBudget.allowed) {
-    throw new OrganizationInvitationResendError(
-      "rate_limited",
-      requestBudget.retryAfterSeconds,
-    );
   }
 
   const client = await invitationResendPool.connect().catch((error: unknown) => {
