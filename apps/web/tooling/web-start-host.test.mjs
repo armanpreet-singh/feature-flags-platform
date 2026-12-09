@@ -68,3 +68,15 @@ test("does not bind a network-origin stub configuration to loopback mode", () =>
     "0.0.0.0",
   );
 });
+
+test("rejects non-web protocols for loopback stub binding", () => {
+  assert.equal(
+    getWebStartHost({
+      NODE_ENV: "development",
+      BETTER_AUTH_URL: "ftp://localhost:3000",
+      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+    }),
+    "0.0.0.0",
+  );
+});
+
