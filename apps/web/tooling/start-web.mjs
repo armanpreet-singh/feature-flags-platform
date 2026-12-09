@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 import { getWebStartHost } from "../lib/web-start-host.mjs";
 
 const port = process.env.PORT ?? "3000";
-if (!/^\\d+$/.test(port) || Number(port) < 1 || Number(port) > 65_535) {
-  process.stderr.write("Invalid PORT: expected an integer from 1 through 65535.\\n");
+if (!/^[0-9]+$/.test(port) || Number(port) < 1 || Number(port) > 65_535) {
+  process.stderr.write("Invalid PORT: expected an integer from 1 through 65535.\n");
   process.exit(1);
 }
 const host = getWebStartHost();
