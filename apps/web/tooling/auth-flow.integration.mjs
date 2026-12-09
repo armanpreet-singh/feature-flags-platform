@@ -1453,6 +1453,41 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     "A rate-limited resend response must expose a positive Retry-After value",
   );
 
+  // Exhaust the process-wide pre-auth cap only after every resend lifecycle
+  // scenario is complete. Malformed bodies return 400 until the route-level
+  // cap itself responds 429 without consulting Better Auth.
+  let preAuthRateLimitResponse = null;
+  for (let attempt = 0; attempt < 350; attempt += 1) {
+    const response = await fetch(
+      new URL("/api/organizations/invitations/resend", baseUrl),
+      {
+        method: "POST",
+        headers: {
+          origin: authOrigin.origin,
+          "content-type": "application/json",
+        },
+        body: "{",
+      },
+    );
+    if (response.status === 429) {
+      preAuthRateLimitResponse = response;
+      break;
+    }
+    assert.equal(
+      response.status,
+      400,
+      "Malformed resend bodies should reach JSON validation until the pre-auth cap is exhausted",
+    );
+  }
+  assert.ok(
+    preAuthRateLimitResponse,
+    "The process-wide pre-auth cap must return 429 before session resolution",
+  );
+  assert.ok(
+    Number(preAuthRateLimitResponse.headers.get("retry-after")) > 0,
+    "The pre-auth rate limit must include a positive Retry-After value",
+  );
+
   const pendingRows = await pool.query(
     'SELECT COUNT(*)::integer AS count FROM auth.invitation WHERE "organizationId" = $1 AND "status" = $2',
     [organizationId, "pending"],
