@@ -4,16 +4,21 @@ const RESEND_WINDOW_MS = 60 * 60 * 1_000;
 const MAX_RESEND_REQUESTS_PER_USER_PER_WINDOW = 60;
 const MAX_RESEND_PROVIDER_ATTEMPTS_PER_USER_PER_WINDOW = 10;
 const MAX_TRACKED_USERS = 5_000;
-const requestWindows = new Map();
-const providerAttemptWindows = new Map();
 
-function consumeWindowSlot(windows, userKey, now, limit) {
+function userKey(userId) {
+  if (typeof userId !== "string" || userId.length === 0) {
+    return null;
+  }
+  return createHash("sha256").update(userId).digest("hex");
+}
+
+function consumeWindowSlot(windows, subjectKey, now, limit) {
   if (!Number.isFinite(now)) {
     return { allowed: false, retryAfterSeconds: Math.ceil(RESEND_WINDOW_MS / 1_000) };
   }
 
   const windowStart = Math.floor(now / RESEND_WINDOW_MS) * RESEND_WINDOW_MS;
-  const existing = windows.get(userKey);
+  const existing = windows.get(subjectKey);
   if (existing && existing.windowStart === windowStart) {
     existing.lastSeenAt = now;
     if (existing.count >= limit) {
@@ -26,14 +31,12 @@ function consumeWindowSlot(windows, userKey, now, limit) {
     return { allowed: true, retryAfterSeconds: 0 };
   }
 
-  windows.delete(userKey);
-  windows.set(userKey, { windowStart, count: 1, lastSeenAt: now });
+  windows.delete(subjectKey);
+  windows.set(subjectKey, { windowStart, count: 1, lastSeenAt: now });
 
   if (windows.size > MAX_TRACKED_USERS) {
-    // Expired buckets are pruned by the exported pre-lock cleanup below.
-    // Never scan while the invitation row lock is held; fail closed if the map
-    // remains full after that cleanup.
-    windows.delete(userKey);
+    // Never evict an active subject counter: fail closed for new subjects.
+    windows.delete(subjectKey);
     return {
       allowed: false,
       retryAfterSeconds: Math.max(1, Math.ceil(RESEND_WINDOW_MS / 1_000)),
@@ -43,11 +46,7 @@ function consumeWindowSlot(windows, userKey, now, limit) {
   return { allowed: true, retryAfterSeconds: 0 };
 }
 
-/**
- * Remove expired subject windows before any invitation database row is locked.
- * The scan runs only when a map reaches its hard bound.
- */
-export function pruneOrganizationInvitationResendLimitWindows(now = Date.now()) {
+function pruneWindows(requestWindows, providerAttemptWindows, now) {
   if (!Number.isFinite(now)) return;
   const windowStart = Math.floor(now / RESEND_WINDOW_MS) * RESEND_WINDOW_MS;
 
@@ -64,33 +63,53 @@ export function pruneOrganizationInvitationResendLimitWindows(now = Date.now()) 
   }
 }
 
-function userKey(userId) {
-  if (typeof userId !== "string" || userId.length === 0) {
-    return null;
-  }
-  return createHash("sha256").update(userId).digest("hex");
+export function createOrganizationInvitationResendLimiters() {
+  const requestWindows = new Map();
+  const providerAttemptWindows = new Map();
+
+  return {
+    prune(now = Date.now()) {
+      pruneWindows(requestWindows, providerAttemptWindows, now);
+    },
+
+    consumeRequestSlot(userId, now = Date.now()) {
+      const key = userKey(userId);
+      if (!key) {
+        return { allowed: false, retryAfterSeconds: Math.ceil(RESEND_WINDOW_MS / 1_000) };
+      }
+      return consumeWindowSlot(
+        requestWindows,
+        key,
+        now,
+        MAX_RESEND_REQUESTS_PER_USER_PER_WINDOW,
+      );
+    },
+
+    consumeProviderAttemptSlot(userId, now = Date.now()) {
+      const key = userKey(userId);
+      if (!key) {
+        return { allowed: false, retryAfterSeconds: Math.ceil(RESEND_WINDOW_MS / 1_000) };
+      }
+      return consumeWindowSlot(
+        providerAttemptWindows,
+        key,
+        now,
+        MAX_RESEND_PROVIDER_ATTEMPTS_PER_USER_PER_WINDOW,
+      );
+    },
+  };
 }
 
-/**
- * Process-local best-effort quota. Only hashed subject identifiers are held
- * in memory. Cross-replica coordination requires a shared rate-limit store.
- */
+const defaultLimiters = createOrganizationInvitationResendLimiters();
+
 export function consumeOrganizationInvitationResendRequestSlot(userId, now = Date.now()) {
-  const key = userKey(userId);
-  if (!key) {
-    return { allowed: false, retryAfterSeconds: Math.ceil(RESEND_WINDOW_MS / 1_000) };
-  }
-  return consumeWindowSlot(requestWindows, key, now, MAX_RESEND_REQUESTS_PER_USER_PER_WINDOW);
+  return defaultLimiters.consumeRequestSlot(userId, now);
 }
 
-/**
- * Per-process cap on outbound provider resend attempts. Failures consume an
- * attempt because they still made an outbound provider call.
- */
 export function consumeOrganizationInvitationResendSlot(userId, now = Date.now()) {
-  const key = userKey(userId);
-  if (!key) {
-    return { allowed: false, retryAfterSeconds: Math.ceil(RESEND_WINDOW_MS / 1_000) };
-  }
-  return consumeWindowSlot(providerAttemptWindows, key, now, MAX_RESEND_PROVIDER_ATTEMPTS_PER_USER_PER_WINDOW);
+  return defaultLimiters.consumeProviderAttemptSlot(userId, now);
+}
+
+export function pruneOrganizationInvitationResendLimitWindows(now = Date.now()) {
+  defaultLimiters.prune(now);
 }
