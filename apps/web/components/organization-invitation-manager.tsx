@@ -60,14 +60,14 @@ export function OrganizationInvitationManager({
   }, []);
 
   useEffect(() => {
-    setInvitations(
-      mergePendingOrganizationInvitations({
-        initialInvitations,
-        locallyCancelledInvitationIds: locallyCancelledInvitationIds.current,
-        locallyResentInvitationExpiries: locallyResentInvitationExpiries.current,
-        hasMore,
-      }),
-    );
+    const merged = mergePendingOrganizationInvitations({
+      initialInvitations,
+      locallyCancelledInvitationIds: locallyCancelledInvitationIds.current,
+      locallyResentInvitationExpiries: locallyResentInvitationExpiries.current,
+      hasMore,
+    });
+    locallyResentInvitationExpiries.current = merged.locallyResentInvitationExpiries;
+    setInvitations(merged.invitations);
   }, [initialInvitations, hasMore]);
 
   async function cancelInvitation(invitationId: string) {
