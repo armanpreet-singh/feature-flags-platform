@@ -14,7 +14,7 @@ export function isValidTrustedInvitationResendIngressToken(expectedToken) {
   }
 
   const normalized = expectedToken.toLowerCase();
-  if (/^([a-f0-9])\\1{63}$/.test(normalized)) {
+  if (/^([a-f0-9])\1{63}$/.test(normalized)) {
     return false;
   }
 
