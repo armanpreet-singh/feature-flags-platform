@@ -30,8 +30,8 @@ export function hasTrustedInvitationResendIngressToken(
 
   // Compare fixed-length digests so the supplied header length does not reveal
   // the configured secret length through the comparison path.
-  const expected = createHash("sha256").update(expectedToken, "utf8").digest();
-  const supplied = createHash("sha256").update(suppliedToken, "utf8").digest();
+  const expected = createHash("sha256").update(expectedToken.toLowerCase(), "utf8").digest();
+  const supplied = createHash("sha256").update(suppliedToken.toLowerCase(), "utf8").digest();
   return timingSafeEqual(expected, supplied);
 }
 
