@@ -208,6 +208,8 @@ export async function resendPendingOrganizationInvitation(
   let transactionOpen = false;
   let providerAccepted = false;
   let committedExpiry: Date | null = null;
+  let committedGenerationDigest: string | null = null;
+  let committedGenerationAt: number | null = null;
   let releaseError: Error | undefined;
 
   try {
@@ -353,6 +355,8 @@ export async function resendPendingOrganizationInvitation(
     }
     providerAccepted = true;
     committedExpiry = nextExpiry;
+    committedGenerationDigest = generationDigest;
+    committedGenerationAt = clock.generationAt.getTime();
 
     const update = await client.query(
       `UPDATE auth.invitation
@@ -390,7 +394,8 @@ export async function resendPendingOrganizationInvitation(
     if (
       providerAccepted &&
       committedExpiry &&
-      !(error instanceof OrganizationInvitationResendError)
+      committedGenerationDigest !== null &&
+      committedGenerationAt !== null
     ) {
       try {
         const reconciliation = await pool.query({
@@ -403,15 +408,10 @@ export async function resendPendingOrganizationInvitation(
           query_timeout: 2_000,
         });
         if ((reconciliation.rowCount ?? 0) === 1) {
-          acceptedResendGenerations.set(
-            createHash("sha256")
-              .update(invitationId + "|" + committedExpiry.toISOString())
-              .digest("hex"),
-            {
-              expiresAt: committedExpiry,
-              generationAt: Date.now(),
-            },
-          );
+          acceptedResendGenerations.set(committedGenerationDigest, {
+            expiresAt: committedExpiry,
+            generationAt: committedGenerationAt,
+          });
           console.warn("Organization invitation resend expiry was reconciled after commit failure.", {
             invitationId,
             organizationId,
