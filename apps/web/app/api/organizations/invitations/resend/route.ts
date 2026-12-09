@@ -13,10 +13,14 @@ const MAX_REQUEST_BODY_READ_MS = 5_000;
 
 function configuredOrigin(): string | null {
   const value = process.env.BETTER_AUTH_URL;
-  if (!value) return null;
+  if (!value) {
+    console.warn("Invitation resend route has no configured public origin.");
+    return null;
+  }
   try {
     return new URL(value).origin;
   } catch {
+    console.warn("Invitation resend route public origin is invalid.");
     return null;
   }
 }
