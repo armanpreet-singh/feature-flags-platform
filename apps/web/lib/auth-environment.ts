@@ -7,6 +7,7 @@ export interface BetterAuthEnvironment {
   jwtAudience: string;
   invitationEmailMode: InvitationEmailMode;
   invitationResendSingleInstanceConfirmed: boolean;
+  invitationResendIngressRateLimitConfirmed: boolean;
   resendApiKey?: string;
   resendFromEmail?: string;
 }
@@ -38,6 +39,8 @@ export function loadBetterAuthEnvironment(
   const configuredEmailMode = source.ORGANIZATION_INVITATION_EMAIL_MODE;
   const invitationResendSingleInstanceConfirmed =
     source.ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED === "true";
+  const invitationResendIngressRateLimitConfirmed =
+    source.ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED === "true";
   const invitationEmailMode =
     configuredEmailMode ??
     (resendApiKey || resendFromEmail ? "resend" : "disabled");
@@ -114,6 +117,13 @@ export function loadBetterAuthEnvironment(
   ) {
     invalidFields.add("ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED");
   }
+  if (
+    source.NODE_ENV === "production" &&
+    invitationEmailMode === "resend" &&
+    !invitationResendIngressRateLimitConfirmed
+  ) {
+    invalidFields.add("ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED");
+  }
 
   if (
     invitationEmailMode === "stub" &&
@@ -136,6 +146,7 @@ export function loadBetterAuthEnvironment(
     jwtAudience: jwtAudience!,
     invitationEmailMode: invitationEmailMode as InvitationEmailMode,
     invitationResendSingleInstanceConfirmed,
+    invitationResendIngressRateLimitConfirmed,
     ...(invitationEmailMode === "resend"
       ? { resendApiKey: resendApiKey!, resendFromEmail: resendFromEmail! }
       : {}),
