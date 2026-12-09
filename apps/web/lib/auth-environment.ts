@@ -37,6 +37,7 @@ export function isOrganizationInvitationResendRouteEnabled(
     // Real mail outside production still requires the two external policy
     // acknowledgements; local stub delivery is handled above.
     return (
+      configuration.invitationResendSingleInstanceConfirmed &&
       configuration.invitationResendIngressRateLimitConfirmed &&
       Boolean(
         configuration.invitationResendIngressToken &&
