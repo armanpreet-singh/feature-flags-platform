@@ -252,7 +252,7 @@ test("bounds pending invitation reads and separates list from cancellation permi
   assert.match(invitationManagerSource, /abortInvitationResendOnUnmount\(activeResendControllerRef\)/);
   assert.match(invitationManagerSource, /mountedRef\.current = false/);
   assert.match(invitationManagerSource, /if \(!mountedRef\.current\) return/);
-  assert.match(invitationManagerManagerStateSource, /function mergePendingOrganizationInvitations/);
+  assert.match(invitationManagerStateSource, /function mergePendingOrganizationInvitations/);
   assert.match(invitationManagerStateSource, /function tryAcquireInvitationMutation/);
   assert.match(invitationManagerStateSource, /function releaseInvitationMutation/);
   assert.match(invitationManagerStateSource, /function abortInvitationResendOnUnmount/);
