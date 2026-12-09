@@ -84,9 +84,11 @@ export function OrganizationInvitationManager({
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ invitationId }),
+        signal: AbortSignal.timeout(15_000),
       });
       const payload = await response.json().catch(() => ({})) as {
         expiresAt?: string;
+        resent?: boolean;
         message?: string;
       };
 
@@ -100,7 +102,11 @@ export function OrganizationInvitationManager({
           ? { ...invitation, expiresAt: payload.expiresAt!, expired: false }
           : invitation,
       ));
-      setNotice("Invitation email resent. Its existing expiry was preserved or extended.");
+      setNotice(
+        payload.resent === false
+          ? "This invitation was resent recently. No additional email was sent."
+          : "Invitation email resent. Its existing expiry was preserved or extended.",
+      );
     } catch {
       setError("We could not resend this invitation. Check your connection and try again.");
     } finally {
