@@ -32,6 +32,13 @@ type ParsedRequestBody =
   | { readonly kind: "timeout" }
   | { readonly kind: "invalid" };
 
+class RequestBodyReadTimeoutError extends Error {
+  constructor() {
+    super("Invitation request body read timed out.");
+    this.name = "RequestBodyReadTimeoutError";
+  }
+}
+
 async function readBoundedJson(request: Request): Promise<ParsedRequestBody> {
   const declaredLength = request.headers.get("content-length");
   if (declaredLength && /^\d+$/.test(declaredLength) &&
@@ -47,7 +54,7 @@ async function readBoundedJson(request: Request): Promise<ParsedRequestBody> {
   try {
     const readDeadline = new Promise<never>((_, reject) => {
       readTimeout = setTimeout(
-        () => reject(new Error("Invitation request body read timed out.")),
+        () => reject(new RequestBodyReadTimeoutError()),
         MAX_REQUEST_BODY_READ_MS,
       );
     });
@@ -63,8 +70,7 @@ async function readBoundedJson(request: Request): Promise<ParsedRequestBody> {
     }
   } catch (error) {
     await reader.cancel().catch(() => undefined);
-    return error instanceof Error &&
-      error.message === "Invitation request body read timed out."
+    return error instanceof RequestBodyReadTimeoutError
       ? { kind: "timeout" }
       : { kind: "invalid" };
   } finally {
