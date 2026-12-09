@@ -5,7 +5,7 @@ import {
   organizationInvitationResendIngressToken,
   resendPendingOrganizationInvitation,
 } from "@/lib/auth";
-import { hasTrustedInvitationResendIngressToken } from "@/lib/organization-invitation-ingress.mjs";
+import { isOrganizationInvitationResendIngressAuthorized } from "@/lib/organization-invitation-ingress.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -221,10 +221,11 @@ export async function POST(request: Request): Promise<Response> {
   // proxy must strip client-supplied copies of this header and inject the secret.
   if (
     organizationInvitationResendIngressRequired &&
-    !hasTrustedInvitationResendIngressToken(
-      organizationInvitationResendIngressToken,
-      request.headers.get("x-organization-invitation-resend-ingress"),
-    )
+    !isOrganizationInvitationResendIngressAuthorized({
+      required: organizationInvitationResendIngressRequired,
+      expectedToken: organizationInvitationResendIngressToken,
+      suppliedToken: request.headers.get("x-organization-invitation-resend-ingress"),
+    })
   ) {
     return Response.json(
       { message: "This invitation request is not allowed." },
