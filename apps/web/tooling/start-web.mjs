@@ -17,7 +17,7 @@ try {
   });
 } catch {
   process.stderr.write(
-    "Refusing to start stub invitation delivery without an approved loopback/GitHub Actions bind.\\n",
+    "Refusing to start stub invitation delivery without an approved loopback/GitHub Actions bind.\n",
   );
   process.exit(1);
 }
