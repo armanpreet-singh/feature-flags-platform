@@ -57,13 +57,21 @@ test("binds IPv6 loopback stub origins to the loopback interface", () => {
       "::1",
     );
   }
-  assert.equal(
-    getWebStartHost({
+  assert.throws(
+    () => getWebStartHost({
       NODE_ENV: "development",
       BETTER_AUTH_URL: "ftp://[::1]:3000",
       ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
     }),
-    "0.0.0.0",
+    /loopback/,
+  );
+  assert.equal(
+    getWebStartHost({
+      NODE_ENV: "development",
+      BETTER_AUTH_URL: "http://127.0.0.2:3000",
+      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+    }),
+    "127.0.0.2",
   );
 });
 
@@ -86,13 +94,13 @@ test("binds real Resend and disabled modes to the hosted interface", () => {
 
 
 test("does not bind a network-origin stub configuration to loopback mode", () => {
-  assert.equal(
-    getWebStartHost({
+  assert.throws(
+    () => getWebStartHost({
       NODE_ENV: "development",
       BETTER_AUTH_URL: "https://web.example.test",
       ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
     }),
-    "0.0.0.0",
+    /loopback/,
   );
 });
 
