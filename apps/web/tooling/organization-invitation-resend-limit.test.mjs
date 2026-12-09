@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { consumeOrganizationInvitationResendSlot } from "../lib/organization-invitation-resend-limit.mjs";
+import {
+  consumeOrganizationInvitationResendRequestSlot,
+  consumeOrganizationInvitationResendSlot,
+} from "../lib/organization-invitation-resend-limit.mjs";
 
 const hour = 60 * 60 * 1_000;
 const firstWindow = Date.UTC(2026, 11, 9, 12, 0, 0);
@@ -45,4 +48,19 @@ test("keeps the hourly resend allowance independent between users", () => {
 test("rejects invalid rate-limit identities and timestamps", () => {
   assert.equal(consumeOrganizationInvitationResendSlot("", firstWindow).allowed, false);
   assert.equal(consumeOrganizationInvitationResendSlot("owner-invalid-time-test", Number.NaN).allowed, false);
+});
+
+test("limits authenticated request probes before invitation lookup", () => {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    assert.deepEqual(
+      consumeOrganizationInvitationResendRequestSlot("owner-request-probe-test", firstWindow + attempt),
+      { allowed: true, retryAfterSeconds: 0 },
+    );
+  }
+  const denied = consumeOrganizationInvitationResendRequestSlot(
+    "owner-request-probe-test",
+    firstWindow + 61,
+  );
+  assert.equal(denied.allowed, false);
+  assert.ok(denied.retryAfterSeconds > 0);
 });
