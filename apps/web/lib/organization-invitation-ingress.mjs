@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 
 /**
  * Validate the shared secret injected by the trusted ingress. The proxy must
@@ -13,14 +13,16 @@ export function hasTrustedInvitationResendIngressToken(
     expectedToken.length < 32 ||
     expectedToken.trim() !== expectedToken ||
     typeof suppliedToken !== "string" ||
-    suppliedToken.length !== expectedToken.length
+    suppliedToken.length > 1_024
   ) {
     return false;
   }
 
-  const expected = Buffer.from(expectedToken, "utf8");
-  const supplied = Buffer.from(suppliedToken, "utf8");
-  return expected.length === supplied.length && timingSafeEqual(expected, supplied);
+  // Compare fixed-length digests so the supplied header length does not reveal
+  // the configured secret length through the comparison path.
+  const expected = createHash("sha256").update(expectedToken, "utf8").digest();
+  const supplied = createHash("sha256").update(suppliedToken, "utf8").digest();
+  return timingSafeEqual(expected, supplied);
 }
 
 
