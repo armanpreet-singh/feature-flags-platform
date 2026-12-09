@@ -17,6 +17,7 @@ export function isOrganizationInvitationResendRouteEnabled(
     | "isGitHubActions"
     | "isGitHubActionsRunner"
     | "isResendCiStubConfirmed"
+    | "isWebStartWrapperConfirmed"
   >,
 ): boolean {
   if (configuration.invitationEmailMode === "stub") {
@@ -24,13 +25,15 @@ export function isOrganizationInvitationResendRouteEnabled(
       (
         (configuration.nodeEnvironment === "development" ||
           configuration.nodeEnvironment === "test") &&
-        isLoopbackWebOrigin(configuration.baseUrl)
+        isLoopbackWebOrigin(configuration.baseUrl) &&
+        configuration.isWebStartWrapperConfirmed
       ) ||
       (
         configuration.nodeEnvironment === "production" &&
         configuration.isCi &&
         configuration.isGitHubActions &&
         configuration.isGitHubActionsRunner &&
+        configuration.isWebStartWrapperConfirmed &&
         configuration.isResendCiStubConfirmed
       )
     );
@@ -71,6 +74,7 @@ export interface BetterAuthEnvironment {
   isCi: boolean;
   isGitHubActions: boolean;
   isGitHubActionsRunner: boolean;
+  isWebStartWrapperConfirmed: boolean;
   isResendCiStubConfirmed: boolean;
   resendApiKey?: string;
   resendFromEmail?: string;
@@ -186,13 +190,15 @@ export function loadBetterAuthEnvironment(
       (
         (source.NODE_ENV === "development" || source.NODE_ENV === "test") &&
         baseUrl &&
-        isLoopbackWebOrigin(baseUrl.origin)
+        isLoopbackWebOrigin(baseUrl.origin) &&
+        source.FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED === "true"
       ) ||
       (
         source.NODE_ENV === "production" &&
         source.CI === "true" &&
         source.GITHUB_ACTIONS === "true" &&
         Boolean(source.GITHUB_RUN_ID && source.GITHUB_WORKFLOW && source.GITHUB_JOB && source.RUNNER_NAME) &&
+        source.FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED === "true" &&
         isResendCiStubConfirmed
       )
     )
@@ -224,6 +230,8 @@ export function loadBetterAuthEnvironment(
     isGitHubActionsRunner: Boolean(
       source.GITHUB_RUN_ID && source.GITHUB_WORKFLOW && source.GITHUB_JOB && source.RUNNER_NAME
     ),
+    isWebStartWrapperConfirmed:
+      source.FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED === "true",
     isResendCiStubConfirmed,
     ...(invitationEmailMode === "resend"
       ? { resendApiKey: resendApiKey!, resendFromEmail: resendFromEmail! }
