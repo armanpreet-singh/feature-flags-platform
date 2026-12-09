@@ -6,7 +6,7 @@ import test from "node:test";
 // scenario ordering. Runtime behavior is exercised by the browser smoke jobs;
 // update these guards alongside intentional smoke-runner refactors.
 
-const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers, operationsDashboardPage, authForm, operationsOperatorRunner, operationsOperatorFixture, operationsOperatorSetup, operationsMetricsRunner] = await Promise.all([
+const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers, operationsDashboardPage, authForm, operationsOperatorRunner, operationsOperatorFixture, operationsOperatorSetup, operationsMetricsRunner, emailVerificationFixture] = await Promise.all([
   readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
   readFile(new URL("./smoke-apps.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-auth-smoke.mjs", import.meta.url), "utf8"),
@@ -24,6 +24,7 @@ const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPo
   readFile(new URL("../apps/web/tooling/operations-operator-fixture.mjs", import.meta.url), "utf8"),
   readFile(new URL("./operations-operator-smoke-setup.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-operations-metrics-smoke.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/tooling/email-verification-fixture.mjs", import.meta.url), "utf8"),
 ]);
 
 test("CI installs exact-pinned Playwright binaries for all supported engines", () => {
@@ -758,7 +759,8 @@ test("QA-021 verifies allowlisted operator access and safe operations status ren
   assert.match(operationsOperatorFixture, /\/api\/auth\/sign-up\/email/);
   assert.match(operationsOperatorFixture, /sign-in\/email/);
   assert.match(operationsOperatorFixture, /sign-up\/email/);
-  assert.match(operationsOperatorFixture, /retrySignIn/);
+  assert.match(operationsOperatorFixture, /verifiedSignIn/);
+  assert.match(operationsOperatorFixture, /verifyAccountEmail/);
   assert.match(operationsOperatorFixture, /process\.stdout\.write\(operatorId/);
   for (const engine of ["Chromium", "Firefox", "WebKit"]) {
     assert.ok(operationsOperatorRunner.includes(`name: "${engine}", browserType:`));
@@ -810,3 +812,36 @@ test("QA-022 verifies configured operations metrics rendering and server-only sc
   assert.match(operationsMetricsRunner, /http_server_requests_total/);
   assert.match(operationsMetricsRunner, /browserRequests/);
 });
+
+test("approval cancellation smoke waits for the client control to hydrate", () => {
+  assert.match(
+    dashboardForms,
+    /const \[hydrated, setHydrated\] = useState\(false\);[\s\S]*?setHydrated\(true\)/,
+  );
+  assert.match(dashboardForms, /data-hydrated=\{hydrated \? "true" : "false"\}/);
+  assert.match(
+    approvalLifecycleRunner,
+    /button\.dashboard-danger-submit\[data-hydrated="true"\]/,
+  );
+});
+
+test("AUTH-010 requires verified email before all disposable browser sign-ins", () => {
+  assert.match(emailVerificationFixture, /send-verification-email/);
+  assert.match(emailVerificationFixture, /verify-email/);
+  assert.match(emailVerificationFixture, /destination\.origin, origin/);
+  for (const runner of [
+    browserRunner,
+    approvalDashboardRunner,
+    approvalPolicyRunner,
+    approvalLifecycleRunner,
+    projectFlagLifecycleRunner,
+    approvalDelegationRunner,
+    approvalQuorumRunner,
+    operationsOperatorFixture,
+  ]) {
+    assert.match(runner, /verifyAccountEmail/);
+  }
+  assert.match(browserRunner, /Email verified/);
+  assert.match(operationsOperatorFixture, /BETTER_AUTH_SECRET/);
+});
+

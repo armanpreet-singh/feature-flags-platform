@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { Pool } from "pg";
+
+import { verifyAccountEmail } from "./email-verification-fixture.mjs";
 
 const baseUrl = new URL(process.env.AUTH_TEST_BASE_URL ?? "");
 const email = process.env.OPERATIONS_OPERATOR_TEST_EMAIL ?? "";
@@ -41,21 +44,48 @@ async function readUserId(response, operation) {
 // Reuse the disposable identity on workflow reruns against a retained database.
 // If sign-in fails because the account is absent, register it once; after a
 // registration race, retry sign-in rather than turning a duplicate into failure.
-const signIn = await authRequest("/api/auth/sign-in/email", { email, password });
-let operatorId = signIn.ok ? await readUserId(signIn, "Operator fixture sign-in") : null;
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 1,
+  connectionTimeoutMillis: 5_000,
+});
+try {
+  const signIn = await authRequest("/api/auth/sign-in/email", { email, password });
+  let operatorId = signIn.ok ? await readUserId(signIn, "Operator fixture sign-in") : null;
 
-if (operatorId === null) {
-  const signUp = await authRequest("/api/auth/sign-up/email", { name: "Operations Operator QA", email, password });
-  if (signUp.ok) {
-    operatorId = await readUserId(signUp, "Operator fixture registration");
-  } else {
-    const retrySignIn = await authRequest("/api/auth/sign-in/email", { email, password });
+  if (operatorId === null) {
+    // Verification is required before Better Auth will issue a session. Query
+    // the disposable fixture database rather than trusting the privacy-safe
+    // duplicate-registration response to disclose a user ID.
+    const signUp = await authRequest("/api/auth/sign-up/email", { name: "Operations Operator QA", email, password });
     assert.ok(
-      retrySignIn.ok,
-      `Operator fixture registration returned HTTP ${signUp.status}; existing-account sign-in returned HTTP ${retrySignIn.status}`,
+      signUp.ok,
+      `Operator fixture registration returned HTTP ${signUp.status}; response body intentionally omitted`,
     );
-    operatorId = await readUserId(retrySignIn, "Operator fixture retry sign-in");
+    const account = await pool.query(
+      'SELECT "id", "emailVerified" FROM auth."user" WHERE "email" = $1 LIMIT 1',
+      [email],
+    );
+    assert.equal(account.rowCount, 1, "The operations operator fixture account was not persisted");
+    operatorId = account.rows[0].id;
+    if (!account.rows[0].emailVerified) {
+      await verifyAccountEmail({
+        baseUrl,
+        email,
+        userId: operatorId,
+        secret: process.env.BETTER_AUTH_SECRET,
+      });
+    }
+    const verifiedSignIn = await authRequest("/api/auth/sign-in/email", { email, password });
+    assert.ok(
+      verifiedSignIn.ok,
+      `Operations operator sign-in after verification returned HTTP ${verifiedSignIn.status}; body intentionally omitted`,
+    );
+    const verifiedUserId = await readUserId(verifiedSignIn, "Verified operator fixture sign-in");
+    assert.equal(verifiedUserId, operatorId, "Verified sign-in resolved a different operator identity");
   }
-}
 
-process.stdout.write(operatorId + "\n");
+  process.stdout.write(operatorId + "\n");
+} finally {
+  await pool.end();
+}

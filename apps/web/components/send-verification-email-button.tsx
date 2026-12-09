@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
 
-export function SendInvitationVerificationButton({
+export function SendVerificationEmailButton({
   email,
   callbackURL,
 }: {
@@ -44,7 +44,7 @@ export function SendInvitationVerificationButton({
       </button>
       {sent ? (
         <p className="auth-notice" role="status">
-          Check your inbox and follow the verification link. This page will return to your invitation afterward.
+          Check your inbox and follow the verification link. After verification, return here and sign in to continue.
         </p>
       ) : null}
       {error ? (

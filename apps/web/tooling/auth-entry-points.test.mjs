@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-import { emailAndPasswordConfiguration, passwordResetConfiguration } from "../lib/auth-methods.ts";
+import {
+  emailAndPasswordConfiguration,
+  emailVerificationConfiguration,
+  passwordResetConfiguration,
+} from "../lib/auth-methods.ts";
+
 import {
   authRequestErrorMessage,
   normalizeAuthCallbackURL,
@@ -12,14 +18,39 @@ import {
   validatePasswordResetRequestInput,
 } from "../lib/auth-form-validation.ts";
 
+const authFormSource = await readFile(new URL("../components/auth-form.tsx", import.meta.url), "utf8");
+const verificationPageSource = await readFile(new URL("../app/email-verified/page.tsx", import.meta.url), "utf8");
+const verificationButtonSource = await readFile(new URL("../components/send-verification-email-button.tsx", import.meta.url), "utf8");
+
 test("enables email/password auth with an explicit password policy", () => {
   assert.deepEqual(emailAndPasswordConfiguration, {
     enabled: true,
     minPasswordLength: 12,
     maxPasswordLength: 128,
     autoSignIn: false,
-    requireEmailVerification: false,
+    requireEmailVerification: true,
   });
+});
+
+test("sends a time-bounded verification link after registration without auto-sign-in", () => {
+  assert.deepEqual(emailVerificationConfiguration, {
+    sendOnSignUp: true,
+    sendOnSignIn: false,
+    autoSignInAfterVerification: false,
+    expiresIn: 60 * 60,
+  });
+});
+
+test("requires verification before sign-in and offers a safe resend path", () => {
+  assert.match(authFormSource, /EMAIL_NOT_VERIFIED/);
+  assert.match(authFormSource, /SendVerificationEmailButton/);
+  assert.match(authFormSource, /\/email-verified\?callbackURL=/);
+  assert.match(verificationButtonSource, /authClient\.sendVerificationEmail/);
+  assert.match(verificationPageSource, /normalizeAuthCallbackURL/);
+  assert.match(verificationPageSource, /Continue to sign in/);
+  assert.match(verificationPageSource, /Verification link could not be used/);
+  assert.match(verificationPageSource, /invalid or expired/);
+  assert.match(verificationPageSource, /referrer: "no-referrer"/);
 });
 
 test("normalizes surrounding email whitespace without changing the address", () => {

@@ -300,11 +300,17 @@ export function ApprovalCancellationForm({
   approvalRequestId: string;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   if (!confirming) {
     return (
       <button
         className="dashboard-danger-submit"
+        data-hydrated={hydrated ? "true" : "false"}
         onClick={() => setConfirming(true)}
         type="button"
       >

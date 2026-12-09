@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { realpath, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
+import { verifyAccountEmail } from "./email-verification-fixture.mjs";
 
 import {
   waitForPolicyFormHydration,
@@ -154,11 +155,19 @@ async function ensureAccounts(pool, page) {
   const owner = await pool.query('SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1', [ownerEmail]);
   assert.equal(owner.rowCount, 1, "Owner test account was not persisted");
   ownerId = owner.rows[0].id;
+  await verifyAccountEmail({
+    baseUrl, email: ownerEmail, userId: ownerId,
+    secret: process.env.BETTER_AUTH_SECRET,
+  });
 
   await register(page, "Cross-browser Approval Admin", adminEmail);
   const admin = await pool.query('SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1', [adminEmail]);
   assert.equal(admin.rowCount, 1, "Admin test account was not persisted");
   adminId = admin.rows[0].id;
+  await verifyAccountEmail({
+    baseUrl, email: adminEmail, userId: adminId,
+    secret: process.env.BETTER_AUTH_SECRET,
+  });
   accountsRegistered = true;
 }
 
@@ -354,7 +363,9 @@ async function runEngine(name, browserType) {
     await page.goto(new URL("/dashboard/approvals?status=pending", baseUrl).toString(), { waitUntil: "domcontentloaded" });
     const requesterCard = page.locator(".dashboard-approval-card").filter({ hasText: "You submitted this request." });
     await requesterCard.waitFor({ state: "visible", timeout: 60_000 });
-    await requesterCard.locator("button.dashboard-danger-submit").click();
+    const cancelRequestButton = requesterCard.locator('button.dashboard-danger-submit[data-hydrated="true"]');
+    await cancelRequestButton.waitFor({ state: "visible", timeout: 30_000 });
+    await cancelRequestButton.click();
     await requesterCard.locator(".dashboard-approval-cancel-confirmation").waitFor({ state: "visible", timeout: 30_000 });
     await requesterCard.locator(".dashboard-approval-cancel-confirmation button.dashboard-danger-submit").click();
     await page.waitForURL(

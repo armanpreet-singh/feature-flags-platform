@@ -192,13 +192,13 @@ export function createVerificationEmailSender({
         subject: "Verify your Feature Flags Platform email",
         text: [
           "Hello " + safeHeaderText(data.user.name?.trim() || data.user.email) + ",",
-          "Verify your email address to accept your organization invitation:",
+          "Verify your email address to sign in and use your Feature Flags Platform account:",
           data.url,
           "If you did not request this, you can ignore this email.",
         ].join("\n"),
         html: [
           "<p>Hello " + inviterName + ",</p>",
-          "<p>Verify your email address to accept your organization invitation.</p>",
+          "<p>Verify your email address to sign in and use your Feature Flags Platform account.</p>",
           '<p><a href="' + verificationUrl + '">Verify email address</a></p>',
           "<p>If you did not request this, you can ignore this email.</p>",
         ].join(""),

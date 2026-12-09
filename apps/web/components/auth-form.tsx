@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { authClient } from "@/lib/auth-client";
+import { SendVerificationEmailButton } from "@/components/send-verification-email-button";
 import {
   authRequestErrorMessage,
   normalizeAuthCallbackURL,
@@ -36,6 +37,7 @@ export function AuthForm({
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [pending, setPending] = useState(false);
+  const [verificationRequired, setVerificationRequired] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -47,6 +49,8 @@ export function AuthForm({
   const callbackURL = normalizeAuthCallbackURL(requestedCallbackURL);
   const callbackQuery =
     callbackURL === "/" ? "" : "?callbackURL=" + encodeURIComponent(callbackURL);
+  const verificationCallbackURL =
+    "/email-verified?callbackURL=" + encodeURIComponent(callbackURL);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -69,7 +73,7 @@ export function AuthForm({
           name: name.trim(),
           email: normalizeAuthEmail(email),
           password,
-          callbackURL,
+          callbackURL: verificationCallbackURL,
         });
 
         if (result.error) {
@@ -95,12 +99,18 @@ export function AuthForm({
       });
 
       if (result.error) {
+        const emailNotVerified = result.error.code === "EMAIL_NOT_VERIFIED";
+        setVerificationRequired(emailNotVerified);
         setMessage({
           kind: "error",
-          text: authRequestErrorMessage("sign-in", result.error.status),
+          text: emailNotVerified
+            ? "Verify your email address before signing in. You can request another verification link below."
+            : authRequestErrorMessage("sign-in", result.error.status),
         });
         return;
       }
+
+      setVerificationRequired(false);
 
       router.replace(callbackURL);
       router.refresh();
@@ -131,7 +141,7 @@ export function AuthForm({
 
         {registrationNotice && !isSignUp ? (
           <p className="auth-notice" role="status">
-            If your registration was accepted, you can now try signing in.
+            If your registration was accepted, check your inbox for a verification link. If it does not arrive, enter your email and password below to request another link.
           </p>
         ) : null}
 
@@ -157,7 +167,10 @@ export function AuthForm({
               autoComplete="email"
               maxLength={254}
               name="email"
-              onChange={(event) => setEmail(event.currentTarget.value)}
+              onChange={(event) => {
+                setEmail(event.currentTarget.value);
+                setVerificationRequired(false);
+              }}
               required
               type="email"
               value={email}
@@ -206,6 +219,13 @@ export function AuthForm({
             >
               {message.text}
             </p>
+          ) : null}
+
+          {!isSignUp && verificationRequired && email.trim().length > 0 ? (
+            <SendVerificationEmailButton
+              email={normalizeAuthEmail(email)}
+              callbackURL={verificationCallbackURL}
+            />
           ) : null}
 
           <button className="auth-submit" disabled={pending} type="submit">

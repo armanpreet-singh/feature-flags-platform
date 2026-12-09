@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AcceptInvitationButton } from "@/components/accept-invitation-button";
-import { SendInvitationVerificationButton } from "@/components/send-invitation-verification-button";
+import { SendVerificationEmailButton } from "@/components/send-verification-email-button";
 import { SignOutButton } from "@/components/sign-out-button";
 import { getCurrentPrincipal } from "@/lib/current-principal";
 
@@ -62,7 +62,7 @@ export default async function AcceptInvitationPage({
             {principal.emailVerified ? (
               <AcceptInvitationButton invitationId={invitationId} />
             ) : (
-              <SendInvitationVerificationButton
+              <SendVerificationEmailButton
                 email={principal.email || ""}
                 callbackURL={callbackURL}
               />

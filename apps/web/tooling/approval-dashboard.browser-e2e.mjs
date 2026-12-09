@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
+import { verifyAccountEmail } from "./email-verification-fixture.mjs";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { once } from "node:events";
@@ -138,6 +139,7 @@ async function main() {
 
   let client;
   let fixtureDatabase;
+  let authFixtureDatabase;
   try {
     const activePortPath = join(profileDirectory, "DevToolsActivePort");
     const activePort = await waitFor(async () => {
@@ -278,6 +280,12 @@ async function main() {
     const organizationName = "Browser QA " + randomUUID().slice(0, 8);
     const organizationSlug = "browser-qa-" + randomUUID().slice(0, 10);
 
+    authFixtureDatabase = new Pool({
+      connectionString: process.env.AUTH_DATABASE_URL,
+      max: 1,
+      connectionTimeoutMillis: 5_000,
+    });
+
     // A fresh browser profile must not have access to a protected approval route.
     await navigate("/dashboard/approvals");
     await waitFor(() => client.evaluate("location.pathname === '/sign-in'"), "signed-out approval route redirect");
@@ -303,6 +311,17 @@ async function main() {
       "registration confirmation redirect",
     );
     assert.match(await bodyText(), /If your registration was accepted/);
+    const ownerAccount = await authFixtureDatabase.query(
+      'SELECT "id" FROM auth."user" WHERE "email" = $1',
+      [email],
+    );
+    assert.equal(ownerAccount.rowCount, 1, "The browser owner account was not persisted");
+    await verifyAccountEmail({
+      baseUrl,
+      email,
+      userId: ownerAccount.rows[0].id,
+      secret: process.env.BETTER_AUTH_SECRET,
+    });
 
     // Register a second test account. It will be an admin member of the new
     // organization so the real API's quorum validation has another eligible
@@ -323,6 +342,17 @@ async function main() {
       () => client.evaluate("location.pathname === '/sign-in' && new URLSearchParams(location.search).get('registered') === '1'"),
       "secondary admin registration confirmation",
     );
+    const secondaryOwnerAccount = await authFixtureDatabase.query(
+      'SELECT "id" FROM auth."user" WHERE "email" = $1',
+      [secondaryAdminEmail],
+    );
+    assert.equal(secondaryOwnerAccount.rowCount, 1, "The browser secondary admin account was not persisted");
+    await verifyAccountEmail({
+      baseUrl,
+      email: secondaryAdminEmail,
+      userId: secondaryOwnerAccount.rows[0].id,
+      secret: process.env.BETTER_AUTH_SECRET,
+    });
 
     // Sign in explicitly as the first account and verify the protected profile session from the server.
     await navigate("/sign-in?callbackURL=%2Fprofile");
@@ -515,24 +545,15 @@ async function main() {
     );
     assert.equal(retainedFlagCount.rows[0].count, 1, "Reusing an archived key must not create a second flag");
 
-    const database = new Pool({
-      connectionString: process.env.AUTH_DATABASE_URL,
-      max: 1,
-      connectionTimeoutMillis: 5_000,
-    });
-    try {
-      const secondaryUser = await database.query(
-        'SELECT "id" FROM auth."user" WHERE "email" = $1',
-        [secondaryAdminEmail],
-      );
-      assert.equal(secondaryUser.rowCount, 1, "The secondary admin account was not registered");
-      await database.query(
-        'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
-        [randomUUID(), organizationId, secondaryUser.rows[0].id, "admin"],
-      );
-    } finally {
-      await database.end();
-    }
+    const secondaryUser = await authFixtureDatabase.query(
+      'SELECT "id" FROM auth."user" WHERE "email" = $1',
+      [secondaryAdminEmail],
+    );
+    assert.equal(secondaryUser.rowCount, 1, "The secondary admin account was not registered");
+    await authFixtureDatabase.query(
+      'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
+      [randomUUID(), organizationId, secondaryUser.rows[0].id, "admin"],
+    );
 
     // Prepare a real project/flag/environment in disposable CI PostgreSQL so
     // the browser can submit configuration proposals through the dashboard UI.
@@ -805,6 +826,7 @@ async function main() {
     client?.socket.close();
     try {
       await fixtureDatabase?.end();
+      await authFixtureDatabase?.end();
     } catch {
       // The disposable PostgreSQL service is torn down with the CI job.
     }
