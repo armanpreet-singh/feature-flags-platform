@@ -106,6 +106,7 @@ export type OrganizationInvitationResendErrorCode =
   | "no_active_organization"
   | "auth_unavailable"
   | "delivery_disabled"
+  | "delivery_accepted_unreconciled"
   | "rate_limited"
   | "not_found"
   | "not_pending"
@@ -130,6 +131,7 @@ const acceptedResendGenerations = new Map<
 >();
 
 function pruneAcceptedResendGenerations(now: number): void {
+  if (acceptedResendGenerations.size <= 10_000) return;
   for (const [key, value] of acceptedResendGenerations) {
     if (now - value.generationAt >= 2 * RESEND_IDEMPOTENCY_WINDOW_MS) {
       acceptedResendGenerations.delete(key);
@@ -288,9 +290,9 @@ export async function resendPendingOrganizationInvitation(
       throw new OrganizationInvitationResendError("expired");
     }
 
-    // Persist an exact bucket marker where possible, while also retaining a
-    // bounded process-local receipt for invitations whose prior expiry is
-    // already later than the bucket. Never shorten an existing expiry.
+    // The deterministic provider idempotency key is stable across instances
+    // within this database-clock hour. A bounded local receipt is a fast path
+    // only; never infer a previous send from the expiry value itself.
     const bucketExpiry = new Date(
       clock.generationAt.getTime() + INVITATION_LIFETIME_MS + RESEND_IDEMPOTENCY_WINDOW_MS,
     );
@@ -298,12 +300,8 @@ export async function resendPendingOrganizationInvitation(
     const generationDigest = createHash("sha256")
       .update(invitation.id + "|" + clock.generationAt.toISOString())
       .digest("hex");
-    pruneAcceptedResendGenerations(clock.nowAt.getTime());
     const acceptedInProcess = acceptedResendGenerations.get(generationDigest);
-    if (
-      currentExpiry.getTime() === bucketExpiry.getTime() ||
-      acceptedInProcess
-    ) {
+    if (acceptedInProcess) {
       const reconciledExpiry = acceptedInProcess
         ? new Date(Math.max(currentExpiry.getTime(), acceptedInProcess.expiresAt.getTime()))
         : currentExpiry;
@@ -376,6 +374,7 @@ export async function resendPendingOrganizationInvitation(
       expiresAt: nextExpiry,
       generationAt: clock.generationAt.getTime(),
     });
+    pruneAcceptedResendGenerations(clock.nowAt.getTime());
     return { expiresAt: nextExpiry, resent: true };
   } catch (error) {
     if (transactionOpen) {
@@ -412,6 +411,7 @@ export async function resendPendingOrganizationInvitation(
             expiresAt: committedExpiry,
             generationAt: committedGenerationAt,
           });
+          pruneAcceptedResendGenerations(Date.now());
           console.warn("Organization invitation resend expiry was reconciled after commit failure.", {
             invitationId,
             organizationId,
@@ -424,6 +424,7 @@ export async function resendPendingOrganizationInvitation(
           organizationId,
         });
       }
+      throw new OrganizationInvitationResendError("delivery_accepted_unreconciled");
     }
 
     if (error instanceof OrganizationInvitationResendError) {
