@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { request as httpRequest } from "node:http";
 import { Pool } from "pg";
 
 import { createAuthTokenVerifier } from "../../api/dist/auth/auth-token-verifier.js";
@@ -35,6 +36,32 @@ const profileFetch = (cookieHeader) =>
 const email = `auth-flow-${randomUUID()}@example.test`;
 const password = "ci-only-strong-password-006";
 const name = "Auth Flow Test";
+
+function postWithStalledBody(url, headers) {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest(url, { method: "POST", headers });
+    const timeout = setTimeout(() => {
+      request.destroy(new Error("Timed out waiting for the stalled-body response."));
+    }, 15_000);
+    request.once("error", (error) => {
+      clearTimeout(timeout);
+      reject(error);
+    });
+    request.once("response", (response) => {
+      response.resume();
+      response.once("error", (error) => {
+        clearTimeout(timeout);
+        reject(error);
+      });
+      response.once("end", () => {
+        clearTimeout(timeout);
+        request.destroy();
+        resolve(response.statusCode);
+      });
+    });
+    request.write(" ");
+  });
+}
 
 async function readJson(response, label) {
   assert.equal(
@@ -536,25 +563,15 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   );
   assert.equal(paddedInvitationId.status, 400, "Resend must reject whitespace-padded invitation identifiers");
 
-  const stalledBody = new ReadableStream({
-    start() {
-      // Deliberately keep the stream open to exercise the route's read deadline.
-    },
-  });
-  const stalledBodyResponse = await fetch(
+  const stalledBodyStatus = await postWithStalledBody(
     new URL("/api/organizations/invitations/resend", baseUrl),
     {
-      method: "POST",
-      headers: {
-        origin: authOrigin.origin,
-        cookie: ownerCookie,
-        "content-type": "application/json",
-      },
-      body: stalledBody,
-      duplex: "half",
+      origin: authOrigin.origin,
+      cookie: ownerCookie,
+      "content-type": "application/json",
     },
   );
-  assert.equal(stalledBodyResponse.status, 408, "A stalled resend body must hit the bounded read deadline");
+  assert.equal(stalledBodyStatus, 408, "A stalled resend body must hit the bounded read deadline");
   const afterStalledBody = await resendInvitationAction(
     ownerCookie,
     "not-found-after-stalled-body-" + randomUUID(),
