@@ -7,10 +7,14 @@ if (!connectionString) {
   throw new Error("AUTH_DATABASE_URL_DIRECT or AUTH_DATABASE_URL must be set");
 }
 
-const migrations = await Promise.all([
-  "0001_organization_membership_constraints.sql",
-  "0002_pending_invitation_admin_index.sql",
-].map((name) => readFile(new URL(`../migrations/${name}`, import.meta.url), "utf8")));
+const membershipMigration = await readFile(
+  new URL("../migrations/0001_organization_membership_constraints.sql", import.meta.url),
+  "utf8",
+);
+const invitationIndexMigration = await readFile(
+  new URL("../migrations/0002_pending_invitation_admin_index.sql", import.meta.url),
+  "utf8",
+);
 
 const pool = new Pool({
   connectionString,
@@ -20,11 +24,40 @@ const pool = new Pool({
 
 try {
   await pool.query("BEGIN");
-  for (const migration of migrations) {
-    await pool.query(migration);
-  }
+  await pool.query(membershipMigration);
   await pool.query("COMMIT");
-  console.log("Organization membership constraints are applied.");
+
+  const existingIndex = await pool.query(
+    `SELECT pg_get_indexdef(indexrelid) AS indexdef, indisvalid
+     FROM pg_index
+     WHERE indexrelid = to_regclass($1)`,
+    ["auth.invitation_org_status_created_id_idx"],
+  );
+  if (existingIndex.rowCount === 0) {
+    // CREATE INDEX CONCURRENTLY must run outside a transaction block.
+    await pool.query(invitationIndexMigration);
+  }
+
+  const verifiedIndex = await pool.query(
+    `SELECT pg_get_indexdef(indexrelid) AS indexdef, indisvalid
+     FROM pg_index
+     WHERE indexrelid = to_regclass($1)`,
+    ["auth.invitation_org_status_created_id_idx"],
+  );
+  const indexDefinition = verifiedIndex.rows[0]?.indexdef ?? "";
+  const correctDefinition =
+    /\\("organizationId", status, "createdAt" DESC, id DESC\\)/.test(indexDefinition);
+  if (
+    verifiedIndex.rowCount !== 1 ||
+    verifiedIndex.rows[0].indisvalid !== true ||
+    !correctDefinition
+  ) {
+    throw new Error(
+      "The pending-invitation index is missing, invalid or has an unexpected definition; inspect it before retrying.",
+    );
+  }
+
+  console.log("Organization membership constraints and pending-invitation index are applied.");
 } catch (error) {
   await pool.query("ROLLBACK").catch(() => undefined);
   throw error;
