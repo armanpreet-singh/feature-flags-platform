@@ -36,8 +36,7 @@ test("timed-out auth operations keep their bounded slots until the underlying wo
 
   releaseFirst("first complete");
   releaseSecond("second complete");
-  await Promise.resolve();
-  await Promise.resolve();
+  await runner.waitForIdle();
   assert.equal(runner.outstanding, 0);
   assert.equal(await runner.run(() => Promise.resolve("available"), "recovered lookup"), "available");
 });
