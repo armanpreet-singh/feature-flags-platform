@@ -2,6 +2,7 @@ import {
   OrganizationInvitationResendError,
   resendPendingOrganizationInvitation,
 } from "@/lib/auth";
+import { consumeOrganizationInvitationResendPreAuthSlot } from "@/lib/organization-invitation-resend-limit.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,7 +12,7 @@ const privateHeaders = { "Cache-Control": "private, no-store" };
 const MAX_REQUEST_BODY_BYTES = 1_024;
 const MAX_REQUEST_BODY_READ_MS = 5_000;
 
-function configuredOrigin(): string | null {
+const configuredPublicOrigin = (() => {
   const value = process.env.BETTER_AUTH_URL;
   if (!value) {
     console.warn("Invitation resend route has no configured public origin.");
@@ -23,11 +24,12 @@ function configuredOrigin(): string | null {
     console.warn("Invitation resend route public origin is invalid.");
     return null;
   }
-}
+})();
 
 function isSameOriginMutation(request: Request): boolean {
-  const expectedOrigin = configuredOrigin();
-  return Boolean(expectedOrigin && request.headers.get("origin") === expectedOrigin);
+  return Boolean(
+    configuredPublicOrigin && request.headers.get("origin") === configuredPublicOrigin,
+  );
 }
 
 type ParsedRequestBody =
@@ -199,6 +201,23 @@ export async function POST(request: Request): Promise<Response> {
       { status: 403, headers: privateHeaders },
     );
   }
+
+  // Bound anonymous/session-store amplification before reading bodies or
+  // resolving Better Auth sessions. Trusted ingress IP limiting is a second layer.
+  const preAuthBudget = consumeOrganizationInvitationResendPreAuthSlot();
+  if (!preAuthBudget.allowed) {
+    return Response.json(
+      { message: "Invitation resend requests are temporarily rate limited." },
+      {
+        status: 429,
+        headers: {
+          ...privateHeaders,
+          "Retry-After": String(preAuthBudget.retryAfterSeconds),
+        },
+      },
+    );
+  }
+
   const contentType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
   if (contentType !== "application/json") {
     return Response.json(
