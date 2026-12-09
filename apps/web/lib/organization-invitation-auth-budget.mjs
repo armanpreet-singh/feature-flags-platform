@@ -30,7 +30,9 @@ export function createResendAuthOperationRunner({
   }
 
   let outstanding = 0;
+  let nextOperationId = 0;
   const inFlightWork = new Set();
+  const activeOperations = new Map();
 
   return {
     async run(operation, operationName) {
@@ -39,11 +41,17 @@ export function createResendAuthOperationRunner({
       }
 
       outstanding += 1;
+      const operationId = ++nextOperationId;
+      activeOperations.set(operationId, {
+        operationName,
+        startedAt: Date.now(),
+      });
       let timeoutId;
       const work = Promise.resolve().then(operation);
       let trackedWork;
       trackedWork = work.finally(() => {
         outstanding -= 1;
+        activeOperations.delete(operationId);
         inFlightWork.delete(trackedWork);
       });
       inFlightWork.add(trackedWork);
@@ -63,6 +71,24 @@ export function createResendAuthOperationRunner({
 
     async waitForIdle() {
       await Promise.allSettled([...inFlightWork]);
+    },
+
+    snapshot(now = Date.now()) {
+      const active = [...activeOperations.values()];
+      const oldest = active.reduce(
+        (result, operation) =>
+          result === null || operation.startedAt < result.startedAt
+            ? operation
+            : result,
+        null,
+      );
+      return {
+        outstanding,
+        oldestOperationAgeMs: oldest === null
+          ? 0
+          : Math.max(0, now - oldest.startedAt),
+        operationNames: [...new Set(active.map((operation) => operation.operationName))],
+      };
     },
 
     get outstanding() {
