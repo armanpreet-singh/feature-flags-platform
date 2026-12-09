@@ -139,7 +139,7 @@ test("routes both supported Next.js scripts through the safe host wrapper", () =
   assert.equal(packageManifest.scripts.start, "node ./tooling/start-web.mjs");
   assert.match(startWebSource, /command === "dev" \? "development" : process\.env\.NODE_ENV/);
   assert.match(startWebSource, /loadEnvConfig\(process\.cwd\(\), command === "dev"\)/);
-  assert.match(startWebSource, /createRequire\(new URL\("\.\.\/node_modules\/next\/package\.json"/);
+  assert.ok(startWebSource.includes("createRequire(import.meta.url)"));
   assert.ok(startWebSource.includes('requireNext("@next/env")'));
   assert.ok(
     startWebSource.indexOf("loadEnvConfig(") < startWebSource.indexOf("getWebStartHost("),
