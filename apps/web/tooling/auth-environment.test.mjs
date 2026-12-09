@@ -233,6 +233,15 @@ test("enables the resend route only in known safe runtime modes", () => {
       ...productionResend,
       ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED: "true",
       ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED: "true",
+    })),
+    false,
+    "Production resend must remain disabled until the lifetime policy is confirmed",
+  );
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled(loadBetterAuthEnvironment({
+      ...productionResend,
+      ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED: "true",
+      ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED: "true",
       ORGANIZATION_INVITATION_RESEND_LIFETIME_POLICY_CONFIRMED: "true",
     })),
     true,
