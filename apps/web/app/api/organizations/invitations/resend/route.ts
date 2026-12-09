@@ -2,6 +2,7 @@ import {
   OrganizationInvitationResendError,
   organizationInvitationResendEnabled,
   organizationInvitationResendIngressRequired,
+  organizationInvitationResendPublicOrigin,
   resendPendingOrganizationInvitation,
 } from "@/lib/auth";
 import { organizationInvitationResendIngressToken } from "@/lib/auth-config";
@@ -14,37 +15,6 @@ const privateHeaders = { "Cache-Control": "private, no-store" };
 
 const MAX_REQUEST_BODY_BYTES = 1_024;
 const MAX_REQUEST_BODY_READ_MS = 5_000;
-
-let lastWarnedPublicOriginConfiguration: string | null = null;
-
-function configuredPublicOrigin(): string | null {
-  const value = process.env.BETTER_AUTH_URL;
-  if (!value) {
-    if (lastWarnedPublicOriginConfiguration !== "<missing>") {
-      console.warn("Invitation resend route has no configured public origin.");
-      lastWarnedPublicOriginConfiguration = "<missing>";
-    }
-    return null;
-  }
-  try {
-    const parsed = new URL(value);
-    if (
-      !["http:", "https:"].includes(parsed.protocol) ||
-      !parsed.origin ||
-      parsed.origin === "null"
-    ) {
-      throw new Error("Invalid resend origin.");
-    }
-    lastWarnedPublicOriginConfiguration = null;
-    return parsed.origin;
-  } catch {
-    if (lastWarnedPublicOriginConfiguration !== value) {
-      console.warn("Invitation resend route public origin is invalid.");
-      lastWarnedPublicOriginConfiguration = value;
-    }
-    return null;
-  }
-}
 
 type ParsedRequestBody =
   | { readonly kind: "ok"; readonly value: unknown }
@@ -236,7 +206,7 @@ export async function POST(request: Request): Promise<Response> {
     ingressRequired: organizationInvitationResendIngressRequired,
     expectedIngressToken: organizationInvitationResendIngressToken,
     suppliedIngressToken: request.headers.get("x-organization-invitation-resend-ingress"),
-    expectedOrigin: configuredPublicOrigin(),
+    expectedOrigin: organizationInvitationResendPublicOrigin,
     originHeader: request.headers.get("origin"),
     contentType: request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase(),
   });
