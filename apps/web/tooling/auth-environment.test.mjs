@@ -169,6 +169,7 @@ test("permits stub delivery in development and explicitly confirmed GitHub Actio
     loadBetterAuthEnvironment({
       ...validEnvironment,
       NODE_ENV: "development",
+      FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
       ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
     }).invitationEmailMode,
     "stub",
