@@ -48,7 +48,20 @@ function configuredPublicOrigin(): string | null {
 
 function isSameOriginMutation(request: Request): boolean {
   const expectedOrigin = configuredPublicOrigin();
-  return Boolean(expectedOrigin && request.headers.get("origin") === expectedOrigin);
+  let requestOrigin: string;
+  try {
+    requestOrigin = new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+
+  // Require both the browser Origin and the actual request host to match the
+  // configured origin. A spoofed Origin header cannot expose loopback stub mode.
+  return Boolean(
+    expectedOrigin &&
+    requestOrigin === expectedOrigin &&
+    request.headers.get("origin") === expectedOrigin,
+  );
 }
 
 type ParsedRequestBody =
