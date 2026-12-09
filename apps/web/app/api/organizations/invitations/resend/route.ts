@@ -137,7 +137,7 @@ export async function POST(request: Request): Promise<Response> {
           { status: 403, headers: privateHeaders },
         );
       }
-      if (error.code === "auth_unavailable") {
+      if (error.code === "auth_unavailable" || error.code === "delivery_disabled") {
         return Response.json(
           { message: "Invitation management is temporarily unavailable." },
           { status: 503, headers: privateHeaders },
@@ -145,7 +145,7 @@ export async function POST(request: Request): Promise<Response> {
       }
       if (error.code === "rate_limited") {
         return Response.json(
-          { message: "You have reached the hourly invitation resend limit. Try again later." },
+          { message: "You have reached this service instance's hourly invitation resend attempt limit. Try again later." },
           {
             status: 429,
             headers: {
