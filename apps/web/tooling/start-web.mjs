@@ -1,11 +1,16 @@
 import { spawn } from "node:child_process";
+import { realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
-// Resolve @next/env from the web workspace's dependency tree. Resolving from
-// Next's real package path bypasses pnpm's workspace symlinks on CI.
-const requireFromWeb = createRequire(import.meta.url);
-const { loadEnvConfig } = requireFromWeb("@next/env");
+// Resolve Next's real package path before loading its @next/env dependency.
+// This follows pnpm's virtual-store dependency links instead of the workspace
+// symlink, which is important in frozen-install CI environments.
+const nextPackagePath = realpathSync(
+  fileURLToPath(new URL("../node_modules/next/package.json", import.meta.url)),
+);
+const requireNext = createRequire(nextPackagePath);
+const { loadEnvConfig } = requireNext("@next/env");
 
 import { getWebStartHost } from "../lib/web-start-host.mjs";
 
