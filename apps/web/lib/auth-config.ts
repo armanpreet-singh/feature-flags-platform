@@ -28,6 +28,15 @@ import {
 } from "./organization-invitation-resend-limit.mjs";
 
 const environment = loadBetterAuthEnvironment();
+const invitationResendIdempotencySecret = Buffer.from(
+  hkdfSync(
+    "sha256",
+    environment.secret,
+    "feature-flags-platform",
+    "organization-invitation-resend-provider-idempotency-v1",
+    32,
+  ),
+);
 
 const deliveredInvitationIds = new Set<string>();
 
