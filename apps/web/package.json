@@ -6,7 +6,7 @@
     "node": ">=26.13.1 <27"
   },
   "scripts": {
-    "dev": "next dev --hostname 127.0.0.1",
+    "dev": "node ./tooling/start-web.mjs dev",
     "build": "next build",
     "start": "node ./tooling/start-web.mjs",
     "typecheck": "next typegen && tsc6 --noEmit",
