@@ -250,6 +250,8 @@ test("bounds pending invitation reads and separates list from cancellation permi
   assert.ok(invitationResendRouteSource.includes("resendPendingOrganizationInvitation("));
   assert.ok(authConfigSource.includes("FOR UPDATE OF invitation"));
   assert.ok(authConfigSource.includes("date_bin("));
+  assert.ok(authConfigSource.includes("INTERVAL '1 hour'"));
+  assert.ok(authConfigSource.includes("RESEND_IDEMPOTENCY_WINDOW_MS = 60 * 60 * 1_000"));
   assert.ok(authConfigSource.includes("SET LOCAL lock_timeout = '2s'"));
   assert.ok(authConfigSource.includes("SET LOCAL idle_in_transaction_session_timeout = '12s'"));
   assert.ok(authConfigSource.includes("new Pool({") && authConfigSource.includes("max: 2"));
