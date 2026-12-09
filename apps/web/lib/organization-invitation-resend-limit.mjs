@@ -1,52 +1,82 @@
 import { createHash } from "node:crypto";
 
 const RESEND_WINDOW_MS = 60 * 60 * 1_000;
-const MAX_RESENDS_PER_USER_PER_WINDOW = 10;
+const MAX_RESEND_REQUESTS_PER_USER_PER_WINDOW = 60;
+const MAX_RESEND_PROVIDER_ATTEMPTS_PER_USER_PER_WINDOW = 10;
 const MAX_TRACKED_USERS = 5_000;
-const resendWindows = new Map();
+const requestWindows = new Map();
+const providerAttemptWindows = new Map();
 
-/**
- * Process-local best-effort hourly cap. Identity values are never retained in
- * the map; only a SHA-256 key is stored. Cross-replica quotas require a
- * separately approved shared rate-limit store.
- */
-export function consumeOrganizationInvitationResendSlot(userId, now = Date.now()) {
-  if (typeof userId !== "string" || userId.length === 0 || !Number.isFinite(now)) {
+function consumeWindowSlot(windows, userKey, now, limit) {
+  if (!Number.isFinite(now)) {
     return { allowed: false, retryAfterSeconds: Math.ceil(RESEND_WINDOW_MS / 1_000) };
   }
 
   const windowStart = Math.floor(now / RESEND_WINDOW_MS) * RESEND_WINDOW_MS;
-  const key = createHash("sha256").update(userId).digest("hex");
-  const entry = resendWindows.get(key);
-
-  if (entry && entry.windowStart === windowStart) {
-    entry.lastSeenAt = now;
-    if (entry.count >= MAX_RESENDS_PER_USER_PER_WINDOW) {
+  const existing = windows.get(userKey);
+  if (existing && existing.windowStart === windowStart) {
+    existing.lastSeenAt = now;
+    if (existing.count >= limit) {
       return {
         allowed: false,
         retryAfterSeconds: Math.max(1, Math.ceil((windowStart + RESEND_WINDOW_MS - now) / 1_000)),
       };
     }
-    entry.count += 1;
+    existing.count += 1;
     return { allowed: true, retryAfterSeconds: 0 };
   }
 
-  resendWindows.delete(key);
-  resendWindows.set(key, { windowStart, count: 1, lastSeenAt: now });
+  windows.delete(userKey);
+  windows.set(userKey, { windowStart, count: 1, lastSeenAt: now });
 
-  for (const [trackedKey, tracked] of resendWindows) {
-    if (
-      tracked.windowStart !== windowStart &&
-      now - tracked.lastSeenAt >= RESEND_WINDOW_MS
-    ) {
-      resendWindows.delete(trackedKey);
+  // Prune only when the map reaches its hard bound; normal insertion stays
+  // O(1) and does not scan thousands of users while an invitation is locked.
+  if (windows.size > MAX_TRACKED_USERS) {
+    for (const [trackedKey, tracked] of windows) {
+      if (
+        tracked.windowStart !== windowStart &&
+        now - tracked.lastSeenAt >= RESEND_WINDOW_MS
+      ) {
+        windows.delete(trackedKey);
+      }
     }
-  }
-  while (resendWindows.size > MAX_TRACKED_USERS) {
-    const oldestKey = resendWindows.keys().next().value;
-    if (oldestKey === undefined) break;
-    resendWindows.delete(oldestKey);
+    while (windows.size > MAX_TRACKED_USERS) {
+      const oldestKey = windows.keys().next().value;
+      if (oldestKey === undefined) break;
+      windows.delete(oldestKey);
+    }
   }
 
   return { allowed: true, retryAfterSeconds: 0 };
+}
+
+function userKey(userId) {
+  if (typeof userId !== "string" || userId.length === 0) {
+    return null;
+  }
+  return createHash("sha256").update(userId).digest("hex");
+}
+
+/**
+ * Process-local best-effort quota. Only hashed subject identifiers are held
+ * in memory. Cross-replica coordination requires a shared rate-limit store.
+ */
+export function consumeOrganizationInvitationResendRequestSlot(userId, now = Date.now()) {
+  const key = userKey(userId);
+  if (!key) {
+    return { allowed: false, retryAfterSeconds: Math.ceil(RESEND_WINDOW_MS / 1_000) };
+  }
+  return consumeWindowSlot(requestWindows, key, now, MAX_RESEND_REQUESTS_PER_USER_PER_WINDOW);
+}
+
+/**
+ * Per-process cap on outbound provider resend attempts. Failures consume an
+ * attempt because they still made an outbound provider call.
+ */
+export function consumeOrganizationInvitationResendSlot(userId, now = Date.now()) {
+  const key = userKey(userId);
+  if (!key) {
+    return { allowed: false, retryAfterSeconds: Math.ceil(RESEND_WINDOW_MS / 1_000) };
+  }
+  return consumeWindowSlot(providerAttemptWindows, key, now, MAX_RESEND_PROVIDER_ATTEMPTS_PER_USER_PER_WINDOW);
 }
