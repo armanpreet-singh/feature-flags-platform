@@ -76,7 +76,7 @@ test("rejects invalid request-quota identities and timestamps", () => {
 });
 
 test("fails closed rather than evicting active per-user quota entries", () => {
-  for (let index = 0; index < 4_900; index += 1) {
+  for (let index = 0; index < 4_999; index += 1) {
     const result = consumeOrganizationInvitationResendRequestSlot(
       "capacity-user-" + index,
       firstWindow,
