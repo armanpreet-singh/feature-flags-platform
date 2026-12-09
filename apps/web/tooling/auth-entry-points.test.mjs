@@ -246,12 +246,25 @@ test("bounds pending invitation reads and separates list from cancellation permi
   assert.match(invitationManagerSource, /activeInvitationMutationRef\.current/);
   assert.match(invitationManagerSource, /if \(activeInvitationMutationRef\.current\) return/);
   assert.match(invitationManagerSource, /activeResendControllerRef\.current\?\.abort\("unmounted"\)/);
-  assert.ok(
-    invitationManagerSource.includes(
-      "if (pendingInvitationId !== null || activeResendControllerRef.current !== null) return;",
-    ),
-    "A resend click must be synchronously ignored while cancel or another resend is active",
+  const cancelMutationLock = invitationManagerSource.indexOf(
+    "activeInvitationMutationRef.current = true",
+    cancelStart,
   );
+  const cancelRequest = invitationManagerSource.indexOf(
+    "authClient.organization.cancelInvitation",
+    cancelStart,
+  );
+  const resendMutationLock = invitationManagerSource.indexOf(
+    "activeInvitationMutationRef.current = true",
+    resendStart,
+  );
+  const resendRequest = invitationManagerSource.indexOf(
+    'fetch("/api/organizations/invitations/resend"',
+    resendStart,
+  );
+  assert.ok(cancelMutationLock >= 0 && cancelMutationLock < cancelRequest);
+  assert.ok(resendMutationLock >= 0 && resendMutationLock < resendRequest);
+  assert.match(invitationManagerSource, /activeInvitationMutationRef.current = false/);
   assert.match(invitationManagerSource, /controller\.signal\.aborted/);
   assert.match(invitationManagerSource, /controller\.signal\.reason !== "unmounted"/);
   assert.match(invitationManagerSource, /controller\.abort\("timeout"\)/);
