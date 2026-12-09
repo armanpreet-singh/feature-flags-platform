@@ -156,25 +156,27 @@ test("rejects an invalid Resend sender address", () => {
   );
 });
 
-test("permits stub delivery in development and CI only", () => {
+test("permits stub delivery in development and explicitly confirmed GitHub Actions CI only", () => {
   assert.equal(
     loadBetterAuthEnvironment({
       ...validEnvironment,
+      NODE_ENV: "development",
       ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
     }).invitationEmailMode,
     "stub",
   );
 
-  assert.equal(
-    loadBetterAuthEnvironment({
-      ...validEnvironment,
-      BETTER_AUTH_URL: "https://auth.example.test",
-      NODE_ENV: "production",
-      CI: "true",
-      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
-    }).invitationEmailMode,
-    "stub",
-  );
+  const ciStub = loadBetterAuthEnvironment({
+    ...validEnvironment,
+    BETTER_AUTH_URL: "https://auth.example.test",
+    NODE_ENV: "production",
+    CI: "true",
+    GITHUB_ACTIONS: "true",
+    ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED: "true",
+    ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+  });
+  assert.equal(ciStub.invitationEmailMode, "stub");
+  assert.equal(isOrganizationInvitationResendRouteEnabled(ciStub), true);
 
   assert.throws(
     () => loadBetterAuthEnvironment({
@@ -182,10 +184,24 @@ test("permits stub delivery in development and CI only", () => {
       BETTER_AUTH_URL: "https://auth.example.test",
       NODE_ENV: "production",
       CI: "true",
-      GITHUB_ACTIONS: "false",
+      GITHUB_ACTIONS: "true",
       ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
     }),
     /ORGANIZATION_INVITATION_EMAIL_MODE/,
+    "Production CI stub requires its explicit test-only flag",
+  );
+  assert.throws(
+    () => loadBetterAuthEnvironment({
+      ...validEnvironment,
+      BETTER_AUTH_URL: "https://auth.example.test",
+      NODE_ENV: "production",
+      CI: "true",
+      GITHUB_ACTIONS: "false",
+      ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED: "true",
+      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+    }),
+    /ORGANIZATION_INVITATION_EMAIL_MODE/,
+    "A generic CI=true host must not enable production stub delivery",
   );
 });
 
@@ -290,12 +306,7 @@ test("enables the resend route only in known safe runtime modes", () => {
     isOrganizationInvitationResendRouteEnabled({ ...stub, isResendCiStubConfirmed: false }),
     false,
   );
-  assert.equal(
-    isOrganizationInvitationResendRouteEnabled({ ...stub, isGitHubActions: false }),
-    false,
-  );
-    "GitHub Actions alone must not enable the production stub resend route",
-  );
+
   assert.throws(
     () => loadBetterAuthEnvironment({
       ...validEnvironment,
