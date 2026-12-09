@@ -120,6 +120,7 @@ export type OrganizationInvitationResendErrorCode =
   | "auth_unavailable"
   | "delivery_disabled"
   | "delivery_accepted_unreconciled"
+  | "delivery_accepted_not_pending"
   | "resend_capacity"
   | "rate_limited"
   | "not_found"
@@ -239,9 +240,9 @@ export async function resendPendingOrganizationInvitation(
     // This transaction deliberately protects the invitation against a
     // concurrent cancellation/acceptance while the bounded provider request
     // is in flight. It uses an isolated two-connection pool and strict timeouts.
-    await client.query("SET LOCAL lock_timeout = '12s'");
+    await client.query("SET LOCAL lock_timeout = '15s'");
     await client.query("SET LOCAL statement_timeout = '25s'");
-    await client.query("SET LOCAL idle_in_transaction_session_timeout = '20s'");
+    await client.query("SET LOCAL idle_in_transaction_session_timeout = '25s'");
 
     const invitationResult = await client.query<{
       id: string;
@@ -343,6 +344,7 @@ export async function resendPendingOrganizationInvitation(
     // would permit a duplicate send for long-expiry invitations. Fail closed
     // until old receipts age out instead of weakening duplicate suppression.
     if (acceptedResendGenerations.size >= MAX_ACCEPTED_RESEND_GENERATIONS) {
+      console.warn("Organization invitation resend generation capacity reached.");
       throw new OrganizationInvitationResendError("resend_capacity");
     }
 
@@ -391,7 +393,16 @@ export async function resendPendingOrganizationInvitation(
       [invitation.id, organizationId, nextExpiry],
     );
     if ((update.rowCount ?? 0) !== 1) {
-      throw new OrganizationInvitationResendError("not_pending");
+      const currentState = await client.query<{ status: string }>(
+        `SELECT "status"
+         FROM auth.invitation
+         WHERE "id" = $1 AND "organizationId" = $2`,
+        [invitation.id, organizationId],
+      );
+      if (currentState.rows[0]?.status !== "pending") {
+        throw new OrganizationInvitationResendError("delivery_accepted_not_pending");
+      }
+      throw new Error("The invitation expiry update did not affect the pending row.");
     }
 
     await client.query("COMMIT");
@@ -423,6 +434,13 @@ export async function resendPendingOrganizationInvitation(
     // make one idempotent expiry reconciliation attempt on the normal pool.
     // A client retry in the same hour uses the same provider idempotency key.
     if (
+      error instanceof OrganizationInvitationResendError &&
+      error.code === "delivery_accepted_not_pending"
+    ) {
+      throw error;
+    }
+
+    if (
       providerAccepted &&
       committedExpiry &&
       committedGenerationDigest !== null &&
@@ -433,6 +451,7 @@ export async function resendPendingOrganizationInvitation(
       let reconciliationBeginAttempted = false;
       let reconciliationBeginSucceeded = false;
       let reconciliationReleaseError: Error | undefined;
+      let reconciliationLifecycleError: OrganizationInvitationResendError | null = null;
       try {
         reconciliationClient = await pool.connect();
         reconciliationBeginAttempted = true;
@@ -461,6 +480,17 @@ export async function resendPendingOrganizationInvitation(
           });
           return { expiresAt: committedExpiry, resent: true };
         }
+
+        const currentState = await reconciliationClient.query<{ status: string }>(
+          `SELECT "status"
+           FROM auth.invitation
+           WHERE "id" = $1 AND "organizationId" = $2`,
+          [invitationId, organizationId],
+        );
+        if (currentState.rows[0]?.status !== "pending") {
+          reconciliationLifecycleError =
+            new OrganizationInvitationResendError("delivery_accepted_not_pending");
+        }
       } catch (reconciliationError) {
         if (reconciliationTransactionOpen && reconciliationClient) {
           try {
@@ -481,6 +511,9 @@ export async function resendPendingOrganizationInvitation(
         });
       } finally {
         reconciliationClient?.release(reconciliationReleaseError);
+      }
+      if (reconciliationLifecycleError) {
+        throw reconciliationLifecycleError;
       }
       throw new OrganizationInvitationResendError("delivery_accepted_unreconciled");
     }
