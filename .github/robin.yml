@@ -1,5 +1,5 @@
-# Temporary ORG-010 exception: the complete filtered diff is ~243k. Revert to
-# 120k after this PR merges so routine reviews retain the normal input budget.
+# Default review size for all pull requests. PR #153 has a temporary per-workflow
+# exception in .github/workflows/robin.yml to review its complete ORG-010 diff.
 agent-mode: off
-max-diff-size: 280000
+max-diff-size: 120000
 max-comments: 12
