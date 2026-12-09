@@ -6,9 +6,14 @@ export function isOrganizationInvitationResendRouteEnabled(
     "invitationEmailMode" | "invitationResendSingleInstanceConfirmed" | "invitationResendIngressRateLimitConfirmed"
   >,
   nodeEnvironment: string | undefined,
+  isCi: boolean = false,
 ): boolean {
   if (configuration.invitationEmailMode === "stub") {
-    return nodeEnvironment === "development" || nodeEnvironment === "test";
+    return (
+      nodeEnvironment === "development" ||
+      nodeEnvironment === "test" ||
+      (nodeEnvironment === "production" && isCi)
+    );
   }
   if (configuration.invitationEmailMode !== "resend") {
     return false;
