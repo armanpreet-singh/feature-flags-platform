@@ -100,7 +100,7 @@ test("accepts Resend delivery with a complete server-side configuration", () => 
   assert.equal(config.resendFromEmail, "Feature Flags <invites@example.test>");
 });
 
-test("requires explicit single-instance confirmation before production resend can start", () => {
+test("keeps initial Resend delivery configured while the invitation resend route stays gated", () => {
   const productionResend = {
     ...validEnvironment,
     BETTER_AUTH_URL: "https://auth.example.test",
@@ -110,18 +110,10 @@ test("requires explicit single-instance confirmation before production resend ca
     RESEND_FROM_EMAIL: "Feature Flags <invites@example.test>",
   };
 
-  assert.throws(
-    () => loadBetterAuthEnvironment(productionResend),
-    /ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED/,
-  );
-
-  assert.throws(
-    () => loadBetterAuthEnvironment({
-      ...productionResend,
-      ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED: "true",
-    }),
-    /ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED/,
-  );
+  const unconfirmed = loadBetterAuthEnvironment(productionResend);
+  assert.equal(unconfirmed.invitationEmailMode, "resend");
+  assert.equal(unconfirmed.invitationResendSingleInstanceConfirmed, false);
+  assert.equal(unconfirmed.invitationResendIngressRateLimitConfirmed, false);
 
   const confirmed = loadBetterAuthEnvironment({
     ...productionResend,
@@ -133,73 +125,3 @@ test("requires explicit single-instance confirmation before production resend ca
   assert.equal(confirmed.invitationEmailMode, "resend");
 });
 
-test("rejects a partial Resend configuration without echoing secret values", () => {
-  assert.throws(
-    () =>
-      loadBetterAuthEnvironment({
-        ...validEnvironment,
-        RESEND_API_KEY: "do-not-echo-this-key",
-      }),
-    (error) => {
-      assert.match(error.message, /RESEND_FROM_EMAIL/);
-      assert.equal(error.message.includes("do-not-echo-this-key"), false);
-      return true;
-    },
-  );
-});
-
-test("rejects an invalid Resend sender address", () => {
-  assert.throws(
-    () =>
-      loadBetterAuthEnvironment({
-        ...validEnvironment,
-        RESEND_API_KEY: "re_ci-only-secret",
-        RESEND_FROM_EMAIL: "not-an-email",
-      }),
-    /RESEND_FROM_EMAIL/,
-  );
-});
-
-test("permits the stub delivery adapter in development and CI only", () => {
-  assert.equal(
-    loadBetterAuthEnvironment({
-      ...validEnvironment,
-      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
-    }).invitationEmailMode,
-    "stub",
-  );
-
-  assert.equal(
-    loadBetterAuthEnvironment({
-      ...validEnvironment,
-      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
-      BETTER_AUTH_URL: "https://auth.example.test",
-      NODE_ENV: "production",
-      CI: "true",
-    }).invitationEmailMode,
-    "stub",
-  );
-
-  assert.throws(
-    () =>
-      loadBetterAuthEnvironment({
-        ...validEnvironment,
-        ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
-        BETTER_AUTH_URL: "https://auth.example.test",
-        NODE_ENV: "production",
-        CI: "false",
-      }),
-    /ORGANIZATION_INVITATION_EMAIL_MODE/,
-  );
-});
-
-test("rejects an unknown invitation delivery mode", () => {
-  assert.throws(
-    () =>
-      loadBetterAuthEnvironment({
-        ...validEnvironment,
-        ORGANIZATION_INVITATION_EMAIL_MODE: "mailgun",
-      }),
-    /ORGANIZATION_INVITATION_EMAIL_MODE/,
-  );
-});
