@@ -254,6 +254,8 @@ test("bounds pending invitation reads and separates list from cancellation permi
   assert.match(invitationManagerSource, /locallyResentInvitationExpiries\.current\.set/);
   assert.match(invitationManagerSource, /locallyResentInvitationExpiries\.current\.get/);
   assert.match(invitationManagerSource, /locallyResentInvitationExpiries\.current\.delete/);
+  assert.match(invitationManagerSource, /!hasMore && !incomingIds\.has\(invitationId\)/);
+  assert.match(invitationManagerSource, /if \(!mountedRef\.current \|\| controller\.signal\.aborted\)/);
   const cancelMutationLock = invitationManagerSource.indexOf(
     "activeInvitationMutationRef.current = true",
     cancelStart,
