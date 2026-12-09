@@ -165,6 +165,25 @@ test("permits stub delivery in development and explicitly confirmed GitHub Actio
     }).invitationEmailMode,
     "stub",
   );
+  const loopbackStub = loadBetterAuthEnvironment({
+    ...validEnvironment,
+    BETTER_AUTH_URL: "http://127.0.0.1:3000",
+    NODE_ENV: "development",
+    ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+  });
+  assert.equal(isOrganizationInvitationResendRouteEnabled(loopbackStub), true);
+
+  const networkStub = loadBetterAuthEnvironment({
+    ...validEnvironment,
+    BETTER_AUTH_URL: "https://web.example.test",
+    NODE_ENV: "development",
+    ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+  });
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled(networkStub),
+    false,
+    "A development stub resend route must not enable on a network-facing origin",
+  );
 
   const ciStub = loadBetterAuthEnvironment({
     ...validEnvironment,
