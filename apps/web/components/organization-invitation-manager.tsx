@@ -91,19 +91,14 @@ export function OrganizationInvitationManager({
 
     const controller = new AbortController();
     activeResendControllerRef.current = controller;
+    const timeoutId = setTimeout(() => controller.abort("timeout"), 90_000);
     try {
-      const timeoutId = setTimeout(() => controller.abort("timeout"), 90_000);
-      let response: Response;
-      try {
-        response = await fetch("/api/organizations/invitations/resend", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ invitationId }),
-          signal: controller.signal,
-        });
-      } finally {
-        clearTimeout(timeoutId);
-      }
+      const response = await fetch("/api/organizations/invitations/resend", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ invitationId }),
+        signal: controller.signal,
+      });
       if (controller.signal.reason === "unmounted") return;
 
       const payload = await response.json().catch(() => ({})) as {
@@ -111,7 +106,7 @@ export function OrganizationInvitationManager({
         resent?: boolean;
         message?: string;
       };
-      if (!mountedRef.current) return;
+      if (controller.signal.reason === "unmounted") return;
 
       if (
         !response.ok ||
@@ -121,12 +116,12 @@ export function OrganizationInvitationManager({
         setError(payload.message ?? "We could not resend this invitation. Refresh and try again.");
         return;
       }
-      const expiresAtDate = new Date(payload.expiresAt);
+      const expiresAt = payload.expiresAt;
+      const expiresAtDate = new Date(expiresAt);
       if (Number.isNaN(expiresAtDate.getTime())) {
         setError("The invitation response was invalid. Refresh and try again.");
         return;
       }
-      const expiresAt = payload.expiresAt;
 
       setInvitations((current) => current.map((invitation) =>
         invitation.id === invitationId
@@ -145,6 +140,7 @@ export function OrganizationInvitationManager({
         );
       }
     } finally {
+      clearTimeout(timeoutId);
       if (activeResendControllerRef.current === controller) {
         activeResendControllerRef.current = null;
       }
