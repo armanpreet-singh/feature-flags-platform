@@ -181,7 +181,8 @@ test("permits stub delivery in development and CI only", () => {
       ...validEnvironment,
       BETTER_AUTH_URL: "https://auth.example.test",
       NODE_ENV: "production",
-      CI: "false",
+      CI: "true",
+      GITHUB_ACTIONS: "false",
       ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
     }),
     /ORGANIZATION_INVITATION_EMAIL_MODE/,
@@ -271,12 +272,18 @@ test("enables the resend route only in known safe runtime modes", () => {
     BETTER_AUTH_URL: "https://auth.example.test",
     NODE_ENV: "production",
     CI: "true",
+    GITHUB_ACTIONS: "true",
     ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
   });
   assert.equal(isOrganizationInvitationResendRouteEnabled(stub), true);
   assert.equal(
     isOrganizationInvitationResendRouteEnabled({ ...stub, isCi: false }),
     false,
+  );
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled({ ...stub, isGitHubActions: false }),
+    false,
+    "A production host with CI=true must not enable fake resend delivery",
   );
   assert.throws(
     () => loadBetterAuthEnvironment({
