@@ -3,6 +3,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { OrganizationInvitationManager } from "@/components/organization-invitation-manager";
 import { OrganizationManager } from "@/components/organization-manager";
 import { auth } from "@/lib/auth";
 
@@ -24,6 +25,37 @@ export default async function OrganizationsPage() {
   const organizations = await auth.api.listOrganizations({
     headers: requestHeaders,
   });
+  const activeOrganizationId = session.session.activeOrganizationId ?? null;
+  let canManageInvitations = false;
+  let pendingInvitations: {
+    id: string;
+    email: string;
+    role: string;
+    expiresAt: string;
+  }[] = [];
+
+  if (activeOrganizationId) {
+    const activeMember = await auth.api.getActiveMemberRole({
+      headers: requestHeaders,
+    });
+    const activeRoles = activeMember.role.split(",").map((role) => role.trim());
+    canManageInvitations = activeRoles.some((role) => role === "owner" || role === "admin");
+
+    if (canManageInvitations) {
+      const invitations = await auth.api.listInvitations({
+        headers: requestHeaders,
+        query: { organizationId: activeOrganizationId },
+      });
+      pendingInvitations = invitations
+        .filter((invitation) => invitation.status === "pending")
+        .map((invitation) => ({
+          id: invitation.id,
+          email: invitation.email,
+          role: invitation.role,
+          expiresAt: new Date(invitation.expiresAt).toISOString(),
+        }));
+    }
+  }
 
   return (
     <main className="auth-page">
@@ -40,13 +72,16 @@ export default async function OrganizationsPage() {
         </p>
 
         <OrganizationManager
-          activeOrganizationId={session.session.activeOrganizationId ?? null}
+          activeOrganizationId={activeOrganizationId}
           organizations={organizations.map((organization) => ({
             id: organization.id,
             name: organization.name,
             slug: organization.slug,
           }))}
         />
+        {canManageInvitations ? (
+          <OrganizationInvitationManager invitations={pendingInvitations} />
+        ) : null}
 
         <p className="auth-back">
           <Link href="/dashboard">Open feature dashboard</Link>
