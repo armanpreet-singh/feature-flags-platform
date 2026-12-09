@@ -5,24 +5,27 @@ export function mergePendingOrganizationInvitations({
   hasMore,
   now = Date.now(),
 }) {
+  // Treat incoming Maps/Sets as immutable inputs. Returning a new Map avoids
+  // side effects during React StrictMode re-renders and interrupted renders.
+  const nextLocalExpiries = new Map(locallyResentInvitationExpiries);
   const incomingIds = new Set(initialInvitations.map((invitation) => invitation.id));
 
-  for (const [invitationId, localExpiry] of locallyResentInvitationExpiries) {
+  for (const [invitationId, localExpiry] of nextLocalExpiries) {
     const expiryPassed = new Date(localExpiry).getTime() <= now;
     if ((!hasMore && !incomingIds.has(invitationId)) || expiryPassed) {
-      locallyResentInvitationExpiries.delete(invitationId);
+      nextLocalExpiries.delete(invitationId);
     }
   }
 
-  return initialInvitations
+  const invitations = initialInvitations
     .filter((invitation) => !locallyCancelledInvitationIds.has(invitation.id))
     .map((invitation) => {
-      const locallyResentExpiry = locallyResentInvitationExpiries.get(invitation.id);
+      const locallyResentExpiry = nextLocalExpiries.get(invitation.id);
       if (!locallyResentExpiry) {
         return invitation;
       }
       if (locallyResentExpiry === invitation.expiresAt) {
-        locallyResentInvitationExpiries.delete(invitation.id);
+        nextLocalExpiries.delete(invitation.id);
         return invitation;
       }
       return {
@@ -31,6 +34,11 @@ export function mergePendingOrganizationInvitations({
         expired: false,
       };
     });
+
+  return {
+    invitations,
+    locallyResentInvitationExpiries: nextLocalExpiries,
+  };
 }
 
 export function tryAcquireInvitationMutation(mutationRef) {
