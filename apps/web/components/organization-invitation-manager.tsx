@@ -85,7 +85,7 @@ export function OrganizationInvitationManager({
   async function resendInvitation(invitationId: string) {
     // State updates can lag a rapid double click; the ref is the synchronous
     // mutation guard for the active network request.
-    if (activeResendControllerRef.current !== null) return;
+    if (pendingInvitationId !== null || activeResendControllerRef.current !== null) return;
 
     setError(null);
     setNotice(null);
@@ -102,14 +102,24 @@ export function OrganizationInvitationManager({
         body: JSON.stringify({ invitationId }),
         signal: controller.signal,
       });
-      if (controller.signal.reason === "unmounted") return;
+      if (controller.signal.aborted) {
+        if (controller.signal.reason !== "unmounted") {
+          setError("The resend could not be confirmed. Refresh the page to verify its status before retrying.");
+        }
+        return;
+      }
 
       const payload = await response.json().catch(() => ({})) as {
         expiresAt?: string;
         resent?: boolean;
         message?: string;
       };
-      if (controller.signal.reason === "unmounted") return;
+      if (controller.signal.aborted) {
+        if (controller.signal.reason !== "unmounted") {
+          setError("The resend could not be confirmed. Refresh the page to verify its status before retrying.");
+        }
+        return;
+      }
 
       if (
         !response.ok ||
