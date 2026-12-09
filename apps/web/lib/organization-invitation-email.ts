@@ -26,12 +26,19 @@ export interface OrganizationInvitationEmailData {
   };
 }
 
-interface CreateInvitationEmailSenderOptions {
-  readonly configuration: OrganizationInvitationEmailConfiguration;
-  readonly cancelInvitation?: (invitationId: string) => Promise<boolean>;
-  readonly failureMode?: "cancel" | "preserve";
-  readonly fetchImplementation?: typeof fetch;
-}
+type CreateInvitationEmailSenderOptions =
+  | {
+      readonly configuration: OrganizationInvitationEmailConfiguration;
+      readonly failureMode: "preserve";
+      readonly cancelInvitation?: never;
+      readonly fetchImplementation?: typeof fetch;
+    }
+  | {
+      readonly configuration: OrganizationInvitationEmailConfiguration;
+      readonly failureMode?: "cancel";
+      readonly cancelInvitation: (invitationId: string) => Promise<boolean>;
+      readonly fetchImplementation?: typeof fetch;
+    };
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => {
