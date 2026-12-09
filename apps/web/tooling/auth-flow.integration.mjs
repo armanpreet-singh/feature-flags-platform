@@ -480,6 +480,21 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   );
   await pool.query('DELETE FROM auth.invitation WHERE "id" = $1', [crossOrganizationInvitationId]);
 
+  const oversizedBody = JSON.stringify({ invitationId: "x".repeat(1_100) });
+  const oversizedResend = await fetch(
+    new URL("/api/organizations/invitations/resend", baseUrl),
+    {
+      method: "POST",
+      headers: {
+        origin: authOrigin.origin,
+        cookie: ownerCookie,
+        "content-type": "application/json",
+      },
+      body: oversizedBody,
+    },
+  );
+  assert.equal(oversizedResend.status, 413, "Resend route must reject bodies larger than 1 KiB");
+
   const missingOriginResend = await resendInvitationAction(ownerCookie, invitation.id, {
     includeOrigin: false,
   });
@@ -510,7 +525,7 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   assert.equal(
     repeatedResendData.expiresAt,
     firstResendData.expiresAt,
-    "Requests in one one-hour bucket must reuse the same expiry/idempotency generation",
+    "Requests in one hourly bucket must reuse the same expiry/idempotency generation",
   );
   const pendingAfterResend = await pool.query(
     'SELECT "status", "expiresAt" FROM auth.invitation WHERE "id" = $1',
@@ -520,6 +535,57 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   assert.equal(
     new Date(pendingAfterResend.rows[0].expiresAt).toISOString(),
     firstResendData.expiresAt,
+  );
+
+  // A prior expiry that exceeds the hourly bucket must not suppress the first
+  // explicit resend; an in-process generation receipt suppresses its duplicate.
+  const longExpiryEmail = "long-expiry-" + randomUUID() + "@example.test";
+  const longExpiryCreate = await postInvitationAction(
+    "organization/invite-member",
+    ownerCookie,
+    { email: longExpiryEmail, role: "member", organizationId },
+  );
+  const longExpiryInvitation = await readJson(longExpiryCreate, "Create long-expiry invitation");
+  const longExpiry = new Date(Date.now() + 14 * 24 * 60 * 60 * 1_000);
+  await pool.query(
+    'UPDATE auth.invitation SET "expiresAt" = $2 WHERE "id" = $1',
+    [longExpiryInvitation.id, longExpiry],
+  );
+  const longExpiryResend = await resendInvitationAction(ownerCookie, longExpiryInvitation.id);
+  assert.equal(longExpiryResend.status, 200);
+  const longExpiryData = await longExpiryResend.json();
+  assert.equal(longExpiryData.resent, true, "A long pre-existing expiry must not suppress the first resend");
+  assert.equal(new Date(longExpiryData.expiresAt).getTime(), longExpiry.getTime());
+  const longExpiryRepeat = await resendInvitationAction(ownerCookie, longExpiryInvitation.id);
+  assert.equal(longExpiryRepeat.status, 200);
+  const longExpiryRepeatData = await longExpiryRepeat.json();
+  assert.equal(longExpiryRepeatData.resent, false);
+  assert.equal(longExpiryRepeatData.expiresAt, longExpiryData.expiresAt);
+
+  // Concurrent requests serialize on the invitation row: at most one reaches
+  // the sender in this hour, and the other returns the generation receipt.
+  const concurrentEmail = "concurrent-resend-" + randomUUID() + "@example.test";
+  const concurrentCreate = await postInvitationAction(
+    "organization/invite-member",
+    ownerCookie,
+    { email: concurrentEmail, role: "member", organizationId },
+  );
+  const concurrentInvitation = await readJson(concurrentCreate, "Create concurrent-resend invitation");
+  const concurrentResends = await Promise.all([
+    resendInvitationAction(ownerCookie, concurrentInvitation.id),
+    resendInvitationAction(ownerCookie, concurrentInvitation.id),
+  ]);
+  assert.deepEqual(concurrentResends.map((response) => response.status), [200, 200]);
+  const concurrentPayloads = await Promise.all(concurrentResends.map((response) => response.json()));
+  assert.deepEqual(
+    concurrentPayloads.map((payload) => payload.resent).sort(),
+    [false, true],
+    "Concurrent resend attempts must send only one provider message",
+  );
+  assert.equal(
+    concurrentPayloads[0].expiresAt,
+    concurrentPayloads[1].expiresAt,
+    "Concurrent resend attempts must converge on the same stored expiry",
   );
 
   const invitationListResponse = await authFetch(
