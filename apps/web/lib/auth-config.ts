@@ -510,17 +510,6 @@ export async function resendPendingOrganizationInvitation(
       throw new OrganizationInvitationResendError("resend_capacity");
     }
 
-    const resendBudget = consumeOrganizationInvitationResendSlot(session.user.id);
-    if (!resendBudget.allowed) {
-      if (resendBudget.reason === "capacity") {
-        console.warn("Organization invitation resend provider-quota subject capacity reached.");
-      }
-      throw new OrganizationInvitationResendError(
-        "rate_limited",
-        resendBudget.retryAfterSeconds,
-      );
-    }
-
     if (!tryReserveResendGeneration(
       pendingResendGenerationReservations,
       generationDigest,
@@ -531,6 +520,24 @@ export async function resendPendingOrganizationInvitation(
       throw new OrganizationInvitationResendError("resend_capacity");
     }
     reservedGenerationDigest = generationDigest;
+
+    const resendBudget = consumeOrganizationInvitationResendSlot(session.user.id);
+    if (!resendBudget.allowed) {
+      if (resendBudget.reason === "capacity") {
+        console.warn("Organization invitation resend provider-quota subject capacity reached.");
+      }
+      releaseResendGenerationReservation(
+        pendingResendGenerationReservations,
+        generationDigest,
+      );
+      reservedGenerationDigest = null;
+      throw new OrganizationInvitationResendError(
+        "rate_limited",
+        resendBudget.retryAfterSeconds,
+      );
+    }
+
+
 
     try {
       await resendInvitationEmail({
