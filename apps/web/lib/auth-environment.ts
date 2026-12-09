@@ -15,7 +15,7 @@ export function isOrganizationInvitationResendRouteEnabled(
     return (
       configuration.nodeEnvironment === "development" ||
       configuration.nodeEnvironment === "test" ||
-      (configuration.nodeEnvironment === "production" && configuration.isCi)
+      (configuration.nodeEnvironment === "production" && configuration.isCi && configuration.isGitHubActions)
     );
   }
   if (configuration.invitationEmailMode !== "resend") {
@@ -49,6 +49,7 @@ export interface BetterAuthEnvironment {
   invitationResendLifetimePolicyConfirmed: boolean;
   nodeEnvironment: string | undefined;
   isCi: boolean;
+  isGitHubActions: boolean;
   resendApiKey?: string;
   resendFromEmail?: string;
 }
@@ -156,7 +157,7 @@ export function loadBetterAuthEnvironment(
   if (
     invitationEmailMode === "stub" &&
     source.NODE_ENV === "production" &&
-    source.CI !== "true"
+    (source.CI !== "true" || source.GITHUB_ACTIONS !== "true")
   ) {
     invalidFields.add("ORGANIZATION_INVITATION_EMAIL_MODE");
   }
@@ -178,6 +179,7 @@ export function loadBetterAuthEnvironment(
     invitationResendLifetimePolicyConfirmed,
     nodeEnvironment: source.NODE_ENV,
     isCi: source.CI === "true",
+    isGitHubActions: source.GITHUB_ACTIONS === "true",
     ...(invitationEmailMode === "resend"
       ? { resendApiKey: resendApiKey!, resendFromEmail: resendFromEmail! }
       : {}),
