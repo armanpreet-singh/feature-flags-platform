@@ -699,6 +699,90 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     "Concurrent resend attempts must converge on the same stored expiry",
   );
 
+  // Force the first resend expiry COMMIT to fail after the stub sender accepts.
+  // The subsequent reconciliation transaction should succeed exactly once.
+  const commitRecoveryCreate = await postInvitationAction(
+    "organization/invite-member",
+    ownerCookie,
+    {
+      email: "commit-recovery-" + randomUUID() + "@example.test",
+      role: "member",
+      organizationId,
+    },
+  );
+  const commitRecoveryInvitation = await readJson(
+    commitRecoveryCreate,
+    "Create invitation for resend commit recovery",
+  );
+  await pool.query("CREATE SEQUENCE public.invitation_resend_commit_recovery_seq");
+  await pool.query(`
+    CREATE OR REPLACE FUNCTION public.fail_first_invitation_resend_commit()
+    RETURNS trigger
+    LANGUAGE plpgsql
+    AS $
+    BEGIN
+      IF NEW."expiresAt" IS DISTINCT FROM OLD."expiresAt"
+         AND nextval('public.invitation_resend_commit_recovery_seq') = 1 THEN
+        RAISE EXCEPTION 'forced first resend commit failure';
+      END IF;
+      RETURN NEW;
+    END;
+    $;
+  `);
+  await pool.query(`
+    CREATE CONSTRAINT TRIGGER invitation_resend_commit_recovery_fault
+    AFTER UPDATE ON auth.invitation
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW
+    EXECUTE FUNCTION public.fail_first_invitation_resend_commit()
+  `);
+  let recoveredResend;
+  try {
+    recoveredResend = await resendInvitationAction(
+      ownerCookie,
+      commitRecoveryInvitation.id,
+    );
+  } finally {
+    await pool.query(
+      "DROP TRIGGER IF EXISTS invitation_resend_commit_recovery_fault ON auth.invitation",
+    );
+    await pool.query(
+      "DROP FUNCTION IF EXISTS public.fail_first_invitation_resend_commit()",
+    );
+    await pool.query(
+      "DROP SEQUENCE IF EXISTS public.invitation_resend_commit_recovery_seq",
+    );
+  }
+  assert.equal(
+    recoveredResend.status,
+    200,
+    "A provider-accepted resend with a failed first COMMIT must reconcile expiry",
+  );
+  const recoveredResendData = await recoveredResend.json();
+  assert.equal(recoveredResendData.resent, true);
+  const recoveredInvitationRow = await pool.query(
+    'SELECT "status", "expiresAt" FROM auth.invitation WHERE "id" = $1',
+    [commitRecoveryInvitation.id],
+  );
+  assert.equal(recoveredInvitationRow.rows[0].status, "pending");
+  assert.equal(
+    new Date(recoveredInvitationRow.rows[0].expiresAt).toISOString(),
+    recoveredResendData.expiresAt,
+    "The recovery transaction must persist the provider-accepted expiry",
+  );
+  const retryAfterRecovery = await resendInvitationAction(
+    ownerCookie,
+    commitRecoveryInvitation.id,
+  );
+  assert.equal(retryAfterRecovery.status, 200);
+  const retryAfterRecoveryData = await retryAfterRecovery.json();
+  assert.equal(
+    retryAfterRecoveryData.resent,
+    false,
+    "A same-hour retry after reconciliation must reuse its accepted receipt",
+  );
+  assert.equal(retryAfterRecoveryData.expiresAt, recoveredResendData.expiresAt);
+
   const invitationListResponse = await authFetch(
     "organization/list-invitations?organizationId=" + encodeURIComponent(organizationId),
     { headers: { cookie: ownerCookie } },
