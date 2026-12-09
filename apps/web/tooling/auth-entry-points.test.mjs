@@ -287,7 +287,7 @@ test("runs resend preflight before reading request bodies or calling the resend 
     invitationResendRouteSource.includes('request.headers.get("x-organization-invitation-resend-ingress")'),
   );
   assert.ok(
-    invitationResendRouteSource.includes('expectedOrigin: configuredPublicOrigin()'),
+    invitationResendRouteSource.includes('expectedOrigin: organizationInvitationResendPublicOrigin'),
   );
   assert.ok(
     invitationResendRouteSource.includes("contentType: request.headers.get"),
