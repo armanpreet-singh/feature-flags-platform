@@ -338,14 +338,15 @@ export async function resendPendingOrganizationInvitation(
       pruneAcceptedResendGenerations(pruneClock.nowAt.getTime());
       lastAcceptedResendPrelockPruneAt = performance.now();
     } catch (error) {
-      console.warn("Organization invitation resend receipt cleanup failed.", {
+      console.warn("Organization invitation resend receipt cleanup failed; the bounded in-lock capacity check remains active.", {
         errorName: error instanceof Error ? error.name : "unknown",
         errorCode:
           typeof error === "object" && error !== null && "code" in error
             ? String((error as { code?: unknown }).code ?? "unknown")
             : "unknown",
       });
-      throw new OrganizationInvitationResendError("auth_unavailable");
+      // Pruning is optional maintenance. Continue to the bounded in-lock
+      // capacity check; a full map still fails closed before provider I/O.
     }
   }
 
