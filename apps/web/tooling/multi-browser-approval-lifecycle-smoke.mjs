@@ -363,7 +363,9 @@ async function runEngine(name, browserType) {
     await page.goto(new URL("/dashboard/approvals?status=pending", baseUrl).toString(), { waitUntil: "domcontentloaded" });
     const requesterCard = page.locator(".dashboard-approval-card").filter({ hasText: "You submitted this request." });
     await requesterCard.waitFor({ state: "visible", timeout: 60_000 });
-    await requesterCard.locator("button.dashboard-danger-submit").click();
+    const cancelRequestButton = requesterCard.locator('button.dashboard-danger-submit[data-hydrated="true"]');
+    await cancelRequestButton.waitFor({ state: "visible", timeout: 30_000 });
+    await cancelRequestButton.click();
     await requesterCard.locator(".dashboard-approval-cancel-confirmation").waitFor({ state: "visible", timeout: 30_000 });
     await requesterCard.locator(".dashboard-approval-cancel-confirmation button.dashboard-danger-submit").click();
     await page.waitForURL(
