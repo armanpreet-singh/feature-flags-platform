@@ -23,6 +23,12 @@ const environment = loadBetterAuthEnvironment();
 
 const deliveredInvitationIds = new Set<string>();
 
+const RESEND_POOL_MAX_CONNECTIONS = 4;
+const RESEND_POOL_ACQUIRE_TIMEOUT_MS = 5_000;
+const RESEND_LOCK_TIMEOUT_MS = 15_000;
+const RESEND_STATEMENT_TIMEOUT_MS = 25_000;
+const RESEND_IDLE_TRANSACTION_TIMEOUT_MS = 25_000;
+
 const pool = new Pool({
   connectionString: environment.databaseUrl,
   max: 10,
@@ -38,8 +44,8 @@ function getInvitationResendPool(): Pool {
   if (!invitationResendPool) {
     const resendPool = new Pool({
       connectionString: environment.databaseUrl,
-      max: 4,
-      connectionTimeoutMillis: 5_000,
+      max: RESEND_POOL_MAX_CONNECTIONS,
+      connectionTimeoutMillis: RESEND_POOL_ACQUIRE_TIMEOUT_MS,
       idleTimeoutMillis: 30_000,
     });
     resendPool.on("error", (error: Error) => {
@@ -112,7 +118,13 @@ const resendInvitationEmail = createOrganizationInvitationEmailSender({
 export const organizationInvitationResendEnabled =
   (
     environment.invitationEmailMode === "resend" &&
-    (process.env.NODE_ENV !== "production" || environment.invitationResendSingleInstanceConfirmed)
+    (
+      process.env.NODE_ENV !== "production" ||
+      (
+        environment.invitationResendSingleInstanceConfirmed &&
+        environment.invitationResendIngressRateLimitConfirmed
+      )
+    )
   ) ||
   (environment.invitationEmailMode === "stub" && process.env.NODE_ENV !== "production");
 
@@ -216,11 +228,22 @@ export async function resendPendingOrganizationInvitation(
   }
 
   const client = await getInvitationResendPool().connect().catch((error: unknown) => {
-    console.warn("Organization invitation resend pool acquisition failed.", {
-      organizationId,
-      errorName: error instanceof Error ? error.name : "unknown",
-    });
-    throw new OrganizationInvitationResendError("auth_unavailable");
+    const isPoolTimeout =
+      error instanceof Error &&
+      error.message.toLowerCase().includes("timeout exceeded when trying to connect");
+    console.warn(
+      isPoolTimeout
+        ? "Organization invitation resend pool capacity reached."
+        : "Organization invitation resend pool acquisition failed.",
+      {
+        organizationId,
+        errorName: error instanceof Error ? error.name : "unknown",
+      },
+    );
+    throw new OrganizationInvitationResendError(
+      isPoolTimeout ? "resend_capacity" : "auth_unavailable",
+      isPoolTimeout ? 5 : undefined,
+    );
   });
   let transactionOpen = false;
   let providerAccepted = false;
@@ -239,10 +262,12 @@ export async function resendPendingOrganizationInvitation(
     transactionOpen = true;
     // This transaction deliberately protects the invitation against a
     // concurrent cancellation/acceptance while the bounded provider request
-    // is in flight. It uses an isolated two-connection pool and strict timeouts.
-    await client.query("SET LOCAL lock_timeout = '15s'");
-    await client.query("SET LOCAL statement_timeout = '25s'");
-    await client.query("SET LOCAL idle_in_transaction_session_timeout = '25s'");
+    // is in flight. It uses an isolated four-connection pool and strict timeouts.
+    await client.query(`SET LOCAL lock_timeout = '${RESEND_LOCK_TIMEOUT_MS}ms'`);
+    await client.query(`SET LOCAL statement_timeout = '${RESEND_STATEMENT_TIMEOUT_MS}ms'`);
+    await client.query(
+      `SET LOCAL idle_in_transaction_session_timeout = '${RESEND_IDLE_TRANSACTION_TIMEOUT_MS}ms'`,
+    );
 
     // Use the database clock for receipt expiry, before locking the invitation.
     const pruneClockResult = await client.query<{ nowAt: Date }>(
@@ -447,7 +472,8 @@ export async function resendPendingOrganizationInvitation(
     });
     await client.query("COMMIT");
     transactionOpen = false;
-    pruneAcceptedResendGenerations(clock.nowAt.getTime());
+    // The next request performs capacity-pressure pruning with a fresh database
+    // clock before it takes the invitation lock.
     return { expiresAt: nextExpiry, resent: true };
   } catch (error) {
     if (transactionOpen) {
@@ -556,6 +582,20 @@ export async function resendPendingOrganizationInvitation(
 
     if (error instanceof OrganizationInvitationResendError) {
       throw error;
+    }
+    const postgresErrorCode =
+      typeof error === "object" && error !== null && "code" in error
+        ? (error as { code?: unknown }).code
+        : undefined;
+    if (
+      postgresErrorCode === "55P03" ||
+      postgresErrorCode === "57014" ||
+      postgresErrorCode === "53300"
+    ) {
+      console.warn("Organization invitation resend database capacity limit reached.", {
+        errorCode: postgresErrorCode,
+      });
+      throw new OrganizationInvitationResendError("resend_capacity", 5);
     }
     if (error instanceof Error) {
       releaseError ??= error;
