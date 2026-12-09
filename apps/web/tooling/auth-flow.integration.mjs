@@ -95,9 +95,14 @@ async function verifyOrganizationModel(userId, cookieHeader) {
     1,
     "Pending invitation administration requires its bounded-list composite index",
   );
-  assert.match(
-    invitationAdminIndex.rows[0].indexdef,
-    /\("organizationId", status, "createdAt" DESC, id DESC\)/,
+  assert.equal(
+    invitationAdminIndex.rows[0].indisvalid,
+    true,
+    "Pending invitation administration index must be valid",
+  );
+  assert.ok(
+    invitationAdminIndex.rows[0].indexdef.includes('("organizationId", status, "createdAt" DESC, id DESC)'),
+    "Pending invitation administration index must have its expected columns and ordering",
   );
 
   const duplicateDomainTables = await pool.query(`
