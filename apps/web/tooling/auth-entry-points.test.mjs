@@ -243,6 +243,14 @@ test("bounds pending invitation reads and separates list from cancellation permi
   assert.ok(invitationManagerSource.includes("invitation.expired"));
   assert.ok(invitationManagerSource.includes('fetch("/api/organizations/invitations/resend"'));
   assert.ok(invitationManagerSource.includes("canResend && !invitation.expired"));
+  assert.match(invitationManagerSource, /activeResendControllerRef\.current\?\.abort\("unmounted"\)/);
+  assert.match(invitationManagerSource, /controller\.signal\.reason !== "unmounted"/);
+  assert.match(invitationManagerSource, /controller\.abort\("timeout"\)/);
+  assert.ok(
+    invitationManagerSource.indexOf("response.json()") <
+      invitationManagerSource.indexOf("clearTimeout(timeoutId)"),
+    "The resend deadline must remain active while parsing the response body",
+  );
 });
 
 
