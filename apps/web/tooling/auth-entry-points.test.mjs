@@ -268,6 +268,10 @@ test("runs resend preflight before reading request bodies or calling the resend 
     "evaluateOrganizationInvitationResendPreflight({",
     postStart,
   );
+  const stubLoopbackCheck = invitationResendRouteSource.indexOf(
+    "isLoopbackWebOrigin(request.url)",
+    postStart,
+  );
   const bodyRead = invitationResendRouteSource.indexOf(
     "readBoundedJson(request)",
     postStart,
@@ -280,9 +284,11 @@ test("runs resend preflight before reading request bodies or calling the resend 
   assert.ok(postStart >= 0);
   assert.ok(disabledCheck > postStart);
   assert.ok(preflightCall > disabledCheck);
+  assert.ok(stubLoopbackCheck > disabledCheck);
   assert.ok(bodyRead > preflightCall);
   assert.ok(serviceCall > bodyRead);
   assert.ok(invitationResendRouteSource.includes("organizationInvitationResendIngressToken"));
+  assert.ok(invitationResendRouteSource.includes("organizationInvitationResendStubMode"));
   assert.ok(
     invitationResendRouteSource.includes('request.headers.get("x-organization-invitation-resend-ingress")'),
   );
