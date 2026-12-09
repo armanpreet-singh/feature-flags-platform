@@ -415,6 +415,17 @@ async function postInvitationAction(path, cookieHeader, body) {
   });
 }
 
+async function resendInvitationAction(cookieHeader, invitationId, { includeOrigin = true, includeCookie = true } = {}) {
+  const headers = new Headers({ "content-type": "application/json" });
+  if (includeCookie && cookieHeader) headers.set("cookie", cookieHeader);
+  if (includeOrigin) headers.set("origin", authOrigin.origin);
+  return fetch(new URL("/api/organizations/invitations/resend", baseUrl), {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ invitationId }),
+  });
+}
+
 
 async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations) {
   const organizationId = organizations.firstOrganizationId;
@@ -433,6 +444,52 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   assert.equal(invitation.organizationId, organizationId);
   assert.equal(invitation.inviterId, ownerUserId);
   assert.equal(invitation.status, "pending");
+
+  const invitationBeforeResend = await pool.query(
+    'SELECT "expiresAt" FROM auth.invitation WHERE "id" = $1',
+    [invitation.id],
+  );
+  assert.equal(invitationBeforeResend.rowCount, 1);
+
+  const missingOriginResend = await resendInvitationAction(ownerCookie, invitation.id, {
+    includeOrigin: false,
+  });
+  assert.equal(missingOriginResend.status, 403, "Invitation resend must reject cross-origin mutations");
+  const anonymousResend = await resendInvitationAction(null, invitation.id);
+  assert.equal(anonymousResend.status, 401, "Invitation resend must require a signed-in session");
+
+  const firstResend = await resendInvitationAction(ownerCookie, invitation.id);
+  assert.equal(firstResend.status, 200, "An owner can resend an active pending invitation");
+  const firstResendData = await firstResend.json();
+  assert.equal(typeof firstResendData.expiresAt, "string");
+  const firstResendExpiry = new Date(firstResendData.expiresAt);
+  assert.equal(Number.isNaN(firstResendExpiry.getTime()), false);
+  assert.ok(
+    firstResendExpiry.getTime() >= new Date(invitationBeforeResend.rows[0].expiresAt).getTime(),
+    "Resend must not shorten the existing invitation expiry",
+  );
+  assert.ok(
+    firstResendExpiry.getTime() <= Date.now() + 7 * 24 * 60 * 60 * 1000 + 6 * 60 * 1000,
+    "Resend must keep expiry within the seven-day window and five-minute bucket allowance",
+  );
+
+  const repeatedResend = await resendInvitationAction(ownerCookie, invitation.id);
+  assert.equal(repeatedResend.status, 200);
+  const repeatedResendData = await repeatedResend.json();
+  assert.equal(
+    repeatedResendData.expiresAt,
+    firstResendData.expiresAt,
+    "Requests in one five-minute bucket must reuse the same expiry/idempotency generation",
+  );
+  const pendingAfterResend = await pool.query(
+    'SELECT "status", "expiresAt" FROM auth.invitation WHERE "id" = $1',
+    [invitation.id],
+  );
+  assert.equal(pendingAfterResend.rows[0].status, "pending");
+  assert.equal(
+    new Date(pendingAfterResend.rows[0].expiresAt).toISOString(),
+    firstResendData.expiresAt,
+  );
 
   const invitationListResponse = await authFetch(
     "organization/list-invitations?organizationId=" + encodeURIComponent(organizationId),
@@ -454,6 +511,7 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   assert.ok(ownerOrganizationsHtml.includes("Pending invitations"));
   assert.ok(ownerOrganizationsHtml.includes(invitedEmail));
   assert.ok(ownerOrganizationsHtml.includes("Cancel invitation"));
+  assert.ok(ownerOrganizationsHtml.includes("Resend invitation"));
 
   const memberInvitationList = await authFetch(
     "organization/list-invitations?organizationId=" + encodeURIComponent(memberOnlyOrganizationId),
@@ -483,6 +541,8 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     const memberOrganizationsHtml = await memberOrganizationsPage.text();
     assert.equal(memberOrganizationsHtml.includes("Pending invitations"), false);
     assert.equal(memberOrganizationsHtml.includes(invitedEmail), false);
+    const memberResend = await resendInvitationAction(ownerCookie, invitation.id);
+    assert.equal(memberResend.status, 403, "A member without invitation:create must not resend a known invitation ID");
   } finally {
     const restoreOwnerOrganization = await authFetch("organization/set-active", {
       method: "POST",
@@ -505,7 +565,7 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   assert.equal(persistedInvitation.rows[0].role, "member");
   const expiryDelta = new Date(persistedInvitation.rows[0].expiresAt).getTime() - Date.now();
   assert.ok(expiryDelta > 6 * 24 * 60 * 60 * 1000, "Invitation expires earlier than the configured seven-day window");
-  assert.ok(expiryDelta <= 7 * 24 * 60 * 60 * 1000 + 60_000, "Invitation expires later than the configured seven-day window");
+  assert.ok(expiryDelta <= 7 * 24 * 60 * 60 * 1000 + 6 * 60 * 1000, "Invitation expires later than the seven-day window and resend idempotency allowance");
 
   const duplicateResponse = await postInvitationAction(
     "organization/invite-member",
@@ -514,12 +574,16 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   );
   assert.equal(duplicateResponse.status, 400, "A duplicate pending invitation must be rejected");
 
-  const resendResponse = await postInvitationAction(
+  const builtInResendResponse = await postInvitationAction(
     "organization/invite-member",
     ownerCookie,
     { email: invitedEmail, role: "member", organizationId, resend: true },
   );
-  assert.equal(resendResponse.status, 400, "The unsupported resend branch must be rejected at the application route");
+  assert.equal(
+    builtInResendResponse.status,
+    400,
+    "Better Auth's built-in resend:true branch must remain blocked; ORG-010 uses the guarded route",
+  );
   const afterResendAttempt = await pool.query(
     'SELECT "status" FROM auth.invitation WHERE "id" = $1',
     [invitation.id],
@@ -576,6 +640,8 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     [canceledInvitation.id],
   );
   assert.equal(canceledRow.rows[0].status, "canceled");
+  const canceledResend = await resendInvitationAction(ownerCookie, canceledInvitation.id);
+  assert.equal(canceledResend.status, 409, "Canceled invitations must not be resent");
 
   const recipientEmail = "recipient-" + randomUUID() + "@example.test";
   const acceptInvitationResponse = await postInvitationAction(
@@ -720,6 +786,10 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   assert.ok(adminOrganizationsHtml.includes(invitedEmail));
   assert.ok(adminOrganizationsHtml.includes(adminCancellationEmail));
   assert.ok(
+    adminOrganizationsHtml.includes("Resend invitation for " + adminCancellationEmail),
+    "An admin with invitation:create permission must see the resend control",
+  );
+  assert.ok(
     adminOrganizationsHtml.includes("Cancel invitation for " + adminCancellationEmail),
     "An admin with cancellation permission must see the cancel control",
   );
@@ -859,6 +929,27 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     const expiredOrganizationsHtml = await expiredOrganizationsPage.text();
     assert.ok(expiredOrganizationsHtml.includes(recipientEmail));
     assert.ok(expiredOrganizationsHtml.includes("Expired"), "Expired pending invitations must be labeled explicitly");
+    assert.equal(
+      expiredOrganizationsHtml.includes("Resend invitation for " + recipientEmail),
+      false,
+      "Expired invitations must not show the resend action",
+    );
+    const expiryBeforeRejectedResend = await pool.query(
+      'SELECT "status", "expiresAt" FROM auth.invitation WHERE "id" = $1',
+      [expiredInvitation.id],
+    );
+    const expiredResend = await resendInvitationAction(ownerCookie, expiredInvitation.id);
+    assert.equal(expiredResend.status, 409, "Expired invitations must not be resent");
+    const expiryAfterRejectedResend = await pool.query(
+      'SELECT "status", "expiresAt" FROM auth.invitation WHERE "id" = $1',
+      [expiredInvitation.id],
+    );
+    assert.equal(expiryAfterRejectedResend.rows[0].status, "pending");
+    assert.equal(
+      new Date(expiryAfterRejectedResend.rows[0].expiresAt).getTime(),
+      new Date(expiryBeforeRejectedResend.rows[0].expiresAt).getTime(),
+      "A rejected resend must not change an expired invitation",
+    );
   } finally {
     const restoreOwnerOrganization = await authFetch("organization/set-active", {
       method: "POST",
