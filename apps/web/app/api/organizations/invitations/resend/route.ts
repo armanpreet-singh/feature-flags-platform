@@ -3,7 +3,6 @@ import {
   organizationInvitationResendEnabled,
   resendPendingOrganizationInvitation,
 } from "@/lib/auth";
-import { consumeOrganizationInvitationResendPreAuthSlot } from "@/lib/organization-invitation-resend-limit.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -73,7 +72,11 @@ async function readBoundedJson(request: Request): Promise<ParsedRequestBody> {
       );
     });
     while (true) {
-      const { done, value } = await Promise.race([reader.read(), readDeadline]);
+      const pendingRead = reader.read();
+      // The read may reject after the deadline wins. Attach a handler now so
+      // cancellation cannot produce a late unhandled rejection.
+      void pendingRead.catch(() => undefined);
+      const { done, value } = await Promise.race([pendingRead, readDeadline]);
       if (done) break;
       totalBytes += value.byteLength;
       if (totalBytes > MAX_REQUEST_BODY_BYTES) {
@@ -220,22 +223,6 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json(
       { message: "Invitation management is temporarily unavailable." },
       { status: 503, headers: privateHeaders },
-    );
-  }
-
-  // Bound anonymous/session-store amplification before reading bodies or
-  // resolving Better Auth sessions. Trusted ingress IP limiting is a second layer.
-  const preAuthBudget = consumeOrganizationInvitationResendPreAuthSlot();
-  if (!preAuthBudget.allowed) {
-    return Response.json(
-      { message: "Invitation resend requests are temporarily rate limited." },
-      {
-        status: 429,
-        headers: {
-          ...privateHeaders,
-          "Retry-After": String(preAuthBudget.retryAfterSeconds),
-        },
-      },
     );
   }
 
