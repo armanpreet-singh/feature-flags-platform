@@ -32,22 +32,6 @@ export interface PendingOrganizationInvitationRecord {
   expiresAt: Date;
 }
 
-// Better Auth 1.7.25's listInvitations endpoint has no pagination.
-// Keep this server-side query bounded before rows are materialized.
-export async function listPendingOrganizationInvitations(
-  organizationId: string,
-): Promise<PendingOrganizationInvitationRecord[]> {
-  const result = await pool.query<PendingOrganizationInvitationRecord>(
-    `SELECT "id", "email", "role", "expiresAt"
-     FROM auth.invitation
-     WHERE "organizationId" = $1 AND "status" = 'pending'
-     ORDER BY "createdAt" DESC, "id" DESC
-     LIMIT 101`,
-    [organizationId],
-  );
-  return result.rows;
-}
-
 const sendVerificationEmail = createVerificationEmailSender({
   configuration: environment,
 });
@@ -198,6 +182,16 @@ export async function getPendingOrganizationInvitationManagerData(
     canCreate: listPermission.success,
     canCancel: cancelPermission.success,
   });
+
+  const deniedPermissions = [
+    ...(!listPermission.success ? ["invitation:create"] : []),
+    ...(!cancelPermission.success ? ["invitation:cancel"] : []),
+  ];
+  if (deniedPermissions.length > 0) {
+    console.debug(
+      `Organization invitation capabilities denied: ${deniedPermissions.join(", ")}.`,
+    );
+  }
 
   if (!permissions.canList) {
     return { ...permissions, invitations: [] };
