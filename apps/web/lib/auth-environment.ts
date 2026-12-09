@@ -6,6 +6,7 @@ export function isOrganizationInvitationResendRouteEnabled(
     | "invitationEmailMode"
     | "invitationResendSingleInstanceConfirmed"
     | "invitationResendIngressRateLimitConfirmed"
+    | "invitationResendLifetimePolicyConfirmed"
     | "nodeEnvironment"
     | "isCi"
   >,
