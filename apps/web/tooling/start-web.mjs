@@ -32,6 +32,29 @@ const nextCli = fileURLToPath(new URL("../node_modules/next/dist/bin/next", impo
 const nextArguments = [nextCli, command, "--hostname", host, "--port", port];
 
 if (process.env.FEATURE_FLAGS_WEB_START_DRY_RUN === "true") {
+  const verifiedGitHubRunner =
+    process.env.CI === "true" &&
+    process.env.GITHUB_ACTIONS === "true" &&
+    Boolean(
+      process.env.GITHUB_RUN_ID &&
+      process.env.GITHUB_WORKFLOW &&
+      process.env.GITHUB_JOB &&
+      process.env.RUNNER_NAME
+    );
+  if (
+    !verifiedGitHubRunner ||
+    (
+      command === "start" &&
+      process.env.NODE_ENV === "production" &&
+      (
+        process.env.ORGANIZATION_INVITATION_EMAIL_MODE !== "stub" ||
+        process.env.ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED !== "true"
+      )
+    )
+  ) {
+    process.stderr.write("Refusing to run the web-start dry run outside confirmed GitHub Actions CI.\\n");
+    process.exit(1);
+  }
   // Safe wrapper diagnostics for CI contract tests; this path never spawns Next.js.
   const dryRunRecord = JSON.stringify({
     host,
