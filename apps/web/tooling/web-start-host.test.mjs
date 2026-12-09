@@ -150,6 +150,20 @@ test("routes both supported Next.js scripts through the safe host wrapper", () =
   assert.match(startWebSource, /FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true"/);
 });
 
+test("safe start wrapper rejects unknown commands instead of silently defaulting to production start", () => {
+  const startWebPath = new URL("./start-web.mjs", import.meta.url);
+  const invalid = spawnSync(process.execPath, [startWebPath.pathname, "deev"], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      FEATURE_FLAGS_WEB_START_DRY_RUN: "true",
+    },
+  });
+  assert.equal(invalid.status, 2);
+  assert.equal(invalid.stdout, "");
+  assert.match(invalid.stderr, /Usage: node tooling\\/start-web\\.mjs/);
+});
+
 test("safe start wrapper refuses network stub before spawn and dry-runs CI stub on loopback", () => {
   const startWebPath = new URL("./start-web.mjs", import.meta.url);
   const rejected = spawnSync(
@@ -212,6 +226,8 @@ test("safe start wrapper refuses network stub before spawn and dry-runs CI stub 
   assert.equal(ci.status, 0, ci.stderr);
   const invocation = JSON.parse(ci.stdout);
   assert.equal(invocation.host, "127.0.0.1");
+  assert.equal(invocation.stubMode, true);
+  assert.equal(invocation.loopbackBound, true);
   assert.equal(invocation.wrapperConfirmed, true);
   assert.deepEqual(invocation.args.slice(-4), [
     "--hostname",
