@@ -12,6 +12,7 @@ const valid = {
   expectedIngressToken: secret,
   suppliedIngressToken: secret,
   expectedOrigin: "https://web.example.test",
+  requestUrl: "https://web.example.test/api/organizations/invitations/resend",
   originHeader: "https://web.example.test",
   contentType: "application/json",
 };
@@ -44,6 +45,24 @@ test("real Resend mode rejects missing and incorrect ingress tokens", () => {
       suppliedIngressToken: "f".repeat(64),
     }),
     { allowed: false, kind: "ingress", status: 403 },
+  );
+});
+
+test("rejects a spoofed Origin when the actual request host differs", () => {
+  assert.deepEqual(
+    evaluateOrganizationInvitationResendPreflight({
+      ...valid,
+      requestUrl: "https://attacker.example.test/api/organizations/invitations/resend",
+      originHeader: "https://web.example.test",
+    }),
+    { allowed: false, kind: "origin", status: 403 },
+  );
+  assert.deepEqual(
+    evaluateOrganizationInvitationResendPreflight({
+      ...valid,
+      requestUrl: "not a URL",
+    }),
+    { allowed: false, kind: "origin", status: 403 },
   );
 });
 
