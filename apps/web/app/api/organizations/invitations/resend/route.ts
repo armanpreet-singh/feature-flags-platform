@@ -217,6 +217,13 @@ function resendErrorResponse(error: OrganizationInvitationResendError): Response
 }
 
 export async function POST(request: Request): Promise<Response> {
+  if (!organizationInvitationResendEnabled) {
+    return Response.json(
+      { message: "Invitation management is temporarily unavailable." },
+      { status: 503, headers: privateHeaders },
+    );
+  }
+
   // For real Resend mode, accept traffic only from the trusted ingress. The
   // proxy must strip client-supplied copies of this header and inject the secret.
   if (
@@ -237,13 +244,6 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json(
       { message: "This invitation request is not allowed." },
       { status: 403, headers: privateHeaders },
-    );
-  }
-
-  if (!organizationInvitationResendEnabled) {
-    return Response.json(
-      { message: "Invitation management is temporarily unavailable." },
-      { status: 503, headers: privateHeaders },
     );
   }
 
