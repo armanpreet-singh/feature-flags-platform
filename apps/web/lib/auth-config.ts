@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { MANAGEMENT_JWT_MAX_AGE } from "@feature-flags/contracts/auth";
 import { APIError } from "better-auth/api";
 import { betterAuth } from "better-auth";
@@ -73,6 +75,170 @@ const sendInvitationEmail = createOrganizationInvitationEmailSender({
     return current.rows[0]?.status === "canceled";
   },
 });
+
+const resendInvitationEmail = createOrganizationInvitationEmailSender({
+  configuration: environment,
+  failureMode: "preserve",
+});
+
+// CI's stub delivery is useful for exercising the flow without an external
+// provider. A production process may expose resend only with real delivery.
+export const organizationInvitationResendEnabled =
+  environment.invitationEmailMode === "resend" ||
+  (environment.invitationEmailMode === "stub" && process.env.NODE_ENV !== "production");
+
+export type OrganizationInvitationResendErrorCode =
+  | "not_found"
+  | "not_pending"
+  | "expired"
+  | "delivery_failed";
+
+export class OrganizationInvitationResendError extends Error {
+  constructor(readonly code: OrganizationInvitationResendErrorCode) {
+    super("The organization invitation could not be resent.");
+    this.name = "OrganizationInvitationResendError";
+  }
+}
+
+const INVITATION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1_000;
+const RESEND_IDEMPOTENCY_WINDOW_MS = 5 * 60 * 1_000;
+
+export async function resendPendingOrganizationInvitation(
+  organizationId: string,
+  invitationId: string,
+): Promise<Date> {
+  const client = await pool.connect();
+  let transactionOpen = false;
+
+  try {
+    await client.query("BEGIN");
+    transactionOpen = true;
+
+    const invitationResult = await client.query<{
+      id: string;
+      email: string;
+      role: string | null;
+      status: string;
+      expiresAt: Date;
+      organizationName: string;
+      inviterName: string | null;
+      inviterEmail: string;
+    }>(
+      `SELECT
+         invitation."id",
+         invitation."email",
+         invitation."role",
+         invitation."status",
+         invitation."expiresAt",
+         organization."name" AS "organizationName",
+         inviter."name" AS "inviterName",
+         inviter."email" AS "inviterEmail"
+       FROM auth.invitation AS invitation
+       INNER JOIN auth.organization AS organization
+         ON organization."id" = invitation."organizationId"
+       INNER JOIN auth."user" AS inviter
+         ON inviter."id" = invitation."inviterId"
+       WHERE invitation."id" = $1
+         AND invitation."organizationId" = $2
+       FOR UPDATE OF invitation`,
+      [invitationId, organizationId],
+    );
+    const invitation = invitationResult.rows[0];
+    if (!invitation) {
+      throw new OrganizationInvitationResendError("not_found");
+    }
+    if (invitation.status !== "pending") {
+      throw new OrganizationInvitationResendError("not_pending");
+    }
+
+    // Use PostgreSQL's clock and a fixed five-minute generation bucket.
+    // Retries in one bucket reuse the provider idempotency key and expiry.
+    const clockResult = await client.query<{
+      nowAt: Date;
+      generationAt: Date;
+    }>(
+      `WITH clock AS (
+         SELECT clock_timestamp() AS now_at
+       )
+       SELECT
+         now_at AS "nowAt",
+         date_bin(
+           INTERVAL '5 minutes',
+           now_at,
+           TIMESTAMPTZ '2000-01-01 00:00:00+00'
+         ) AS "generationAt"
+       FROM clock`,
+    );
+    const clock = clockResult.rows[0];
+    const currentExpiry = new Date(invitation.expiresAt);
+    if (
+      Number.isNaN(currentExpiry.getTime()) ||
+      currentExpiry.getTime() <= clock.nowAt.getTime()
+    ) {
+      throw new OrganizationInvitationResendError("expired");
+    }
+
+    // Add one bucket width so the refreshed invitation remains valid for at
+    // least seven full days from the call while staying idempotent per bucket.
+    const nextExpiry = new Date(
+      Math.max(
+        currentExpiry.getTime(),
+        clock.generationAt.getTime() + INVITATION_LIFETIME_MS + RESEND_IDEMPOTENCY_WINDOW_MS,
+      ),
+    );
+    const generationDigest = createHash("sha256")
+      .update(invitation.id + "|" + clock.generationAt.toISOString())
+      .digest("hex");
+
+    try {
+      await resendInvitationEmail({
+        id: invitation.id,
+        email: invitation.email,
+        role: invitation.role ?? "member",
+        organization: { name: invitation.organizationName },
+        invitation: { expiresAt: nextExpiry },
+        inviter: {
+          user: {
+            name: invitation.inviterName,
+            email: invitation.inviterEmail,
+          },
+        },
+        idempotencyKey: "organization-invitation-resend/" + generationDigest,
+      });
+    } catch {
+      // Do not compensate by canceling an existing invitation. The database
+      // transaction rolls back and retains the original pending row/expiry.
+      throw new OrganizationInvitationResendError("delivery_failed");
+    }
+
+    const update = await client.query(
+      `UPDATE auth.invitation
+       SET "expiresAt" = $3
+       WHERE "id" = $1
+         AND "organizationId" = $2
+         AND "status" = 'pending'
+         AND "expiresAt" > NOW()`,
+      [invitation.id, organizationId, nextExpiry],
+    );
+    if ((update.rowCount ?? 0) !== 1) {
+      throw new OrganizationInvitationResendError("not_pending");
+    }
+
+    await client.query("COMMIT");
+    transactionOpen = false;
+    return nextExpiry;
+  } catch (error) {
+    if (transactionOpen) {
+      await client.query("ROLLBACK").catch(() => undefined);
+    }
+    if (error instanceof OrganizationInvitationResendError) {
+      throw error;
+    }
+    throw new Error("Organization invitation resend could not be completed.");
+  } finally {
+    client.release();
+  }
+}
 
 export const auth = betterAuth({
   appName: "Feature Flags Platform",
