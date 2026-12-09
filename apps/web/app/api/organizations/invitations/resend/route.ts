@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 const privateHeaders = { "Cache-Control": "private, no-store" };
 
 const MAX_REQUEST_BODY_BYTES = 1_024;
+const MAX_REQUEST_BODY_READ_MS = 5_000;
 
 function configuredOrigin(): string | null {
   const value = process.env.BETTER_AUTH_URL;
@@ -41,9 +42,16 @@ async function readBoundedJson(request: Request): Promise<ParsedRequestBody> {
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let totalBytes = 0;
+  let readTimeout: ReturnType<typeof setTimeout> | undefined;
   try {
+    const readDeadline = new Promise<never>((_, reject) => {
+      readTimeout = setTimeout(
+        () => reject(new Error("Invitation request body read timed out.")),
+        MAX_REQUEST_BODY_READ_MS,
+      );
+    });
     while (true) {
-      const { done, value } = await reader.read();
+      const { done, value } = await Promise.race([reader.read(), readDeadline]);
       if (done) break;
       totalBytes += value.byteLength;
       if (totalBytes > MAX_REQUEST_BODY_BYTES) {
@@ -53,8 +61,12 @@ async function readBoundedJson(request: Request): Promise<ParsedRequestBody> {
       chunks.push(value);
     }
   } catch {
+    await reader.cancel().catch(() => undefined);
     return { kind: "invalid" };
   } finally {
+    if (readTimeout !== undefined) {
+      clearTimeout(readTimeout);
+    }
     reader.releaseLock();
   }
 
@@ -95,7 +107,7 @@ export async function POST(request: Request): Promise<Response> {
       { status: 403, headers: privateHeaders },
     );
   }
-  const contentType = request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
+  const contentType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
   if (contentType !== "application/json") {
     return Response.json(
       { message: "The invitation request must use application/json." },
