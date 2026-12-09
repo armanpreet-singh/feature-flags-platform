@@ -1,8 +1,11 @@
 import {
   OrganizationInvitationResendError,
   organizationInvitationResendEnabled,
+  organizationInvitationResendIngressRequired,
+  organizationInvitationResendIngressToken,
   resendPendingOrganizationInvitation,
 } from "@/lib/auth";
+import { hasTrustedInvitationResendIngressToken } from "@/lib/organization-invitation-ingress.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -214,6 +217,21 @@ function resendErrorResponse(error: OrganizationInvitationResendError): Response
 }
 
 export async function POST(request: Request): Promise<Response> {
+  // For real Resend mode, accept traffic only from the trusted ingress. The
+  // proxy must strip client-supplied copies of this header and inject the secret.
+  if (
+    organizationInvitationResendIngressRequired &&
+    !hasTrustedInvitationResendIngressToken(
+      organizationInvitationResendIngressToken,
+      request.headers.get("x-organization-invitation-resend-ingress"),
+    )
+  ) {
+    return Response.json(
+      { message: "This invitation request is not allowed." },
+      { status: 403, headers: privateHeaders },
+    );
+  }
+
   if (!isSameOriginMutation(request)) {
     return Response.json(
       { message: "This invitation request is not allowed." },
