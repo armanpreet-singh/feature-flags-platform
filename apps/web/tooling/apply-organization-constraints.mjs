@@ -46,7 +46,7 @@ try {
   );
   const indexDefinition = verifiedIndex.rows[0]?.indexdef ?? "";
   const correctDefinition =
-    /\\("organizationId", status, "createdAt" DESC, id DESC\\)/.test(indexDefinition);
+    indexDefinition.includes('("organizationId", status, "createdAt" DESC, id DESC)');
   if (
     verifiedIndex.rowCount !== 1 ||
     verifiedIndex.rows[0].indisvalid !== true ||
