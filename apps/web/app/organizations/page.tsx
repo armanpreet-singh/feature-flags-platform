@@ -31,29 +31,51 @@ export default async function OrganizationsPage() {
     id: string;
     email: string;
     role: string;
-    expiresAt: string;
+    expiresAt: string | null;
   }[] = [];
 
   if (activeOrganizationId) {
-    const activeMember = await auth.api.getActiveMemberRole({
-      headers: requestHeaders,
-    });
-    const activeRoles = activeMember.role.split(",").map((role) => role.trim());
-    canManageInvitations = activeRoles.some((role) => role === "owner" || role === "admin");
-
-    if (canManageInvitations) {
-      const invitations = await auth.api.listInvitations({
+    try {
+      const permission = await auth.api.hasPermission({
         headers: requestHeaders,
-        query: { organizationId: activeOrganizationId },
+        body: {
+          organizationId: activeOrganizationId,
+          permissions: { invitation: ["create", "cancel"] },
+        },
       });
-      pendingInvitations = invitations
-        .filter((invitation) => invitation.status === "pending")
-        .map((invitation) => ({
-          id: invitation.id,
-          email: invitation.email,
-          role: invitation.role,
-          expiresAt: new Date(invitation.expiresAt).toISOString(),
-        }));
+      canManageInvitations = permission.success;
+
+      if (canManageInvitations) {
+        try {
+          const invitations = await auth.api.listInvitations({
+            headers: requestHeaders,
+            query: { organizationId: activeOrganizationId },
+          });
+          // Better Auth 1.7.25 does not expose pagination for listInvitations.
+          // Bound the server-rendered/client payload until the provider API supports it.
+          pendingInvitations = invitations
+            .filter((invitation) => invitation.status === "pending")
+            .slice(0, 100)
+            .map((invitation) => {
+              const expiry = new Date(invitation.expiresAt);
+              return {
+                id: invitation.id,
+                email: invitation.email,
+                role: invitation.role,
+                expiresAt: Number.isNaN(expiry.getTime()) ? null : expiry.toISOString(),
+              };
+            });
+        } catch {
+          // A stale membership or concurrent permission change must not
+          // make the organization switcher unavailable.
+          canManageInvitations = false;
+          pendingInvitations = [];
+        }
+      }
+    } catch {
+      // Fail closed if the active organization is no longer accessible.
+      canManageInvitations = false;
+      pendingInvitations = [];
     }
   }
 
