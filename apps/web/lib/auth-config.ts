@@ -153,8 +153,6 @@ export const organizationInvitationResendEnabled =
   isOrganizationInvitationResendRouteEnabled(environment);
 export const organizationInvitationResendIngressRequired =
   environment.invitationEmailMode === "resend";
-export const organizationInvitationResendStubMode =
-  environment.invitationEmailMode === "stub";
 export const organizationInvitationResendIngressToken =
   environment.invitationResendIngressToken;
 
