@@ -6,7 +6,6 @@ export function evaluateOrganizationInvitationResendPreflight({
   expectedIngressToken,
   suppliedIngressToken,
   expectedOrigin,
-  requestUrl,
   originHeader,
   contentType,
 }) {
@@ -22,7 +21,6 @@ export function evaluateOrganizationInvitationResendPreflight({
   }
 
   let canonicalExpectedOrigin;
-  let requestOrigin;
   try {
     const configuredUrl = new URL(expectedOrigin);
     if (
@@ -33,15 +31,14 @@ export function evaluateOrganizationInvitationResendPreflight({
       return { allowed: false, kind: "origin", status: 403 };
     }
     canonicalExpectedOrigin = configuredUrl.origin;
-    requestOrigin = new URL(requestUrl).origin;
   } catch {
     return { allowed: false, kind: "origin", status: 403 };
   }
 
-  if (
-    requestOrigin !== canonicalExpectedOrigin ||
-    originHeader !== canonicalExpectedOrigin
-  ) {
+  // Browser Origin is checked against the configured public origin. The
+  // actual Host/scheme may be internal behind a trusted reverse proxy; real
+  // resend also requires the proxy-injected ingress secret before this check.
+  if (originHeader !== canonicalExpectedOrigin) {
     return { allowed: false, kind: "origin", status: 403 };
   }
 
