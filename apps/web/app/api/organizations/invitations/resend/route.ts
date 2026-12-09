@@ -193,13 +193,6 @@ function resendErrorResponse(error: OrganizationInvitationResendError): Response
 }
 
 export async function POST(request: Request): Promise<Response> {
-  if (!organizationInvitationResendEnabled) {
-    return Response.json(
-      { message: "Invitation management is temporarily unavailable." },
-      { status: 503, headers: privateHeaders },
-    );
-  }
-
   // Disabled mode returns before reading ingress/origin/body details.
   const preflight = evaluateOrganizationInvitationResendPreflight({
     enabled: organizationInvitationResendEnabled,
@@ -211,21 +204,14 @@ export async function POST(request: Request): Promise<Response> {
     contentType: request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase(),
   });
   if (!preflight.allowed) {
-    if (preflight.kind === "disabled") {
-      return Response.json(
-        { message: "Invitation management is temporarily unavailable." },
-        { status: 503, headers: privateHeaders },
-      );
-    }
-    if (preflight.kind === "content_type") {
-      return Response.json(
-        { message: "The invitation request must use application/json." },
-        { status: 415, headers: privateHeaders },
-      );
-    }
+    const message = preflight.kind === "disabled"
+      ? "Invitation management is temporarily unavailable."
+      : preflight.kind === "content_type"
+        ? "The invitation request must use application/json."
+        : "This invitation request is not allowed.";
     return Response.json(
-      { message: "This invitation request is not allowed." },
-      { status: 403, headers: privateHeaders },
+      { message },
+      { status: preflight.status, headers: privateHeaders },
     );
   }
 
@@ -266,6 +252,9 @@ export async function POST(request: Request): Promise<Response> {
     if (error instanceof OrganizationInvitationResendError) {
       return resendErrorResponse(error);
     }
+    console.warn("Organization invitation resend failed.", {
+      errorName: error instanceof Error ? error.name : "unknown",
+    });
     return Response.json(
       { message: "The invitation could not be resent. Refresh and try again." },
       { status: 503, headers: privateHeaders },
