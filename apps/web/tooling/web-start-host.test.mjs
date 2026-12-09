@@ -140,7 +140,7 @@ test("routes both supported Next.js scripts through the safe host wrapper", () =
   assert.match(startWebSource, /command === "dev" \? "development" : process\.env\.NODE_ENV/);
   assert.match(startWebSource, /loadEnvConfig\(process\.cwd\(\), command === "dev"\)/);
   assert.match(startWebSource, /createRequire\(new URL\("\.\.\/node_modules\/next\/package\.json"/);
-  assert.match(startWebSource, /requireNext\("@next\\/env"\)/);
+  assert.ok(startWebSource.includes('requireNext("@next/env")'));
   assert.ok(
     startWebSource.indexOf("loadEnvConfig(") < startWebSource.indexOf("getWebStartHost("),
     "Environment files must load before the wrapper chooses the bind host",
