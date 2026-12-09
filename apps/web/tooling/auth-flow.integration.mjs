@@ -682,6 +682,19 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   );
   assert.equal(stillPendingAfterMemberCancel.rows[0].status, "pending");
 
+  // Create a separate pending invitation for the admin cancellation path.
+  // Keep the first invitation pending to preserve the lifecycle-audit assertion below.
+  const adminCancellationEmail = "admin-cancel-" + randomUUID() + "@example.test";
+  const adminCancellationCreate = await postInvitationAction(
+    "organization/invite-member",
+    ownerCookie,
+    { email: adminCancellationEmail, role: "member", organizationId },
+  );
+  const adminCancellationInvitation = await readJson(
+    adminCancellationCreate,
+    "Create invitation for admin cancellation",
+  );
+
   // Elevate only the disposable fixture membership to verify the real admin
   // permission path without exposing a role-editing feature in the product.
   await pool.query(
@@ -705,16 +718,17 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   const adminOrganizationsHtml = await adminOrganizationsPage.text();
   assert.ok(adminOrganizationsHtml.includes("Pending invitations"));
   assert.ok(adminOrganizationsHtml.includes(invitedEmail));
+  assert.ok(adminOrganizationsHtml.includes(adminCancellationEmail));
 
   const adminCancelResponse = await postInvitationAction(
     "organization/cancel-invitation",
     verifiedRecipientCookie,
-    { invitationId: invitation.id },
+    { invitationId: adminCancellationInvitation.id },
   );
   await readJson(adminCancelResponse, "Admin cancels a pending organization invitation");
   const canceledByAdmin = await pool.query(
     'SELECT "status" FROM auth.invitation WHERE "id" = $1',
-    [invitation.id],
+    [adminCancellationInvitation.id],
   );
   assert.equal(canceledByAdmin.rows[0].status, "canceled");
   const adminPageAfterCancel = await fetch(new URL("/organizations", baseUrl), {
@@ -723,7 +737,8 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   });
   assert.equal(adminPageAfterCancel.status, 200);
   const adminHtmlAfterCancel = await adminPageAfterCancel.text();
-  assert.equal(adminHtmlAfterCancel.includes(invitedEmail), false);
+  assert.equal(adminHtmlAfterCancel.includes(adminCancellationEmail), false);
+  assert.ok(adminHtmlAfterCancel.includes(invitedEmail), "Admin cancellation must not remove another pending invitation");
 
   const recipientOrganizationResponse = await organizationApiRequest(
     "GET",
