@@ -167,3 +167,24 @@ test("reclaims stale entries when rollover happened below high-water mark", () =
     { allowed: true, retryAfterSeconds: 0 },
   );
 });
+
+
+test("capacity pruning bypasses its throttle immediately after an hourly rollover", () => {
+  const limiters = createOrganizationInvitationResendLimiters();
+  const previousWindow = firstWindow + hour - 1;
+  for (let index = 0; index < 5_000; index += 1) {
+    assert.equal(
+      limiters.consumeRequestSlot("throttle-window-user-" + index, previousWindow).allowed,
+      true,
+    );
+  }
+
+  // Force a capacity prune just before the boundary and exhaust its five-second throttle.
+  const capacityProbe = limiters.consumeRequestSlot("pre-boundary-overflow", previousWindow);
+  assert.equal(capacityProbe.allowed, false);
+  assert.equal(capacityProbe.reason, "capacity");
+
+  const nextWindow = firstWindow + hour + 1;
+  const afterRollover = limiters.consumeRequestSlot("post-boundary-user", nextWindow);
+  assert.deepEqual(afterRollover, { allowed: true, retryAfterSeconds: 0 });
+});
