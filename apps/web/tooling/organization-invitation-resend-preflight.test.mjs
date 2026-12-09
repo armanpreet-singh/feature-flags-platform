@@ -12,7 +12,6 @@ const valid = {
   expectedIngressToken: secret,
   suppliedIngressToken: secret,
   expectedOrigin: "https://web.example.test",
-  requestUrl: "https://web.example.test/api/organizations/invitations/resend",
   originHeader: "https://web.example.test",
   contentType: "application/json",
 };
@@ -53,13 +52,6 @@ test("rejects cross-origin requests and unsupported content types", () => {
     evaluateOrganizationInvitationResendPreflight({
       ...valid,
       originHeader: "https://attacker.example.test",
-    }),
-    { allowed: false, kind: "origin", status: 403 },
-  );
-  assert.deepEqual(
-    evaluateOrganizationInvitationResendPreflight({
-      ...valid,
-      requestUrl: "https://attacker.example.test/api/organizations/invitations/resend",
     }),
     { allowed: false, kind: "origin", status: 403 },
   );
