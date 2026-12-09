@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { consumeOrganizationInvitationResendSlot } from "../lib/organization-invitation-resend-limit.mjs";
+
+const hour = 60 * 60 * 1_000;
+const firstWindow = Date.UTC(2026, 11, 9, 12, 0, 0);
+
+test("limits a single user to ten resend emails per UTC hour window", () => {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    assert.deepEqual(
+      consumeOrganizationInvitationResendSlot("owner-user-limit-test", firstWindow + attempt),
+      { allowed: true, retryAfterSeconds: 0 },
+    );
+  }
+
+  const denied = consumeOrganizationInvitationResendSlot("owner-user-limit-test", firstWindow + 10);
+  assert.equal(denied.allowed, false);
+  assert.ok(denied.retryAfterSeconds > 0);
+  assert.ok(denied.retryAfterSeconds <= 3_600);
+});
+
+test("starts a new allowance at the next UTC hour boundary", () => {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    consumeOrganizationInvitationResendSlot("owner-window-rollover-test", firstWindow + attempt);
+  }
+
+  assert.deepEqual(
+    consumeOrganizationInvitationResendSlot("owner-window-rollover-test", firstWindow + hour),
+    { allowed: true, retryAfterSeconds: 0 },
+  );
+});
+
+test("keeps the hourly resend allowance independent between users", () => {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    consumeOrganizationInvitationResendSlot("owner-one-independent-test", firstWindow + attempt);
+  }
+
+  assert.deepEqual(
+    consumeOrganizationInvitationResendSlot("owner-two-independent-test", firstWindow + 11),
+    { allowed: true, retryAfterSeconds: 0 },
+  );
+});
+
+test("rejects invalid rate-limit identities and timestamps", () => {
+  assert.equal(consumeOrganizationInvitationResendSlot("", firstWindow).allowed, false);
+  assert.equal(consumeOrganizationInvitationResendSlot("owner-invalid-time-test", Number.NaN).allowed, false);
+});
