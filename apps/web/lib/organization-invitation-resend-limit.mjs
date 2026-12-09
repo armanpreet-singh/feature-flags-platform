@@ -53,10 +53,7 @@ function pruneWindows(requestWindows, providerAttemptWindows, now) {
   for (const windows of [requestWindows, providerAttemptWindows]) {
     if (windows.size < MAX_TRACKED_USERS) continue;
     for (const [trackedKey, tracked] of windows) {
-      if (
-        tracked.windowStart !== windowStart &&
-        now - tracked.lastSeenAt >= RESEND_WINDOW_MS
-      ) {
+      if (tracked.windowStart !== windowStart) {
         windows.delete(trackedKey);
       }
     }
