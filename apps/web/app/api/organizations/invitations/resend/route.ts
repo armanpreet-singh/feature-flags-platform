@@ -2,12 +2,10 @@ import {
   OrganizationInvitationResendError,
   organizationInvitationResendEnabled,
   organizationInvitationResendIngressRequired,
-  organizationInvitationResendStubMode,
   resendPendingOrganizationInvitation,
 } from "@/lib/auth";
 import { organizationInvitationResendIngressToken } from "@/lib/auth-config";
 import { evaluateOrganizationInvitationResendPreflight } from "@/lib/organization-invitation-resend-preflight.mjs";
-import { isLoopbackWebOrigin } from "@/lib/web-origin.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -229,15 +227,6 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json(
       { message: "Invitation management is temporarily unavailable." },
       { status: 503, headers: privateHeaders },
-    );
-  }
-
-  // Development/test/CI stub delivery is local-only even when Next.js is
-  // started directly instead of through the loopback-binding wrapper.
-  if (organizationInvitationResendStubMode && !isLoopbackWebOrigin(request.url)) {
-    return Response.json(
-      { message: "This invitation request is not allowed." },
-      { status: 403, headers: privateHeaders },
     );
   }
 
