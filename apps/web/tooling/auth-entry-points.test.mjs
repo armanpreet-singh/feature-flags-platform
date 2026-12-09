@@ -311,6 +311,7 @@ test("runs resend preflight before reading request bodies or calling the resend 
   assert.ok(
     invitationResendRouteSource.includes('expectedOrigin: organizationInvitationResendPublicOrigin'),
   );
+  assert.ok(invitationResendRouteSource.includes("requestUrl: request.url"));
   assert.ok(
     invitationResendRouteSource.includes("contentType: request.headers.get"),
   );
