@@ -75,6 +75,19 @@ test("binds IPv6 loopback stub origins to the loopback interface", () => {
   );
 });
 
+test("keeps non-stub development servers loopback-bound by default", () => {
+  for (const mode of ["disabled", "resend"]) {
+    assert.equal(
+      getWebStartHost({
+        NODE_ENV: "development",
+        BETTER_AUTH_URL: "https://dev.example.test",
+        ORGANIZATION_INVITATION_EMAIL_MODE: mode,
+      }),
+      "127.0.0.1",
+    );
+  }
+});
+
 test("binds real Resend and disabled modes to the hosted interface", () => {
   assert.equal(
     getWebStartHost({
