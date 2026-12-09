@@ -319,4 +319,6 @@ test("runs resend preflight before reading request bodies or calling the resend 
   );
   assert.match(invitationResendRouteSource, /status: 429/);
   assert.match(invitationResendRouteSource, /"Retry-After"/);
+  assert.match(invitationResendRouteSource, /void reader\\.cancel\\(\\)\\.catch/);
+  assert.doesNotMatch(invitationResendRouteSource, /await reader\\.cancel\\(\\)/);
 });
