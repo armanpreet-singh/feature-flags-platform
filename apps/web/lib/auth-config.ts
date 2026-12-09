@@ -243,11 +243,6 @@ function pruneAcceptedResendGenerations(
   now: number,
   maxEntriesToInspect = Number.POSITIVE_INFINITY,
 ): void {
-  if (
-    acceptedResendGenerations.size <
-    Math.floor(MAX_ACCEPTED_RESEND_GENERATIONS * 0.75)
-  ) return;
-
   let inspected = 0;
   // Map insertion order is not generation order because reconciliation can
   // update older digests after newer ones. Inspect each selected entry rather
