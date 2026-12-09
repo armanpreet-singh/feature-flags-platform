@@ -19,7 +19,7 @@ if (
   wrapperArguments.length > 1 ||
   (wrapperArguments.length === 1 && !["dev", "start"].includes(wrapperArguments[0]))
 ) {
-  process.stderr.write("Usage: node tooling/start-web.mjs [dev|start]\\n");
+  process.stderr.write("Usage: node tooling/start-web.mjs [dev|start]\n");
   process.exit(2);
 }
 const command = wrapperArguments[0] ?? "start";
