@@ -565,6 +565,86 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     "A normal request after a stalled body must remain healthy",
   );
 
+  // Hold the invitation row so the resend request waits in FOR UPDATE. Revoke
+  // invitation:create during that wait and verify the post-lock permission
+  // check denies delivery before any provider attempt or expiry mutation.
+  const permissionRaceBefore = await pool.query(
+    'SELECT "status", "expiresAt" FROM auth.invitation WHERE "id" = $1',
+    [invitation.id],
+  );
+  const permissionRaceLockClient = await pool.connect();
+  let permissionRaceTransactionOpen = false;
+  let permissionRaceMembershipDowngraded = false;
+  let permissionRaceResponse;
+  try {
+    await permissionRaceLockClient.query("BEGIN");
+    permissionRaceTransactionOpen = true;
+    await permissionRaceLockClient.query(
+      'SELECT "id" FROM auth.invitation WHERE "id" = $1 FOR UPDATE',
+      [invitation.id],
+    );
+
+    const resendWaitingForInvitationLock = resendInvitationAction(
+      ownerCookie,
+      invitation.id,
+    );
+    let lockWaitObserved = false;
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      const waiting = await pool.query(
+        `SELECT COUNT(*)::integer AS count
+         FROM pg_stat_activity
+         WHERE datname = current_database()
+           AND wait_event_type = 'Lock'
+           AND query ILIKE '%FOR UPDATE OF invitation%'`,
+      );
+      if (waiting.rows[0].count > 0) {
+        lockWaitObserved = true;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.equal(
+      lockWaitObserved,
+      true,
+      "The resend request must reach the invitation row lock before permissions are revoked",
+    );
+
+    await pool.query(
+      'UPDATE auth.member SET "role" = $1 WHERE "organizationId" = $2 AND "userId" = $3',
+      ["member", organizationId, ownerUserId],
+    );
+    permissionRaceMembershipDowngraded = true;
+    await permissionRaceLockClient.query("COMMIT");
+    permissionRaceTransactionOpen = false;
+    permissionRaceResponse = await resendWaitingForInvitationLock;
+  } finally {
+    if (permissionRaceTransactionOpen) {
+      await permissionRaceLockClient.query("ROLLBACK").catch(() => undefined);
+    }
+    permissionRaceLockClient.release();
+    if (permissionRaceMembershipDowngraded) {
+      await pool.query(
+        'UPDATE auth.member SET "role" = $1 WHERE "organizationId" = $2 AND "userId" = $3',
+        ["owner", organizationId, ownerUserId],
+      );
+    }
+  }
+  assert.equal(
+    permissionRaceResponse.status,
+    403,
+    "A permission revoked while waiting for the invitation lock must deny resend",
+  );
+  const permissionRaceAfter = await pool.query(
+    'SELECT "status", "expiresAt" FROM auth.invitation WHERE "id" = $1',
+    [invitation.id],
+  );
+  assert.equal(permissionRaceAfter.rows[0].status, permissionRaceBefore.rows[0].status);
+  assert.equal(
+    new Date(permissionRaceAfter.rows[0].expiresAt).getTime(),
+    new Date(permissionRaceBefore.rows[0].expiresAt).getTime(),
+    "A resend denied after lock-time permission revocation must not change expiry",
+  );
+
   const extraFields = await fetch(
     new URL("/api/organizations/invitations/resend", baseUrl),
     {
