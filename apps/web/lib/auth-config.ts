@@ -211,12 +211,20 @@ async function assertInvitationCreatePermission(
 
 const MAX_ACCEPTED_RESEND_GENERATIONS = 10_000;
 
-function pruneAcceptedResendGenerations(now: number): void {
+function pruneAcceptedResendGenerations(
+  now: number,
+  maxEntriesToPrune = Number.POSITIVE_INFINITY,
+): void {
   if (acceptedResendGenerations.size < MAX_ACCEPTED_RESEND_GENERATIONS) return;
+
+  let pruned = 0;
+  // Receipts are inserted in database-generation order. Once the oldest
+  // remaining receipt is active, every later receipt is active as well.
   for (const [key, value] of acceptedResendGenerations) {
-    if (now - value.generationAt >= RESEND_IDEMPOTENCY_WINDOW_MS) {
-      acceptedResendGenerations.delete(key);
-    }
+    if (now - value.generationAt < RESEND_IDEMPOTENCY_WINDOW_MS) break;
+    acceptedResendGenerations.delete(key);
+    pruned += 1;
+    if (pruned >= maxEntriesToPrune) break;
   }
 }
 
@@ -428,13 +436,6 @@ export async function resendPendingOrganizationInvitation(
       throw new Error("The database clock could not be read.");
     }
 
-    // At capacity, discard only receipts older than the active generation
-    // window. This may run under the invitation lock, but only on the rare
-    // capacity path and never evicts a live idempotency receipt.
-    if (acceptedResendGenerations.size >= MAX_ACCEPTED_RESEND_GENERATIONS) {
-      pruneAcceptedResendGenerations(clock.nowAt.getTime());
-    }
-
     const currentExpiry = new Date(invitation.expiresAt);
     if (
       Number.isNaN(currentExpiry.getTime()) ||
@@ -480,7 +481,9 @@ export async function resendPendingOrganizationInvitation(
     // would permit a duplicate send for long-expiry invitations. Fail closed
     // until old receipts age out instead of weakening duplicate suppression.
     if (acceptedResendGenerations.size >= MAX_ACCEPTED_RESEND_GENERATIONS) {
-      pruneAcceptedResendGenerations(clock.nowAt.getTime());
+      // Concurrent requests may have filled the map after pre-lock pruning.
+      // Bound this in-lock fallback to keep cancel/accept row-lock latency small.
+      pruneAcceptedResendGenerations(clock.nowAt.getTime(), 128);
     }
     if (acceptedResendGenerations.size >= MAX_ACCEPTED_RESEND_GENERATIONS) {
       console.warn("Organization invitation resend generation capacity reached.");
