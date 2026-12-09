@@ -356,6 +356,11 @@ test("enables the resend route only in known safe runtime modes", () => {
     NODE_ENV: "production",
     CI: "true",
     GITHUB_ACTIONS: "true",
+    FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
+    GITHUB_RUN_ID: "123456",
+    GITHUB_WORKFLOW: "CI",
+    GITHUB_JOB: "verify",
+    RUNNER_NAME: "GitHub Actions 1",
     ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED: "true",
     ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
   });
@@ -368,6 +373,16 @@ test("enables the resend route only in known safe runtime modes", () => {
     isOrganizationInvitationResendRouteEnabled({ ...stub, isGitHubActions: false }),
     false,
     "A production host with CI=true must not enable fake resend delivery",
+  );
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled({ ...stub, isWebStartWrapperConfirmed: false }),
+    false,
+    "Production stub must require a validated wrapper marker",
+  );
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled({ ...stub, isGitHubActionsRunner: false }),
+    false,
+    "A production CI-like host without GitHub runner metadata must not enable stub delivery",
   );
   assert.equal(
     isOrganizationInvitationResendRouteEnabled({ ...stub, isResendCiStubConfirmed: false }),
