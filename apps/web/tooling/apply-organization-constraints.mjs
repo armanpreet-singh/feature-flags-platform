@@ -22,10 +22,14 @@ const pool = new Pool({
   connectionTimeoutMillis: 5_000,
 });
 
+let membershipTransactionOpen = false;
+
 try {
   await pool.query("BEGIN");
+  membershipTransactionOpen = true;
   await pool.query(membershipMigration);
   await pool.query("COMMIT");
+  membershipTransactionOpen = false;
 
   const existingIndex = await pool.query(
     `SELECT pg_get_indexdef(indexrelid) AS indexdef, indisvalid
@@ -59,7 +63,9 @@ try {
 
   console.log("Organization membership constraints and pending-invitation index are applied.");
 } catch (error) {
-  await pool.query("ROLLBACK").catch(() => undefined);
+  if (membershipTransactionOpen) {
+    await pool.query("ROLLBACK").catch(() => undefined);
+  }
   throw error;
 } finally {
   await pool.end();
