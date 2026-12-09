@@ -31,6 +31,16 @@ test("requires the hexadecimal representation of 32 random ingress-secret bytes"
   assert.equal(isValidTrustedInvitationResendIngressToken(ingressSecret), true);
   assert.equal(isValidTrustedInvitationResendIngressToken("short-secret"), false);
   assert.equal(isValidTrustedInvitationResendIngressToken("g".repeat(64)), false);
+  assert.equal(isValidTrustedInvitationResendIngressToken("0".repeat(64)), false);
+  assert.equal(isValidTrustedInvitationResendIngressToken("f".repeat(64)), false);
+  assert.equal(
+    isValidTrustedInvitationResendIngressToken("0123456789abcdef".repeat(4)),
+    false,
+  );
+  assert.equal(
+    isValidTrustedInvitationResendIngressToken("fedcba9876543210".repeat(4)),
+    false,
+  );
   assert.equal(
     isValidTrustedInvitationResendIngressToken(" " + ingressSecret),
     false,
