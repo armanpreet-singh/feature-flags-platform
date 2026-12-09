@@ -4,6 +4,10 @@ const RESEND_WINDOW_MS = 60 * 60 * 1_000;
 const MAX_RESEND_REQUESTS_PER_USER_PER_WINDOW = 60;
 const MAX_RESEND_PROVIDER_ATTEMPTS_PER_USER_PER_WINDOW = 10;
 const MAX_TRACKED_USERS = 5_000;
+const RESEND_PREAUTH_WINDOW_MS = 60 * 1_000;
+const MAX_PREAUTH_REQUESTS_PER_WINDOW = 300;
+let preAuthWindowStart = null;
+let preAuthRequestCount = 0;
 const requestWindows = new Map();
 const providerAttemptWindows = new Map();
 
@@ -58,6 +62,35 @@ function userKey(userId) {
     return null;
   }
   return createHash("sha256").update(userId).digest("hex");
+}
+
+/**
+ * Cheap process-wide request cap applied before session resolution. This is a
+ * secondary guard only; production still requires trusted-ingress IP limiting.
+ */
+export function consumeOrganizationInvitationResendPreAuthSlot(now = Date.now()) {
+  if (!Number.isFinite(now)) {
+    return { allowed: false, retryAfterSeconds: Math.ceil(RESEND_PREAUTH_WINDOW_MS / 1_000) };
+  }
+
+  const windowStart = Math.floor(now / RESEND_PREAUTH_WINDOW_MS) * RESEND_PREAUTH_WINDOW_MS;
+  if (preAuthWindowStart !== windowStart) {
+    preAuthWindowStart = windowStart;
+    preAuthRequestCount = 0;
+  }
+
+  if (preAuthRequestCount >= MAX_PREAUTH_REQUESTS_PER_WINDOW) {
+    return {
+      allowed: false,
+      retryAfterSeconds: Math.max(
+        1,
+        Math.ceil((windowStart + RESEND_PREAUTH_WINDOW_MS - now) / 1_000),
+      ),
+    };
+  }
+
+  preAuthRequestCount += 1;
+  return { allowed: true, retryAfterSeconds: 0 };
 }
 
 /**
