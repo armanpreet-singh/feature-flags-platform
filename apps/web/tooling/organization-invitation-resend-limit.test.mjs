@@ -113,3 +113,23 @@ test("prunes expired quota buckets at capacity before new invitations are locked
     { allowed: true, retryAfterSeconds: 0 },
   );
 });
+
+
+test("prunes prior fixed-window entries immediately after rollover", () => {
+  const limiters = createOrganizationInvitationResendLimiters();
+  const previousWindowNearEnd = firstWindow + hour - 10;
+
+  for (let index = 0; index < 5_000; index += 1) {
+    assert.equal(
+      limiters.consumeRequestSlot("late-window-user-" + index, previousWindowNearEnd).allowed,
+      true,
+    );
+  }
+
+  const afterBoundary = firstWindow + hour + 10;
+  limiters.prune(afterBoundary);
+  assert.deepEqual(
+    limiters.consumeRequestSlot("post-rollover-user", afterBoundary),
+    { allowed: true, retryAfterSeconds: 0 },
+  );
+});
