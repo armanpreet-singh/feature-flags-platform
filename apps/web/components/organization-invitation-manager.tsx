@@ -55,8 +55,15 @@ export function OrganizationInvitationManager({
   }, []);
 
   useEffect(() => {
-    // A refresh may return a stale copy while a cancellation is settling.
-    // Never resurrect a row already removed successfully in this component.
+    // A refresh may return a stale copy while a mutation is settling. Never
+    // resurrect a locally cancelled row or lose a confirmed resend expiry.
+    const incomingIds = new Set(initialInvitations.map((invitation) => invitation.id));
+    for (const invitationId of locallyResentInvitationExpiries.current.keys()) {
+      if (!incomingIds.has(invitationId)) {
+        locallyResentInvitationExpiries.current.delete(invitationId);
+      }
+    }
+
     setInvitations(
       initialInvitations
         .filter(
