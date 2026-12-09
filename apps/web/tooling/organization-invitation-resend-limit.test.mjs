@@ -188,3 +188,27 @@ test("capacity pruning bypasses its throttle immediately after an hourly rollove
   const afterRollover = limiters.consumeRequestSlot("post-boundary-user", nextWindow);
   assert.deepEqual(afterRollover, { allowed: true, retryAfterSeconds: 0 });
 });
+
+
+test("capacity prune throttle is overridden at the next fixed-window boundary", () => {
+  const limiters = createOrganizationInvitationResendLimiters();
+  const beforeBoundary = firstWindow + hour - 1;
+  for (let index = 0; index < 5_000; index += 1) {
+    assert.equal(
+      limiters.consumeRequestSlot("boundary-throttle-user-" + index, beforeBoundary).allowed,
+      true,
+    );
+  }
+
+  const capacityProbe = limiters.consumeRequestSlot("before-boundary-overflow", beforeBoundary);
+  assert.equal(capacityProbe.allowed, false);
+  assert.equal(capacityProbe.reason, "capacity");
+
+  // Only two milliseconds later, the fixed UTC-hour window has changed.
+  // The new-window cleanup must bypass the previous five-second throttle.
+  const afterBoundary = beforeBoundary + 2;
+  assert.deepEqual(
+    limiters.consumeRequestSlot("after-boundary-new-user", afterBoundary),
+    { allowed: true, retryAfterSeconds: 0 },
+  );
+});
