@@ -34,15 +34,15 @@ test("binds only explicitly confirmed GitHub Actions production stub to loopback
     }),
     "127.0.0.1",
   );
-  assert.equal(
-    getWebStartHost({
+  assert.throws(
+    () => getWebStartHost({
       NODE_ENV: "production",
       CI: "true",
       GITHUB_ACTIONS: "false",
       ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
       ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED: "true",
     }),
-    "0.0.0.0",
+    /loopback/,
   );
 });
 
@@ -105,13 +105,13 @@ test("does not bind a network-origin stub configuration to loopback mode", () =>
 });
 
 test("rejects non-web protocols for loopback stub binding", () => {
-  assert.equal(
-    getWebStartHost({
+  assert.throws(
+    () => getWebStartHost({
       NODE_ENV: "development",
       BETTER_AUTH_URL: "ftp://localhost:3000",
       ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
     }),
-    "0.0.0.0",
+    /loopback/,
   );
 });
 
