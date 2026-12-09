@@ -27,9 +27,16 @@ function configuredPublicOrigin(): string | null {
     return null;
   }
   try {
-    const origin = new URL(value).origin;
+    const parsed = new URL(value);
+    if (
+      !["http:", "https:"].includes(parsed.protocol) ||
+      !parsed.origin ||
+      parsed.origin === "null"
+    ) {
+      throw new Error("Invalid resend origin.");
+    }
     lastWarnedPublicOriginConfiguration = null;
-    return origin;
+    return parsed.origin;
   } catch {
     if (lastWarnedPublicOriginConfiguration !== value) {
       console.warn("Invitation resend route public origin is invalid.");
