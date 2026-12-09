@@ -25,7 +25,6 @@ const verificationPageSource = await readFile(new URL("../app/email-verified/pag
 const verificationButtonSource = await readFile(new URL("../components/send-verification-email-button.tsx", import.meta.url), "utf8");
 const organizationsPageSource = await readFile(new URL("../app/organizations/page.tsx", import.meta.url), "utf8");
 const authConfigSource = await readFile(new URL("../lib/auth-config.ts", import.meta.url), "utf8");
-const invitationResendRouteSource = await readFile(new URL("../app/api/organizations/invitations/resend/route.ts", import.meta.url), "utf8");
 const invitationManagerSource = await readFile(new URL("../components/organization-invitation-manager.tsx", import.meta.url), "utf8");
 
 test("enables email/password auth with an explicit password policy", () => {
@@ -243,24 +242,4 @@ test("bounds pending invitation reads and separates list from cancellation permi
   assert.ok(invitationManagerSource.includes("invitation.expired"));
   assert.ok(invitationManagerSource.includes('fetch("/api/organizations/invitations/resend"'));
   assert.ok(invitationManagerSource.includes("canResend && !invitation.expired"));
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 });
