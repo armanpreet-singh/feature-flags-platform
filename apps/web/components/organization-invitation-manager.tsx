@@ -193,8 +193,8 @@ export function OrganizationInvitationManager({
                   <h3>{invitation.email}</h3>
                   <p>Role: {invitation.role}</p>
                   <p>
-                    Expires: {hasValidExpiry
-                      ? expiryFormatter.format(validExpiry!)
+                    Expires: {validExpiry !== null
+                      ? expiryFormatter.format(validExpiry)
                       : "Expiry unavailable"}
                   </p>
                   {invitation.expired ? (
