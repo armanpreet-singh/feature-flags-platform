@@ -7,7 +7,6 @@ export {
   listPendingOrganizationInvitations,
   organizationInvitationResendEnabled,
   organizationInvitationResendIngressRequired,
-  organizationInvitationResendStubMode,
   OrganizationInvitationResendError,
   resendPendingOrganizationInvitation,
 } from "./auth-config";
