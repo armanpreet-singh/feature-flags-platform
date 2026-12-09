@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { getWebStartHost } from "../lib/web-start-host.mjs";
 
+const command = process.argv[2] === "dev" ? "dev" : "start";
 const port = process.env.PORT ?? "3000";
 if (!/^[0-9]+$/.test(port) || Number(port) < 1 || Number(port) > 65_535) {
   process.stderr.write("Invalid PORT: expected an integer from 1 through 65535.\n");
@@ -12,7 +13,7 @@ const host = getWebStartHost();
 const nextCli = fileURLToPath(new URL("../node_modules/next/dist/bin/next", import.meta.url));
 const child = spawn(
   process.execPath,
-  [nextCli, "start", "--hostname", host, "--port", port],
+  [nextCli, command, "--hostname", host, "--port", port],
   { stdio: "inherit" },
 );
 
