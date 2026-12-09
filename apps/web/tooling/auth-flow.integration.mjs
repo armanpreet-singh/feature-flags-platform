@@ -719,7 +719,7 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     CREATE OR REPLACE FUNCTION public.fail_first_invitation_resend_commit()
     RETURNS trigger
     LANGUAGE plpgsql
-    AS $
+    AS $resend_commit$
     BEGIN
       IF NEW."expiresAt" IS DISTINCT FROM OLD."expiresAt"
          AND nextval('public.invitation_resend_commit_recovery_seq') = 1 THEN
@@ -727,7 +727,7 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
       END IF;
       RETURN NEW;
     END;
-    $;
+    $resend_commit$;
   `);
   await pool.query(`
     CREATE CONSTRAINT TRIGGER invitation_resend_commit_recovery_fault
@@ -808,7 +808,7 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     CREATE OR REPLACE FUNCTION public.fail_resend_reconciliation_commits()
     RETURNS trigger
     LANGUAGE plpgsql
-    AS $
+    AS $resend_unreconciled$
     BEGIN
       IF NEW."expiresAt" IS DISTINCT FROM OLD."expiresAt"
          AND nextval('public.invitation_resend_unreconciled_seq') <= 2 THEN
@@ -816,7 +816,7 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
       END IF;
       RETURN NEW;
     END;
-    $;
+    $resend_unreconciled$;
   `);
   await pool.query(`
     CREATE CONSTRAINT TRIGGER invitation_resend_unreconciled_fault
