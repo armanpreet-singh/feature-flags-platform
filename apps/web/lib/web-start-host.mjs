@@ -1,14 +1,14 @@
 /**
- * Stub delivery is only safe on loopback. This helper is shared with the
- * start script so a stub-enabled web process cannot bind a public interface.
+ * Stub delivery is only safe on loopback. The supported pnpm wrappers use
+ * this helper before spawning Next.js and fail closed for hosted stub origins.
  */
 import { getLoopbackWebHost } from "./web-origin.mjs";
 
 export function getWebStartHost(configuration = process.env) {
-  const localDevelopment = (
+  const developmentOrTest =
     configuration.NODE_ENV === "development" ||
-    configuration.NODE_ENV === "test"
-  )
+    configuration.NODE_ENV === "test";
+  const localDevelopment = developmentOrTest
     ? getLoopbackWebHost(configuration.BETTER_AUTH_URL)
     : null;
   const isolatedGitHubActionsStub =
@@ -17,6 +17,14 @@ export function getWebStartHost(configuration = process.env) {
     configuration.CI === "true" &&
     configuration.GITHUB_ACTIONS === "true" &&
     configuration.ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED === "true";
+
+  if (
+    configuration.ORGANIZATION_INVITATION_EMAIL_MODE === "stub" &&
+    !localDevelopment &&
+    !isolatedGitHubActionsStub
+  ) {
+    throw new Error("Stub invitation delivery requires a loopback development/test origin or isolated GitHub Actions CI.");
+  }
 
   return localDevelopment ?? (isolatedGitHubActionsStub ? "127.0.0.1" : "0.0.0.0");
 }
