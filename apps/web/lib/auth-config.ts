@@ -22,6 +22,10 @@ import {
   ResendAuthCapacityError,
 } from "./organization-invitation-auth-budget.mjs";
 import {
+  releaseResendGenerationReservation,
+  tryReserveResendGeneration,
+} from "./organization-invitation-generation-capacity.mjs";
+import {
   consumeOrganizationInvitationResendRequestSlot,
   consumeOrganizationInvitationResendSlot,
   pruneOrganizationInvitationResendLimitWindows,
@@ -191,6 +195,7 @@ const acceptedResendGenerations = new Map<
   string,
   { readonly expiresAt: Date; readonly generationAt: number }
 >();
+const pendingResendGenerationReservations = new Set<string>();
 
 async function assertInvitationCreatePermission(
   requestHeaders: Headers,
@@ -316,7 +321,8 @@ export async function resendPendingOrganizationInvitation(
   // Receipt cleanup can scan up to 10,000 entries. Do it on the main pool
   // before checking out a resend client or acquiring an invitation row lock.
   if (
-    acceptedResendGenerations.size >= Math.floor(MAX_ACCEPTED_RESEND_GENERATIONS * 0.75) &&
+    acceptedResendGenerations.size + pendingResendGenerationReservations.size >=
+      Math.floor(MAX_ACCEPTED_RESEND_GENERATIONS * 0.75) &&
     Date.now() - lastAcceptedResendPrelockPruneAt >= ACCEPTED_RESEND_PRELOCK_PRUNE_INTERVAL_MS
   ) {
     try {
@@ -358,6 +364,7 @@ export async function resendPendingOrganizationInvitation(
   let committedExpiry: Date | null = null;
   let committedGenerationDigest: string | null = null;
   let committedGenerationAt: number | null = null;
+  let reservedGenerationDigest: string | null = null;
   let releaseError: Error | undefined;
 
   let beginAttempted = false;
@@ -487,12 +494,18 @@ export async function resendPendingOrganizationInvitation(
     // Never evict a receipt from the active idempotency window: losing one
     // would permit a duplicate send for long-expiry invitations. Fail closed
     // until old receipts age out instead of weakening duplicate suppression.
-    if (acceptedResendGenerations.size >= MAX_ACCEPTED_RESEND_GENERATIONS) {
+    if (
+      acceptedResendGenerations.size + pendingResendGenerationReservations.size >=
+      MAX_ACCEPTED_RESEND_GENERATIONS
+    ) {
       // Concurrent requests may have filled the map after pre-lock pruning.
       // Bound this in-lock fallback to keep cancel/accept row-lock latency small.
       pruneAcceptedResendGenerations(clock.nowAt.getTime(), 128);
     }
-    if (acceptedResendGenerations.size >= MAX_ACCEPTED_RESEND_GENERATIONS) {
+    if (
+      acceptedResendGenerations.size + pendingResendGenerationReservations.size >=
+      MAX_ACCEPTED_RESEND_GENERATIONS
+    ) {
       console.warn("Organization invitation resend generation capacity reached.");
       throw new OrganizationInvitationResendError("resend_capacity");
     }
@@ -507,6 +520,17 @@ export async function resendPendingOrganizationInvitation(
         resendBudget.retryAfterSeconds,
       );
     }
+
+    if (!tryReserveResendGeneration(
+      pendingResendGenerationReservations,
+      generationDigest,
+      acceptedResendGenerations.size,
+      MAX_ACCEPTED_RESEND_GENERATIONS,
+    )) {
+      console.warn("Organization invitation resend generation reservation capacity reached.");
+      throw new OrganizationInvitationResendError("resend_capacity");
+    }
+    reservedGenerationDigest = generationDigest;
 
     try {
       await resendInvitationEmail({
@@ -524,6 +548,13 @@ export async function resendPendingOrganizationInvitation(
         idempotencyKey: "organization-invitation-resend/" + generationDigest,
       });
     } catch (error) {
+      if (reservedGenerationDigest !== null) {
+        releaseResendGenerationReservation(
+          pendingResendGenerationReservations,
+          reservedGenerationDigest,
+        );
+        reservedGenerationDigest = null;
+      }
       console.warn("Organization invitation resend delivery failed.", {
         invitationId,
         organizationId,
@@ -535,6 +566,18 @@ export async function resendPendingOrganizationInvitation(
     committedExpiry = nextExpiry;
     committedGenerationDigest = generationDigest;
     committedGenerationAt = clock.generationAt.getTime();
+
+    // Convert the reserved in-flight slot to an accepted receipt synchronously
+    // before any database write/commit can yield to another request.
+    releaseResendGenerationReservation(
+      pendingResendGenerationReservations,
+      generationDigest,
+    );
+    reservedGenerationDigest = null;
+    acceptedResendGenerations.set(generationDigest, {
+      expiresAt: nextExpiry,
+      generationAt: clock.generationAt.getTime(),
+    });
 
     const update = await client.query(
       `UPDATE auth.invitation
@@ -739,6 +782,12 @@ export async function resendPendingOrganizationInvitation(
     }
     throw new Error("Organization invitation resend could not be completed.");
   } finally {
+    if (reservedGenerationDigest !== null) {
+      releaseResendGenerationReservation(
+        pendingResendGenerationReservations,
+        reservedGenerationDigest,
+      );
+    }
     client.release(releaseError);
   }
 }
