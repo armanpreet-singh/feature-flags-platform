@@ -81,12 +81,19 @@ export function OrganizationInvitationManager({
     setPendingResendInvitationId(invitationId);
 
     try {
-      const response = await fetch("/api/organizations/invitations/resend", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ invitationId }),
-        signal: AbortSignal.timeout(35_000),
-      });
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 45_000);
+      let response: Response;
+      try {
+        response = await fetch("/api/organizations/invitations/resend", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ invitationId }),
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timeoutId);
+      }
       const payload = await response.json().catch(() => ({})) as {
         expiresAt?: string;
         resent?: boolean;
@@ -114,9 +121,9 @@ export function OrganizationInvitationManager({
           : invitation,
       ));
       setNotice(
-        payload.resent === false
-          ? "This invitation was resent recently. No additional email was sent."
-          : "Invitation email resent. Its existing expiry was preserved or extended.",
+        payload.resent
+          ? "A new invitation email was sent. The expiry shown above is the current invitation expiry."
+          : "This invitation was resent recently. No additional email was sent.",
       );
     } catch {
       setError(
