@@ -142,7 +142,7 @@ export async function verifyOrganizationInvitationResendStore({
       nextExpiresAt: competingInput.nextExpiresAt.toISOString(),
     };
     const firstWorker = runClaimWorker(databaseUrl, workerInput, 8_000);
-    const secondWorker = runClaimWorker(databaseUrl, workerInput, 0);
+    const secondWorker = runClaimWorker(databaseUrl, workerInput, 8_000);
     workers.push(firstWorker, secondWorker);
 
     let committedSendingClaim = null;
@@ -164,6 +164,15 @@ export async function verifyOrganizationInvitationResendStore({
     assert.ok(
       committedSendingClaim,
       "One independent worker must commit a sending claim before simulated provider I/O",
+    );
+    const firstCompletedWorker = await Promise.race([
+      firstWorker.promise,
+      secondWorker.promise,
+    ]);
+    assert.equal(
+      firstCompletedWorker.claim.kind,
+      "busy",
+      "The losing process must observe the winner's committed claim before cancellation",
     );
 
     const cancelResult = await pool.query(
