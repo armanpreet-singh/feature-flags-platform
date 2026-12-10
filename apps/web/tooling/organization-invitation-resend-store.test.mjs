@@ -128,6 +128,8 @@ test("provider acceptance can record the cancellation race without resurrecting 
 test("retryable claims use a bounded exponential backoff", async () => {
   const pool = {
     async query(sql, parameters) {
+      assert.match(sql, /attempt_count = CASE/);
+      assert.match(sql, /provider_quota/);
       assert.match(sql, /next_attempt_at = clock_timestamp/);
       assert.match(sql, /LEAST\(60, 5 \* power\(2,/);
       assert.deepEqual(parameters, ["outbox-id", "lease-token", "provider_error"]);
