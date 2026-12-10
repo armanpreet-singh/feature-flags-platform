@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 import { getWebStartHost } from "../lib/web-start-host.mjs";
@@ -23,9 +24,9 @@ test("binds development and test stub servers to loopback", () => {
   }
 });
 
-test("binds only explicitly confirmed GitHub Actions production stub to loopback", () => {
-  assert.equal(
-    getWebStartHost({
+test("rejects production stub binding even with spoofed CI environment flags", () => {
+  assert.throws(
+    () => getWebStartHost({
       NODE_ENV: "production",
       CI: "true",
       GITHUB_ACTIONS: "true",
@@ -33,21 +34,12 @@ test("binds only explicitly confirmed GitHub Actions production stub to loopback
       GITHUB_WORKFLOW: "CI",
       GITHUB_JOB: "verify",
       RUNNER_NAME: "GitHub Actions 1",
+      FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
       ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
       ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED: "true",
       BETTER_AUTH_URL: "https://auth.example.test",
     }),
-    "127.0.0.1",
-  );
-  assert.throws(
-    () => getWebStartHost({
-      NODE_ENV: "production",
-      CI: "true",
-      GITHUB_ACTIONS: "false",
-      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
-      ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED: "true",
-    }),
-    /loopback/,
+    /development\/test/,
   );
 });
 
@@ -138,10 +130,12 @@ test("routes both supported Next.js scripts through the safe host wrapper", () =
   assert.equal(packageManifest.scripts.dev, "node ./tooling/start-web.mjs dev");
   assert.equal(packageManifest.scripts.start, "node ./tooling/start-web.mjs");
   assert.match(startWebSource, /command === "dev" \? "development" : process\.env\.NODE_ENV/);
-  assert.match(startWebSource, /loadEnvConfig\(process\.cwd\(\), command === "dev"\)/);
+  assert.match(startWebSource, /loadEnvConfig\(webRoot, command === "dev"\)/);
   assert.ok(startWebSource.includes("realpathSync("));
   assert.ok(startWebSource.includes("createRequire(nextPackagePath)"));
   assert.ok(startWebSource.includes('requireNext("@next/env")'));
+  assert.match(startWebSource, /const webRoot = fileURLToPath\(new URL\("\.\.\/", import\.meta\.url\)\)/);
+  assert.match(startWebSource, /cwd: webRoot/);
   assert.ok(
     startWebSource.indexOf("loadEnvConfig(") < startWebSource.indexOf("getWebStartHost("),
     "Environment files must load before the wrapper chooses the bind host",
@@ -164,72 +158,109 @@ test("safe start wrapper rejects unknown commands instead of silently defaulting
   assert.match(invalid.stderr, /Usage: node tooling\/start-web\.mjs/);
 });
 
-test("safe start wrapper refuses network stub before spawn and dry-runs CI stub on loopback", () => {
+test("safe start wrapper rejects production stubs before spawn, resolves its app root, and reports the actual marker", () => {
   const startWebPath = new URL("./start-web.mjs", import.meta.url);
-  const rejected = spawnSync(
+  const workspaceRoot = fileURLToPath(new URL("../../../", import.meta.url));
+
+  const rejectedDevelopment = spawnSync(
     process.execPath,
     [startWebPath.pathname, "dev"],
     {
+      cwd: workspaceRoot,
       encoding: "utf8",
       env: {
         ...process.env,
         NODE_ENV: "development",
         BETTER_AUTH_URL: "https://web.example.test",
         ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
-        FEATURE_FLAGS_WEB_START_DRY_RUN: "true",
       },
     },
   );
-  assert.equal(rejected.status, 1);
-  assert.equal(rejected.stdout, "");
-  assert.match(rejected.stderr, /Refusing to start stub invitation delivery/);
+  assert.equal(rejectedDevelopment.status, 1);
+  assert.equal(rejectedDevelopment.stdout, "");
+  assert.match(rejectedDevelopment.stderr, /Refusing to start stub invitation delivery/);
 
-  const hostedDryRun = spawnSync(
+  const rejectedProductionStub = spawnSync(
     process.execPath,
     [startWebPath.pathname],
     {
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        NODE_ENV: "production",
-        FEATURE_FLAGS_WEB_START_DRY_RUN: "true",
-        ORGANIZATION_INVITATION_EMAIL_MODE: "disabled",
-      },
-    },
-  );
-  assert.equal(hostedDryRun.status, 1);
-  assert.equal(hostedDryRun.stdout, "");
-  assert.match(hostedDryRun.stderr, /Refusing to run the web-start dry run/);
-
-  const ci = spawnSync(
-    process.execPath,
-    [startWebPath.pathname],
-    {
+      cwd: workspaceRoot,
       encoding: "utf8",
       env: {
         ...process.env,
         NODE_ENV: "production",
         CI: "true",
         GITHUB_ACTIONS: "true",
-        FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
         GITHUB_RUN_ID: "123456",
         GITHUB_WORKFLOW: "CI",
         GITHUB_JOB: "verify",
         RUNNER_NAME: "GitHub Actions 1",
-        ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+        FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
         ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED: "true",
         BETTER_AUTH_URL: "https://auth.example.test",
+        ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+      },
+    },
+  );
+  assert.equal(rejectedProductionStub.status, 1);
+  assert.equal(rejectedProductionStub.stdout, "");
+  assert.match(rejectedProductionStub.stderr, /development\/test/);
+
+  const hostedDryRun = spawnSync(
+    process.execPath,
+    [startWebPath.pathname],
+    {
+      cwd: workspaceRoot,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        CI: "true",
+        GITHUB_ACTIONS: "true",
+        GITHUB_RUN_ID: "123456",
+        GITHUB_WORKFLOW: "CI",
+        GITHUB_JOB: "verify",
+        RUNNER_NAME: "GitHub Actions 1",
+        FEATURE_FLAGS_WEB_START_DRY_RUN: "true",
+        ORGANIZATION_INVITATION_EMAIL_MODE: "disabled",
+      },
+    },
+  );
+  assert.equal(hostedDryRun.status, 0, hostedDryRun.stderr);
+  const hostedInvocation = JSON.parse(hostedDryRun.stdout);
+  assert.equal(hostedInvocation.host, "0.0.0.0");
+  assert.equal(hostedInvocation.wrapperConfirmed, false,
+    "dry-run diagnostics must report the environment marker, not infer confirmation from bind mode");
+
+  const localDryRun = spawnSync(
+    process.execPath,
+    [startWebPath.pathname, "dev"],
+    {
+      cwd: workspaceRoot,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        NODE_ENV: "development",
+        CI: "true",
+        GITHUB_ACTIONS: "true",
+        GITHUB_RUN_ID: "123456",
+        GITHUB_WORKFLOW: "CI",
+        GITHUB_JOB: "verify",
+        RUNNER_NAME: "GitHub Actions 1",
+        FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
+        BETTER_AUTH_URL: "http://127.0.0.1:4317",
+        ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
         FEATURE_FLAGS_WEB_START_DRY_RUN: "true",
       },
     },
   );
-  assert.equal(ci.status, 0, ci.stderr);
-  const invocation = JSON.parse(ci.stdout);
-  assert.equal(invocation.host, "127.0.0.1");
-  assert.equal(invocation.stubMode, true);
-  assert.equal(invocation.loopbackBound, true);
-  assert.equal(invocation.wrapperConfirmed, true);
-  assert.deepEqual(invocation.args.slice(-4), [
+  assert.equal(localDryRun.status, 0, localDryRun.stderr);
+  const localInvocation = JSON.parse(localDryRun.stdout);
+  assert.equal(localInvocation.host, "127.0.0.1");
+  assert.equal(localInvocation.stubMode, true);
+  assert.equal(localInvocation.loopbackBound, true);
+  assert.equal(localInvocation.wrapperConfirmed, true);
+  assert.deepEqual(localInvocation.args.slice(-4), [
     "--hostname",
     "127.0.0.1",
     "--port",
