@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 
 /**
  * PostgreSQL-backed shared state for organization invitation resends.
@@ -8,11 +8,17 @@ import { createHash, randomUUID } from "node:crypto";
 
 const QUOTA_WINDOW_EPOCH = "2000-01-01 00:00:00+00";
 
-export function hashInvitationResendQuotaSubject(subjectId) {
+export function hashInvitationResendQuotaSubject(subjectId, secret) {
   if (typeof subjectId !== "string" || subjectId.length === 0) {
     throw new TypeError("subjectId must be a non-empty string.");
   }
-  return createHash("sha256").update(subjectId).digest("hex");
+  if (typeof secret !== "string" || secret.length < 32) {
+    throw new TypeError("secret must contain at least 32 characters.");
+  }
+  return createHmac("sha256", secret)
+    .update("feature-flags:organization-invitation-resend:quota-subject:v1:")
+    .update(subjectId)
+    .digest("hex");
 }
 
 export function createOrganizationInvitationResendStore(pool, options = {}) {
@@ -22,6 +28,10 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
   const idFactory = options.idFactory ?? randomUUID;
   const defaultLeaseMs = options.leaseMs ?? 30_000;
   const maxGenerationAttempts = options.maxGenerationAttempts ?? 5;
+  const subjectHashSecret = options.subjectHashSecret ?? process.env.BETTER_AUTH_SECRET;
+  if (typeof subjectHashSecret !== "string" || subjectHashSecret.length < 32) {
+    throw new TypeError("subjectHashSecret or BETTER_AUTH_SECRET must contain at least 32 characters.");
+  }
 
   if (!Number.isSafeInteger(maxGenerationAttempts) || maxGenerationAttempts < 1 || maxGenerationAttempts > 20) {
     throw new RangeError("maxGenerationAttempts must be an integer from 1 through 20.");
@@ -38,7 +48,7 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10_000) {
       throw new RangeError("limit must be an integer from 1 through 10000.");
     }
-    const subjectHash = hashInvitationResendQuotaSubject(subjectId);
+    const subjectHash = hashInvitationResendQuotaSubject(subjectId, subjectHashSecret);
     const result = await pool.query(
       `WITH clock AS (
          SELECT clock_timestamp() AS now_at
@@ -70,31 +80,22 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
            ELSE auth.organization_invitation_resend_quota_window.denied_count
          END,
          updated_at = EXCLUDED.updated_at
-       RETURNING attempt_count, denied_count, hour_start`,
+       RETURNING
+         attempt_count,
+         denied_count,
+         hour_start,
+         GREATEST(
+           1,
+           CEIL(EXTRACT(EPOCH FROM (
+             hour_start + INTERVAL '1 hour' - clock_timestamp()
+           )))::integer
+         ) AS retry_after_seconds`,
       [subjectHash, quotaKind, limit],
     );
     const quotaRow = result.rows[0];
     const allowed = Number(quotaRow.attempt_count) <= limit &&
       Number(quotaRow.denied_count) === 0;
     if (allowed) {
-      // Bounded retention cleanup; correctness never relies on this cleanup.
-      await pool.query(
-        `WITH expired AS (
-           SELECT ctid
-           FROM auth.organization_invitation_resend_quota_window
-           WHERE hour_start <
-             date_bin(
-               INTERVAL '1 hour',
-               clock_timestamp(),
-               TIMESTAMPTZ '${QUOTA_WINDOW_EPOCH}'
-             ) - INTERVAL '1 hour'
-           ORDER BY hour_start
-           LIMIT 250
-         )
-         DELETE FROM auth.organization_invitation_resend_quota_window AS quota
-         USING expired
-         WHERE quota.ctid = expired.ctid`,
-      );
       return {
         allowed: true,
         count: Number(quotaRow.attempt_count),
@@ -103,24 +104,11 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
       };
     }
 
-    const denied = await pool.query(
-      `SELECT GREATEST(
-         1,
-         CEIL(EXTRACT(EPOCH FROM (
-           hour_start + INTERVAL '1 hour' - clock_timestamp()
-         )))::integer
-       ) AS "retryAfterSeconds"
-       FROM auth.organization_invitation_resend_quota_window
-       WHERE subject_hash = $1 AND quota_kind = $2
-       ORDER BY hour_start DESC
-       LIMIT 1`,
-      [subjectHash, quotaKind],
-    );
     return {
       allowed: false,
       count: limit,
       deniedCount: Number(quotaRow.denied_count),
-      retryAfterSeconds: Number(denied.rows[0]?.retryAfterSeconds ?? 60),
+      retryAfterSeconds: Number(quotaRow.retry_after_seconds ?? 60),
     };
   }
 
@@ -535,11 +523,23 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
   async function completeAcceptedGeneration({ organizationId, invitationId, outboxId }) {
     const client = await pool.connect();
     let transactionOpen = false;
+    let releaseError;
     try {
-      await client.query("BEGIN");
-      transactionOpen = true;
+      try {
+        await client.query("BEGIN");
+        transactionOpen = true;
+      } catch (beginError) {
+        releaseError = beginError instanceof Error
+          ? beginError
+          : new Error("The resend reconciliation transaction could not begin.");
+        throw beginError;
+      }
       await client.query("SELECT set_config('lock_timeout', $1, true)", ["5s"]);
       await client.query("SELECT set_config('statement_timeout', $1, true)", ["5s"]);
+      await client.query(
+        "SELECT set_config('idle_in_transaction_session_timeout', $1, true)",
+        ["4s"],
+      );
       // Read the durable outbox state without locking it. Maintain a
       // consistent invitation -> outbox lock order: cancellation updates the
       // invitation first and its trigger then marks the outbox row inactive.
@@ -576,8 +576,11 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
         await client.query(
           `UPDATE auth.organization_invitation_resend_outbox
            SET status = 'accepted_not_pending', updated_at = clock_timestamp()
-           WHERE id = $1 AND status = 'provider_accepted'`,
-          [outboxId],
+           WHERE id = $1
+             AND organization_id = $2
+             AND invitation_id = $3
+             AND status = 'provider_accepted'`,
+          [outboxId, organizationId, invitationId],
         );
         await client.query("COMMIT");
         transactionOpen = false;
@@ -589,9 +592,12 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
              next_expires_at = $2,
              completed_at = clock_timestamp(),
              updated_at = clock_timestamp()
-         WHERE id = $1 AND status = 'provider_accepted'
+         WHERE id = $1
+           AND organization_id = $3
+           AND invitation_id = $4
+           AND status = 'provider_accepted'
          RETURNING status`,
-        [outboxId, invitationUpdate.rows[0].expiresAt],
+        [outboxId, invitationUpdate.rows[0].expiresAt, organizationId, invitationId],
       );
       if (completedUpdate.rowCount !== 1) {
         const latestState = await client.query(
@@ -623,10 +629,19 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
         expiresAt: new Date(invitationUpdate.rows[0].expiresAt),
       };
     } catch (error) {
-      if (transactionOpen) await client.query("ROLLBACK").catch(() => undefined);
+      if (transactionOpen) {
+        try {
+          await client.query("ROLLBACK");
+          transactionOpen = false;
+        } catch (rollbackError) {
+          releaseError = rollbackError instanceof Error
+            ? rollbackError
+            : new Error("The resend reconciliation rollback failed.");
+        }
+      }
       throw error;
     } finally {
-      client.release();
+      client.release(releaseError);
     }
   }
 
