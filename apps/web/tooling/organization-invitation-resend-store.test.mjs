@@ -143,3 +143,58 @@ test("retryable claims use a bounded exponential backoff", async () => {
     true,
   );
 });
+
+
+test("generation health report returns aggregate outbox age and quota denial counts", async () => {
+  const pool = {
+    async query(sql) {
+      if (sql.includes("FROM auth.organization_invitation_resend_outbox")) {
+        return {
+          rows: [{
+            status: "provider_accepted",
+            count: "2",
+            oldest_age_seconds: "480",
+            expired_lease_count: "0",
+            retryable_ready_count: "0",
+            provider_accepted_over_5m: "1",
+          }],
+          rowCount: 1,
+        };
+      }
+      if (sql.includes("FROM auth.organization_invitation_resend_quota_window")) {
+        return {
+          rows: [{
+            quota_kind: "request",
+            active_subjects: "4",
+            attempts: "240",
+            denied_attempts: "3",
+          }],
+          rowCount: 1,
+        };
+      }
+      throw new Error("Unexpected health query.");
+    },
+    async connect() {
+      throw new Error("connect() is not used by getGenerationStats().");
+    },
+  };
+  const report = await createOrganizationInvitationResendStore(pool).getGenerationStats();
+  assert.deepEqual(report, {
+    outbox: [{
+      status: "provider_accepted",
+      count: 2,
+      oldestAgeSeconds: 480,
+      expiredLeaseCount: 0,
+      retryableReadyCount: 0,
+      providerAcceptedOverFiveMinutes: 1,
+    }],
+    quotas: [{
+      kind: "request",
+      activeSubjects: 4,
+      attempts: 240,
+      deniedAttempts: 3,
+    }],
+  });
+  assert.equal(JSON.stringify(report).includes("subject_hash"), false);
+  assert.equal(JSON.stringify(report).includes("invitation_id"), false);
+});
