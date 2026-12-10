@@ -38,6 +38,23 @@ test("keeps a locally confirmed resend expiry when stale server props refresh", 
   assert.equal(result.locallyResentInvitationExpiries.has("invite-1"), true);
 });
 
+test("prefers a newer server expiry over a stale local resend receipt", () => {
+  const staleLocalExpiry = new Map([["invite-1", oldExpiry]]);
+  const serverInvitation = { ...invitation("invite-1", newExpiry), expired: true };
+  const result = mergePendingOrganizationInvitations({
+    initialInvitations: [serverInvitation],
+    locallyCancelledInvitationIds: new Set(),
+    locallyResentInvitationExpiries: staleLocalExpiry,
+    hasMore: false,
+    now: Date.parse("2026-12-09T12:00:00.000Z"),
+  });
+
+  assert.equal(result.invitations[0].expiresAt, newExpiry);
+  assert.equal(result.invitations[0].expired, true, "the server's expiry state remains authoritative");
+  assert.equal(staleLocalExpiry.get("invite-1"), oldExpiry, "the input map must not be mutated");
+  assert.equal(result.locallyResentInvitationExpiries.has("invite-1"), false);
+});
+
 test("retains a local resend receipt while a refreshed invitation page is partial", () => {
   const localExpiry = new Map([["invite-outside-page", newExpiry]]);
   const result = mergePendingOrganizationInvitations({
