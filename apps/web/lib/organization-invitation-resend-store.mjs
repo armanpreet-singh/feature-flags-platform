@@ -340,15 +340,39 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
         transactionOpen = false;
         return { kind: "not_pending" };
       }
-      await client.query(
+      const completedUpdate = await client.query(
         `UPDATE auth.organization_invitation_resend_outbox
          SET status = 'completed',
              next_expires_at = $2,
              completed_at = clock_timestamp(),
              updated_at = clock_timestamp()
-         WHERE id = $1 AND status = 'provider_accepted'`,
+         WHERE id = $1 AND status = 'provider_accepted'
+         RETURNING status`,
         [outboxId, invitationUpdate.rows[0].expiresAt],
       );
+      if (completedUpdate.rowCount !== 1) {
+        const latestState = await client.query(
+          `SELECT status, next_expires_at
+           FROM auth.organization_invitation_resend_outbox
+           WHERE id = $1`,
+          [outboxId],
+        );
+        if (latestState.rows[0]?.status === "accepted_not_pending" ||
+            latestState.rows[0]?.status === "cancelled") {
+          await client.query("COMMIT");
+          transactionOpen = false;
+          return { kind: "not_pending" };
+        }
+        if (latestState.rows[0]?.status === "completed") {
+          await client.query("COMMIT");
+          transactionOpen = false;
+          return {
+            kind: "completed",
+            expiresAt: new Date(latestState.rows[0].next_expires_at),
+          };
+        }
+        throw new Error("The accepted resend generation could not be finalized.");
+      }
       await client.query("COMMIT");
       transactionOpen = false;
       return {
@@ -365,7 +389,11 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
 
   async function getGenerationStats() {
     const result = await pool.query(
-      `SELECT status, COUNT(*)::integer AS count
+      `SELECT
+         status,
+         COUNT(*)::integer AS count,
+         EXTRACT(EPOCH FROM (clock_timestamp() - MIN(created_at)))::integer AS oldest_age_seconds,
+         COUNT(*) FILTER (WHERE status = 'provider_accepted')::integer AS awaiting_reconciliation
        FROM auth.organization_invitation_resend_outbox
        GROUP BY status
        ORDER BY status`,
@@ -373,6 +401,8 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
     return result.rows.map((row) => ({
       status: row.status,
       count: Number(row.count),
+      oldestAgeSeconds: Number(row.oldest_age_seconds ?? 0),
+      awaitingReconciliation: Number(row.awaiting_reconciliation ?? 0),
     }));
   }
 
