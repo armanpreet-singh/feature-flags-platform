@@ -21,6 +21,11 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
   }
   const idFactory = options.idFactory ?? randomUUID;
   const defaultLeaseMs = options.leaseMs ?? 30_000;
+  const maxGenerationAttempts = options.maxGenerationAttempts ?? 5;
+
+  if (!Number.isSafeInteger(maxGenerationAttempts) || maxGenerationAttempts < 1 || maxGenerationAttempts > 20) {
+    throw new RangeError("maxGenerationAttempts must be an integer from 1 through 20.");
+  }
 
   if (!Number.isSafeInteger(defaultLeaseMs) || defaultLeaseMs < 10_000) {
     throw new RangeError("leaseMs must be an integer of at least 10000.");
@@ -148,12 +153,16 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
       // or hour boundary from creating a second provider attempt.
       const unresolvedResult = await client.query(
         `SELECT id, status, generation_digest, next_expires_at,
-                lease_expires_at,
-                (lease_expires_at > clock_timestamp()) AS lease_active
+                lease_expires_at, attempt_count, next_attempt_at,
+                (lease_expires_at > clock_timestamp()) AS lease_active,
+                (next_attempt_at <= clock_timestamp()) AS retry_ready,
+                GREATEST(1, CEIL(EXTRACT(EPOCH FROM (
+                  next_attempt_at - clock_timestamp()
+                )))::integer) AS retry_after_seconds
          FROM auth.organization_invitation_resend_outbox
          WHERE organization_id = $1
            AND invitation_id = $2
-           AND status IN ('sending', 'provider_accepted', 'retryable')
+           AND status IN ('sending', 'provider_accepted', 'retryable', 'failed')
          ORDER BY generation_at DESC
          LIMIT 1
          FOR UPDATE`,
@@ -170,7 +179,14 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
             expiresAt: new Date(unresolved.next_expires_at),
           };
         }
-        if (unresolved.status === "sending" && unresolved.lease_active === true) {
+        if (unresolved.status === "failed") {
+          await client.query("COMMIT");
+          transactionOpen = false;
+          return { kind: "failed", outboxId: unresolved.id };
+        }
+        if (
+          unresolved.status === "sending" && unresolved.lease_active === true
+        ) {
           await client.query("COMMIT");
           transactionOpen = false;
           return {
@@ -178,6 +194,32 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
             outboxId: unresolved.id,
             retryAfterSeconds: 5,
           };
+        }
+        if (
+          unresolved.status === "retryable" &&
+          unresolved.retry_ready !== true
+        ) {
+          await client.query("COMMIT");
+          transactionOpen = false;
+          return {
+            kind: "busy",
+            outboxId: unresolved.id,
+            retryAfterSeconds: Number(unresolved.retry_after_seconds ?? 5),
+          };
+        }
+        if (Number(unresolved.attempt_count) >= maxGenerationAttempts) {
+          await client.query(
+            `UPDATE auth.organization_invitation_resend_outbox
+             SET status = 'failed',
+                 lease_token = NULL,
+                 lease_expires_at = NULL,
+                 updated_at = clock_timestamp()
+             WHERE id = $1 AND status IN ('sending', 'retryable')`,
+            [unresolved.id],
+          );
+          await client.query("COMMIT");
+          transactionOpen = false;
+          return { kind: "failed", outboxId: unresolved.id };
         }
         const reclaimed = await client.query(
           `UPDATE auth.organization_invitation_resend_outbox
@@ -275,7 +317,7 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
       // Two callers can both observe no unresolved row before either insert
       // commits. The unique hour-generation constraint arbitrates that race.
       const existingResult = await client.query(
-        `SELECT id, status, generation_digest, next_expires_at,
+        `SELECT id, status, generation_digest, next_expires_at, attempt_count,
                 (lease_expires_at > clock_timestamp()) AS lease_active
          FROM auth.organization_invitation_resend_outbox
          WHERE organization_id = $1 AND invitation_id = $2 AND generation_at = $3
@@ -308,6 +350,11 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
         await client.query("COMMIT");
         transactionOpen = false;
         return { kind: "not_pending", outboxId: existing.id };
+      }
+      if (existing.status === "failed") {
+        await client.query("COMMIT");
+        transactionOpen = false;
+        return { kind: "failed", outboxId: existing.id };
       }
       if (existing.status === "sending" && existing.lease_active === true) {
         await client.query("COMMIT");
@@ -385,6 +432,8 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
            last_failure_code = $3,
            lease_token = NULL,
            lease_expires_at = NULL,
+           next_attempt_at = clock_timestamp() +
+             (LEAST(60, 5 * power(2, GREATEST(0, attempt_count - 1))) * INTERVAL '1 second'),
            updated_at = clock_timestamp()
        WHERE id = $1 AND status = 'sending' AND lease_token = $2
        RETURNING id`,
