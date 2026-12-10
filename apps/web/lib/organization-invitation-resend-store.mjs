@@ -168,7 +168,8 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
 
       const existingResult = await client.query(
         `SELECT id, status, next_expires_at, lease_expires_at,
-                attempt_count, provider_accepted_at
+                attempt_count, provider_accepted_at,
+                (lease_expires_at > clock_timestamp()) AS lease_active
          FROM auth.organization_invitation_resend_outbox
          WHERE organization_id = $1 AND invitation_id = $2 AND generation_at = $3
          FOR UPDATE`,
@@ -204,18 +205,14 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
       }
       if (
         existing.status === "sending" &&
-        existing.lease_expires_at &&
-        new Date(existing.lease_expires_at).getTime() > Date.now()
+        existing.lease_active === true
       ) {
         await client.query("COMMIT");
         transactionOpen = false;
         return {
           kind: "busy",
           outboxId: existing.id,
-          retryAfterSeconds: Math.max(
-            1,
-            Math.ceil((new Date(existing.lease_expires_at).getTime() - Date.now()) / 1_000),
-          ),
+          retryAfterSeconds: 5,
         };
       }
 
@@ -294,11 +291,13 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
       transactionOpen = true;
       await client.query("SELECT set_config('lock_timeout', $1, true)", ["5s"]);
       await client.query("SELECT set_config('statement_timeout', $1, true)", ["5s"]);
+      // Read the durable outbox state without locking it. Maintain a
+      // consistent invitation -> outbox lock order: cancellation updates the
+      // invitation first and its trigger then marks the outbox row inactive.
       const generation = await client.query(
         `SELECT status, next_expires_at
          FROM auth.organization_invitation_resend_outbox
-         WHERE id = $1
-         FOR UPDATE`,
+         WHERE id = $1`,
         [outboxId],
       );
       const row = generation.rows[0];
