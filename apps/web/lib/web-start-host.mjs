@@ -4,6 +4,28 @@
  */
 import { getLoopbackWebHost } from "./web-origin.mjs";
 
+export function isLoopbackWebServerInvocation(argv = process.argv) {
+  if (!Array.isArray(argv)) return false;
+  let hostname = null;
+  for (let index = 2; index < argv.length; index += 1) {
+    const argument = argv[index];
+    if (argument === "--hostname" || argument === "-H") {
+      hostname = argv[index + 1] ?? null;
+      index += 1;
+    } else if (argument.startsWith("--hostname=")) {
+      hostname = argument.slice("--hostname=".length);
+    } else if (argument.startsWith("-H=")) {
+      hostname = argument.slice(3);
+    }
+  }
+  if (!hostname) return false;
+  const normalized = hostname.replace(/^\\[|\\]$/g, "");
+  const origin = normalized.includes(":")
+    ? "http://[" + normalized + "]:3000"
+    : "http://" + normalized + ":3000";
+  return getLoopbackWebHost(origin) !== null;
+}
+
 export function getWebStartHost(configuration = process.env) {
   const developmentOrTest =
     configuration.NODE_ENV === "development" ||
