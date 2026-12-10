@@ -52,7 +52,7 @@ jobs:
       # PR #153 has a large multi-file diff. Use bounded agent investigation
       # rather than sending the full patch in one request to the fallback model.
       agent-mode: auto
-      agent-max-diff-size: "100000"
+      agent-max-diff-size: "280000"
       agent-max-turns: "8"
       request-changes: false
       max-comments: "5"
