@@ -163,7 +163,8 @@ test("routes both supported Next.js scripts through the safe host wrapper", () =
     "Environment files must load before the wrapper chooses the bind host",
   );
   assert.match(startWebSource, /--hostname", host/);
-  assert.match(startWebSource, /--hostname", host/);
+  assert.match(startWebSource, /getLoopbackWebHost\(process\.env\.BETTER_AUTH_URL\) === host/);
+  assert.match(startWebSource, /FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: wrapperConfirmed \? "true" : "false"/);
 });
 
 test("safe start wrapper rejects unknown commands instead of silently defaulting to production start", () => {
@@ -270,7 +271,7 @@ test("safe start wrapper rejects production stubs before spawn, resolves its app
         GITHUB_WORKFLOW: "CI",
         GITHUB_JOB: "verify",
         RUNNER_NAME: "GitHub Actions 1",
-        FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
+        FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "false",
         BETTER_AUTH_URL: "http://127.0.0.1:4317",
         ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
         FEATURE_FLAGS_WEB_START_DRY_RUN: "true",
