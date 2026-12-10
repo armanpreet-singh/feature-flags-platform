@@ -231,6 +231,47 @@ export async function verifyOrganizationInvitationResendStore({
       [expiredWithoutClaimId],
     );
     assert.equal(absentExpiredClaim.rows[0].count, 0, "Expired invitations without prior claims must not create outbox rows");
+
+    // Retry backoff is durable and generation attempts are bounded. A second
+    // process must observe the cooldown, and a terminal failed generation
+    // must block later-hour sends until an operator resolves it.
+    const retryLimitInvitationId = await makeInvitation("retry-limit");
+    const retryStore = createOrganizationInvitationResendStore(secondPool, {
+      maxGenerationAttempts: 1,
+    });
+    const retryInput = generation(new Date(currentHour), retryLimitInvitationId);
+    const firstRetryClaim = await retryStore.claimGeneration(retryInput);
+    assert.equal(firstRetryClaim.kind, "acquired");
+    assert.equal(
+      await retryStore.markRetryable({
+        outboxId: firstRetryClaim.outboxId,
+        leaseToken: firstRetryClaim.leaseToken,
+        failureCode: "simulated_provider_failure",
+      }),
+      true,
+    );
+    const cooldown = await firstStore.claimGeneration(retryInput);
+    assert.equal(cooldown.kind, "busy");
+    assert.ok(cooldown.retryAfterSeconds > 0);
+
+    await pool.query(
+      `UPDATE auth.organization_invitation_resend_outbox
+       SET next_attempt_at = clock_timestamp() - INTERVAL '1 second'
+       WHERE id = $1`,
+      [firstRetryClaim.outboxId],
+    );
+    const exhausted = await firstStore.claimGeneration(retryInput);
+    assert.deepEqual(exhausted, {
+      kind: "failed",
+      outboxId: firstRetryClaim.outboxId,
+    });
+    const laterHourRetry = await secondStore.claimGeneration(
+      generation(new Date(currentHour + 60 * 60 * 1_000), retryLimitInvitationId),
+    );
+    assert.deepEqual(laterHourRetry, {
+      kind: "failed",
+      outboxId: firstRetryClaim.outboxId,
+    });
   } finally {
     if (createdInvitationIds.length > 0) {
       await pool.query(
