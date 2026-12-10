@@ -47,12 +47,12 @@ jobs:
   review:
     needs: preflight
     if: needs.preflight.outputs.configured == 'true'
-    uses: antongulin/robin/.github/workflows/review.yml@main
+    uses: antongulin/robin/.github/workflows/review.yml@7405b1eee45c3f0c94aab5c71a0c82d2405a09c3
     with:
       # Keep the temporary larger budget scoped to PR #153 only.
       agent-mode: off
       request-changes: false
-      max-diff-size: "${{ (github.event.pull_request.number || github.event.issue.number) == 153 && '280000' || '120000' }}"
+      max-diff-size: "${{ github.event_name == 'pull_request' && github.event.pull_request.number == 153 && '280000' || '120000' }}"
       reasoning-effort: low
       review-on-synchronize: true
     secrets:
