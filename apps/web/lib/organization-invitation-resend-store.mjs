@@ -59,13 +59,24 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
        FROM bucket
        ON CONFLICT (subject_hash, quota_kind, hour_start)
        DO UPDATE SET
-         attempt_count = auth.organization_invitation_resend_quota_window.attempt_count + 1,
+         attempt_count = CASE
+           WHEN auth.organization_invitation_resend_quota_window.attempt_count < $3
+             THEN auth.organization_invitation_resend_quota_window.attempt_count + 1
+           ELSE auth.organization_invitation_resend_quota_window.attempt_count
+         END,
+         denied_count = CASE
+           WHEN auth.organization_invitation_resend_quota_window.attempt_count >= $3
+             THEN auth.organization_invitation_resend_quota_window.denied_count + 1
+           ELSE auth.organization_invitation_resend_quota_window.denied_count
+         END,
          updated_at = EXCLUDED.updated_at
-       WHERE auth.organization_invitation_resend_quota_window.attempt_count < $3
-       RETURNING attempt_count, hour_start`,
+       RETURNING attempt_count, denied_count, hour_start`,
       [subjectHash, quotaKind, limit],
     );
-    if (result.rows[0]) {
+    const quotaRow = result.rows[0];
+    const allowed = Number(quotaRow.attempt_count) <= limit &&
+      Number(quotaRow.denied_count) === 0;
+    if (allowed) {
       // Bounded retention cleanup; correctness never relies on this cleanup.
       await pool.query(
         `WITH expired AS (
@@ -86,7 +97,8 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
       );
       return {
         allowed: true,
-        count: Number(result.rows[0].attempt_count),
+        count: Number(quotaRow.attempt_count),
+        deniedCount: Number(quotaRow.denied_count),
         retryAfterSeconds: 0,
       };
     }
@@ -107,6 +119,7 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
     return {
       allowed: false,
       count: limit,
+      deniedCount: Number(quotaRow.denied_count),
       retryAfterSeconds: Number(denied.rows[0]?.retryAfterSeconds ?? 60),
     };
   }
@@ -568,22 +581,54 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
   }
 
   async function getGenerationStats() {
-    const result = await pool.query(
-      `SELECT
-         status,
-         COUNT(*)::integer AS count,
-         EXTRACT(EPOCH FROM (clock_timestamp() - MIN(created_at)))::integer AS oldest_age_seconds,
-         COUNT(*) FILTER (WHERE status = 'provider_accepted')::integer AS awaiting_reconciliation
-       FROM auth.organization_invitation_resend_outbox
-       GROUP BY status
-       ORDER BY status`,
-    );
-    return result.rows.map((row) => ({
-      status: row.status,
-      count: Number(row.count),
-      oldestAgeSeconds: Number(row.oldest_age_seconds ?? 0),
-      awaitingReconciliation: Number(row.awaiting_reconciliation ?? 0),
-    }));
+    const [outboxResult, quotaResult] = await Promise.all([
+      pool.query(
+        `SELECT
+           status,
+           COUNT(*)::integer AS count,
+           EXTRACT(EPOCH FROM (clock_timestamp() - MIN(created_at)))::integer AS oldest_age_seconds,
+           COUNT(*) FILTER (
+             WHERE status = 'sending' AND lease_expires_at <= clock_timestamp()
+           )::integer AS expired_lease_count,
+           COUNT(*) FILTER (
+             WHERE status = 'provider_accepted'
+               AND created_at <= clock_timestamp() - INTERVAL '5 minutes'
+           )::integer AS provider_accepted_over_5m
+         FROM auth.organization_invitation_resend_outbox
+         GROUP BY status
+         ORDER BY status`,
+      ),
+      pool.query(
+        `SELECT
+           quota_kind,
+           COUNT(*)::integer AS active_subjects,
+           COALESCE(SUM(attempt_count), 0)::bigint AS attempts,
+           COALESCE(SUM(denied_count), 0)::bigint AS denied_attempts
+         FROM auth.organization_invitation_resend_quota_window
+         WHERE hour_start = date_bin(
+           INTERVAL '1 hour',
+           clock_timestamp(),
+           TIMESTAMPTZ '${QUOTA_WINDOW_EPOCH}'
+         )
+         GROUP BY quota_kind
+         ORDER BY quota_kind`,
+      ),
+    ]);
+    return {
+      outbox: outboxResult.rows.map((row) => ({
+        status: row.status,
+        count: Number(row.count),
+        oldestAgeSeconds: Number(row.oldest_age_seconds ?? 0),
+        expiredLeaseCount: Number(row.expired_lease_count ?? 0),
+        providerAcceptedOverFiveMinutes: Number(row.provider_accepted_over_5m ?? 0),
+      })),
+      quotas: quotaResult.rows.map((row) => ({
+        kind: row.quota_kind,
+        activeSubjects: Number(row.active_subjects),
+        attempts: Number(row.attempts),
+        deniedAttempts: Number(row.denied_attempts),
+      })),
+    };
   }
 
   return {
