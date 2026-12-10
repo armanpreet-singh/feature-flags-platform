@@ -13,10 +13,6 @@ export function isOrganizationInvitationResendRouteEnabled(
     | "invitationResendIngressToken"
     | "invitationResendLifetimePolicyConfirmed"
     | "nodeEnvironment"
-    | "isCi"
-    | "isGitHubActions"
-    | "isGitHubActionsRunner"
-    | "isResendCiStubConfirmed"
     | "isWebStartWrapperConfirmed"
   >,
 ): boolean {
@@ -61,11 +57,7 @@ export interface BetterAuthEnvironment {
   invitationResendIngressToken?: string;
   invitationResendLifetimePolicyConfirmed: boolean;
   nodeEnvironment: string | undefined;
-  isCi: boolean;
-  isGitHubActions: boolean;
-  isGitHubActionsRunner: boolean;
   isWebStartWrapperConfirmed: boolean;
-  isResendCiStubConfirmed: boolean;
   resendApiKey?: string;
   resendFromEmail?: string;
 }
@@ -103,8 +95,6 @@ export function loadBetterAuthEnvironment(
     source.ORGANIZATION_INVITATION_RESEND_INGRESS_TOKEN;
   const invitationResendLifetimePolicyConfirmed =
     source.ORGANIZATION_INVITATION_RESEND_LIFETIME_POLICY_CONFIRMED === "true";
-  const isResendCiStubConfirmed =
-    source.ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED === "true";
   const invitationEmailMode =
     configuredEmailMode ??
     (resendApiKey || resendFromEmail ? "resend" : "disabled");
@@ -206,14 +196,8 @@ export function loadBetterAuthEnvironment(
     ...(invitationResendIngressToken ? { invitationResendIngressToken } : {}),
     invitationResendLifetimePolicyConfirmed,
     nodeEnvironment: source.NODE_ENV,
-    isCi: source.CI === "true",
-    isGitHubActions: source.GITHUB_ACTIONS === "true",
-    isGitHubActionsRunner: Boolean(
-      source.GITHUB_RUN_ID && source.GITHUB_WORKFLOW && source.GITHUB_JOB && source.RUNNER_NAME
-    ),
     isWebStartWrapperConfirmed:
       source.FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED === "true",
-    isResendCiStubConfirmed,
     ...(invitationEmailMode === "resend"
       ? { resendApiKey: resendApiKey!, resendFromEmail: resendFromEmail! }
       : {}),
