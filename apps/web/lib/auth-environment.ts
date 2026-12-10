@@ -1,5 +1,6 @@
 import { isValidTrustedInvitationResendIngressToken } from "./organization-invitation-ingress.mjs";
 import { isLoopbackWebOrigin } from "./web-origin.mjs";
+import { isLoopbackWebServerInvocation } from "./web-start-host.mjs";
 
 export type InvitationEmailMode = "disabled" | "resend" | "stub";
 
@@ -13,7 +14,7 @@ export function isOrganizationInvitationResendRouteEnabled(
     | "invitationResendIngressToken"
     | "invitationResendLifetimePolicyConfirmed"
     | "nodeEnvironment"
-    | "isWebStartWrapperConfirmed"
+    | "isLoopbackWebServerBinding"
   >,
 ): boolean {
   if (configuration.invitationEmailMode === "stub") {
@@ -21,7 +22,7 @@ export function isOrganizationInvitationResendRouteEnabled(
       (configuration.nodeEnvironment === "development" ||
         configuration.nodeEnvironment === "test") &&
       isLoopbackWebOrigin(configuration.baseUrl) &&
-      configuration.isWebStartWrapperConfirmed
+      configuration.isLoopbackWebServerBinding
     );
   }
   if (configuration.invitationEmailMode !== "resend") {
@@ -57,7 +58,7 @@ export interface BetterAuthEnvironment {
   invitationResendIngressToken?: string;
   invitationResendLifetimePolicyConfirmed: boolean;
   nodeEnvironment: string | undefined;
-  isWebStartWrapperConfirmed: boolean;
+  isLoopbackWebServerBinding: boolean;
   resendApiKey?: string;
   resendFromEmail?: string;
 }
@@ -78,6 +79,7 @@ function parseUrl(value: string | undefined): URL | undefined {
 
 export function loadBetterAuthEnvironment(
   source: EnvironmentSource = process.env,
+  runtimeArguments: string[] = process.argv,
 ): BetterAuthEnvironment {
   const invalidFields = new Set<string>();
   const secret = source.BETTER_AUTH_SECRET;
@@ -95,6 +97,7 @@ export function loadBetterAuthEnvironment(
     source.ORGANIZATION_INVITATION_RESEND_INGRESS_TOKEN;
   const invitationResendLifetimePolicyConfirmed =
     source.ORGANIZATION_INVITATION_RESEND_LIFETIME_POLICY_CONFIRMED === "true";
+  const isLoopbackWebServerBinding = isLoopbackWebServerInvocation(runtimeArguments);
   const invitationEmailMode =
     configuredEmailMode ??
     (resendApiKey || resendFromEmail ? "resend" : "disabled");
@@ -170,7 +173,7 @@ export function loadBetterAuthEnvironment(
       (source.NODE_ENV === "development" || source.NODE_ENV === "test") &&
       baseUrl &&
       isLoopbackWebOrigin(baseUrl.origin) &&
-      source.FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED === "true"
+      isLoopbackWebServerBinding
     )
   ) {
     // Stub delivery is local-test-only. Production CI uses the development
@@ -196,8 +199,7 @@ export function loadBetterAuthEnvironment(
     ...(invitationResendIngressToken ? { invitationResendIngressToken } : {}),
     invitationResendLifetimePolicyConfirmed,
     nodeEnvironment: source.NODE_ENV,
-    isWebStartWrapperConfirmed:
-      source.FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED === "true",
+    isLoopbackWebServerBinding,
     ...(invitationEmailMode === "resend"
       ? { resendApiKey: resendApiKey!, resendFromEmail: resendFromEmail! }
       : {}),
