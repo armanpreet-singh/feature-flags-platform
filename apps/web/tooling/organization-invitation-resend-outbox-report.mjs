@@ -20,11 +20,11 @@ try {
   const alerts = [];
 
   for (const item of report.outbox) {
-    if (item.status === "provider_accepted" && item.oldestAgeSeconds >= 300) {
+    if (item.status === "provider_accepted" && item.providerAcceptedOverFiveMinutes > 0) {
       alerts.push({
         severity: "critical",
         code: "provider_accepted_unreconciled",
-        count: item.count,
+        count: item.providerAcceptedOverFiveMinutes,
         oldestAgeSeconds: item.oldestAgeSeconds,
       });
     }
