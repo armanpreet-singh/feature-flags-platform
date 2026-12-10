@@ -95,13 +95,9 @@ function getInvitationResendPoolSnapshot() {
   };
 }
 
-const invitationResendStore = createOrganizationInvitationResendStore({
-  query: (...arguments_) => getInvitationResendPool().query(...arguments_),
-  connect: () => getInvitationResendPool().connect(),
-  get totalCount() { return getInvitationResendPool().totalCount; },
-  get idleCount() { return getInvitationResendPool().idleCount; },
-  get waitingCount() { return getInvitationResendPool().waitingCount; },
-});
+const invitationResendStore = createOrganizationInvitationResendStore(
+  getInvitationResendPool(),
+);
 
 export interface PendingOrganizationInvitationRecord {
   id: string;
@@ -202,8 +198,51 @@ export class OrganizationInvitationResendError extends Error {
   }
 }
 
+async function assertInvitationCreatePermission(
+  requestHeaders: Headers,
+  organizationId: string,
+  operationName: string,
+): Promise<void> {
+  try {
+    const permission = await resendAuthOperationRunner.run(
+      () => auth.api.hasPermission({
+        headers: requestHeaders,
+        body: {
+          organizationId,
+          permissions: { invitation: ["create"] },
+        },
+      }),
+      operationName,
+    ) as Awaited<ReturnType<typeof auth.api.hasPermission>>;
+    if (!permission.success) {
+      throw new OrganizationInvitationResendError("not_authorized");
+    }
+  } catch (error) {
+    if (error instanceof OrganizationInvitationResendError) {
+      throw error;
+    }
+    if (error instanceof ResendAuthCapacityError) {
+      console.warn("Organization invitation resend auth-operation capacity reached.", {
+        ...resendAuthOperationRunner.snapshot(),
+      });
+      throw new OrganizationInvitationResendError("resend_capacity", 5);
+    }
+    console.warn("Organization invitation resend permission check failed.", {
+      errorName: error instanceof Error ? error.name : "unknown",
+    });
+    throw new OrganizationInvitationResendError("auth_unavailable");
+  }
+}
+
 const INVITATION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1_000;
 const RESEND_IDEMPOTENCY_WINDOW_MS = 60 * 60 * 1_000;
+
+function requireValidInvitationResendExpiry(value: Date | undefined): Date {
+  if (!(value instanceof Date) || Number.isNaN(value.getTime())) {
+    throw new OrganizationInvitationResendError("delivery_accepted_unreconciled");
+  }
+  return value;
+}
 
 export async function resendPendingOrganizationInvitation(
   requestHeaders: Headers,
@@ -383,7 +422,10 @@ export async function resendPendingOrganizationInvitation(
     throw new OrganizationInvitationResendError("not_pending");
   }
   if (claim.kind === "completed") {
-    return { expiresAt: claim.expiresAt, resent: false };
+    return {
+      expiresAt: requireValidInvitationResendExpiry(claim.expiresAt),
+      resent: false,
+    };
   }
   if (claim.kind === "accepted") {
     try {
@@ -395,7 +437,10 @@ export async function resendPendingOrganizationInvitation(
       if (reconciled.kind === "not_pending") {
         throw new OrganizationInvitationResendError("delivery_accepted_not_pending");
       }
-      return { expiresAt: reconciled.expiresAt, resent: false };
+      return {
+        expiresAt: requireValidInvitationResendExpiry(reconciled.expiresAt),
+        resent: false,
+      };
     } catch (error) {
       if (error instanceof OrganizationInvitationResendError) throw error;
       console.warn("Accepted invitation resend outbox reconciliation failed.", {
@@ -549,7 +594,10 @@ export async function resendPendingOrganizationInvitation(
     console.info("Organization invitation resend outbox completed.", {
       providerCallDurationMs: Date.now() - providerCallStartedAt,
     });
-    return { expiresAt: completed.expiresAt, resent: true };
+    return {
+      expiresAt: requireValidInvitationResendExpiry(completed.expiresAt),
+      resent: true,
+    };
   } catch (error) {
     if (error instanceof OrganizationInvitationResendError) throw error;
     console.warn("Provider-accepted invitation resend awaits durable expiry reconciliation.", {
