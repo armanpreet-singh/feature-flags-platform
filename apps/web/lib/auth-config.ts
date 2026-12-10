@@ -463,10 +463,7 @@ export async function resendPendingOrganizationInvitation(
     }
 
     const currentExpiry = new Date(invitation.expiresAt);
-    if (
-      Number.isNaN(currentExpiry.getTime()) ||
-      currentExpiry.getTime() <= clock.nowAt.getTime()
-    ) {
+    if (Number.isNaN(currentExpiry.getTime())) {
       throw new OrganizationInvitationResendError("expired");
     }
 
@@ -481,6 +478,16 @@ export async function resendPendingOrganizationInvitation(
       .update(organizationId + "|" + invitation.id + "|" + clock.generationAt.toISOString())
       .digest("hex");
     const acceptedInProcess = acceptedResendGenerations.get(generationDigest);
+    // A provider-accepted receipt is authoritative for reconciliation even if
+    // the original invitation expiry elapsed before its DB update completed.
+    // Without a future accepted receipt, an expired invitation cannot start
+    // another provider send.
+    if (
+      currentExpiry.getTime() <= clock.nowAt.getTime() &&
+      (!acceptedInProcess || acceptedInProcess.expiresAt.getTime() <= clock.nowAt.getTime())
+    ) {
+      throw new OrganizationInvitationResendError("expired");
+    }
     if (acceptedInProcess) {
       const reconciledExpiry = new Date(
         Math.max(currentExpiry.getTime(), acceptedInProcess.expiresAt.getTime()),
