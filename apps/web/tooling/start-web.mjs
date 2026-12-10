@@ -23,9 +23,10 @@ if (
   process.exit(2);
 }
 const command = wrapperArguments[0] ?? "start";
-// Match Next.js environment-file loading before making a bind/security decision.
-// Existing process.env values retain precedence over .env.local/.env files.
-loadEnvConfig(process.cwd(), command === "dev");
+const webRoot = fileURLToPath(new URL("../", import.meta.url));
+// Resolve environment files and child-process cwd from this wrapper, not the
+// caller's shell directory, so direct invocation behaves like the package script.
+loadEnvConfig(webRoot, command === "dev");
 const port = process.env.PORT ?? "3000";
 if (!/^[0-9]+$/.test(port) || Number(port) < 1 || Number(port) > 65_535) {
   process.stderr.write("Invalid PORT: expected an integer from 1 through 65535.\n");
@@ -81,13 +82,14 @@ if (process.env.FEATURE_FLAGS_WEB_START_DRY_RUN === "true") {
     args: nextArguments.slice(1),
     stubMode,
     loopbackBound,
-    wrapperConfirmed: !stubMode || loopbackBound,
+    wrapperConfirmed: process.env.FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED === "true",
   }) + String.fromCharCode(10);
   await new Promise((resolve) => process.stdout.write(dryRunRecord, resolve));
   process.exit(0);
 }
 
 const child = spawn(process.execPath, nextArguments, {
+  cwd: webRoot,
   stdio: "inherit",
   env: {
     ...process.env,
