@@ -93,7 +93,6 @@ const child = spawn(process.execPath, nextArguments, {
   stdio: "inherit",
   env: {
     ...process.env,
-    FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
   },
 });
 
