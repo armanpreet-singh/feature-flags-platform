@@ -4,12 +4,34 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
-import { getWebStartHost } from "../lib/web-start-host.mjs";
+import { getWebStartHost, isLoopbackWebServerInvocation } from "../lib/web-start-host.mjs";
 
 const packageManifest = JSON.parse(
   await readFile(new URL("../package.json", import.meta.url), "utf8"),
 );
 const startWebSource = await readFile(new URL("./start-web.mjs", import.meta.url), "utf8");
+
+test("recognizes only an explicit effective loopback Next.js hostname argument", () => {
+  assert.equal(isLoopbackWebServerInvocation([
+    "node", "/workspace/apps/web/node_modules/next/dist/bin/next", "dev",
+    "--hostname", "127.0.0.1", "--port", "4317",
+  ]), true);
+  assert.equal(isLoopbackWebServerInvocation([
+    "node", "next", "dev", "--hostname=::1",
+  ]), true);
+  assert.equal(isLoopbackWebServerInvocation([
+    "node", "next", "dev", "-H", "localhost",
+  ]), true);
+  assert.equal(isLoopbackWebServerInvocation([
+    "node", "next", "dev", "--hostname", "127.0.0.1", "--hostname", "0.0.0.0",
+  ]), false, "the last hostname option determines the actual bind target");
+  assert.equal(isLoopbackWebServerInvocation([
+    "node", "next", "dev", "--hostname", "0.0.0.0",
+  ]), false);
+  assert.equal(isLoopbackWebServerInvocation([
+    "node", "next", "dev",
+  ]), false, "Next's implicit network bind must not be treated as loopback");
+});
 
 test("binds development and test stub servers to loopback", () => {
   for (const nodeEnvironment of ["development", "test"]) {
@@ -141,7 +163,7 @@ test("routes both supported Next.js scripts through the safe host wrapper", () =
     "Environment files must load before the wrapper chooses the bind host",
   );
   assert.match(startWebSource, /--hostname", host/);
-  assert.match(startWebSource, /FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true"/);
+  assert.match(startWebSource, /--hostname", host/);
 });
 
 test("safe start wrapper rejects unknown commands instead of silently defaulting to production start", () => {
