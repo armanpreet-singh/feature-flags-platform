@@ -40,7 +40,7 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
            clock_timestamp() AS now_at,
            date_bin(
              INTERVAL '1 hour',
-             clock_timestamp(),
+             now_at,
              TIMESTAMPTZ '${QUOTA_WINDOW_EPOCH}'
            ) AS hour_start
        )
@@ -252,17 +252,23 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
 
   async function markProviderAccepted({ outboxId, leaseToken }) {
     const result = await pool.query(
-      `UPDATE auth.organization_invitation_resend_outbox
-       SET status = 'provider_accepted',
+      `UPDATE auth.organization_invitation_resend_outbox AS outbox
+       SET status = CASE
+             WHEN EXISTS (
+               SELECT 1 FROM auth.invitation
+               WHERE "id" = outbox.invitation_id AND "status" = 'pending'
+             ) THEN 'provider_accepted'
+             ELSE 'accepted_not_pending'
+           END,
            provider_accepted_at = COALESCE(provider_accepted_at, clock_timestamp()),
            lease_token = NULL,
            lease_expires_at = NULL,
            updated_at = clock_timestamp()
-       WHERE id = $1 AND status = 'sending' AND lease_token = $2
-       RETURNING id`,
+       WHERE id = $1 AND status IN ('sending', 'cancelled') AND lease_token = $2
+       RETURNING status`,
       [outboxId, leaseToken],
     );
-    return result.rowCount === 1;
+    return result.rows[0]?.status ?? false;
   }
 
   async function markRetryable({ outboxId, leaseToken, failureCode = "provider_error" }) {
