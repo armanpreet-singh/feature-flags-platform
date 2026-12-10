@@ -229,6 +229,11 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
             expiresAt: new Date(unresolved.next_expires_at),
           };
         }
+        if (allowCreate === false) {
+          await client.query("COMMIT");
+          transactionOpen = false;
+          return { kind: "expired", outboxId: unresolved.id };
+        }
         if (unresolved.status === "failed") {
           await client.query("COMMIT");
           transactionOpen = false;
