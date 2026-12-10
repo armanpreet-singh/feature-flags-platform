@@ -169,9 +169,8 @@ test("permits stub delivery only in loopback development/test runtimes", () => {
     loadBetterAuthEnvironment({
       ...validEnvironment,
       NODE_ENV: "development",
-      FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
-      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
-    }).invitationEmailMode,
+            ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+    }, ["node", "/workspace/apps/web/node_modules/next/dist/bin/next", "dev", "--hostname", "127.0.0.1", "--port", "3000"]).invitationEmailMode,
     "stub",
   );
   const loopbackStub = loadBetterAuthEnvironment({
@@ -180,7 +179,7 @@ test("permits stub delivery only in loopback development/test runtimes", () => {
     NODE_ENV: "development",
     FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
     ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
-  });
+  }, ["node", "/workspace/apps/web/node_modules/next/dist/bin/next", "dev", "--hostname", "127.0.0.1", "--port", "3000"]);
   assert.equal(isOrganizationInvitationResendRouteEnabled(loopbackStub), true);
 
   assert.throws(
@@ -208,7 +207,7 @@ test("permits stub delivery only in loopback development/test runtimes", () => {
     NODE_ENV: "development",
     FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
     ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
-  });
+  }, ["node", "/workspace/apps/web/node_modules/next/dist/bin/next", "dev", "--hostname", "::1", "--port", "3000"]);
   assert.equal(
     isOrganizationInvitationResendRouteEnabled(ipv6LoopbackStub),
     true,
@@ -332,7 +331,7 @@ test("enables the resend route only in known safe runtime modes", () => {
       NODE_ENV: "development",
       FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
       ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
-    })),
+    }, ["node", "/workspace/apps/web/node_modules/next/dist/bin/next", "dev", "--hostname", "127.0.0.1", "--port", "3000"])),
     true,
     "Only loopback development stub mode enables invitation resend",
   );
