@@ -1,0 +1,112 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import test from "node:test";
+
+import {
+  createOrganizationInvitationResendStore,
+  hashInvitationResendQuotaSubject,
+} from "../lib/organization-invitation-resend-store.mjs";
+
+test("quota subjects are deterministically hashed without retaining identifiers", () => {
+  const subjectId = "sensitive-user-id";
+  const expected = createHash("sha256").update(subjectId).digest("hex");
+  const actual = hashInvitationResendQuotaSubject(subjectId);
+
+  assert.equal(actual, expected);
+  assert.equal(actual.length, 64);
+  assert.equal(actual.includes(subjectId), false);
+  assert.equal(hashInvitationResendQuotaSubject(subjectId), actual);
+});
+
+test("shared quota store atomically increments and returns the database counter", async () => {
+  const subjectId = "user-for-shared-quota";
+  const statements = [];
+  const pool = {
+    async query(sql, parameters = []) {
+      statements.push({ sql, parameters });
+      if (sql.includes("INSERT INTO auth.organization_invitation_resend_quota_window")) {
+        return { rows: [{ attempt_count: "7", hour_start: new Date("2026-12-10T18:00:00Z") }], rowCount: 1 };
+      }
+      if (sql.includes("WITH expired AS")) return { rows: [], rowCount: 0 };
+      throw new Error("Unexpected SQL statement.");
+    },
+    async connect() {
+      throw new Error("connect() is not used by consumeQuota().");
+    },
+  };
+  const store = createOrganizationInvitationResendStore(pool);
+  const result = await store.consumeQuota(subjectId, "request", 60);
+
+  assert.deepEqual(result, { allowed: true, count: 7, retryAfterSeconds: 0 });
+  assert.equal(statements.length, 2, "successful quota use also performs bounded retention cleanup");
+  assert.deepEqual(
+    statements[0].parameters,
+    [hashInvitationResendQuotaSubject(subjectId), "request", 60],
+  );
+  assert.equal(JSON.stringify(statements[0].parameters).includes(subjectId), false);
+});
+
+test("quota rejection does not increment beyond the limit and returns a bounded retry delay", async () => {
+  const subjectId = "rate-limited-user";
+  let queryCount = 0;
+  const pool = {
+    async query(sql) {
+      queryCount += 1;
+      if (sql.includes("INSERT INTO auth.organization_invitation_resend_quota_window")) {
+        return { rows: [], rowCount: 0 };
+      }
+      if (sql.includes("retryAfterSeconds")) {
+        return { rows: [{ retryAfterSeconds: 237 }], rowCount: 1 };
+      }
+      throw new Error("Unexpected SQL statement.");
+    },
+    async connect() {
+      throw new Error("connect() is not used by consumeQuota().");
+    },
+  };
+  const store = createOrganizationInvitationResendStore(pool);
+  const result = await store.consumeQuota(subjectId, "provider", 10);
+
+  assert.deepEqual(result, { allowed: false, count: 10, retryAfterSeconds: 237 });
+  assert.equal(queryCount, 2);
+});
+
+test("store validates pool, quota and lease inputs", async () => {
+  assert.throws(
+    () => createOrganizationInvitationResendStore({ query() {} }),
+    /pg Pool/,
+  );
+  const pool = {
+    async query() {
+      return { rows: [], rowCount: 0 };
+    },
+    async connect() {
+      throw new Error("not used");
+    },
+  };
+  const store = createOrganizationInvitationResendStore(pool);
+  await assert.rejects(store.consumeQuota("subject", "invalid", 10), /quotaKind/);
+  await assert.rejects(store.consumeQuota("subject", "request", 0), /limit/);
+  await assert.rejects(store.consumeQuota("", "request", 10), /subjectId/);
+  assert.throws(() => createOrganizationInvitationResendStore(pool, { leaseMs: 9_999 }), /leaseMs/);
+});
+
+test("provider acceptance can record the cancellation race without resurrecting an invitation", async () => {
+  const pool = {
+    async query(sql, parameters) {
+      assert.match(sql, /status = CASE/);
+      assert.match(sql, /FROM auth\.invitation/);
+      assert.match(sql, /status IN \('sending', 'cancelled'\)/);
+      assert.deepEqual(parameters, ["outbox-id", "lease-token"]);
+      return { rows: [{ status: "accepted_not_pending" }], rowCount: 1 };
+    },
+    async connect() {
+      throw new Error("connect() is not used by markProviderAccepted().");
+    },
+  };
+  const store = createOrganizationInvitationResendStore(pool);
+  assert.equal(
+    await store.markProviderAccepted({ outboxId: "outbox-id", leaseToken: "lease-token" }),
+    "accepted_not_pending",
+  );
+});
