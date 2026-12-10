@@ -97,7 +97,9 @@ export function loadBetterAuthEnvironment(
     source.ORGANIZATION_INVITATION_RESEND_INGRESS_TOKEN;
   const invitationResendLifetimePolicyConfirmed =
     source.ORGANIZATION_INVITATION_RESEND_LIFETIME_POLICY_CONFIRMED === "true";
-  const isLoopbackWebServerBinding = isLoopbackWebServerInvocation(runtimeArguments);
+  const isLoopbackWebServerBinding =
+    source.FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED === "true" ||
+    isLoopbackWebServerInvocation(runtimeArguments);
   const invitationEmailMode =
     configuredEmailMode ??
     (resendApiKey || resendFromEmail ? "resend" : "disabled");
