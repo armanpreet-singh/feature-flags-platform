@@ -11,27 +11,9 @@ export function getWebStartHost(configuration = process.env) {
   const localDevelopment = developmentOrTest
     ? getLoopbackWebHost(configuration.BETTER_AUTH_URL)
     : null;
-  const isolatedGitHubActionsStub =
-    configuration.ORGANIZATION_INVITATION_EMAIL_MODE === "stub" &&
-    configuration.NODE_ENV === "production" &&
-    configuration.CI === "true" &&
-    configuration.GITHUB_ACTIONS === "true" &&
-    Boolean(
-      configuration.GITHUB_RUN_ID &&
-      configuration.GITHUB_WORKFLOW &&
-      configuration.GITHUB_JOB &&
-      configuration.RUNNER_NAME
-    ) &&
-    configuration.ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED === "true";
-
-  if (
-    configuration.ORGANIZATION_INVITATION_EMAIL_MODE === "stub" &&
-    !localDevelopment &&
-    !isolatedGitHubActionsStub
-  ) {
-    throw new Error("Stub invitation delivery requires a loopback development/test origin or isolated GitHub Actions CI.");
+  if (configuration.ORGANIZATION_INVITATION_EMAIL_MODE === "stub" && !localDevelopment) {
+    throw new Error("Stub invitation delivery is supported only for a loopback development/test server.");
   }
 
-  return localDevelopment ??
-    (developmentOrTest || isolatedGitHubActionsStub ? "127.0.0.1" : "0.0.0.0");
+  return localDevelopment ?? (developmentOrTest ? "127.0.0.1" : "0.0.0.0");
 }
