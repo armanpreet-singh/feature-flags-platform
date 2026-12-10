@@ -86,6 +86,15 @@ function getInvitationResendPool(): Pool {
   return invitationResendPool;
 }
 
+function getInvitationResendPoolSnapshot() {
+  const pool = getInvitationResendPool();
+  return {
+    totalCount: pool.totalCount,
+    idleCount: pool.idleCount,
+    waitingCount: pool.waitingCount,
+  };
+}
+
 const invitationResendStore = createOrganizationInvitationResendStore({
   query: (...arguments_) => getInvitationResendPool().query(...arguments_),
   connect: () => getInvitationResendPool().connect(),
@@ -240,6 +249,7 @@ export async function resendPendingOrganizationInvitation(
   });
   if (!requestBudget.allowed) {
     console.warn("Organization invitation resend shared request quota reached.", {
+      deniedCount: requestBudget.deniedCount,
       retryAfterSeconds: requestBudget.retryAfterSeconds,
     });
     throw new OrganizationInvitationResendError(
@@ -348,6 +358,7 @@ export async function resendPendingOrganizationInvitation(
   } catch (error) {
     console.warn("Organization invitation resend durable claim unavailable.", {
       errorName: error instanceof Error ? error.name : "unknown",
+      resendPool: getInvitationResendPoolSnapshot(),
     });
     throw new OrganizationInvitationResendError("resend_capacity", 5);
   }
@@ -447,6 +458,10 @@ export async function resendPendingOrganizationInvitation(
     throw new OrganizationInvitationResendError("resend_capacity", 5);
   });
   if (!providerBudget.allowed) {
+    console.warn("Organization invitation resend shared provider quota reached.", {
+      deniedCount: providerBudget.deniedCount,
+      retryAfterSeconds: providerBudget.retryAfterSeconds,
+    });
     await invitationResendStore.markRetryable({
       outboxId: claim.outboxId,
       leaseToken: claim.leaseToken,
