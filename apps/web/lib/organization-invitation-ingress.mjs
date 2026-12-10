@@ -14,6 +14,11 @@ export function isValidTrustedInvitationResendIngressToken(expectedToken) {
   }
 
   const normalized = expectedToken.toLowerCase();
+  // Diversity only rejects obvious low-entropy placeholders; deployments must
+  // still provision this value from 32 CSPRNG bytes in a protected secret store.
+  if (new Set(normalized).size < 12) {
+    return false;
+  }
   if (/^([a-f0-9])\1{63}$/.test(normalized)) {
     return false;
   }
