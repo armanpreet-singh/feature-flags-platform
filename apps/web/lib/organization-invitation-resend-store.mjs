@@ -154,16 +154,28 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
     if (!Number.isSafeInteger(leaseMs) || leaseMs < 10_000) {
       throw new RangeError("leaseMs must be an integer of at least 10000.");
     }
-    const requesterHash = hashInvitationResendQuotaSubject(requesterId);
+    const requesterHash = hashInvitationResendQuotaSubject(requesterId, subjectHashSecret);
     const leaseToken = idFactory();
     const outboxId = idFactory();
     const client = await pool.connect();
     let transactionOpen = false;
+    let releaseError;
     try {
-      await client.query("BEGIN");
-      transactionOpen = true;
+      try {
+        await client.query("BEGIN");
+        transactionOpen = true;
+      } catch (beginError) {
+        releaseError = beginError instanceof Error
+          ? beginError
+          : new Error("The resend transaction could not begin.");
+        throw beginError;
+      }
       await client.query("SELECT set_config('lock_timeout', $1, true)", ["5s"]);
       await client.query("SELECT set_config('statement_timeout', $1, true)", ["5s"]);
+      await client.query(
+        "SELECT set_config('idle_in_transaction_session_timeout', $1, true)",
+        ["4s"],
+      );
 
       // Lock the canonical invitation first. The permission re-check runs
       // within this short transaction, then the generation claim commits
@@ -306,25 +318,30 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
 
       if (allowCreate === false) {
         const existingResult = await client.query(
-          `SELECT id, status, next_expires_at
+          `SELECT id, status, next_expires_at,
+                  (next_expires_at > clock_timestamp()) AS expiry_active
            FROM auth.organization_invitation_resend_outbox
-           WHERE organization_id = $1 AND invitation_id = $2 AND generation_at = $3
+           WHERE organization_id = $1
+             AND invitation_id = $2
+             AND status IN ('completed', 'provider_accepted', 'cancelled', 'accepted_not_pending')
+           ORDER BY generation_at DESC
+           LIMIT 1
            FOR UPDATE`,
-          [organizationId, invitationId, generationAt],
+          [organizationId, invitationId],
         );
         const existing = existingResult.rows[0];
         await client.query("COMMIT");
         transactionOpen = false;
-        if (existing?.status === "completed") {
+        if (existing?.status === "provider_accepted") {
           return {
-            kind: "completed",
+            kind: "accepted",
             outboxId: existing.id,
             expiresAt: new Date(existing.next_expires_at),
           };
         }
-        if (existing?.status === "provider_accepted") {
+        if (existing?.status === "completed" && existing.expiry_active === true) {
           return {
-            kind: "accepted",
+            kind: "completed",
             outboxId: existing.id,
             expiresAt: new Date(existing.next_expires_at),
           };
@@ -449,10 +466,19 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
         attemptCount: Number(reclaimed.rows[0].attempt_count),
       };
     } catch (error) {
-      if (transactionOpen) await client.query("ROLLBACK").catch(() => undefined);
+      if (transactionOpen) {
+        try {
+          await client.query("ROLLBACK");
+          transactionOpen = false;
+        } catch (rollbackError) {
+          releaseError = rollbackError instanceof Error
+            ? rollbackError
+            : new Error("The resend transaction rollback failed.");
+        }
+      }
       throw error;
     } finally {
-      client.release();
+      client.release(releaseError);
     }
   }
 
@@ -520,8 +546,8 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
       const generation = await client.query(
         `SELECT status, next_expires_at
          FROM auth.organization_invitation_resend_outbox
-         WHERE id = $1`,
-        [outboxId],
+         WHERE id = $1 AND organization_id = $2 AND invitation_id = $3`,
+        [outboxId, organizationId, invitationId],
       );
       const row = generation.rows[0];
       if (!row) throw new Error("The accepted resend generation was not found.");
@@ -571,8 +597,8 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
         const latestState = await client.query(
           `SELECT status, next_expires_at
            FROM auth.organization_invitation_resend_outbox
-           WHERE id = $1`,
-          [outboxId],
+           WHERE id = $1 AND organization_id = $2 AND invitation_id = $3`,
+          [outboxId, organizationId, invitationId],
         );
         if (latestState.rows[0]?.status === "accepted_not_pending" ||
             latestState.rows[0]?.status === "cancelled") {
