@@ -63,11 +63,22 @@ else
 fi
 web_pid=$!
 
-cleanup() {
+finish() {
+  local exit_status=$?
+  trap - EXIT
+
+  if (( exit_status != 0 )); then
+    printf '\n=== Web application diagnostics (last 160 lines) ===\n' >&2
+    tail -n 160 "$WEB_LOG" >&2 || true
+    printf '\n=== API application diagnostics (last 160 lines) ===\n' >&2
+    tail -n 160 "$API_LOG" >&2 || true
+  fi
+
   kill "$api_pid" "$web_pid" 2>/dev/null || true
   wait "$api_pid" "$web_pid" 2>/dev/null || true
+  exit "$exit_status"
 }
-trap cleanup EXIT
+trap finish EXIT
 
 wait_for_http() {
   local url="$1"
