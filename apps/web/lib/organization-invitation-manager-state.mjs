@@ -25,7 +25,11 @@ export function mergePendingOrganizationInvitations({
       if (!locallyResentExpiry) {
         return invitation;
       }
-      if (locallyResentExpiry === invitation.expiresAt) {
+      const serverExpiryTime = new Date(invitation.expiresAt).getTime();
+      const localExpiryTime = new Date(locallyResentExpiry).getTime();
+      if (Number.isFinite(serverExpiryTime) && localExpiryTime <= serverExpiryTime) {
+        // The server is canonical. A stale local receipt must never regress a
+        // newer expiry returned by another admin or a later server refresh.
         nextLocalExpiries.delete(invitation.id);
         return invitation;
       }
