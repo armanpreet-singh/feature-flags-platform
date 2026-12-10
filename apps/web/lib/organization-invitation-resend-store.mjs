@@ -480,6 +480,15 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
       `UPDATE auth.organization_invitation_resend_outbox
        SET status = 'retryable',
            last_failure_code = $3,
+           attempt_count = CASE
+             WHEN $3 IN (
+               'authorization_revoked',
+               'invitation_not_pending',
+               'quota_store_unavailable',
+               'provider_quota'
+             ) THEN GREATEST(0, attempt_count - 1)
+             ELSE attempt_count
+           END,
            lease_token = NULL,
            lease_expires_at = NULL,
            next_attempt_at = clock_timestamp() +
