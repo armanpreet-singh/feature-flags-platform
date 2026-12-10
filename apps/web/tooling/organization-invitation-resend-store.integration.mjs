@@ -156,6 +156,53 @@ export async function verifyOrganizationInvitationResendStore({
       reconciled.expiresAt.getTime(),
       "A retry from another process must reuse the completed generation receipt",
     );
+
+    // A retryable claim from the previous hour must be resumed with its
+    // original provider key/expiry rather than creating a new hour's send.
+    const rolloverInvitationId = await makeInvitation("generation-rollover");
+    const currentHour = Math.floor(Date.now() / (60 * 60 * 1_000)) * (60 * 60 * 1_000);
+    const priorHourAt = new Date(currentHour - 60 * 60 * 1_000);
+    const currentHourAt = new Date(currentHour);
+    const priorInput = generation(priorHourAt, rolloverInvitationId);
+    const priorClaim = await firstStore.claimGeneration(priorInput);
+    assert.equal(priorClaim.kind, "acquired");
+    assert.equal(
+      await firstStore.markRetryable({
+        outboxId: priorClaim.outboxId,
+        leaseToken: priorClaim.leaseToken,
+        failureCode: "simulated_process_restart",
+      }),
+      true,
+    );
+
+    const currentInput = generation(currentHourAt, rolloverInvitationId);
+    const reclaimedPriorGeneration = await secondStore.claimGeneration(currentInput);
+    assert.equal(reclaimedPriorGeneration.kind, "acquired");
+    assert.equal(reclaimedPriorGeneration.outboxId, priorClaim.outboxId);
+    assert.equal(reclaimedPriorGeneration.generationDigest, priorInput.generationDigest);
+    assert.equal(
+      reclaimedPriorGeneration.nextExpiresAt.getTime(),
+      priorInput.nextExpiresAt.getTime(),
+      "Cross-hour retry must preserve the original claim's expiry",
+    );
+    assert.equal(
+      await secondStore.markProviderAccepted({
+        outboxId: reclaimedPriorGeneration.outboxId,
+        leaseToken: reclaimedPriorGeneration.leaseToken,
+      }),
+      "provider_accepted",
+    );
+    const rolloverReconciled = await firstStore.completeAcceptedGeneration({
+      organizationId,
+      invitationId: rolloverInvitationId,
+      outboxId: reclaimedPriorGeneration.outboxId,
+    });
+    assert.equal(rolloverReconciled.kind, "completed");
+    assert.equal(
+      rolloverReconciled.expiresAt.getTime(),
+      priorInput.nextExpiresAt.getTime(),
+      "Cross-hour recovery persists the original accepted generation expiry",
+    );
   } finally {
     if (createdInvitationIds.length > 0) {
       await pool.query(
