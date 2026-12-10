@@ -53,7 +53,8 @@ jobs:
       # rather than sending the full patch in one request to the fallback model.
       agent-mode: auto
       agent-max-diff-size: "280000"
-      agent-max-turns: "8"
+      agent-max-turns: "4"
+      max-output-tokens: "4096"
       request-changes: false
       max-comments: "5"
       max-diff-size: "${{ github.event_name == 'pull_request' && (github.event.pull_request.number == 153 || github.event.pull_request.number == 157) && '280000' || '120000' }}"
