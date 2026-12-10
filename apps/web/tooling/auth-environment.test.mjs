@@ -182,11 +182,26 @@ test("permits stub delivery only in loopback development/test runtimes", () => {
   }, ["node", "/workspace/apps/web/node_modules/next/dist/bin/next", "dev", "--hostname", "127.0.0.1", "--port", "3000"]);
   assert.equal(isOrganizationInvitationResendRouteEnabled(loopbackStub), true);
 
+  const workerLoopbackStub = loadBetterAuthEnvironment({
+    ...validEnvironment,
+    BETTER_AUTH_URL: "http://127.0.0.1:3000",
+    NODE_ENV: "development",
+    FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
+    ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+  }, ["node", "/workspace/apps/web/.next/server/app/api/auth/route.js"]);
+  assert.equal(
+    workerLoopbackStub.isLoopbackWebServerBinding,
+    true,
+    "Next route workers must inherit the wrapper's validated loopback marker when argv no longer carries --hostname",
+  );
+  assert.equal(isOrganizationInvitationResendRouteEnabled(workerLoopbackStub), true);
+
   assert.throws(
     () => loadBetterAuthEnvironment({
       ...validEnvironment,
       BETTER_AUTH_URL: "https://web.example.test",
       NODE_ENV: "development",
+      FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
       ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
     }),
     /ORGANIZATION_INVITATION_EMAIL_MODE/,
