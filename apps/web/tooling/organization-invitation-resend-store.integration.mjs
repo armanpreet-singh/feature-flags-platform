@@ -260,7 +260,7 @@ export async function verifyOrganizationInvitationResendStore({
        WHERE id = $1`,
       [firstRetryClaim.outboxId],
     );
-    const exhausted = await firstStore.claimGeneration(retryInput);
+    const exhausted = await retryStore.claimGeneration(retryInput);
     assert.deepEqual(exhausted, {
       kind: "failed",
       outboxId: firstRetryClaim.outboxId,
