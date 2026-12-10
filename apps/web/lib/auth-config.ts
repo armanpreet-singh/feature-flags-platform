@@ -244,6 +244,7 @@ export async function resendPendingOrganizationInvitation(
   ).catch((error) => {
     console.warn("Organization invitation resend shared request quota unavailable.", {
       errorName: error instanceof Error ? error.name : "unknown",
+      resendPool: getInvitationResendPoolSnapshot(),
     });
     throw new OrganizationInvitationResendError("resend_capacity", 5);
   });
@@ -454,6 +455,7 @@ export async function resendPendingOrganizationInvitation(
     }).catch(() => undefined);
     console.warn("Organization invitation resend shared provider quota unavailable.", {
       errorName: error instanceof Error ? error.name : "unknown",
+      resendPool: getInvitationResendPoolSnapshot(),
     });
     throw new OrganizationInvitationResendError("resend_capacity", 5);
   });
