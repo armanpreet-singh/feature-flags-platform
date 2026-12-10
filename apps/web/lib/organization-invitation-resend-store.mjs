@@ -119,11 +119,15 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
       generationDigest,
       requesterId,
       nextExpiresAt,
+      authorize,
       leaseMs = defaultLeaseMs,
       allowCreate = true,
     } = input ?? {};
     if (!organizationId || !invitationId || !requesterId) {
       throw new TypeError("organizationId, invitationId and requesterId are required.");
+    }
+    if (typeof authorize !== "function") {
+      throw new TypeError("authorize must be an async permission-check callback.");
     }
     if (typeof generationDigest !== "string" || !/^[0-9a-f]{64}$/.test(generationDigest)) {
       throw new TypeError("generationDigest must be a 64-character lowercase hexadecimal digest.");
@@ -147,6 +151,29 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
       transactionOpen = true;
       await client.query("SELECT set_config('lock_timeout', $1, true)", ["5s"]);
       await client.query("SELECT set_config('statement_timeout', $1, true)", ["5s"]);
+
+      // Lock the canonical invitation first. The permission re-check runs
+      // within this short transaction, then the generation claim commits
+      // before provider I/O. Lifecycle mutations use the same invitation ->
+      // outbox lock order through the migration trigger.
+      const invitationLock = await client.query(
+        `SELECT "status"
+         FROM auth.invitation
+         WHERE "id" = $1 AND "organizationId" = $2
+         FOR UPDATE`,
+        [invitationId, organizationId],
+      );
+      if (!invitationLock.rows[0]) {
+        await client.query("COMMIT");
+        transactionOpen = false;
+        return { kind: "not_found" };
+      }
+      if (invitationLock.rows[0].status !== "pending") {
+        await client.query("COMMIT");
+        transactionOpen = false;
+        return { kind: "not_pending" };
+      }
+      await authorize();
 
       // An accepted-but-unreconciled or expired in-flight generation takes
       // precedence over a newer hour bucket. This prevents a process restart
