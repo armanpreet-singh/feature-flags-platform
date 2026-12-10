@@ -381,6 +381,12 @@ export async function resendPendingOrganizationInvitation(
     throw new OrganizationInvitationResendError("resend_capacity", claim.retryAfterSeconds);
   }
 
+  // Reclaimed rows may belong to an earlier hour. Preserve their original
+  // generation and expiry so provider retries remain idempotent across process
+  // restarts and hour-boundary transitions.
+  const claimedGenerationDigest = claim.generationDigest ?? generationDigest;
+  const claimedNextExpiry = claim.nextExpiresAt ?? nextExpiry;
+
   // A cancellation/acceptance may race the claim insert. The migration trigger
   // marks known claims inactive; this read closes the gap where lifecycle
   // mutation committed just before the outbox row was inserted.
@@ -450,14 +456,14 @@ export async function resendPendingOrganizationInvitation(
       email: invitation.email,
       role: invitation.role ?? "member",
       organization: { name: invitation.organizationName },
-      invitation: { expiresAt: nextExpiry },
+      invitation: { expiresAt: claimedNextExpiry },
       inviter: {
         user: {
           name: invitation.inviterName,
           email: invitation.inviterEmail,
         },
       },
-      idempotencyKey: "organization-invitation-resend/" + generationDigest,
+      idempotencyKey: "organization-invitation-resend/" + claimedGenerationDigest,
     });
   } catch (error) {
     await invitationResendStore.markRetryable({
