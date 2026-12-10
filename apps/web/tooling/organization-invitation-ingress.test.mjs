@@ -34,6 +34,11 @@ test("requires the hexadecimal representation of 32 random ingress-secret bytes"
   assert.equal(isValidTrustedInvitationResendIngressToken("0".repeat(64)), false);
   assert.equal(isValidTrustedInvitationResendIngressToken("f".repeat(64)), false);
   assert.equal(
+    isValidTrustedInvitationResendIngressToken("ab".repeat(32)),
+    false,
+    "A 64-hex token with very low character diversity must be rejected",
+  );
+  assert.equal(
     isValidTrustedInvitationResendIngressToken("0123456789abcdef".repeat(4)),
     false,
   );
