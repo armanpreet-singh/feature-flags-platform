@@ -12,6 +12,7 @@ const nextPackagePath = realpathSync(
 const requireNext = createRequire(nextPackagePath);
 const { loadEnvConfig } = requireNext("@next/env");
 
+import { getLoopbackWebHost } from "../lib/web-origin.mjs";
 import { getWebStartHost } from "../lib/web-start-host.mjs";
 
 const wrapperArguments = process.argv.slice(2);
@@ -46,6 +47,9 @@ try {
 }
 const nextCli = fileURLToPath(new URL("../node_modules/next/dist/bin/next", import.meta.url));
 const nextArguments = [nextCli, command, "--hostname", host, "--port", port];
+const stubMode = process.env.ORGANIZATION_INVITATION_EMAIL_MODE === "stub";
+const loopbackBound = getLoopbackWebHost(process.env.BETTER_AUTH_URL) === host;
+const wrapperConfirmed = stubMode && loopbackBound;
 
 if (process.env.FEATURE_FLAGS_WEB_START_DRY_RUN === "true") {
   const verifiedGitHubRunner =
@@ -75,14 +79,12 @@ if (process.env.FEATURE_FLAGS_WEB_START_DRY_RUN === "true") {
     process.exit(1);
   }
   // Safe wrapper diagnostics for CI contract tests; this path never spawns Next.js.
-  const stubMode = process.env.ORGANIZATION_INVITATION_EMAIL_MODE === "stub";
-  const loopbackBound = ["127.0.0.1", "::1", "localhost"].includes(host);
   const dryRunRecord = JSON.stringify({
     host,
     args: nextArguments.slice(1),
     stubMode,
     loopbackBound,
-    wrapperConfirmed: process.env.FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED === "true",
+    wrapperConfirmed,
   }) + String.fromCharCode(10);
   await new Promise((resolve) => process.stdout.write(dryRunRecord, resolve));
   process.exit(0);
@@ -93,6 +95,9 @@ const child = spawn(process.execPath, nextArguments, {
   stdio: "inherit",
   env: {
     ...process.env,
+    // Next may move route handlers into workers whose process.argv omits
+    // --hostname. Pass the wrapper's validated loopback decision explicitly.
+    FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: wrapperConfirmed ? "true" : "false",
   },
 });
 
