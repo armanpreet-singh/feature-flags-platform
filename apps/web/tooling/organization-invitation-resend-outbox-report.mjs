@@ -36,6 +36,14 @@ try {
         oldestAgeSeconds: item.oldestAgeSeconds,
       });
     }
+    if (item.status === "retryable" && item.retryableReadyCount > 0) {
+      alerts.push({
+        severity: "warning",
+        code: "resend_retryable_waiting_for_request",
+        count: item.retryableReadyCount,
+        oldestAgeSeconds: item.oldestAgeSeconds,
+      });
+    }
     if (item.status === "failed" && item.count > 0) {
       alerts.push({
         severity: "warning",
