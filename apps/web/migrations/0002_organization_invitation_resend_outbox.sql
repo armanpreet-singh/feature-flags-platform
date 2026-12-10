@@ -94,7 +94,7 @@ BEGIN
       lease_expires_at = NULL,
       updated_at = clock_timestamp()
     WHERE invitation_id = NEW."id"
-      AND status IN ('sending', 'provider_accepted');
+      AND status IN ('sending', 'provider_accepted', 'retryable');
   END IF;
   RETURN NEW;
 END;
