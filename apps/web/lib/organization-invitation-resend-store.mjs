@@ -36,18 +36,22 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
     const subjectHash = hashInvitationResendQuotaSubject(subjectId);
     const result = await pool.query(
       `WITH clock AS (
+         SELECT clock_timestamp() AS now_at
+       ),
+       bucket AS (
          SELECT
-           clock_timestamp() AS now_at,
+           now_at,
            date_bin(
              INTERVAL '1 hour',
              now_at,
              TIMESTAMPTZ '${QUOTA_WINDOW_EPOCH}'
            ) AS hour_start
+         FROM clock
        )
        INSERT INTO auth.organization_invitation_resend_quota_window
          (subject_hash, quota_kind, hour_start, attempt_count, updated_at)
        SELECT $1, $2, hour_start, 1, now_at
-       FROM clock
+       FROM bucket
        ON CONFLICT (subject_hash, quota_kind, hour_start)
        DO UPDATE SET
          attempt_count = auth.organization_invitation_resend_quota_window.attempt_count + 1,
