@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS auth.organization_invitation_resend_quota_window (
   quota_kind text NOT NULL CHECK (quota_kind IN ('request', 'provider')),
   hour_start timestamptz NOT NULL,
   attempt_count integer NOT NULL CHECK (attempt_count BETWEEN 1 AND 10000),
+  denied_count integer NOT NULL DEFAULT 0 CHECK (denied_count >= 0),
   updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY (subject_hash, quota_kind, hour_start)
 );
