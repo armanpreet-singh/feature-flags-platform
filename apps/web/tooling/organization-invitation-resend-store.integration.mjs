@@ -1,11 +1,53 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 
 import { createOrganizationInvitationResendStore } from "../lib/organization-invitation-resend-store.mjs";
 
+function runClaimWorker(databaseUrl, input, simulateProviderDelayMs = 0) {
+  const workerPath = fileURLToPath(
+    new URL("./organization-invitation-resend-store-worker.mjs", import.meta.url),
+  );
+  const workerInput = { ...input, simulateProviderDelayMs };
+
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      process.execPath,
+      [workerPath, JSON.stringify(workerInput)],
+      {
+        env: { ...process.env, AUTH_DATABASE_URL: databaseUrl },
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => { stdout += chunk; });
+    child.stderr.on("data", (chunk) => { stderr += chunk; });
+    child.once("error", reject);
+    child.once("close", (code, signal) => {
+      if (code !== 0) {
+        reject(new Error(
+          "Resend-store worker failed (" + (signal ?? code) + "): " + stderr.slice(-4_000),
+        ));
+        return;
+      }
+      try {
+        resolve(JSON.parse(stdout.trim()));
+      } catch {
+        reject(new Error("Resend-store worker returned invalid JSON: " + stdout.slice(-2_000)));
+      }
+    });
+  });
+}
+
 /**
- * Exercises shared claims and quotas through two independent PostgreSQL pools.
+ * Exercises shared claims and quotas through independent Node processes and
+ * PostgreSQL pools. The supplied createInvitation callback uses the same
+ * Better Auth fixture session as the surrounding auth-flow integration test.
  * The supplied createInvitation callback uses the same Better Auth fixture
  * session as the surrounding auth-flow integration test.
  */
@@ -74,42 +116,73 @@ export async function verifyOrganizationInvitationResendStore({
     const providerQuota = await secondStore.consumeQuota(quotaSubject, "provider", 10);
     assert.equal(providerQuota.allowed, true, "Request and provider budgets are separate shared quota kinds");
 
-    // A durable generation row is the cross-instance serialization point.
+    // Run two independent Node processes against the same database. The
+    // winning worker pauses after its claim transaction commits, simulating
+    // outbound provider I/O while the parent process cancels the invitation.
     const competingInvitationId = await makeInvitation("competing-generation");
     const competingAt = new Date(
       Math.floor(Date.now() / (60 * 60 * 1_000)) * (60 * 60 * 1_000),
     );
     const competingInput = generation(competingAt, competingInvitationId);
-    const competingClaims = await Promise.all([
-      firstStore.claimGeneration(competingInput),
-      secondStore.claimGeneration(competingInput),
-    ]);
-    assert.deepEqual(
-      competingClaims.map((claim) => claim.kind).sort(),
-      ["acquired", "busy"],
-      "Only one independent pool may own a live generation lease",
-    );
-    const acquiredClaim = competingClaims.find((claim) => claim.kind === "acquired");
-    assert.ok(acquiredClaim);
+    const workerInput = {
+      organizationId,
+      invitationId: competingInput.invitationId,
+      generationAt: competingInput.generationAt.toISOString(),
+      generationDigest: competingInput.generationDigest,
+      requesterId: competingInput.requesterId,
+      nextExpiresAt: competingInput.nextExpiresAt.toISOString(),
+    };
+    const firstWorker = runClaimWorker(databaseUrl, workerInput, 3_000);
+    const secondWorker = runClaimWorker(databaseUrl, workerInput, 0);
 
-    // The claim transaction is committed before provider I/O. A cancellation
-    // from the second pool therefore updates auth.invitation immediately.
-    const cancelResult = await secondPool.query(
+    let committedSendingClaim = null;
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      const pendingClaim = await pool.query(
+        `SELECT id, status, lease_expires_at
+         FROM auth.organization_invitation_resend_outbox
+         WHERE organization_id = $1 AND invitation_id = $2
+         ORDER BY created_at DESC
+         LIMIT 1`,
+        [organizationId, competingInvitationId],
+      );
+      if (pendingClaim.rows[0]?.status === "sending") {
+        committedSendingClaim = pendingClaim.rows[0];
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    assert.ok(
+      committedSendingClaim,
+      "One independent worker must commit a sending claim before simulated provider I/O",
+    );
+
+    const cancelResult = await pool.query(
       `UPDATE auth.invitation
        SET "status" = 'canceled'
        WHERE "id" = $1 AND "organizationId" = $2 AND "status" = 'pending'`,
       [competingInvitationId, organizationId],
     );
-    assert.equal(cancelResult.rowCount, 1, "Cancellation must not wait for a provider-held invitation lock");
-    const acceptedAfterCancel = await firstStore.markProviderAccepted({
-      outboxId: acquiredClaim.outboxId,
-      leaseToken: acquiredClaim.leaseToken,
-    });
     assert.equal(
-      acceptedAfterCancel,
-      "accepted_not_pending",
-      "A provider acceptance racing cancellation must be durably recorded without resurrecting the invitation",
+      cancelResult.rowCount,
+      1,
+      "Cancellation must complete while the winning worker is paused outside its claim transaction",
     );
+
+    const workerResults = await Promise.all([firstWorker, secondWorker]);
+    const winningWorker = workerResults.find((result) => result.claim.kind === "acquired");
+    const competingWorker = workerResults.find((result) => result.claim.kind !== "acquired");
+    assert.ok(winningWorker, "Exactly one process must acquire the generation lease");
+    assert.equal(competingWorker?.claim.kind, "busy", "The second process must observe the active shared lease");
+    assert.equal(
+      winningWorker.providerAcceptance,
+      "accepted_not_pending",
+      "A provider acceptance racing cancellation must be recorded without resurrecting the invitation",
+    );
+    const canceledOutbox = await pool.query(
+      `SELECT status FROM auth.organization_invitation_resend_outbox WHERE id = $1`,
+      [committedSendingClaim.id],
+    );
+    assert.equal(canceledOutbox.rows[0]?.status, "accepted_not_pending");
 
     // Simulate a process restart after provider acceptance but before expiry
     // persistence: the second independent store must discover and reconcile
