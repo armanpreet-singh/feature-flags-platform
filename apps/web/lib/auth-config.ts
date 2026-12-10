@@ -343,7 +343,7 @@ export async function resendPendingOrganizationInvitation(
     .update(organizationId + "|" + invitation.id + "|" + generationAt.toISOString())
     .digest("hex");
 
-  let claim;
+  let claim: Awaited<ReturnType<typeof invitationResendStore.claimGeneration>>;
   try {
     claim = await invitationResendStore.claimGeneration({
       organizationId,
@@ -517,7 +517,7 @@ export async function resendPendingOrganizationInvitation(
     throw new OrganizationInvitationResendError("delivery_failed");
   }
 
-  let acceptedState;
+  let acceptedState: Awaited<ReturnType<typeof invitationResendStore.markProviderAccepted>>;
   try {
     acceptedState = await invitationResendStore.markProviderAccepted({
       outboxId: claim.outboxId,
