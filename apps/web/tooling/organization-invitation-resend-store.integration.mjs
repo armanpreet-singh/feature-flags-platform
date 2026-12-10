@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { Pool } from "pg";
 
 import { createOrganizationInvitationResendStore } from "../lib/organization-invitation-resend-store.mjs";
@@ -28,6 +28,7 @@ export async function verifyOrganizationInvitationResendStore({
   const firstStore = createOrganizationInvitationResendStore(pool);
   const secondStore = createOrganizationInvitationResendStore(secondPool);
   const createdInvitationIds = [];
+  const quotaSubjects = [];
 
   async function makeInvitation(label) {
     const id = await createInvitation(label + "-" + randomUUID() + "@example.test");
@@ -53,6 +54,7 @@ export async function verifyOrganizationInvitationResendStore({
   try {
     // Two independent application pools must share the same per-user quota.
     const quotaSubject = "durable-resend-quota-" + randomUUID();
+    quotaSubjects.push(quotaSubject);
     const quotaResults = await Promise.all([
       firstStore.consumeQuota(quotaSubject, "request", 2),
       secondStore.consumeQuota(quotaSubject, "request", 2),
@@ -278,6 +280,15 @@ export async function verifyOrganizationInvitationResendStore({
       await pool.query(
         'DELETE FROM auth.invitation WHERE "id" = ANY($1::text[])',
         [createdInvitationIds],
+      );
+    }
+    if (quotaSubjects.length > 0) {
+      const hashes = quotaSubjects.map((subjectId) =>
+        createHash("sha256").update(subjectId).digest("hex"),
+      );
+      await pool.query(
+        "DELETE FROM auth.organization_invitation_resend_quota_window WHERE subject_hash = ANY($1::char(64)[])",
+        [hashes],
       );
     }
     await secondPool.end();
