@@ -384,11 +384,20 @@ export async function resendPendingOrganizationInvitation(
   // A cancellation/acceptance may race the claim insert. The migration trigger
   // marks known claims inactive; this read closes the gap where lifecycle
   // mutation committed just before the outbox row was inserted.
-  await assertInvitationCreatePermission(
-    requestHeaders,
-    organizationId,
-    "post-claim permission re-check",
-  );
+  try {
+    await assertInvitationCreatePermission(
+      requestHeaders,
+      organizationId,
+      "post-claim permission re-check",
+    );
+  } catch (error) {
+    await invitationResendStore.markRetryable({
+      outboxId: claim.outboxId,
+      leaseToken: claim.leaseToken,
+      failureCode: "authorization_revoked",
+    }).catch(() => undefined);
+    throw error;
+  }
   const stillPending = await getInvitationResendPool().query<{ status: string }>(
     `SELECT "status"
      FROM auth.invitation
@@ -408,7 +417,12 @@ export async function resendPendingOrganizationInvitation(
     session.user.id,
     "provider",
     10,
-  ).catch((error) => {
+  ).catch(async (error) => {
+    await invitationResendStore.markRetryable({
+      outboxId: claim.outboxId,
+      leaseToken: claim.leaseToken,
+      failureCode: "quota_store_unavailable",
+    }).catch(() => undefined);
     console.warn("Organization invitation resend shared provider quota unavailable.", {
       errorName: error instanceof Error ? error.name : "unknown",
     });
