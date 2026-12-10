@@ -25,7 +25,7 @@ test("shared quota store atomically increments and returns the database counter"
     async query(sql, parameters = []) {
       statements.push({ sql, parameters });
       if (sql.includes("INSERT INTO auth.organization_invitation_resend_quota_window")) {
-        return { rows: [{ attempt_count: "7", hour_start: new Date("2026-12-10T18:00:00Z") }], rowCount: 1 };
+        return { rows: [{ attempt_count: "7", denied_count: "0", hour_start: new Date("2026-12-10T18:00:00Z") }], rowCount: 1 };
       }
       if (sql.includes("WITH expired AS")) return { rows: [], rowCount: 0 };
       throw new Error("Unexpected SQL statement.");
@@ -37,7 +37,7 @@ test("shared quota store atomically increments and returns the database counter"
   const store = createOrganizationInvitationResendStore(pool);
   const result = await store.consumeQuota(subjectId, "request", 60);
 
-  assert.deepEqual(result, { allowed: true, count: 7, retryAfterSeconds: 0 });
+  assert.deepEqual(result, { allowed: true, count: 7, deniedCount: 0, retryAfterSeconds: 0 });
   assert.equal(statements.length, 2, "successful quota use also performs bounded retention cleanup");
   assert.deepEqual(
     statements[0].parameters,
@@ -53,7 +53,7 @@ test("quota rejection does not increment beyond the limit and returns a bounded 
     async query(sql) {
       queryCount += 1;
       if (sql.includes("INSERT INTO auth.organization_invitation_resend_quota_window")) {
-        return { rows: [], rowCount: 0 };
+        return { rows: [{ attempt_count: "10", denied_count: "1" }], rowCount: 1 };
       }
       if (sql.includes("retryAfterSeconds")) {
         return { rows: [{ retryAfterSeconds: 237 }], rowCount: 1 };
@@ -67,7 +67,7 @@ test("quota rejection does not increment beyond the limit and returns a bounded 
   const store = createOrganizationInvitationResendStore(pool);
   const result = await store.consumeQuota(subjectId, "provider", 10);
 
-  assert.deepEqual(result, { allowed: false, count: 10, retryAfterSeconds: 237 });
+  assert.deepEqual(result, { allowed: false, count: 10, deniedCount: 1, retryAfterSeconds: 237 });
   assert.equal(queryCount, 2);
 });
 
