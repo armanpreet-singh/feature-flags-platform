@@ -1,0 +1,382 @@
+import { createHash, randomUUID } from "node:crypto";
+
+/**
+ * PostgreSQL-backed shared state for organization invitation resends.
+ * The module accepts a pg Pool-like object so multiple instances can share the
+ * same tables while using independent connection pools.
+ */
+
+const QUOTA_WINDOW_EPOCH = "2000-01-01 00:00:00+00";
+
+export function hashInvitationResendQuotaSubject(subjectId) {
+  if (typeof subjectId !== "string" || subjectId.length === 0) {
+    throw new TypeError("subjectId must be a non-empty string.");
+  }
+  return createHash("sha256").update(subjectId).digest("hex");
+}
+
+export function createOrganizationInvitationResendStore(pool, options = {}) {
+  if (!pool || typeof pool.query !== "function" || typeof pool.connect !== "function") {
+    throw new TypeError("pool must expose pg Pool query() and connect() methods.");
+  }
+  const idFactory = options.idFactory ?? randomUUID;
+  const defaultLeaseMs = options.leaseMs ?? 30_000;
+
+  if (!Number.isSafeInteger(defaultLeaseMs) || defaultLeaseMs < 10_000) {
+    throw new RangeError("leaseMs must be an integer of at least 10000.");
+  }
+
+  async function consumeQuota(subjectId, quotaKind, limit) {
+    if (quotaKind !== "request" && quotaKind !== "provider") {
+      throw new TypeError("quotaKind must be request or provider.");
+    }
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10_000) {
+      throw new RangeError("limit must be an integer from 1 through 10000.");
+    }
+    const subjectHash = hashInvitationResendQuotaSubject(subjectId);
+    const result = await pool.query(
+      `WITH clock AS (
+         SELECT
+           clock_timestamp() AS now_at,
+           date_bin(
+             INTERVAL '1 hour',
+             clock_timestamp(),
+             TIMESTAMPTZ '${QUOTA_WINDOW_EPOCH}'
+           ) AS hour_start
+       )
+       INSERT INTO auth.organization_invitation_resend_quota_window
+         (subject_hash, quota_kind, hour_start, attempt_count, updated_at)
+       SELECT $1, $2, hour_start, 1, now_at
+       FROM clock
+       ON CONFLICT (subject_hash, quota_kind, hour_start)
+       DO UPDATE SET
+         attempt_count = auth.organization_invitation_resend_quota_window.attempt_count + 1,
+         updated_at = EXCLUDED.updated_at
+       WHERE auth.organization_invitation_resend_quota_window.attempt_count < $3
+       RETURNING attempt_count, hour_start`,
+      [subjectHash, quotaKind, limit],
+    );
+    if (result.rows[0]) {
+      // Bounded retention cleanup; correctness never relies on this cleanup.
+      await pool.query(
+        `WITH expired AS (
+           SELECT ctid
+           FROM auth.organization_invitation_resend_quota_window
+           WHERE hour_start <
+             date_bin(
+               INTERVAL '1 hour',
+               clock_timestamp(),
+               TIMESTAMPTZ '${QUOTA_WINDOW_EPOCH}'
+             ) - INTERVAL '1 hour'
+           ORDER BY hour_start
+           LIMIT 250
+         )
+         DELETE FROM auth.organization_invitation_resend_quota_window AS quota
+         USING expired
+         WHERE quota.ctid = expired.ctid`,
+      );
+      return {
+        allowed: true,
+        count: Number(result.rows[0].attempt_count),
+        retryAfterSeconds: 0,
+      };
+    }
+
+    const denied = await pool.query(
+      `SELECT GREATEST(
+         1,
+         CEIL(EXTRACT(EPOCH FROM (
+           hour_start + INTERVAL '1 hour' - clock_timestamp()
+         )))::integer
+       ) AS "retryAfterSeconds"
+       FROM auth.organization_invitation_resend_quota_window
+       WHERE subject_hash = $1 AND quota_kind = $2
+       ORDER BY hour_start DESC
+       LIMIT 1`,
+      [subjectHash, quotaKind],
+    );
+    return {
+      allowed: false,
+      count: limit,
+      retryAfterSeconds: Number(denied.rows[0]?.retryAfterSeconds ?? 60),
+    };
+  }
+
+  async function claimGeneration(input) {
+    const {
+      organizationId,
+      invitationId,
+      generationAt,
+      generationDigest,
+      requesterId,
+      nextExpiresAt,
+      leaseMs = defaultLeaseMs,
+    } = input ?? {};
+    if (!organizationId || !invitationId || !generationDigest || !requesterId) {
+      throw new TypeError("organizationId, invitationId, generationDigest and requesterId are required.");
+    }
+    if (!(generationAt instanceof Date) || Number.isNaN(generationAt.getTime())) {
+      throw new TypeError("generationAt must be a valid Date.");
+    }
+    if (!(nextExpiresAt instanceof Date) || Number.isNaN(nextExpiresAt.getTime())) {
+      throw new TypeError("nextExpiresAt must be a valid Date.");
+    }
+    if (!Number.isSafeInteger(leaseMs) || leaseMs < 10_000) {
+      throw new RangeError("leaseMs must be an integer of at least 10000.");
+    }
+    const requesterHash = hashInvitationResendQuotaSubject(requesterId);
+    const leaseToken = idFactory();
+    const outboxId = idFactory();
+    const client = await pool.connect();
+    let transactionOpen = false;
+    try {
+      await client.query("BEGIN");
+      transactionOpen = true;
+      await client.query("SELECT set_config('lock_timeout', $1, true)", ["5s"]);
+      await client.query("SELECT set_config('statement_timeout', $1, true)", ["5s"]);
+      const inserted = await client.query(
+        `INSERT INTO auth.organization_invitation_resend_outbox
+          (id, organization_id, invitation_id, generation_at, generation_digest,
+           requester_hash, next_expires_at, status, attempt_count,
+           lease_token, lease_expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'sending', 1, $8,
+           clock_timestamp() + ($9::integer * INTERVAL '1 millisecond'))
+         ON CONFLICT (organization_id, invitation_id, generation_at) DO NOTHING
+         RETURNING id, next_expires_at`,
+        [
+          outboxId,
+          organizationId,
+          invitationId,
+          generationAt,
+          generationDigest,
+          requesterHash,
+          nextExpiresAt,
+          leaseToken,
+          leaseMs,
+        ],
+      );
+      if (inserted.rows[0]) {
+        await client.query("COMMIT");
+        transactionOpen = false;
+        return {
+          kind: "acquired",
+          outboxId,
+          leaseToken,
+          attemptCount: 1,
+        };
+      }
+
+      const existingResult = await client.query(
+        `SELECT id, status, next_expires_at, lease_expires_at,
+                attempt_count, provider_accepted_at
+         FROM auth.organization_invitation_resend_outbox
+         WHERE organization_id = $1 AND invitation_id = $2 AND generation_at = $3
+         FOR UPDATE`,
+        [organizationId, invitationId, generationAt],
+      );
+      const existing = existingResult.rows[0];
+      if (!existing) {
+        throw new Error("The resend generation conflicted but could not be read.");
+      }
+
+      if (existing.status === "completed") {
+        await client.query("COMMIT");
+        transactionOpen = false;
+        return {
+          kind: "completed",
+          outboxId: existing.id,
+          expiresAt: new Date(existing.next_expires_at),
+        };
+      }
+      if (existing.status === "provider_accepted") {
+        await client.query("COMMIT");
+        transactionOpen = false;
+        return {
+          kind: "accepted",
+          outboxId: existing.id,
+          expiresAt: new Date(existing.next_expires_at),
+        };
+      }
+      if (existing.status === "accepted_not_pending" || existing.status === "cancelled") {
+        await client.query("COMMIT");
+        transactionOpen = false;
+        return { kind: "not_pending", outboxId: existing.id };
+      }
+      if (
+        existing.status === "sending" &&
+        existing.lease_expires_at &&
+        new Date(existing.lease_expires_at).getTime() > Date.now()
+      ) {
+        await client.query("COMMIT");
+        transactionOpen = false;
+        return {
+          kind: "busy",
+          outboxId: existing.id,
+          retryAfterSeconds: Math.max(
+            1,
+            Math.ceil((new Date(existing.lease_expires_at).getTime() - Date.now()) / 1_000),
+          ),
+        };
+      }
+
+      const reclaimed = await client.query(
+        `UPDATE auth.organization_invitation_resend_outbox
+         SET status = 'sending',
+             requester_hash = $2,
+             next_expires_at = GREATEST(next_expires_at, $3),
+             attempt_count = attempt_count + 1,
+             lease_token = $4,
+             lease_expires_at = clock_timestamp() + ($5::integer * INTERVAL '1 millisecond'),
+             last_failure_code = NULL,
+             updated_at = clock_timestamp()
+         WHERE id = $1
+           AND status IN ('sending', 'retryable')
+         RETURNING id, attempt_count`,
+        [existing.id, requesterHash, nextExpiresAt, leaseToken, leaseMs],
+      );
+      if (!reclaimed.rows[0]) {
+        throw new Error("The resend generation could not be reclaimed.");
+      }
+      await client.query("COMMIT");
+      transactionOpen = false;
+      return {
+        kind: "acquired",
+        outboxId: existing.id,
+        leaseToken,
+        attemptCount: Number(reclaimed.rows[0].attempt_count),
+      };
+    } catch (error) {
+      if (transactionOpen) await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async function markProviderAccepted({ outboxId, leaseToken }) {
+    const result = await pool.query(
+      `UPDATE auth.organization_invitation_resend_outbox
+       SET status = 'provider_accepted',
+           provider_accepted_at = COALESCE(provider_accepted_at, clock_timestamp()),
+           lease_token = NULL,
+           lease_expires_at = NULL,
+           updated_at = clock_timestamp()
+       WHERE id = $1 AND status = 'sending' AND lease_token = $2
+       RETURNING id`,
+      [outboxId, leaseToken],
+    );
+    return result.rowCount === 1;
+  }
+
+  async function markRetryable({ outboxId, leaseToken, failureCode = "provider_error" }) {
+    const safeFailureCode = /^[a-z0-9_]{1,48}$/.test(failureCode)
+      ? failureCode
+      : "provider_error";
+    const result = await pool.query(
+      `UPDATE auth.organization_invitation_resend_outbox
+       SET status = 'retryable',
+           last_failure_code = $3,
+           lease_token = NULL,
+           lease_expires_at = NULL,
+           updated_at = clock_timestamp()
+       WHERE id = $1 AND status = 'sending' AND lease_token = $2
+       RETURNING id`,
+      [outboxId, leaseToken, safeFailureCode],
+    );
+    return result.rowCount === 1;
+  }
+
+  async function completeAcceptedGeneration({ organizationId, invitationId, outboxId }) {
+    const client = await pool.connect();
+    let transactionOpen = false;
+    try {
+      await client.query("BEGIN");
+      transactionOpen = true;
+      await client.query("SELECT set_config('lock_timeout', $1, true)", ["5s"]);
+      await client.query("SELECT set_config('statement_timeout', $1, true)", ["5s"]);
+      const generation = await client.query(
+        `SELECT status, next_expires_at
+         FROM auth.organization_invitation_resend_outbox
+         WHERE id = $1
+         FOR UPDATE`,
+        [outboxId],
+      );
+      const row = generation.rows[0];
+      if (!row) throw new Error("The accepted resend generation was not found.");
+      if (row.status === "completed") {
+        await client.query("COMMIT");
+        transactionOpen = false;
+        return { kind: "completed", expiresAt: new Date(row.next_expires_at) };
+      }
+      if (row.status === "accepted_not_pending" || row.status === "cancelled") {
+        await client.query("COMMIT");
+        transactionOpen = false;
+        return { kind: "not_pending" };
+      }
+      if (row.status !== "provider_accepted") {
+        throw new Error("The resend generation has not been accepted by the provider.");
+      }
+
+      const invitationUpdate = await client.query(
+        `UPDATE auth.invitation
+         SET "expiresAt" = GREATEST("expiresAt", $3)
+         WHERE "id" = $1 AND "organizationId" = $2 AND "status" = 'pending'
+         RETURNING "expiresAt"`,
+        [invitationId, organizationId, row.next_expires_at],
+      );
+      if (invitationUpdate.rowCount !== 1) {
+        await client.query(
+          `UPDATE auth.organization_invitation_resend_outbox
+           SET status = 'accepted_not_pending', updated_at = clock_timestamp()
+           WHERE id = $1 AND status = 'provider_accepted'`,
+          [outboxId],
+        );
+        await client.query("COMMIT");
+        transactionOpen = false;
+        return { kind: "not_pending" };
+      }
+      await client.query(
+        `UPDATE auth.organization_invitation_resend_outbox
+         SET status = 'completed',
+             next_expires_at = $2,
+             completed_at = clock_timestamp(),
+             updated_at = clock_timestamp()
+         WHERE id = $1 AND status = 'provider_accepted'`,
+        [outboxId, invitationUpdate.rows[0].expiresAt],
+      );
+      await client.query("COMMIT");
+      transactionOpen = false;
+      return {
+        kind: "completed",
+        expiresAt: new Date(invitationUpdate.rows[0].expiresAt),
+      };
+    } catch (error) {
+      if (transactionOpen) await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async function getGenerationStats() {
+    const result = await pool.query(
+      `SELECT status, COUNT(*)::integer AS count
+       FROM auth.organization_invitation_resend_outbox
+       GROUP BY status
+       ORDER BY status`,
+    );
+    return result.rows.map((row) => ({
+      status: row.status,
+      count: Number(row.count),
+    }));
+  }
+
+  return {
+    consumeQuota,
+    claimGeneration,
+    markProviderAccepted,
+    markRetryable,
+    completeAcceptedGeneration,
+    getGenerationStats,
+  };
+}
