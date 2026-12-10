@@ -290,7 +290,7 @@ jobs:
         run: pnpm build
 
       - name: Install pinned Playwright cross-browser engines
-        run: npx --yes --package=playwright@1.65.2 -c 'playwright install --with-deps chromium firefox webkit'
+        run: npx --yes --package=playwright@1.65.2 -c 'playwright install chromium firefox webkit'
 
       - name: Smoke test API and authenticated approval dashboard in Chromium
         env:

@@ -7,10 +7,12 @@ import test from 'node:test';
 const repositoryRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const readRepositoryFile = (path) => readFile(resolve(repositoryRoot, path), 'utf8');
 
-test('CodeQL scans JavaScript and TypeScript on PRs, main pushes and a weekly schedule', async () => {
+test('CodeQL scans JavaScript and TypeScript on all PRs, main pushes and a weekly schedule', async () => {
   const workflow = await readRepositoryFile('.github/workflows/security.yml');
 
-  assert.match(workflow, /pull_request:\s*\n\s+branches:\s*\n\s+- main/);
+  // Security scanning runs on every pull request; only push events are main-scoped.
+  assert.match(workflow, /^  pull_request:\s*$/m);
+  assert.doesNotMatch(workflow, /^  pull_request:\s*\n\s+branches:/m);
   assert.match(workflow, /push:\s*\n\s+branches:\s*\n\s+- main/);
   assert.match(workflow, /schedule:\s*\n\s+- cron:/);
   assert.match(workflow, /languages:\s*javascript-typescript/);

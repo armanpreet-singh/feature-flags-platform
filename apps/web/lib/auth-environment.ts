@@ -1,4 +1,51 @@
+import { isValidTrustedInvitationResendIngressToken } from "./organization-invitation-ingress.mjs";
+import { isLoopbackWebOrigin } from "./web-origin.mjs";
+import { isLoopbackWebServerInvocation } from "./web-start-host.mjs";
+
 export type InvitationEmailMode = "disabled" | "resend" | "stub";
+
+export function isOrganizationInvitationResendRouteEnabled(
+  configuration: Pick<
+    BetterAuthEnvironment,
+    | "baseUrl"
+    | "invitationEmailMode"
+    | "invitationResendSingleInstanceConfirmed"
+    | "invitationResendIngressRateLimitConfirmed"
+    | "invitationResendIngressToken"
+    | "invitationResendLifetimePolicyConfirmed"
+    | "nodeEnvironment"
+    | "isLoopbackWebServerBinding"
+  >,
+): boolean {
+  if (configuration.invitationEmailMode === "stub") {
+    return (
+      (configuration.nodeEnvironment === "development" ||
+        configuration.nodeEnvironment === "test") &&
+      isLoopbackWebOrigin(configuration.baseUrl) &&
+      configuration.isLoopbackWebServerBinding
+    );
+  }
+  if (configuration.invitationEmailMode !== "resend") {
+    return false;
+  }
+
+  const knownRuntime = ["development", "test", "production"].includes(
+    configuration.nodeEnvironment ?? "",
+  );
+  const hasValidIngressToken = isValidTrustedInvitationResendIngressToken(
+    configuration.invitationResendIngressToken,
+  );
+
+  // Quotas and idempotency receipts are process-local, so real delivery is
+  // fail-closed unless every runtime has the same ingress and topology gates.
+  return (
+    knownRuntime &&
+    configuration.invitationResendSingleInstanceConfirmed &&
+    configuration.invitationResendIngressRateLimitConfirmed &&
+    hasValidIngressToken &&
+    configuration.invitationResendLifetimePolicyConfirmed
+  );
+}
 
 export interface BetterAuthEnvironment {
   secret: string;
@@ -6,6 +53,12 @@ export interface BetterAuthEnvironment {
   databaseUrl: string;
   jwtAudience: string;
   invitationEmailMode: InvitationEmailMode;
+  invitationResendSingleInstanceConfirmed: boolean;
+  invitationResendIngressRateLimitConfirmed: boolean;
+  invitationResendIngressToken?: string;
+  invitationResendLifetimePolicyConfirmed: boolean;
+  nodeEnvironment: string | undefined;
+  isLoopbackWebServerBinding: boolean;
   resendApiKey?: string;
   resendFromEmail?: string;
 }
@@ -26,6 +79,7 @@ function parseUrl(value: string | undefined): URL | undefined {
 
 export function loadBetterAuthEnvironment(
   source: EnvironmentSource = process.env,
+  runtimeArguments: string[] = process.argv,
 ): BetterAuthEnvironment {
   const invalidFields = new Set<string>();
   const secret = source.BETTER_AUTH_SECRET;
@@ -35,6 +89,17 @@ export function loadBetterAuthEnvironment(
   const resendApiKey = source.RESEND_API_KEY;
   const resendFromEmail = source.RESEND_FROM_EMAIL;
   const configuredEmailMode = source.ORGANIZATION_INVITATION_EMAIL_MODE;
+  const invitationResendSingleInstanceConfirmed =
+    source.ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED === "true";
+  const invitationResendIngressRateLimitConfirmed =
+    source.ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED === "true";
+  const invitationResendIngressToken =
+    source.ORGANIZATION_INVITATION_RESEND_INGRESS_TOKEN;
+  const invitationResendLifetimePolicyConfirmed =
+    source.ORGANIZATION_INVITATION_RESEND_LIFETIME_POLICY_CONFIRMED === "true";
+  const isLoopbackWebServerBinding =
+    source.FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED === "true" ||
+    isLoopbackWebServerInvocation(runtimeArguments);
   const invitationEmailMode =
     configuredEmailMode ??
     (resendApiKey || resendFromEmail ? "resend" : "disabled");
@@ -106,9 +171,16 @@ export function loadBetterAuthEnvironment(
 
   if (
     invitationEmailMode === "stub" &&
-    source.NODE_ENV === "production" &&
-    source.CI !== "true"
+    !(
+      (source.NODE_ENV === "development" || source.NODE_ENV === "test") &&
+      baseUrl &&
+      isLoopbackWebOrigin(baseUrl.origin) &&
+      isLoopbackWebServerBinding
+    )
   ) {
+    // Stub delivery is local-test-only. Production CI uses the development
+    // server path; no environment-variable combination can authorize a
+    // production stub adapter on a network-exposed Next.js process.
     invalidFields.add("ORGANIZATION_INVITATION_EMAIL_MODE");
   }
 
@@ -124,6 +196,12 @@ export function loadBetterAuthEnvironment(
     databaseUrl: source.AUTH_DATABASE_URL!,
     jwtAudience: jwtAudience!,
     invitationEmailMode: invitationEmailMode as InvitationEmailMode,
+    invitationResendSingleInstanceConfirmed,
+    invitationResendIngressRateLimitConfirmed,
+    ...(invitationResendIngressToken ? { invitationResendIngressToken } : {}),
+    invitationResendLifetimePolicyConfirmed,
+    nodeEnvironment: source.NODE_ENV,
+    isLoopbackWebServerBinding,
     ...(invitationEmailMode === "resend"
       ? { resendApiKey: resendApiKey!, resendFromEmail: resendFromEmail! }
       : {}),

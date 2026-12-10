@@ -1,4 +1,5 @@
-# Keep reviews focused and limit provider usage.
+# Default review size for all pull requests. PR #153 has a temporary per-workflow
+# exception in .github/workflows/robin.yml to review its complete ORG-010 diff.
 agent-mode: off
 max-diff-size: 120000
 max-comments: 12

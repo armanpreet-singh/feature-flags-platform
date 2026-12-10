@@ -5,7 +5,11 @@ import { redirect } from "next/navigation";
 
 import { OrganizationInvitationManager } from "@/components/organization-invitation-manager";
 import { OrganizationManager } from "@/components/organization-manager";
-import { auth, listPendingOrganizationInvitations } from "@/lib/auth";
+import {
+  auth,
+  listPendingOrganizationInvitations,
+  organizationInvitationResendEnabled,
+} from "@/lib/auth";
 import { resolveOrganizationInvitationPermissions } from "@/lib/organization-invitation-permissions.mjs";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +33,7 @@ export default async function OrganizationsPage() {
   const activeOrganizationId = session.session.activeOrganizationId ?? null;
   let canListInvitations = false;
   let canCancelInvitations = false;
+  let canCreateInvitations = false;
   let hasMorePendingInvitations = false;
   let pendingInvitations: {
     id: string;
@@ -59,8 +64,9 @@ export default async function OrganizationsPage() {
       // This app-owned bounded read can serve either role that manages
       // invitations; Better Auth's list endpoint itself only allows
       // invitation:create, so it is not used for this query.
+      canCreateInvitations = listPermission.success;
       const invitationPermissions = resolveOrganizationInvitationPermissions({
-        canCreate: listPermission.success,
+        canCreate: canCreateInvitations,
         canCancel: cancelPermission.success,
       });
       canListInvitations = invitationPermissions.canList;
@@ -87,6 +93,7 @@ export default async function OrganizationsPage() {
       console.warn("Organization invitation permission or listing check failed.");
       canListInvitations = false;
       canCancelInvitations = false;
+      canCreateInvitations = false;
       hasMorePendingInvitations = false;
       pendingInvitations = [];
     }
@@ -119,6 +126,7 @@ export default async function OrganizationsPage() {
             key={activeOrganizationId}
             invitations={pendingInvitations}
             canCancel={canCancelInvitations}
+            canResend={canCreateInvitations && organizationInvitationResendEnabled}
             hasMore={hasMorePendingInvitations}
           />
         ) : null}

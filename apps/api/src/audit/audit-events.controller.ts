@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Param,
+  UnauthorizedException,
   Query,
   Req,
 } from "@nestjs/common";
@@ -24,10 +25,10 @@ export class AuditEventsController {
   ) {
     // RequireOrganizationPermission runs BearerAuthGuard first and guarantees
     // the verified principal is attached before this handler executes.
-    return this.auditEvents.list(
-      request.principal!,
-      organizationId,
-      query,
-    );
+    const principal = request.principal;
+    if (!principal) {
+      throw new UnauthorizedException("A verified principal is required.");
+    }
+    return this.auditEvents.list(principal, organizationId, query);
   }
 }

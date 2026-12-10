@@ -17,6 +17,7 @@ export interface OrganizationInvitationEmailData {
   readonly invitation: {
     readonly expiresAt: Date | string;
   };
+  readonly idempotencyKey?: string;
   readonly inviter: {
     readonly user: {
       readonly name?: string | null;
@@ -25,11 +26,19 @@ export interface OrganizationInvitationEmailData {
   };
 }
 
-interface CreateInvitationEmailSenderOptions {
-  readonly configuration: OrganizationInvitationEmailConfiguration;
-  readonly cancelInvitation: (invitationId: string) => Promise<boolean>;
-  readonly fetchImplementation?: typeof fetch;
-}
+type CreateInvitationEmailSenderOptions =
+  | {
+      readonly configuration: OrganizationInvitationEmailConfiguration;
+      readonly failureMode: "preserve";
+      readonly cancelInvitation?: never;
+      readonly fetchImplementation?: typeof fetch;
+    }
+  | {
+      readonly configuration: OrganizationInvitationEmailConfiguration;
+      readonly failureMode?: "cancel";
+      readonly cancelInvitation: (invitationId: string) => Promise<boolean>;
+      readonly fetchImplementation?: typeof fetch;
+    };
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => {
@@ -58,6 +67,7 @@ function invitationExpiryLabel(value: Date | string): string {
 export function createOrganizationInvitationEmailSender({
   configuration,
   cancelInvitation,
+  failureMode = "cancel",
   fetchImplementation = fetch,
 }: CreateInvitationEmailSenderOptions) {
   return async (data: OrganizationInvitationEmailData): Promise<void> => {
@@ -109,7 +119,7 @@ export function createOrganizationInvitationEmailSender({
         headers: {
           authorization: "Bearer " + configuration.resendApiKey,
           "content-type": "application/json",
-          "idempotency-key": "organization-invitation/" + data.id,
+          "idempotency-key": data.idempotencyKey ?? "organization-invitation/" + data.id,
         },
         body: JSON.stringify({
           from: configuration.resendFromEmail,
@@ -125,8 +135,16 @@ export function createOrganizationInvitationEmailSender({
         throw new Error("Invitation email provider rejected the request.");
       }
     } catch {
+      if (failureMode === "preserve") {
+        throw new Error(
+          "Invitation email delivery failed; the pending invitation remains unchanged.",
+        );
+      }
+
       try {
-        const canceled = await cancelInvitation(data.id);
+        const canceled = cancelInvitation
+          ? await cancelInvitation(data.id)
+          : false;
         if (!canceled) {
           throw new Error("Cancellation was not confirmed.");
         }
