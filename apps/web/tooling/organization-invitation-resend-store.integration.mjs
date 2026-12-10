@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 
@@ -75,8 +75,11 @@ export async function verifyOrganizationInvitationResendStore({
     max: 2,
     connectionTimeoutMillis: 5_000,
   });
-  const firstStore = createOrganizationInvitationResendStore(pool);
-  const secondStore = createOrganizationInvitationResendStore(secondPool);
+  const firstStore = createOrganizationInvitationResendStore(pool, storeOptions);
+  const subjectHashSecret = process.env.BETTER_AUTH_SECRET;
+  assert.ok(subjectHashSecret && subjectHashSecret.length >= 32);
+  const storeOptions = { subjectHashSecret };
+  const secondStore = createOrganizationInvitationResendStore(secondPool, storeOptions);
   const createdInvitationIds = [];
   const quotaSubjects = [];
   const workers = [];
@@ -366,6 +369,7 @@ export async function verifyOrganizationInvitationResendStore({
     // must block later-hour sends until an operator resolves it.
     const retryLimitInvitationId = await makeInvitation("retry-limit");
     const retryStore = createOrganizationInvitationResendStore(secondPool, {
+      ...storeOptions,
       maxGenerationAttempts: 1,
     });
     const retryInput = generation(new Date(currentHour), retryLimitInvitationId);
@@ -412,7 +416,10 @@ export async function verifyOrganizationInvitationResendStore({
     }
     if (quotaSubjects.length > 0) {
       const hashes = quotaSubjects.map((subjectId) =>
-        createHash("sha256").update(subjectId).digest("hex"),
+        createHmac("sha256", subjectHashSecret)
+          .update("feature-flags:organization-invitation-resend:quota-subject:v1:")
+          .update(subjectId)
+          .digest("hex"),
       );
       await pool.query(
         "DELETE FROM auth.organization_invitation_resend_quota_window WHERE subject_hash = ANY($1::char(64)[])",
