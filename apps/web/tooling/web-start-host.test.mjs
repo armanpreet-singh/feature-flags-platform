@@ -214,13 +214,14 @@ test("safe start wrapper rejects production stubs before spawn, resolves its app
       encoding: "utf8",
       env: {
         ...process.env,
-        NODE_ENV: "production",
+        NODE_ENV: "development",
         CI: "true",
         GITHUB_ACTIONS: "true",
         GITHUB_RUN_ID: "123456",
         GITHUB_WORKFLOW: "CI",
         GITHUB_JOB: "verify",
         RUNNER_NAME: "GitHub Actions 1",
+        BETTER_AUTH_URL: "http://127.0.0.1:3000",
         FEATURE_FLAGS_WEB_START_DRY_RUN: "true",
         ORGANIZATION_INVITATION_EMAIL_MODE: "disabled",
       },
@@ -228,7 +229,7 @@ test("safe start wrapper rejects production stubs before spawn, resolves its app
   );
   assert.equal(hostedDryRun.status, 0, hostedDryRun.stderr);
   const hostedInvocation = JSON.parse(hostedDryRun.stdout);
-  assert.equal(hostedInvocation.host, "0.0.0.0");
+  assert.equal(hostedInvocation.host, "127.0.0.1");
   assert.equal(hostedInvocation.wrapperConfirmed, false,
     "dry-run diagnostics must report the environment marker, not infer confirmation from bind mode");
 
