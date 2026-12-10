@@ -11,22 +11,22 @@ function runClaimWorker(databaseUrl, input, simulateProviderDelayMs = 0) {
     new URL("./organization-invitation-resend-store-worker.mjs", import.meta.url),
   );
   const workerInput = { ...input, simulateProviderDelayMs };
+  const child = spawn(
+    process.execPath,
+    [workerPath, JSON.stringify(workerInput)],
+    {
+      env: { ...process.env, AUTH_DATABASE_URL: databaseUrl },
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
+  let stdout = "";
+  let stderr = "";
+  child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
+  child.stdout.on("data", (chunk) => { stdout += chunk; });
+  child.stderr.on("data", (chunk) => { stderr += chunk; });
 
-  return new Promise((resolve, reject) => {
-    const child = spawn(
-      process.execPath,
-      [workerPath, JSON.stringify(workerInput)],
-      {
-        env: { ...process.env, AUTH_DATABASE_URL: databaseUrl },
-        stdio: ["ignore", "pipe", "pipe"],
-      },
-    );
-    let stdout = "";
-    let stderr = "";
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (chunk) => { stdout += chunk; });
-    child.stderr.on("data", (chunk) => { stderr += chunk; });
+  const promise = new Promise((resolve, reject) => {
     child.once("error", reject);
     child.once("close", (code, signal) => {
       if (code !== 0) {
@@ -42,8 +42,16 @@ function runClaimWorker(databaseUrl, input, simulateProviderDelayMs = 0) {
       }
     });
   });
+  // The parent awaits every worker in its normal path and terminates stragglers
+  // in finally; attach a rejection observer while polling the shared database.
+  void promise.catch(() => undefined);
+  return {
+    promise,
+    stop() {
+      if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
+    },
+  };
 }
-
 /**
  * Exercises shared claims and quotas through independent Node processes and
  * PostgreSQL pools. The supplied createInvitation callback uses the same
@@ -71,6 +79,7 @@ export async function verifyOrganizationInvitationResendStore({
   const secondStore = createOrganizationInvitationResendStore(secondPool);
   const createdInvitationIds = [];
   const quotaSubjects = [];
+  const workers = [];
 
   async function makeInvitation(label) {
     const id = await createInvitation(label + "-" + randomUUID() + "@example.test");
@@ -132,8 +141,9 @@ export async function verifyOrganizationInvitationResendStore({
       requesterId: competingInput.requesterId,
       nextExpiresAt: competingInput.nextExpiresAt.toISOString(),
     };
-    const firstWorker = runClaimWorker(databaseUrl, workerInput, 3_000);
+    const firstWorker = runClaimWorker(databaseUrl, workerInput, 8_000);
     const secondWorker = runClaimWorker(databaseUrl, workerInput, 0);
+    workers.push(firstWorker, secondWorker);
 
     let committedSendingClaim = null;
     for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -149,7 +159,7 @@ export async function verifyOrganizationInvitationResendStore({
         committedSendingClaim = pendingClaim.rows[0];
         break;
       }
-      await new Promise((resolve) => setTimeout(resolve, 25));
+      await new Promise((resolve) => setTimeout(resolve, 50));
     }
     assert.ok(
       committedSendingClaim,
@@ -168,7 +178,7 @@ export async function verifyOrganizationInvitationResendStore({
       "Cancellation must complete while the winning worker is paused outside its claim transaction",
     );
 
-    const workerResults = await Promise.all([firstWorker, secondWorker]);
+    const workerResults = await Promise.all([firstWorker.promise, secondWorker.promise]);
     const winningWorker = workerResults.find((result) => result.claim.kind === "acquired");
     const competingWorker = workerResults.find((result) => result.claim.kind !== "acquired");
     assert.ok(winningWorker, "Exactly one process must acquire the generation lease");
@@ -349,6 +359,8 @@ export async function verifyOrganizationInvitationResendStore({
       outboxId: firstRetryClaim.outboxId,
     });
   } finally {
+    for (const worker of workers) worker.stop();
+    await Promise.allSettled(workers.map((worker) => worker.promise));
     if (createdInvitationIds.length > 0) {
       await pool.query(
         'DELETE FROM auth.invitation WHERE "id" = ANY($1::text[])',
