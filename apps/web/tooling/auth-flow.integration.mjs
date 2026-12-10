@@ -773,7 +773,7 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   );
 
   // A prior expiry that exceeds the hourly bucket must not suppress the first
-  // explicit resend; an in-process generation receipt suppresses its duplicate.
+  // explicit resend; the durable generation row suppresses its duplicate.
   const longExpiryEmail = "long-expiry-" + randomUUID() + "@example.test";
   const longExpiryCreate = await postInvitationAction(
     "organization/invite-member",
@@ -797,8 +797,9 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   assert.equal(longExpiryRepeatData.resent, false);
   assert.equal(longExpiryRepeatData.expiresAt, longExpiryData.expiresAt);
 
-  // Concurrent requests serialize on the invitation row: at most one reaches
-  // the sender in this hour, and the other returns the generation receipt.
+  // Concurrent requests serialize only their short claim transactions.
+  // One request reaches the provider; the other receives retryable capacity
+  // while the durable lease is active, then can reuse the completed receipt.
   const concurrentEmail = "concurrent-resend-" + randomUUID() + "@example.test";
   const concurrentCreate = await postInvitationAction(
     "organization/invite-member",
@@ -810,17 +811,25 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     resendInvitationAction(ownerCookie, concurrentInvitation.id),
     resendInvitationAction(ownerCookie, concurrentInvitation.id),
   ]);
-  assert.deepEqual(concurrentResends.map((response) => response.status), [200, 200]);
-  const concurrentPayloads = await Promise.all(concurrentResends.map((response) => response.json()));
   assert.deepEqual(
-    concurrentPayloads.map((payload) => payload.resent).sort(),
-    [false, true],
-    "Concurrent resend attempts must send only one provider message",
+    concurrentResends.map((response) => response.status).sort((a, b) => a - b),
+    [200, 503],
+    "Only one concurrent request sends; the other is asked to retry after the active lease",
   );
+  const successfulConcurrentResend = concurrentResends.find((response) => response.status === 200);
+  const busyConcurrentResend = concurrentResends.find((response) => response.status === 503);
+  const successfulConcurrentPayload = await successfulConcurrentResend.json();
+  const busyConcurrentPayload = await busyConcurrentResend.json();
+  assert.equal(successfulConcurrentPayload.resent, true);
+  assert.match(busyConcurrentPayload.message, /temporarily|try again/i);
+  const concurrentRetry = await resendInvitationAction(ownerCookie, concurrentInvitation.id);
+  assert.equal(concurrentRetry.status, 200);
+  const concurrentRetryPayload = await concurrentRetry.json();
+  assert.equal(concurrentRetryPayload.resent, false);
   assert.equal(
-    concurrentPayloads[0].expiresAt,
-    concurrentPayloads[1].expiresAt,
-    "Concurrent resend attempts must converge on the same stored expiry",
+    concurrentRetryPayload.expiresAt,
+    successfulConcurrentPayload.expiresAt,
+    "A retry after provider acceptance must reuse the completed durable receipt",
   );
 
   // Force the first resend expiry COMMIT to fail after the stub sender accepts.
