@@ -169,6 +169,7 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
       // within this short transaction, then the generation claim commits
       // before provider I/O. Lifecycle mutations use the same invitation ->
       // outbox lock order through the migration trigger.
+      const invitationLockStartedAt = Date.now();
       const invitationLock = await client.query(
         `SELECT "status"
          FROM auth.invitation
@@ -176,6 +177,15 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
          FOR UPDATE`,
         [invitationId, organizationId],
       );
+      const invitationLockWaitMs = Date.now() - invitationLockStartedAt;
+      if (invitationLockWaitMs >= 500) {
+        console.warn("Organization invitation resend lock wait observed.", {
+          invitationLockWaitMs,
+          resendPoolTotalCount: pool.totalCount ?? null,
+          resendPoolIdleCount: pool.idleCount ?? null,
+          resendPoolWaitingCount: pool.waitingCount ?? null,
+        });
+      }
       if (!invitationLock.rows[0]) {
         await client.query("COMMIT");
         transactionOpen = false;
