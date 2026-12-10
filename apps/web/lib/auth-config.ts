@@ -356,6 +356,9 @@ export async function resendPendingOrganizationInvitation(
   if (claim.kind === "expired") {
     throw new OrganizationInvitationResendError("expired");
   }
+  if (claim.kind === "failed") {
+    throw new OrganizationInvitationResendError("delivery_failed");
+  }
   if (claim.kind === "completed") {
     return { expiresAt: claim.expiresAt, resent: false };
   }
