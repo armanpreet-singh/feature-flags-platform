@@ -602,7 +602,7 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
            )::integer AS expired_lease_count,
            COUNT(*) FILTER (
              WHERE status = 'provider_accepted'
-               AND created_at <= clock_timestamp() - INTERVAL '5 minutes'
+               AND provider_accepted_at <= clock_timestamp() - INTERVAL '5 minutes'
            )::integer AS provider_accepted_over_5m
          FROM auth.organization_invitation_resend_outbox
          GROUP BY status
