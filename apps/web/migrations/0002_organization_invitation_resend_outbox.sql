@@ -34,6 +34,23 @@ CREATE TABLE IF NOT EXISTS auth.organization_invitation_resend_outbox (
     UNIQUE (organization_id, invitation_id, generation_at)
 );
 
+ALTER TABLE auth.organization_invitation_resend_outbox
+  ADD COLUMN IF NOT EXISTS next_attempt_at timestamptz NOT NULL DEFAULT clock_timestamp();
+
+ALTER TABLE auth.organization_invitation_resend_outbox
+  DROP CONSTRAINT IF EXISTS organization_invitation_resend_outbox_status_check;
+ALTER TABLE auth.organization_invitation_resend_outbox
+  ADD CONSTRAINT organization_invitation_resend_outbox_status_check
+  CHECK (status IN (
+    'sending',
+    'provider_accepted',
+    'completed',
+    'retryable',
+    'failed',
+    'cancelled',
+    'accepted_not_pending'
+  ));
+
 CREATE INDEX IF NOT EXISTS organization_invitation_resend_outbox_lease_idx
   ON auth.organization_invitation_resend_outbox (status, lease_expires_at);
 
@@ -52,6 +69,10 @@ CREATE TABLE IF NOT EXISTS auth.organization_invitation_resend_quota_window (
   updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY (subject_hash, quota_kind, hour_start)
 );
+
+ALTER TABLE auth.organization_invitation_resend_quota_window
+  ADD COLUMN IF NOT EXISTS denied_count integer NOT NULL DEFAULT 0
+  CHECK (denied_count >= 0);
 
 CREATE INDEX IF NOT EXISTS organization_invitation_resend_quota_window_retention_idx
   ON auth.organization_invitation_resend_quota_window (hour_start);
