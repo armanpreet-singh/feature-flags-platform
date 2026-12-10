@@ -19,7 +19,9 @@ export function isLoopbackWebServerInvocation(argv = process.argv) {
     }
   }
   if (!hostname) return false;
-  const normalized = hostname.replace(/^\\[|\\]$/g, "");
+  const normalized = hostname.startsWith("[") && hostname.endsWith("]")
+    ? hostname.slice(1, -1)
+    : hostname;
   const origin = normalized.includes(":")
     ? "http://[" + normalized + "]:3000"
     : "http://" + normalized + ":3000";
