@@ -126,7 +126,17 @@ export async function verifyOrganizationInvitationResendStore({
       "provider_accepted",
     );
 
-    const afterRestart = await secondStore.claimGeneration(recoveryInput);
+    // The original invitation expiry can pass while a provider-accepted
+    // outbox row awaits reconciliation after a process restart. Existing
+    // accepted work must still converge; this must not become a new send.
+    await pool.query(
+      'UPDATE auth.invitation SET "expiresAt" = clock_timestamp() - INTERVAL \'1 minute\' WHERE "id" = $1',
+      [recoveryInvitationId],
+    );
+    const afterRestart = await secondStore.claimGeneration({
+      ...recoveryInput,
+      allowCreate: false,
+    });
     assert.equal(afterRestart.kind, "accepted");
     assert.equal(afterRestart.outboxId, recoveryClaim.outboxId);
     const reconciled = await secondStore.completeAcceptedGeneration({
@@ -203,6 +213,24 @@ export async function verifyOrganizationInvitationResendStore({
       priorInput.nextExpiresAt.getTime(),
       "Cross-hour recovery persists the original accepted generation expiry",
     );
+
+    const expiredWithoutClaimId = await makeInvitation("expired-without-claim");
+    await pool.query(
+      'UPDATE auth.invitation SET "expiresAt" = clock_timestamp() - INTERVAL \'1 minute\' WHERE "id" = $1',
+      [expiredWithoutClaimId],
+    );
+    const expiredWithoutClaim = await secondStore.claimGeneration({
+      ...generation(new Date(currentHour), expiredWithoutClaimId),
+      allowCreate: false,
+    });
+    assert.deepEqual(expiredWithoutClaim, { kind: "expired" });
+    const absentExpiredClaim = await pool.query(
+      `SELECT COUNT(*)::integer AS count
+       FROM auth.organization_invitation_resend_outbox
+       WHERE invitation_id = $1`,
+      [expiredWithoutClaimId],
+    );
+    assert.equal(absentExpiredClaim.rows[0].count, 0, "Expired invitations without prior claims must not create outbox rows");
   } finally {
     if (createdInvitationIds.length > 0) {
       await pool.query(
