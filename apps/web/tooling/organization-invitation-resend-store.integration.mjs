@@ -327,6 +327,40 @@ export async function verifyOrganizationInvitationResendStore({
     );
     assert.equal(absentExpiredClaim.rows[0].count, 0, "Expired invitations without prior claims must not create outbox rows");
 
+    const expiredRetryInvitationId = await makeInvitation("expired-retryable-claim");
+    const expiredRetryInput = generation(new Date(currentHour), expiredRetryInvitationId);
+    const expiredRetryClaim = await firstStore.claimGeneration(expiredRetryInput);
+    assert.equal(expiredRetryClaim.kind, "acquired");
+    assert.equal(
+      await firstStore.markRetryable({
+        outboxId: expiredRetryClaim.outboxId,
+        leaseToken: expiredRetryClaim.leaseToken,
+        failureCode: "simulated_provider_failure",
+      }),
+      true,
+    );
+    await pool.query(
+      'UPDATE auth.invitation SET "expiresAt" = clock_timestamp() - INTERVAL \'1 minute\' WHERE "id" = $1',
+      [expiredRetryInvitationId],
+    );
+    const expiredRetryAttempt = await secondStore.claimGeneration({
+      ...generation(new Date(currentHour + 60 * 60 * 1_000), expiredRetryInvitationId),
+      allowCreate: false,
+    });
+    assert.deepEqual(expiredRetryAttempt, {
+      kind: "expired",
+      outboxId: expiredRetryClaim.outboxId,
+    });
+    const retainedExpiredRetry = await pool.query(
+      `SELECT status, attempt_count
+       FROM auth.organization_invitation_resend_outbox
+       WHERE id = $1`,
+      [expiredRetryClaim.outboxId],
+    );
+    assert.equal(retainedExpiredRetry.rows[0].status, "retryable");
+    assert.equal(retainedExpiredRetry.rows[0].attempt_count, 1,
+      "An expired invitation must not reclaim or increment an unaccepted retryable provider attempt");
+
     // Retry backoff is durable and generation attempts are bounded. A second
     // process must observe the cooldown, and a terminal failed generation
     // must block later-hour sends until an operator resolves it.
