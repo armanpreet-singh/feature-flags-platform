@@ -67,7 +67,6 @@ BEGIN
         WHEN status = 'provider_accepted' THEN 'accepted_not_pending'
         ELSE 'cancelled'
       END,
-      lease_token = NULL,
       lease_expires_at = NULL,
       updated_at = clock_timestamp()
     WHERE invitation_id = NEW."id"
