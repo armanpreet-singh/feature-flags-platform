@@ -18,7 +18,8 @@
     "test:operations": "node --test ./tooling/operations-dashboard.test.mjs",
     "test:approvals": "node --test ./tooling/approval-dashboard.test.mjs",
     "test:approval-browser": "node tooling/approval-dashboard.browser-e2e.mjs",
-    "auth:resend-outbox:report": "node ./tooling/organization-invitation-resend-outbox-report.mjs"
+    "auth:resend-outbox:report": "node ./tooling/organization-invitation-resend-outbox-report.mjs",
+    "auth:resend-outbox:cleanup": "node ./tooling/cleanup-organization-invitation-resend-quotas.mjs"
   },
   "dependencies": {
     "better-auth": "1.7.25",
