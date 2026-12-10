@@ -360,6 +360,9 @@ export async function resendPendingOrganizationInvitation(
       allowCreate: !invitationAlreadyExpired,
     });
   } catch (error) {
+    if (error instanceof OrganizationInvitationResendError) {
+      throw error;
+    }
     console.warn("Organization invitation resend durable claim unavailable.", {
       errorName: error instanceof Error ? error.name : "unknown",
       resendPool: getInvitationResendPoolSnapshot(),
