@@ -111,6 +111,7 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
       requesterId,
       nextExpiresAt,
       leaseMs = defaultLeaseMs,
+      allowCreate = true,
     } = input ?? {};
     if (!organizationId || !invitationId || !requesterId) {
       throw new TypeError("organizationId, invitationId and requesterId are required.");
@@ -200,6 +201,37 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
           nextExpiresAt: new Date(reclaimed.rows[0].next_expires_at),
           attemptCount: Number(reclaimed.rows[0].attempt_count),
         };
+      }
+
+      if (allowCreate === false) {
+        const existingResult = await client.query(
+          `SELECT id, status, next_expires_at
+           FROM auth.organization_invitation_resend_outbox
+           WHERE organization_id = $1 AND invitation_id = $2 AND generation_at = $3
+           FOR UPDATE`,
+          [organizationId, invitationId, generationAt],
+        );
+        const existing = existingResult.rows[0];
+        await client.query("COMMIT");
+        transactionOpen = false;
+        if (existing?.status === "completed") {
+          return {
+            kind: "completed",
+            outboxId: existing.id,
+            expiresAt: new Date(existing.next_expires_at),
+          };
+        }
+        if (existing?.status === "provider_accepted") {
+          return {
+            kind: "accepted",
+            outboxId: existing.id,
+            expiresAt: new Date(existing.next_expires_at),
+          };
+        }
+        if (existing?.status === "cancelled" || existing?.status === "accepted_not_pending") {
+          return { kind: "not_pending", outboxId: existing.id };
+        }
+        return { kind: "expired" };
       }
 
       const inserted = await client.query(
