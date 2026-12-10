@@ -164,7 +164,7 @@ test("rejects an invalid Resend sender address", () => {
   );
 });
 
-test("permits stub delivery in development and explicitly confirmed GitHub Actions CI only", () => {
+test("permits stub delivery only in loopback development/test runtimes", () => {
   assert.equal(
     loadBetterAuthEnvironment({
       ...validEnvironment,
@@ -215,51 +215,24 @@ test("permits stub delivery in development and explicitly confirmed GitHub Actio
     "IPv6 loopback must be recognized as local stub development",
   );
 
-  const ciStub = loadBetterAuthEnvironment({
+  const spoofableProductionStub = {
     ...validEnvironment,
     BETTER_AUTH_URL: "https://auth.example.test",
     NODE_ENV: "production",
     CI: "true",
     GITHUB_ACTIONS: "true",
-    FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
     GITHUB_RUN_ID: "123456",
     GITHUB_WORKFLOW: "CI",
     GITHUB_JOB: "verify",
     RUNNER_NAME: "GitHub Actions 1",
+    FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
     ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED: "true",
     ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
-  });
-  assert.equal(ciStub.invitationEmailMode, "stub");
-  assert.equal(isOrganizationInvitationResendRouteEnabled(ciStub), true);
-
+  };
   assert.throws(
-    () => loadBetterAuthEnvironment({
-      ...validEnvironment,
-      BETTER_AUTH_URL: "https://auth.example.test",
-      NODE_ENV: "production",
-      CI: "true",
-      GITHUB_ACTIONS: "true",
-      GITHUB_RUN_ID: "123456",
-      GITHUB_WORKFLOW: "CI",
-      GITHUB_JOB: "verify",
-      RUNNER_NAME: "GitHub Actions 1",
-      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
-    }),
+    () => loadBetterAuthEnvironment(spoofableProductionStub),
     /ORGANIZATION_INVITATION_EMAIL_MODE/,
-    "Production CI stub requires its explicit test-only flag",
-  );
-  assert.throws(
-    () => loadBetterAuthEnvironment({
-      ...validEnvironment,
-      BETTER_AUTH_URL: "https://auth.example.test",
-      NODE_ENV: "production",
-      CI: "true",
-      GITHUB_ACTIONS: "false",
-      ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED: "true",
-      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
-    }),
-    /ORGANIZATION_INVITATION_EMAIL_MODE/,
-    "A generic CI=true host must not enable production stub delivery",
+    "Production stub delivery must remain disabled even when launcher-supplied CI flags are present",
   );
 });
 
@@ -352,53 +325,33 @@ test("enables the resend route only in known safe runtime modes", () => {
     "Development real resend must remain disabled without the ingress secret",
   );
 
-  const stub = loadBetterAuthEnvironment({
-    ...validEnvironment,
-    BETTER_AUTH_URL: "https://auth.example.test",
-    NODE_ENV: "production",
-    CI: "true",
-    GITHUB_ACTIONS: "true",
-    FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
-    GITHUB_RUN_ID: "123456",
-    GITHUB_WORKFLOW: "CI",
-    GITHUB_JOB: "verify",
-    RUNNER_NAME: "GitHub Actions 1",
-    ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED: "true",
-    ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
-  });
-  assert.equal(isOrganizationInvitationResendRouteEnabled(stub), true);
   assert.equal(
-    isOrganizationInvitationResendRouteEnabled({ ...stub, isCi: false }),
-    false,
+    isOrganizationInvitationResendRouteEnabled(loadBetterAuthEnvironment({
+      ...validEnvironment,
+      BETTER_AUTH_URL: "http://127.0.0.1:3000",
+      NODE_ENV: "development",
+      FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
+      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+    })),
+    true,
+    "Only loopback development stub mode enables invitation resend",
   );
-  assert.equal(
-    isOrganizationInvitationResendRouteEnabled({ ...stub, isGitHubActions: false }),
-    false,
-    "A production host with CI=true must not enable fake resend delivery",
-  );
-  assert.equal(
-    isOrganizationInvitationResendRouteEnabled({ ...stub, isWebStartWrapperConfirmed: false }),
-    false,
-    "Production stub must require a validated wrapper marker",
-  );
-  assert.equal(
-    isOrganizationInvitationResendRouteEnabled({ ...stub, isGitHubActionsRunner: false }),
-    false,
-    "A production CI-like host without GitHub runner metadata must not enable stub delivery",
-  );
-  assert.equal(
-    isOrganizationInvitationResendRouteEnabled({ ...stub, isResendCiStubConfirmed: false }),
-    false,
-  );
-
   assert.throws(
     () => loadBetterAuthEnvironment({
       ...validEnvironment,
       BETTER_AUTH_URL: "https://auth.example.test",
       NODE_ENV: "production",
-      CI: "false",
+      CI: "true",
+      GITHUB_ACTIONS: "true",
+      GITHUB_RUN_ID: "123456",
+      GITHUB_WORKFLOW: "CI",
+      GITHUB_JOB: "verify",
+      RUNNER_NAME: "GitHub Actions 1",
+      FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
+      ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED: "true",
       ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
     }),
     /ORGANIZATION_INVITATION_EMAIL_MODE/,
+    "No production environment may enable the stub resend route",
   );
 });
