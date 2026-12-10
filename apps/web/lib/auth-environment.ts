@@ -22,20 +22,10 @@ export function isOrganizationInvitationResendRouteEnabled(
 ): boolean {
   if (configuration.invitationEmailMode === "stub") {
     return (
-      (
-        (configuration.nodeEnvironment === "development" ||
-          configuration.nodeEnvironment === "test") &&
-        isLoopbackWebOrigin(configuration.baseUrl) &&
-        configuration.isWebStartWrapperConfirmed
-      ) ||
-      (
-        configuration.nodeEnvironment === "production" &&
-        configuration.isCi &&
-        configuration.isGitHubActions &&
-        configuration.isGitHubActionsRunner &&
-        configuration.isWebStartWrapperConfirmed &&
-        configuration.isResendCiStubConfirmed
-      )
+      (configuration.nodeEnvironment === "development" ||
+        configuration.nodeEnvironment === "test") &&
+      isLoopbackWebOrigin(configuration.baseUrl) &&
+      configuration.isWebStartWrapperConfirmed
     );
   }
   if (configuration.invitationEmailMode !== "resend") {
@@ -187,24 +177,15 @@ export function loadBetterAuthEnvironment(
   if (
     invitationEmailMode === "stub" &&
     !(
-      (
-        (source.NODE_ENV === "development" || source.NODE_ENV === "test") &&
-        baseUrl &&
-        isLoopbackWebOrigin(baseUrl.origin) &&
-        source.FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED === "true"
-      ) ||
-      (
-        source.NODE_ENV === "production" &&
-        source.CI === "true" &&
-        source.GITHUB_ACTIONS === "true" &&
-        Boolean(source.GITHUB_RUN_ID && source.GITHUB_WORKFLOW && source.GITHUB_JOB && source.RUNNER_NAME) &&
-        source.FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED === "true" &&
-        isResendCiStubConfirmed
-      )
+      (source.NODE_ENV === "development" || source.NODE_ENV === "test") &&
+      baseUrl &&
+      isLoopbackWebOrigin(baseUrl.origin) &&
+      source.FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED === "true"
     )
   ) {
-    // Stub email is a loopback-only local test adapter or an explicitly
-    // isolated GitHub Actions exception. Unknown/preview/hosted runtimes fail closed.
+    // Stub delivery is local-test-only. Production CI uses the development
+    // server path; no environment-variable combination can authorize a
+    // production stub adapter on a network-exposed Next.js process.
     invalidFields.add("ORGANIZATION_INVITATION_EMAIL_MODE");
   }
 
