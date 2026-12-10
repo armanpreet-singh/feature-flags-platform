@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Pool } from "pg";
 
 import { createOrganizationInvitationResendStore } from "../lib/organization-invitation-resend-store.mjs";
