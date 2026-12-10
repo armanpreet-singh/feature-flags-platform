@@ -15,7 +15,7 @@
     "smoke": "bash tooling/smoke-apps.sh",
     "test:sdk": "pnpm --filter @feature-flags/sdk build && pnpm --filter @feature-flags/sdk test",
     "test:react-sdk": "pnpm --filter @feature-flags/react test",
-    "lint": "pnpm dlx @biomejs/biome@2.6.10 lint ."
+    "lint": "pnpm dlx @biomejs/biome@2.6.10 lint . --max-diagnostics=1000"
   },
   "devDependencies": {
     "typescript": "7.0.2"
