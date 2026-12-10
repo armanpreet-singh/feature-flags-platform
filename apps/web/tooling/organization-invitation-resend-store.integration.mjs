@@ -1,0 +1,168 @@
+import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+import { Pool } from "pg";
+
+import { createOrganizationInvitationResendStore } from "../lib/organization-invitation-resend-store.mjs";
+
+/**
+ * Exercises shared claims and quotas through two independent PostgreSQL pools.
+ * The supplied createInvitation callback uses the same Better Auth fixture
+ * session as the surrounding auth-flow integration test.
+ */
+export async function verifyOrganizationInvitationResendStore({
+  databaseUrl,
+  pool,
+  organizationId,
+  ownerUserId,
+  createInvitation,
+}) {
+  assert.ok(databaseUrl);
+  assert.ok(pool);
+  assert.equal(typeof createInvitation, "function");
+
+  const secondPool = new Pool({
+    connectionString: databaseUrl,
+    max: 2,
+    connectionTimeoutMillis: 5_000,
+  });
+  const firstStore = createOrganizationInvitationResendStore(pool);
+  const secondStore = createOrganizationInvitationResendStore(secondPool);
+  const createdInvitationIds = [];
+
+  async function makeInvitation(label) {
+    const id = await createInvitation(label + "-" + randomUUID() + "@example.test");
+    assert.equal(typeof id, "string");
+    createdInvitationIds.push(id);
+    return id;
+  }
+
+  function generation(at, invitationId) {
+    return {
+      organizationId,
+      invitationId,
+      generationAt: at,
+      generationDigest: createHash("sha256")
+        .update(organizationId + "|" + invitationId + "|" + randomUUID())
+        .digest("hex"),
+      requesterId: ownerUserId,
+      nextExpiresAt: new Date(Date.now() + 8 * 24 * 60 * 60 * 1_000),
+    };
+  }
+
+  try {
+    // Two independent application pools must share the same per-user quota.
+    const quotaSubject = "durable-resend-quota-" + randomUUID();
+    const quotaResults = await Promise.all([
+      firstStore.consumeQuota(quotaSubject, "request", 2),
+      secondStore.consumeQuota(quotaSubject, "request", 2),
+    ]);
+    assert.deepEqual(
+      quotaResults.map((result) => result.allowed),
+      [true, true],
+    );
+    assert.deepEqual(
+      quotaResults.map((result) => result.count).sort((a, b) => a - b),
+      [1, 2],
+      "Concurrent writes from independent pools must increment one shared counter",
+    );
+    const quotaDenied = await firstStore.consumeQuota(quotaSubject, "request", 2);
+    assert.equal(quotaDenied.allowed, false);
+    assert.ok(quotaDenied.retryAfterSeconds > 0);
+    const providerQuota = await secondStore.consumeQuota(quotaSubject, "provider", 10);
+    assert.equal(providerQuota.allowed, true, "Request and provider budgets are separate shared quota kinds");
+
+    // A durable generation row is the cross-instance serialization point.
+    const competingInvitationId = await makeInvitation("competing-generation");
+    const competingAt = new Date(
+      Math.floor(Date.now() / (60 * 60 * 1_000)) * (60 * 60 * 1_000),
+    );
+    const competingInput = generation(competingAt, competingInvitationId);
+    const competingClaims = await Promise.all([
+      firstStore.claimGeneration(competingInput),
+      secondStore.claimGeneration(competingInput),
+    ]);
+    assert.deepEqual(
+      competingClaims.map((claim) => claim.kind).sort(),
+      ["acquired", "busy"],
+      "Only one independent pool may own a live generation lease",
+    );
+    const acquiredClaim = competingClaims.find((claim) => claim.kind === "acquired");
+    assert.ok(acquiredClaim);
+
+    // The claim transaction is committed before provider I/O. A cancellation
+    // from the second pool therefore updates auth.invitation immediately.
+    const cancelResult = await secondPool.query(
+      `UPDATE auth.invitation
+       SET "status" = 'canceled'
+       WHERE "id" = $1 AND "organizationId" = $2 AND "status" = 'pending'`,
+      [competingInvitationId, organizationId],
+    );
+    assert.equal(cancelResult.rowCount, 1, "Cancellation must not wait for a provider-held invitation lock");
+    const acceptedAfterCancel = await firstStore.markProviderAccepted({
+      outboxId: acquiredClaim.outboxId,
+      leaseToken: acquiredClaim.leaseToken,
+    });
+    assert.equal(
+      acceptedAfterCancel,
+      "accepted_not_pending",
+      "A provider acceptance racing cancellation must be durably recorded without resurrecting the invitation",
+    );
+
+    // Simulate a process restart after provider acceptance but before expiry
+    // persistence: the second independent store must discover and reconcile
+    // the durable accepted row without creating another provider attempt.
+    const recoveryInvitationId = await makeInvitation("accepted-recovery");
+    const recoveryAt = new Date(
+      Math.floor(Date.now() / (60 * 60 * 1_000)) * (60 * 60 * 1_000),
+    );
+    const recoveryInput = generation(recoveryAt, recoveryInvitationId);
+    const recoveryClaim = await firstStore.claimGeneration(recoveryInput);
+    assert.equal(recoveryClaim.kind, "acquired");
+    assert.equal(
+      await firstStore.markProviderAccepted({
+        outboxId: recoveryClaim.outboxId,
+        leaseToken: recoveryClaim.leaseToken,
+      }),
+      "provider_accepted",
+    );
+
+    const afterRestart = await secondStore.claimGeneration(recoveryInput);
+    assert.equal(afterRestart.kind, "accepted");
+    assert.equal(afterRestart.outboxId, recoveryClaim.outboxId);
+    const reconciled = await secondStore.completeAcceptedGeneration({
+      organizationId,
+      invitationId: recoveryInvitationId,
+      outboxId: afterRestart.outboxId,
+    });
+    assert.equal(reconciled.kind, "completed");
+
+    const persistedInvitation = await secondPool.query(
+      `SELECT "status", "expiresAt"
+       FROM auth.invitation
+       WHERE "id" = $1 AND "organizationId" = $2`,
+      [recoveryInvitationId, organizationId],
+    );
+    assert.equal(persistedInvitation.rows[0]?.status, "pending");
+    assert.equal(
+      new Date(persistedInvitation.rows[0].expiresAt).getTime(),
+      reconciled.expiresAt.getTime(),
+      "Accepted delivery expiry must be durably reconciled before returning success",
+    );
+
+    const subsequentRetry = await firstStore.claimGeneration(recoveryInput);
+    assert.equal(subsequentRetry.kind, "completed");
+    assert.equal(
+      subsequentRetry.expiresAt.getTime(),
+      reconciled.expiresAt.getTime(),
+      "A retry from another process must reuse the completed generation receipt",
+    );
+  } finally {
+    if (createdInvitationIds.length > 0) {
+      await pool.query(
+        'DELETE FROM auth.invitation WHERE "id" = ANY($1::text[])',
+        [createdInvitationIds],
+      );
+    }
+    await secondPool.end();
+  }
+}
