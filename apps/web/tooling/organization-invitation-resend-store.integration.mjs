@@ -45,6 +45,7 @@ export async function verifyOrganizationInvitationResendStore({
         .update(organizationId + "|" + invitationId + "|" + randomUUID())
         .digest("hex"),
       requesterId: ownerUserId,
+      authorize: async () => {},
       nextExpiresAt: new Date(Date.now() + 8 * 24 * 60 * 60 * 1_000),
     };
   }
