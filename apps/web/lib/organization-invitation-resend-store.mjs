@@ -601,6 +601,9 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
              WHERE status = 'sending' AND lease_expires_at <= clock_timestamp()
            )::integer AS expired_lease_count,
            COUNT(*) FILTER (
+             WHERE status = 'retryable' AND next_attempt_at <= clock_timestamp()
+           )::integer AS retryable_ready_count,
+           COUNT(*) FILTER (
              WHERE status = 'provider_accepted'
                AND provider_accepted_at <= clock_timestamp() - INTERVAL '5 minutes'
            )::integer AS provider_accepted_over_5m
@@ -630,6 +633,7 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
         count: Number(row.count),
         oldestAgeSeconds: Number(row.oldest_age_seconds ?? 0),
         expiredLeaseCount: Number(row.expired_lease_count ?? 0),
+        retryableReadyCount: Number(row.retryable_ready_count ?? 0),
         providerAcceptedOverFiveMinutes: Number(row.provider_accepted_over_5m ?? 0),
       })),
       quotas: quotaResult.rows.map((row) => ({
