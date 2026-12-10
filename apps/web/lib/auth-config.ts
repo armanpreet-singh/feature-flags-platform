@@ -312,11 +312,11 @@ export async function resendPendingOrganizationInvitation(
   if (
     Number.isNaN(currentExpiry.getTime()) ||
     Number.isNaN(nowAt.getTime()) ||
-    Number.isNaN(generationAt.getTime()) ||
-    currentExpiry.getTime() <= nowAt.getTime()
+    Number.isNaN(generationAt.getTime())
   ) {
     throw new OrganizationInvitationResendError("expired");
   }
+  const invitationAlreadyExpired = currentExpiry.getTime() <= nowAt.getTime();
 
   // Re-check after reading canonical invitation state and immediately before
   // creating the durable claim. No invitation row lock is held across this
@@ -344,6 +344,7 @@ export async function resendPendingOrganizationInvitation(
       generationDigest,
       requesterId: session.user.id,
       nextExpiresAt: nextExpiry,
+      allowCreate: !invitationAlreadyExpired,
     });
   } catch (error) {
     console.warn("Organization invitation resend durable claim unavailable.", {
@@ -352,6 +353,9 @@ export async function resendPendingOrganizationInvitation(
     throw new OrganizationInvitationResendError("resend_capacity", 5);
   }
 
+  if (claim.kind === "expired") {
+    throw new OrganizationInvitationResendError("expired");
+  }
   if (claim.kind === "completed") {
     return { expiresAt: claim.expiresAt, resent: false };
   }
