@@ -318,14 +318,8 @@ export async function resendPendingOrganizationInvitation(
   }
   const invitationAlreadyExpired = currentExpiry.getTime() <= nowAt.getTime();
 
-  // Re-check after reading canonical invitation state and immediately before
-  // creating the durable claim. No invitation row lock is held across this
-  // permission call or any provider network operation.
-  await assertInvitationCreatePermission(
-    requestHeaders,
-    organizationId,
-    "pre-claim permission re-check",
-  );
+  // The durable store re-checks permission while holding the invitation
+  // row in a short transaction, then commits the claim before provider I/O.
 
   const bucketExpiry = new Date(
     generationAt.getTime() + INVITATION_LIFETIME_MS + RESEND_IDEMPOTENCY_WINDOW_MS,
@@ -344,6 +338,11 @@ export async function resendPendingOrganizationInvitation(
       generationDigest,
       requesterId: session.user.id,
       nextExpiresAt: nextExpiry,
+      authorize: () => assertInvitationCreatePermission(
+        requestHeaders,
+        organizationId,
+        "locked permission check",
+      ),
       allowCreate: !invitationAlreadyExpired,
     });
   } catch (error) {
@@ -358,6 +357,12 @@ export async function resendPendingOrganizationInvitation(
   }
   if (claim.kind === "failed") {
     throw new OrganizationInvitationResendError("delivery_failed");
+  }
+  if (claim.kind === "not_found") {
+    throw new OrganizationInvitationResendError("not_found");
+  }
+  if (claim.kind === "not_pending") {
+    throw new OrganizationInvitationResendError("not_pending");
   }
   if (claim.kind === "completed") {
     return { expiresAt: claim.expiresAt, resent: false };
