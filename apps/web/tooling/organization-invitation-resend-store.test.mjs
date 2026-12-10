@@ -89,6 +89,19 @@ test("store validates pool, quota and lease inputs", async () => {
   await assert.rejects(store.consumeQuota("subject", "request", 0), /limit/);
   await assert.rejects(store.consumeQuota("", "request", 10), /subjectId/);
   assert.throws(() => createOrganizationInvitationResendStore(pool, { leaseMs: 9_999 }), /leaseMs/);
+  assert.throws(() => createOrganizationInvitationResendStore(pool, { maxGenerationAttempts: 0 }), /maxGenerationAttempts/);
+  const storeWithoutAuthorize = createOrganizationInvitationResendStore(pool);
+  await assert.rejects(
+    storeWithoutAuthorize.claimGeneration({
+      organizationId: "org",
+      invitationId: "invitation",
+      generationAt: new Date("2026-12-10T18:00:00Z"),
+      generationDigest: "a".repeat(64),
+      requesterId: "user",
+      nextExpiresAt: new Date("2026-12-18T18:00:00Z"),
+    }),
+    /authorize/,
+  );
 });
 
 test("provider acceptance can record the cancellation race without resurrecting an invitation", async () => {
@@ -108,5 +121,25 @@ test("provider acceptance can record the cancellation race without resurrecting 
   assert.equal(
     await store.markProviderAccepted({ outboxId: "outbox-id", leaseToken: "lease-token" }),
     "accepted_not_pending",
+  );
+});
+
+
+test("retryable claims use a bounded exponential backoff", async () => {
+  const pool = {
+    async query(sql, parameters) {
+      assert.match(sql, /next_attempt_at = clock_timestamp/);
+      assert.match(sql, /LEAST\(60, 5 \* power\(2,/);
+      assert.deepEqual(parameters, ["outbox-id", "lease-token", "provider_error"]);
+      return { rows: [{ id: "outbox-id" }], rowCount: 1 };
+    },
+    async connect() {
+      throw new Error("connect() is not used by markRetryable().");
+    },
+  };
+  const store = createOrganizationInvitationResendStore(pool);
+  assert.equal(
+    await store.markRetryable({ outboxId: "outbox-id", leaseToken: "lease-token" }),
+    true,
   );
 });
