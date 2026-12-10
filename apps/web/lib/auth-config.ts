@@ -98,6 +98,9 @@ function getInvitationResendPoolSnapshot() {
 const invitationResendStore = createOrganizationInvitationResendStore({
   query: (...arguments_) => getInvitationResendPool().query(...arguments_),
   connect: () => getInvitationResendPool().connect(),
+  get totalCount() { return getInvitationResendPool().totalCount; },
+  get idleCount() { return getInvitationResendPool().idleCount; },
+  get waitingCount() { return getInvitationResendPool().waitingCount; },
 });
 
 export interface PendingOrganizationInvitationRecord {
