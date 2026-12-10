@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import test from "node:test";
 
 import {
@@ -9,13 +9,17 @@ import {
 
 test("quota subjects are deterministically hashed without retaining identifiers", () => {
   const subjectId = "sensitive-user-id";
-  const expected = createHash("sha256").update(subjectId).digest("hex");
-  const actual = hashInvitationResendQuotaSubject(subjectId);
+  const secret = "unit-test-better-auth-secret-32chars";
+  const expected = createHmac("sha256", secret)
+    .update("feature-flags:organization-invitation-resend:quota-subject:v1:")
+    .update(subjectId)
+    .digest("hex");
+  const actual = hashInvitationResendQuotaSubject(subjectId, secret);
 
   assert.equal(actual, expected);
   assert.equal(actual.length, 64);
   assert.equal(actual.includes(subjectId), false);
-  assert.equal(hashInvitationResendQuotaSubject(subjectId), actual);
+  assert.equal(hashInvitationResendQuotaSubject(subjectId, secret), actual);
 });
 
 test("shared quota store atomically increments and returns the database counter", async () => {
@@ -34,7 +38,7 @@ test("shared quota store atomically increments and returns the database counter"
       throw new Error("connect() is not used by consumeQuota().");
     },
   };
-  const store = createOrganizationInvitationResendStore(pool);
+  const store = createOrganizationInvitationResendStore(pool, { subjectHashSecret: "unit-test-better-auth-secret-32chars" });
   const result = await store.consumeQuota(subjectId, "request", 60);
 
   assert.deepEqual(result, { allowed: true, count: 7, deniedCount: 0, retryAfterSeconds: 0 });
@@ -64,7 +68,7 @@ test("quota rejection does not increment beyond the limit and returns a bounded 
       throw new Error("connect() is not used by consumeQuota().");
     },
   };
-  const store = createOrganizationInvitationResendStore(pool);
+  const store = createOrganizationInvitationResendStore(pool, { subjectHashSecret: "unit-test-better-auth-secret-32chars" });
   const result = await store.consumeQuota(subjectId, "provider", 10);
 
   assert.deepEqual(result, { allowed: false, count: 10, deniedCount: 1, retryAfterSeconds: 237 });
@@ -84,13 +88,13 @@ test("store validates pool, quota and lease inputs", async () => {
       throw new Error("not used");
     },
   };
-  const store = createOrganizationInvitationResendStore(pool);
+  const store = createOrganizationInvitationResendStore(pool, { subjectHashSecret: "unit-test-better-auth-secret-32chars" });
   await assert.rejects(store.consumeQuota("subject", "invalid", 10), /quotaKind/);
   await assert.rejects(store.consumeQuota("subject", "request", 0), /limit/);
   await assert.rejects(store.consumeQuota("", "request", 10), /subjectId/);
-  assert.throws(() => createOrganizationInvitationResendStore(pool, { leaseMs: 9_999 }), /leaseMs/);
-  assert.throws(() => createOrganizationInvitationResendStore(pool, { maxGenerationAttempts: 0 }), /maxGenerationAttempts/);
-  const storeWithoutAuthorize = createOrganizationInvitationResendStore(pool);
+  assert.throws(() => createOrganizationInvitationResendStore(pool, { subjectHashSecret: "unit-test-better-auth-secret-32chars", leaseMs: 9_999 }), /leaseMs/);
+  assert.throws(() => createOrganizationInvitationResendStore(pool, { subjectHashSecret: "unit-test-better-auth-secret-32chars", maxGenerationAttempts: 0 }), /maxGenerationAttempts/);
+  const storeWithoutAuthorize = createOrganizationInvitationResendStore(pool, { subjectHashSecret: "unit-test-better-auth-secret-32chars" });
   await assert.rejects(
     storeWithoutAuthorize.claimGeneration({
       organizationId: "org",
@@ -117,7 +121,7 @@ test("provider acceptance can record the cancellation race without resurrecting 
       throw new Error("connect() is not used by markProviderAccepted().");
     },
   };
-  const store = createOrganizationInvitationResendStore(pool);
+  const store = createOrganizationInvitationResendStore(pool, { subjectHashSecret: "unit-test-better-auth-secret-32chars" });
   assert.equal(
     await store.markProviderAccepted({ outboxId: "outbox-id", leaseToken: "lease-token" }),
     "accepted_not_pending",
@@ -139,7 +143,7 @@ test("retryable claims use a bounded exponential backoff", async () => {
       throw new Error("connect() is not used by markRetryable().");
     },
   };
-  const store = createOrganizationInvitationResendStore(pool);
+  const store = createOrganizationInvitationResendStore(pool, { subjectHashSecret: "unit-test-better-auth-secret-32chars" });
   assert.equal(
     await store.markRetryable({ outboxId: "outbox-id", leaseToken: "lease-token" }),
     true,
@@ -180,7 +184,7 @@ test("generation health report returns aggregate outbox age and quota denial cou
       throw new Error("connect() is not used by getGenerationStats().");
     },
   };
-  const report = await createOrganizationInvitationResendStore(pool).getGenerationStats();
+  const report = await createOrganizationInvitationResendStore(pool, { subjectHashSecret: "unit-test-better-auth-secret-32chars" }).getGenerationStats();
   assert.deepEqual(report, {
     outbox: [{
       status: "provider_accepted",
