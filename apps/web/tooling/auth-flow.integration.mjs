@@ -832,8 +832,8 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     "A retry after provider acceptance must reuse the completed durable receipt",
   );
 
-  // Force the first resend expiry COMMIT to fail after the stub sender accepts.
-  // The subsequent reconciliation transaction should succeed exactly once.
+  // Force the first expiry reconciliation COMMIT to fail after the stub
+  // sender accepts. A later authenticated request must recover from the outbox.
   const commitRecoveryCreate = await postInvitationAction(
     "organization/invite-member",
     ownerCookie,
@@ -888,21 +888,16 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   }
   assert.equal(
     recoveredResend.status,
-    200,
-    "A provider-accepted resend with a failed first COMMIT must reconcile expiry",
+    503,
+    "A provider-accepted resend with a failed expiry COMMIT must report unreconciled delivery",
   );
-  const recoveredResendData = await recoveredResend.json();
-  assert.equal(recoveredResendData.resent, true);
-  const recoveredInvitationRow = await pool.query(
+  const recoveredResendPayload = await recoveredResend.json();
+  assert.match(recoveredResendPayload.message, /provider accepted the resend/i);
+  const expiryBeforeRecovery = await pool.query(
     'SELECT "status", "expiresAt" FROM auth.invitation WHERE "id" = $1',
     [commitRecoveryInvitation.id],
   );
-  assert.equal(recoveredInvitationRow.rows[0].status, "pending");
-  assert.equal(
-    new Date(recoveredInvitationRow.rows[0].expiresAt).toISOString(),
-    recoveredResendData.expiresAt,
-    "The recovery transaction must persist the provider-accepted expiry",
-  );
+  assert.equal(expiryBeforeRecovery.rows[0].status, "pending");
   const retryAfterRecovery = await resendInvitationAction(
     ownerCookie,
     commitRecoveryInvitation.id,
@@ -912,13 +907,21 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   assert.equal(
     retryAfterRecoveryData.resent,
     false,
-    "A same-hour retry after reconciliation must reuse its accepted receipt",
+    "A later request must reconcile the accepted outbox without sending again",
   );
-  assert.equal(retryAfterRecoveryData.expiresAt, recoveredResendData.expiresAt);
+  const recoveredInvitationRow = await pool.query(
+    'SELECT "status", "expiresAt" FROM auth.invitation WHERE "id" = $1',
+    [commitRecoveryInvitation.id],
+  );
+  assert.equal(recoveredInvitationRow.rows[0].status, "pending");
+  assert.equal(
+    new Date(recoveredInvitationRow.rows[0].expiresAt).toISOString(),
+    retryAfterRecoveryData.expiresAt,
+    "The later request must persist provider-accepted expiry before returning success",
+  );
 
-  // Fail both the initial provider-accepted transaction commit and the one
-  // reconciliation commit. The service must return an explicit ambiguous
-  // delivery result without persisting expiry, then deduplicate a retry.
+  // Force an accepted-send expiry commit to fail. The route must return an
+  // explicit ambiguous-delivery result, then reconcile the durable outbox on retry.
   const unreconciledCreate = await postInvitationAction(
     "organization/invite-member",
     ownerCookie,
@@ -944,7 +947,7 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     AS $resend_unreconciled$
     BEGIN
       IF NEW."expiresAt" IS DISTINCT FROM OLD."expiresAt"
-         AND nextval('public.invitation_resend_unreconciled_seq') <= 2 THEN
+         AND nextval('public.invitation_resend_unreconciled_seq') <= 1 THEN
         RAISE EXCEPTION 'forced resend expiry commit failure';
       END IF;
       RETURN NEW;
@@ -978,7 +981,7 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   assert.equal(
     unreconciledResponse.status,
     503,
-    "Two expiry commit failures after provider acceptance must return 503",
+    "An expiry commit failure after provider acceptance must return 503",
   );
   const unreconciledPayload = await unreconciledResponse.json();
   assert.match(unreconciledPayload.message, /provider accepted the resend/i);
