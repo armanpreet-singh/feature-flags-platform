@@ -845,7 +845,7 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
 
   const successfulConcurrentResponses = concurrentResends.filter((response) => response.status === 200);
   const busyConcurrentResponses = concurrentResends.filter((response) => response.status === 503);
-  assert.equal(successfulConcurrentResponses.length, concurrentStatuses[0] === 200 ? 2 : 1);
+  assert.equal(successfulConcurrentResponses.length, concurrentStatuses[1] === 200 ? 2 : 1);
   assert.ok(busyConcurrentResponses.length <= 1);
 
   const successfulConcurrentPayloads = await Promise.all(
