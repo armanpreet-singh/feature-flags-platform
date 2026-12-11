@@ -64,7 +64,7 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Lint cross-browser browser harnesses and smoke contract
-        run: pnpm dlx @biomejs/biome@2.6.10 lint apps/web/tooling/multi-browser-auth-smoke.mjs apps/web/tooling/multi-browser-approval-lifecycle-smoke.mjs apps/web/tooling/multi-browser-project-flag-lifecycle-smoke.mjs apps/web/tooling/multi-browser-approval-delegation-lifecycle-smoke.mjs apps/web/tooling/multi-browser-approval-quorum-smoke.mjs apps/web/tooling/multi-browser-operations-operator-smoke.mjs apps/web/tooling/multi-browser-operations-metrics-smoke.mjs apps/web/tooling/operations-operator-fixture.mjs tooling/multi-browser-smoke-contract.test.mjs --max-diagnostics=1000
+        run: pnpm dlx @biomejs/biome@2.6.10 lint apps/web/tooling/multi-browser-auth-smoke.mjs apps/web/tooling/multi-browser-approval-lifecycle-smoke.mjs apps/web/tooling/multi-browser-project-flag-lifecycle-smoke.mjs apps/web/tooling/multi-browser-approval-delegation-lifecycle-smoke.mjs apps/web/tooling/multi-browser-approval-quorum-smoke.mjs apps/web/tooling/multi-browser-operations-operator-smoke.mjs apps/web/tooling/multi-browser-operations-metrics-smoke.mjs apps/web/tooling/multi-browser-invitation-resend-smoke.mjs apps/web/tooling/operations-operator-fixture.mjs tooling/multi-browser-smoke-contract.test.mjs --max-diagnostics=1000
 
       - name: Lint workspace JavaScript and TypeScript sources
         run: pnpm lint
@@ -298,6 +298,7 @@ jobs:
           BETTER_AUTH_URL: "http://127.0.0.1:4317"
           AUTH_DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags"
           DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
+          QA_023_DISPOSABLE_DATABASE_ACK: "true"
           AUTH_JWT_ISSUER: "http://127.0.0.1:4317"
           AUTH_JWT_AUDIENCE: "feature-flags-api"
           AUTH_JWKS_URL: "http://127.0.0.1:4317/api/auth/jwks"
@@ -309,6 +310,7 @@ jobs:
           MULTI_BROWSER_APPROVAL_LIFECYCLE_E2E: "true"
           MULTI_BROWSER_APPROVAL_QUORUM_E2E: "true"
           MULTI_BROWSER_PROJECT_FLAG_E2E: "true"
+          MULTI_BROWSER_INVITATION_RESEND_E2E: "true"
           MULTI_BROWSER_APPROVAL_DELEGATION_E2E: "true"
           MULTI_BROWSER_OPERATIONS_OPERATOR_E2E: "true"
           # Disposable CI-only bearer tokens; no production value or secret reuse.
