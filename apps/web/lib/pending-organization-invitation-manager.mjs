@@ -1,20 +1,55 @@
-import { resolveOrganizationInvitationPermissions } from "./organization-invitation-permissions.mjs";
-
 /**
  * @typedef {"create" | "cancel"} OrganizationInvitationPermission
  *
  * @typedef {{
+ *   canCreate: boolean,
  *   canList: boolean,
- *   canCancel: boolean,
- *   invitations: Array<{ id: string, email: string, role: string | null, expiresAt: Date }>
- * }} PendingInvitationManagerResult
+ *   canCancel: boolean
+ * }} PendingInvitationManagerPermissions
+ *
+ * @typedef {{
+ *   id: string,
+ *   email: string | null,
+ *   role: string | null,
+ *   expiresAt: Date
+ * }} PendingInvitationRow
  */
 
 /**
- * Invitation rows contain recipient email addresses, so listing is available
- * only to a caller with invitation:create. A cancel-only role is deliberately
- * not given a list-only manager because the current UI cannot cancel without
- * first identifying the invitation.
+ * Adapt Better Auth's hasPermission API to the service permission contract.
+ * Keeping this adapter independently testable protects the organization and
+ * permission mapping used by the email-bearing data-access boundary.
+ *
+ * @param {{
+ *   hasPermission: (input: {
+ *     headers: Headers,
+ *     body: {
+ *       organizationId: string,
+ *       permissions: { invitation: Array<OrganizationInvitationPermission> }
+ *     }
+ *   }) => Promise<{ success: boolean }>
+ * }} dependencies
+ * @returns {(requestHeaders: Headers, organizationId: string, permission: OrganizationInvitationPermission) => Promise<boolean>}
+ */
+export function createBetterAuthInvitationPermissionChecker({ hasPermission }) {
+  return async (requestHeaders, organizationId, permission) => {
+    const result = await hasPermission({
+      headers: requestHeaders,
+      body: {
+        organizationId,
+        permissions: { invitation: [permission] },
+      },
+    });
+    return result.success === true;
+  };
+}
+
+/**
+ * Resolve invitation capabilities separately from retrieving invitation rows.
+ * Callers that only need permissions can use getPermissions() without loading
+ * recipient data. getData() returns email only when invitation:create is held;
+ * cancel-only roles receive a redacted row projection that still supports the
+ * existing cancellation UI.
  *
  * @param {{
  *   hasPermission: (
@@ -22,26 +57,37 @@ import { resolveOrganizationInvitationPermissions } from "./organization-invitat
  *     organizationId: string,
  *     permission: OrganizationInvitationPermission
  *   ) => Promise<boolean>,
- *   query: (organizationId: string) => Promise<Array<{ id: string, email: string, role: string | null, expiresAt: Date }>>
+ *   query: (
+ *     organizationId: string,
+ *     options: { includeEmail: boolean }
+ *   ) => Promise<PendingInvitationRow[]>
  * }} dependencies
- * @returns {(requestHeaders: Headers, organizationId: string) => Promise<PendingInvitationManagerResult>}
  */
 export function createPendingOrganizationInvitationManagerService({ hasPermission, query }) {
-  return async (requestHeaders, organizationId) => {
-    const canCreate = await hasPermission(requestHeaders, organizationId, "create");
-    if (!canCreate) {
-      return { canList: false, canCancel: false, invitations: [] };
-    }
-
-    const canCancel = await hasPermission(requestHeaders, organizationId, "cancel");
-    const permissions = resolveOrganizationInvitationPermissions({
+  async function getPermissions(requestHeaders, organizationId) {
+    const [canCreate, canCancel] = await Promise.all([
+      hasPermission(requestHeaders, organizationId, "create"),
+      hasPermission(requestHeaders, organizationId, "cancel"),
+    ]);
+    return {
       canCreate,
+      canList: canCreate || canCancel,
       canCancel,
-    });
+    };
+  }
 
+  async function getData(requestHeaders, organizationId) {
+    const permissions = await getPermissions(requestHeaders, organizationId);
+    if (!permissions.canList) {
+      return { ...permissions, invitations: [] };
+    }
     return {
       ...permissions,
-      invitations: await query(organizationId),
+      invitations: await query(organizationId, {
+        includeEmail: permissions.canCreate,
+      }),
     };
-  };
+  }
+
+  return { getPermissions, getData };
 }
