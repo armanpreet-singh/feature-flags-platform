@@ -585,11 +585,29 @@ export async function resendPendingOrganizationInvitation(
   }
 
   try {
-    const completed = await resendStore.completeAcceptedGeneration({
-      organizationId,
-      invitationId: invitation.id,
-      outboxId: claim.outboxId,
-    });
+    let completed: Awaited<ReturnType<typeof resendStore.completeAcceptedGeneration>>;
+    try {
+      completed = await resendStore.completeAcceptedGeneration({
+        organizationId,
+        invitationId: invitation.id,
+        outboxId: claim.outboxId,
+      });
+    } catch (firstReconciliationError) {
+      // Provider acceptance is already durable. Retry only the short database
+      // reconciliation transaction once; never call the email provider again.
+      // This recovers transient/one-off commit failures while preserving the
+      // accepted outbox receipt if the database remains unavailable.
+      console.warn("Provider-accepted invitation resend reconciliation failed once; retrying the database transaction.", {
+        errorName: firstReconciliationError instanceof Error
+          ? firstReconciliationError.name
+          : "unknown",
+      });
+      completed = await resendStore.completeAcceptedGeneration({
+        organizationId,
+        invitationId: invitation.id,
+        outboxId: claim.outboxId,
+      });
+    }
     if (completed.kind === "not_pending") {
       throw new OrganizationInvitationResendError("delivery_accepted_not_pending");
     }
