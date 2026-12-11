@@ -167,11 +167,13 @@ async function activateOrganization(page) {
 async function seedInvitation(email, expired) {
   const invitationId = randomUUID();
   invitationIds.push(invitationId);
-  const expirySql = expired ? "NOW() - INTERVAL '1 minute'" : "NOW() + INTERVAL '7 days'";
+  const expiresAt = new Date(Date.now() + (expired ? -60_000 : 7 * 24 * 60 * 60 * 1_000));
   const sql = 'INSERT INTO auth.invitation ' +
     '("id", "email", "inviterId", "organizationId", "role", "status", "createdAt", "expiresAt") ' +
-    "VALUES ($1, $2, $3, $4, 'member', 'pending', NOW(), " + expirySql + ') RETURNING "expiresAt"';
-  const result = await pool.query(sql, [invitationId, email, ownerId, organizationId]);
+    'VALUES ($1, $2, $3, $4, $5, $6, NOW(), $7) RETURNING "expiresAt"';
+  const result = await pool.query(sql, [
+    invitationId, email, ownerId, organizationId, "member", "pending", expiresAt,
+  ]);
   assert.equal(result.rowCount, 1, "The disposable pending invitation was not created");
   return { id: invitationId, email, expiresAt: result.rows[0].expiresAt };
 }
@@ -253,13 +255,16 @@ async function verifyResendJourney(page, engineName) {
       dispatchClick();
     }, activeEmail);
     const request = await firstRequestSeen;
-    // Allow any second network interception caused by an incorrect handler to
-    // arrive while the first request remains deliberately blocked.
-    await page.waitForTimeout(100);
+    // React must render the pending state only after the two same-task events
+    // have already exercised the synchronous mutation guard.
+    await resendButton.waitFor({ state: "disabled", timeout: 5_000 });
+    assert.equal(await resendButton.isDisabled(), true);
+    // A further click after the UI has disabled the control must also be inert.
+    await resendButton.dispatchEvent("click");
     assert.equal(
       requestCount,
       1,
-      engineName + " issued a duplicate resend request when two clicks arrived before the UI disabled the control",
+      engineName + " issued a duplicate resend request when clicks arrived before or after the UI disabled the control",
     );
     assert.equal(request.method(), "POST");
     assert.deepEqual(
