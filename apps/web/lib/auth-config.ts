@@ -6,6 +6,8 @@ import { PostgresDialect } from "kysely";
 import { Pool } from "pg";
 
 import { loadBetterAuthEnvironment } from "./auth-environment";
+import { createPendingOrganizationInvitationManagerService } from "./pending-organization-invitation-manager.mjs";
+import { resolveOrganizationInvitationPermissions } from "./organization-invitation-permissions.mjs";
 import { emailAndPasswordConfiguration, emailVerificationConfiguration, passwordResetConfiguration } from "./auth-methods";
 import {
   createOrganizationInvitationEmailSender,
@@ -29,22 +31,6 @@ export interface PendingOrganizationInvitationRecord {
   email: string;
   role: string | null;
   expiresAt: Date;
-}
-
-// Better Auth 1.7.25's listInvitations endpoint has no pagination.
-// Keep this server-side query bounded before rows are materialized.
-export async function listPendingOrganizationInvitations(
-  organizationId: string,
-): Promise<PendingOrganizationInvitationRecord[]> {
-  const result = await pool.query<PendingOrganizationInvitationRecord>(
-    `SELECT "id", "email", "role", "expiresAt"
-     FROM auth.invitation
-     WHERE "organizationId" = $1 AND "status" = 'pending'
-     ORDER BY "createdAt" DESC, "id" DESC
-     LIMIT 101`,
-    [organizationId],
-  );
-  return result.rows;
 }
 
 const sendVerificationEmail = createVerificationEmailSender({
@@ -161,3 +147,41 @@ export const auth = betterAuth({
     }),
   ],
 });
+
+const resolvePendingOrganizationInvitationManager =
+  createPendingOrganizationInvitationManagerService({
+    hasPermission: async (requestHeaders, organizationId, permission) => {
+      const result = await auth.api.hasPermission({
+        headers: requestHeaders,
+        body: {
+          organizationId,
+          permissions: { invitation: [permission] },
+        },
+      });
+      return result.success;
+    },
+    query: async (organizationId) => {
+      // Better Auth 1.7.25's listInvitations endpoint has no pagination.
+      // Bound the query before rows are materialized in application memory.
+      const result = await pool.query<PendingOrganizationInvitationRecord>(
+        `SELECT "id", "email", "role", "expiresAt"
+         FROM auth.invitation
+         WHERE "organizationId" = $1 AND "status" = 'pending'
+         ORDER BY "createdAt" DESC, "id" DESC
+         LIMIT 101`,
+        [organizationId],
+      );
+      return result.rows;
+    },
+  });
+
+/**
+ * This is the only exported invitation-list entry point. It checks the
+ * caller's active-organization permissions before touching invitation rows.
+ */
+export async function getPendingOrganizationInvitationManagerData(
+  requestHeaders: Headers,
+  organizationId: string,
+) {
+  return resolvePendingOrganizationInvitationManager(requestHeaders, organizationId);
+}

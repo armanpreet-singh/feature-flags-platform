@@ -1,8 +1,13 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
+import {
+  getPendingOrganizationInvitationCountLabel,
+  reconcilePendingOrganizationInvitations,
+} from "@/lib/organization-invitation-manager-state.mjs";
 
 export interface PendingOrganizationInvitation {
   readonly id: string;
@@ -31,32 +36,50 @@ export function OrganizationInvitationManager({
   readonly canCancel: boolean;
   readonly hasMore: boolean;
 }) {
+  const router = useRouter();
   const [invitations, setInvitations] = useState([...initialInvitations]);
   const [confirmingInvitationId, setConfirmingInvitationId] = useState<string | null>(null);
   const [pendingInvitationId, setPendingInvitationId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const locallyCancelledInvitationIds = useRef(new Set<string>());
+  const inFlightCancellationIds = useRef(new Set<string>());
 
   useEffect(() => {
-    // A refresh may return a stale copy while a cancellation is settling.
-    // Never resurrect a row already removed successfully in this component.
-    setInvitations(
-      initialInvitations.filter(
-        (invitation) => !locallyCancelledInvitationIds.current.has(invitation.id),
+    setInvitations((current) =>
+      reconcilePendingOrganizationInvitations(
+        current,
+        initialInvitations,
+        inFlightCancellationIds.current,
+        locallyCancelledInvitationIds.current,
       ),
     );
   }, [initialInvitations]);
 
   async function cancelInvitation(invitationId: string) {
+    // The UI intentionally serializes cancellation mutations.
+    if (inFlightCancellationIds.current.size > 0) {
+      return;
+    }
+
     setError(null);
     setNotice(null);
+    inFlightCancellationIds.current.add(invitationId);
     setPendingInvitationId(invitationId);
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
     try {
-      const result = await authClient.organization.cancelInvitation({ invitationId });
+      const result = await Promise.race([
+        authClient.organization.cancelInvitation({ invitationId }),
+        new Promise<never>((_, reject) => {
+          timeoutId = setTimeout(
+            () => reject(new Error("Invitation cancellation timed out.")),
+            15_000,
+          );
+        }),
+      ]);
       if (result.error) {
-        setError("We could not cancel this invitation. Refresh and try again.");
+        setError("We could not cancel this invitation. Refresh the page and try again.");
         return;
       }
 
@@ -64,9 +87,17 @@ export function OrganizationInvitationManager({
       setInvitations((current) => current.filter((invitation) => invitation.id !== invitationId));
       setConfirmingInvitationId(null);
       setNotice("Invitation canceled.");
+      // Refill the bounded list and recalculate its 100+ indicator.
+      router.refresh();
     } catch {
-      setError("We could not cancel this invitation. Check your connection and try again.");
+      setError(
+        "Cancellation could not be confirmed. Refresh the page to verify its status before retrying.",
+      );
     } finally {
+      if (timeoutId !== undefined) {
+        clearTimeout(timeoutId);
+      }
+      inFlightCancellationIds.current.delete(invitationId);
       setPendingInvitationId(null);
     }
   }
@@ -75,13 +106,18 @@ export function OrganizationInvitationManager({
     <section className="organization-list" aria-labelledby="pending-invitations-title">
       <div className="organization-section-heading">
         <h2 id="pending-invitations-title">Pending invitations</h2>
-        <span>{hasMore ? "100+" : invitations.length}</span>
+        <span>{getPendingOrganizationInvitationCountLabel({
+          hasMore,
+          visibleCount: invitations.length,
+        })}</span>
       </div>
 
-      {hasMore ? (
+      {hasMore && invitations.length === 100 ? (
         <p className="organization-help">
           Showing the newest 100 pending invitations. Additional invitations are not shown here yet.
         </p>
+      ) : hasMore ? (
+        <p className="organization-help">Refreshing the remaining pending invitations…</p>
       ) : null}
       {!canCancel ? (
         <p className="organization-help">
@@ -125,7 +161,7 @@ export function OrganizationInvitationManager({
                       </button>
                       <button
                         className="organization-switch"
-                        disabled={pending}
+                        disabled={pendingInvitationId !== null}
                         onClick={() => void cancelInvitation(invitation.id)}
                         type="button"
                       >
