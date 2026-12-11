@@ -115,11 +115,12 @@ test('MergeGuard gates on the newest run per required workflow and waits for com
 
   assert.match(workflow, /listWorkflowRunsForRepo/);
   assert.match(workflow, /run\.head_sha !== headSha/);
-  assert.match(workflow, /sourceRun\.event !== 'pull_request'/);
+  assert.match(workflow, /run\.event !== 'pull_request'/);
   assert.match(workflow, /const latestByWorkflow = new Map\(\)/);
   assert.match(workflow, /candidate\.created_at/);
   assert.match(workflow, /previous\.created_at/);
-  assert.match(workflow, /run\.run_attempt/);
+  assert.match(workflow, /candidate\.run_attempt/);
+  assert.match(workflow, /previous\.run_attempt/);
   assert.match(workflow, /workflowDeadline/);
   assert.match(workflow, /checksDeadline/);
   assert.match(workflow, /check_suite_id/);
