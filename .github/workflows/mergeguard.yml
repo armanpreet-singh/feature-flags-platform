@@ -36,7 +36,6 @@ jobs:
             const sourceRun = context.payload.workflow_run;
             const headSha = sourceRun.head_sha;
             const expectedWorkflows = ['CI', 'Security scanning'];
-            const allowedCheckConclusions = new Set(['success', 'neutral', 'skipped']);
             const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
             if (
@@ -139,6 +138,8 @@ jobs:
               }
 
               const latestRuns = expectedWorkflows.map(name => latestByWorkflow.get(name));
+              // A newer failed/cancelled attempt deliberately vetoes an older success.
+              // Re-running the failed suite is required before this exact head can merge.
               const failed = latestRuns.filter(run =>
                 run.status === 'completed' && run.conclusion !== 'success'
               );
@@ -225,7 +226,7 @@ jobs:
               const checks = [...latestByCheck.values()];
               const pendingChecks = checks.filter(check => check.status !== 'completed');
               const unsuccessfulChecks = checks.filter(check =>
-                check.status === 'completed' && !allowedCheckConclusions.has(check.conclusion)
+                check.status === 'completed' && check.conclusion !== 'success'
               );
               const hasSuccessfulJobPerSuite = [...suiteIds].every(suiteId =>
                 checks.some(check => check.check_suite?.id === suiteId && check.conclusion === 'success')
@@ -332,8 +333,8 @@ jobs:
                 continue;
               }
 
-              if (current.mergeable === null || !current.mergeable || current.mergeable_state === 'dirty') {
-                core.warning('PR #' + candidate.number + ' is not confirmed mergeable. No merge will be attempted.');
+              if (current.mergeable !== true || current.mergeable_state !== 'clean') {
+                core.warning('PR #' + candidate.number + ' is not in GitHub clean merge state (mergeable=' + current.mergeable + ', state=' + current.mergeable_state + '). No merge will be attempted.');
                 continue;
               }
 
