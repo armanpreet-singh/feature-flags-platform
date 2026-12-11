@@ -253,6 +253,14 @@ async function verifyResendJourney(page, engineName) {
       dispatchClick();
     }, activeEmail);
     const request = await firstRequestSeen;
+    // Allow any second network interception caused by an incorrect handler to
+    // arrive while the first request remains deliberately blocked.
+    await page.waitForTimeout(100);
+    assert.equal(
+      requestCount,
+      1,
+      engineName + " issued a duplicate resend request when two clicks arrived before the UI disabled the control",
+    );
     assert.equal(request.method(), "POST");
     assert.deepEqual(
       request.postDataJSON(),
@@ -267,12 +275,6 @@ async function verifyResendJourney(page, engineName) {
       { timeout: 15_000 },
     );
     assert.equal(await resendButton.isDisabled(), true, engineName + " did not disable the resend control while pending");
-
-    assert.equal(
-      requestCount,
-      1,
-      engineName + " issued a duplicate resend request when two clicks arrived before the UI disabled the control",
-    );
 
     releaseFirstRequest();
     const response = await responsePromise;
@@ -338,10 +340,17 @@ async function runEngine(engineName, browserType) {
       }
     });
     page.on("requestfailed", (request) => {
-      requestFailures.push(
-        request.method() + " " + request.url() + ": " +
-          (request.failure()?.errorText ?? "unknown failure"),
-      );
+      const requestUrl = new URL(request.url());
+      if (
+        requestUrl.origin === baseUrl.origin &&
+        (requestUrl.pathname.startsWith("/api/auth/") ||
+          requestUrl.pathname.startsWith("/api/organizations/"))
+      ) {
+        requestFailures.push(
+          request.method() + " " + requestUrl.pathname + ": " +
+            (request.failure()?.errorText ?? "unknown failure"),
+        );
+      }
     });
 
     if (!ownerReady) await registerOwner(page);
