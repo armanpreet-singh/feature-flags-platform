@@ -102,7 +102,7 @@ export default async function OrganizationsPage() {
             key={activeOrganizationId}
             invitations={pendingInvitations}
             canCancel={canCancelInvitations}
-            canResend={organizationInvitationResendEnabled}
+            canResend={canListInvitations && organizationInvitationResendEnabled}
             hasMore={hasMorePendingInvitations}
           />
         ) : null}
