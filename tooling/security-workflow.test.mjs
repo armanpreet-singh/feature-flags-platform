@@ -60,6 +60,7 @@ test('GAP-021 scoped overrides and the regenerated lockfile retain patched depen
   assert.doesNotMatch(lockfile, /effect@3\.20\.0/);
   assert.doesNotMatch(lockfile, /minimatch@11\.0\.5|minimatch@11\.0\.7/);
 });
+
 test('workspace dependency audit runs at a high-severity threshold using the pinned toolchain', async () => {
   const workflow = await readRepositoryFile('.github/workflows/security.yml');
 
@@ -88,4 +89,41 @@ test('the primary pull-request and main CI workflow runs the security configurat
   const workflow = await readRepositoryFile('.github/workflows/ci.yml');
 
   assert.match(workflow, /node --test \.\/tooling\/security-workflow\.test\.mjs/);
+});
+
+test('MergeGuard privileged operations only run from the trusted workflow_run workflow', async () => {
+  const workflow = await readRepositoryFile('.github/workflows/mergeguard.yml');
+  const triggerBlock = workflow.match(/^on:\s*\n([\s\S]*?)^permissions:/m)?.[1];
+
+  assert.ok(triggerBlock, 'MergeGuard must declare its event trigger block');
+  assert.match(triggerBlock, /^\s{2}workflow_run:/m);
+  assert.doesNotMatch(triggerBlock, /^\s{2}pull_request:/m,
+    'a pull_request trigger would execute PR-controlled workflow YAML with access to the merge bot token');
+  assert.match(triggerBlock, /- CI\s*\n\s+- Security scanning/);
+  assert.match(workflow, /group:\s*mergeguard-\$\{\{\s*github\.event\.workflow_run\.head_sha\s*\}\}/);
+  assert.match(workflow, /if:\s*github\.event\.workflow_run\.event == 'pull_request'/);
+  assert.doesNotMatch(workflow, /actions\/checkout/,
+    'MergeGuard must not check out or execute files from the PR head');
+  assert.match(workflow, /MERGEGUARD_BOT_TOKEN:\s*\$\{\{\s*secrets\.MERGEGUARD_BOT_TOKEN\s*\}\}/);
+  assert.match(workflow, /bot\.rest\.users\.getAuthenticated/);
+  assert.match(workflow, /botUser\.login !== 'FunctionFox-star'/);
+  assert.match(workflow, /bot\.rest\.pulls\.merge\([\s\S]*?sha:\s*headSha/);
+});
+
+test('MergeGuard gates on the newest run per required workflow and waits for complete exact-head checks', async () => {
+  const workflow = await readRepositoryFile('.github/workflows/mergeguard.yml');
+
+  assert.match(workflow, /listWorkflowRunsForRepo/);
+  assert.match(workflow, /run\.head_sha === headSha/);
+  assert.match(workflow, /run\.event === 'pull_request'/);
+  assert.match(workflow, /const latestByWorkflow = new Map\(\)/);
+  assert.match(workflow, /run\.created_at/);
+  assert.match(workflow, /run\.run_attempt/);
+  assert.match(workflow, /workflowDeadline/);
+  assert.match(workflow, /checksDeadline/);
+  assert.match(workflow, /check_suite_id/);
+  assert.match(workflow, /getCombinedStatusForRef/);
+  assert.match(workflow, /current\.head\.sha !== headSha/);
+  assert.doesNotMatch(workflow, /requiredRuns\.every\(run => run\.status === 'completed'\)/,
+    'a cancelled historical run must not veto a newer successful run for the same workflow and SHA');
 });

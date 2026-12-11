@@ -14,233 +14,345 @@ permissions:
   pull-requests: read
   statuses: read
 
+# Serialize evaluations for the same commit. An older cancelled attempt cannot
+# race a newer successful attempt into a merge or a false failure.
 concurrency:
   group: mergeguard-${{ github.event.workflow_run.head_sha }}
   cancel-in-progress: false
 
 jobs:
   merge:
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Wait for required CI and security workflows, then merge with dedicated bot
+      - name: Evaluate latest exact-head CI and Security runs, then merge
         uses: actions/github-script@v9
         env:
           MERGEGUARD_BOT_TOKEN: ${{ secrets.MERGEGUARD_BOT_TOKEN }}
         with:
           script: |
             const { owner, repo } = context.repo;
-            const eventRun = context.payload.workflow_run;
-            const sha = eventRun.head_sha;
+            const sourceRun = context.payload.workflow_run;
+            const headSha = sourceRun.head_sha;
             const expectedWorkflows = ['CI', 'Security scanning'];
-            const allowedConclusions = ['success', 'neutral', 'skipped'];
+            const allowedCheckConclusions = new Set(['success', 'neutral', 'skipped']);
             const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-            if (eventRun.event !== 'pull_request') {
-              core.info(`MergeGuard ignored '${eventRun.event}' completion; only pull_request runs are eligible.`);
+            if (
+              sourceRun.event !== 'pull_request' ||
+              !expectedWorkflows.includes(sourceRun.name) ||
+              !/^[0-9a-f]{40}$/i.test(headSha || '')
+            ) {
+              core.info('Ignoring a workflow_run that is not a CI/Security pull-request run with a valid head SHA.');
               return;
             }
 
-            if (!expectedWorkflows.includes(eventRun.name)) {
-              core.info(`MergeGuard ignored non-gating workflow '${eventRun.name}'.`);
+            const { data: repository } = await github.rest.repos.get({ owner, repo });
+            const defaultBranch = repository.default_branch;
+            const associatedPrs = await github.paginate(
+              github.rest.repos.listPullRequestsAssociatedWithCommit,
+              { owner, repo, commit_sha: headSha, per_page: 100 }
+            );
+            const eligiblePrs = associatedPrs.filter(pr =>
+              pr.state === 'open' &&
+              !pr.draft &&
+              pr.head.sha === headSha &&
+              pr.base.ref === defaultBranch &&
+              pr.head.repo?.full_name === owner + '/' + repo
+            );
+
+            if (!eligiblePrs.length) {
+              core.info('No open, non-draft, same-repository PR targets ' + defaultBranch + ' at ' + headSha + '.');
               return;
             }
 
+            // The workflow_run workflow is loaded from the default branch. Never
+            // check out or execute PR-head content in this privileged workflow.
             const token = process.env.MERGEGUARD_BOT_TOKEN;
             if (!token) {
               core.setFailed('MERGEGUARD_BOT_TOKEN is missing from repository Actions secrets.');
               return;
             }
-
             const bot = getOctokit(token);
+            let botUser;
             try {
-              const { data: botUser } = await bot.rest.users.getAuthenticated();
-              if (botUser.login !== 'FunctionFox-star') {
-                core.setFailed(`MERGEGUARD_BOT_TOKEN authenticated as ${botUser.login}; expected FunctionFox-star.`);
-                return;
-              }
-              core.info(`Dedicated bot identity verified: ${botUser.login}`);
+              const response = await bot.rest.users.getAuthenticated();
+              botUser = response.data;
             } catch (error) {
-              core.setFailed(`MERGEGUARD_BOT_TOKEN could not authenticate: ${error.message}`);
+              core.setFailed('MERGEGUARD_BOT_TOKEN could not authenticate: ' + error.message);
               return;
             }
-
-            const { data: repository } = await github.rest.repos.get({ owner, repo });
-            const associatedPrs = await github.paginate(
-              github.rest.repos.listPullRequestsAssociatedWithCommit,
-              { owner, repo, commit_sha: sha, per_page: 100 }
-            );
-            const eligiblePrs = associatedPrs.filter(pr =>
-              pr.state === 'open' &&
-              !pr.draft &&
-              pr.head.sha === sha &&
-              pr.base.ref === repository.default_branch
-            );
-
-            if (!eligiblePrs.length) {
-              core.info(`No open, non-draft PR targets ${repository.default_branch} at ${sha}.`);
+            if (botUser.login !== 'FunctionFox-star') {
+              core.setFailed('MERGEGUARD_BOT_TOKEN authenticated as ' + botUser.login + '; expected FunctionFox-star.');
               return;
             }
+            core.info('Dedicated merge-bot identity verified.');
 
-            // Wait until both required workflows for this exact commit have finished.
-            const workflowDeadline = Date.now() + 30 * 60 * 1000;
-            let stableSignature = '';
-            let stablePolls = 0;
-            let requiredRuns = [];
+            const isNewerRun = (candidate, previous) => {
+              if (!previous) return true;
+              const candidateTime = Date.parse(candidate.created_at || '') || 0;
+              const previousTime = Date.parse(previous.created_at || '') || 0;
+              if (candidateTime !== previousTime) return candidateTime > previousTime;
+              const candidateAttempt = candidate.run_attempt || 1;
+              const previousAttempt = previous.run_attempt || 1;
+              if (candidateAttempt !== previousAttempt) return candidateAttempt > previousAttempt;
+              return candidate.id > previous.id;
+            };
 
-            while (Date.now() < workflowDeadline) {
+            const getLatestRequiredRuns = async () => {
               const allRuns = await github.paginate(
                 github.rest.actions.listWorkflowRunsForRepo,
-                { owner, repo, head_sha: sha, per_page: 100 }
+                { owner, repo, head_sha: headSha, per_page: 100 }
               );
+              const latestByWorkflow = new Map();
+              for (const run of allRuns) {
+                if (
+                  run.event !== 'pull_request' ||
+                  run.head_sha !== headSha ||
+                  !expectedWorkflows.includes(run.name)
+                ) continue;
+                if (isNewerRun(run, latestByWorkflow.get(run.name))) {
+                  latestByWorkflow.set(run.name, run);
+                }
+              }
+              return latestByWorkflow;
+            };
 
-              requiredRuns = allRuns.filter(run =>
-                run.event === 'pull_request' &&
-                run.head_sha === sha &&
-                expectedWorkflows.includes(run.name)
-              );
+            const workflowDeadline = Date.now() + 30 * 60 * 1000;
+            let latestByWorkflow = new Map();
+            let stableSignature = '';
+            let stablePolls = 0;
+            let workflowsReady = false;
 
-              const everyWorkflowPresent = expectedWorkflows.every(name =>
-                requiredRuns.some(run => run.name === name)
-              );
-              const everyRunCompleted = requiredRuns.length > 0 &&
-                requiredRuns.every(run => run.status === 'completed');
-
-              if (!everyWorkflowPresent || !everyRunCompleted) {
+            // Wait for both required suites and require the newest run of each
+            // to succeed. Older cancelled attempts are deliberately ignored.
+            while (Date.now() < workflowDeadline) {
+              latestByWorkflow = await getLatestRequiredRuns();
+              const missing = expectedWorkflows.filter(name => !latestByWorkflow.has(name));
+              if (missing.length) {
+                core.info('Waiting for exact-head workflows: ' + missing.join(', ') + '.');
                 stableSignature = '';
                 stablePolls = 0;
                 await sleep(15000);
                 continue;
               }
 
-              const signature = requiredRuns
-                .map(run => [run.id, run.run_attempt, run.conclusion].join(':'))
-                .sort()
-                .join('|');
-
-              stablePolls = signature === stableSignature ? stablePolls + 1 : 0;
-              stableSignature = signature;
-
-              if (stablePolls >= 2) break;
-              await sleep(15000);
-            }
-
-            if (stablePolls < 2 || !requiredRuns.length) {
-              core.warning(`Commit ${sha}: required CI/security runs did not reach a stable completed state. No PR will be merged.`);
-              return;
-            }
-
-            const failedRuns = requiredRuns.filter(run => run.conclusion !== 'success');
-            if (failedRuns.length) {
-              core.warning(`Commit ${sha}: required workflows failed or were cancelled: ${failedRuns.map(run => `${run.name} (#${run.id}): ${run.conclusion}`).join('; ')}. No PR will be merged.`);
-              return;
-            }
-
-            // Validate every check run belonging to the required workflow suites.
-            const suiteIds = new Set(requiredRuns.map(run => run.check_suite_id).filter(Boolean));
-            if (suiteIds.size < expectedWorkflows.length) {
-              core.warning(`Commit ${sha}: one or more required workflow check-suite IDs are missing. No PR will be merged.`);
-              return;
-            }
-
-            const checkDeadline = Date.now() + 10 * 60 * 1000;
-            let checksReady = false;
-
-            while (Date.now() < checkDeadline) {
-              const allChecks = await github.paginate(github.rest.checks.listForRef, {
-                owner, repo, ref: sha, per_page: 100
-              });
-              const requiredChecks = allChecks.filter(check =>
-                suiteIds.has(check.check_suite?.id)
+              const latestRuns = expectedWorkflows.map(name => latestByWorkflow.get(name));
+              const failed = latestRuns.filter(run =>
+                run.status === 'completed' && run.conclusion !== 'success'
               );
-              const coveredSuites = new Set(
-                requiredChecks.map(check => check.check_suite?.id)
-              );
-              const missingSuites = [...suiteIds].filter(id => !coveredSuites.has(id));
-              const failedChecks = requiredChecks.filter(check =>
-                check.status === 'completed' &&
-                !allowedConclusions.includes(check.conclusion)
-              );
-
-              const { data: combinedStatus } = await github.rest.repos.getCombinedStatusForRef({
-                owner, repo, ref: sha
-              });
-              const failedStatuses = (combinedStatus.statuses || []).filter(status =>
-                status.state !== 'success'
-              );
-
-              if (failedChecks.length || failedStatuses.some(status =>
-                status.state === 'failure' || status.state === 'error'
-              )) {
-                core.warning(`Commit ${sha}: a required check or commit status failed. No PR will be merged.`);
+              if (failed.length) {
+                core.warning('Latest required workflow attempt failed: ' +
+                  failed.map(run => run.name + ' #' + run.id + ' (' + run.conclusion + ')').join('; ') +
+                  '. No merge will be attempted.');
                 return;
               }
 
-              const allChecksCompleted = requiredChecks.length > 0 &&
-                requiredChecks.every(check =>
-                  check.status === 'completed' &&
-                  allowedConclusions.includes(check.conclusion)
-                );
-              const everySuiteHasSuccess = [...suiteIds].every(id =>
-                requiredChecks.some(check =>
-                  check.check_suite?.id === id &&
-                  check.status === 'completed' &&
-                  check.conclusion === 'success'
-                )
-              );
-              const statusesReady = (combinedStatus.statuses || []).every(status =>
-                status.state === 'success'
-              );
-
-              if (
-                !missingSuites.length &&
-                allChecksCompleted &&
-                everySuiteHasSuccess &&
-                statusesReady
-              ) {
-                checksReady = true;
-                break;
+              const pending = latestRuns.filter(run => run.status !== 'completed');
+              if (pending.length) {
+                core.info('Waiting for latest required workflows to finish: ' +
+                  pending.map(run => run.name + ' #' + run.id).join('; ') + '.');
+                stableSignature = '';
+                stablePolls = 0;
+                await sleep(15000);
+                continue;
               }
 
+              const signature = latestRuns
+                .map(run => [run.name, run.id, run.run_attempt || 1, run.conclusion].join(':'))
+                .sort()
+                .join('|');
+              if (signature === stableSignature) {
+                stablePolls += 1;
+              } else {
+                stableSignature = signature;
+                stablePolls = 0;
+              }
+              if (stablePolls >= 1) {
+                workflowsReady = true;
+                break;
+              }
               await sleep(15000);
             }
 
+            if (!workflowsReady) {
+              core.warning('The latest exact-head CI and Security runs did not reach a stable successful state within 30 minutes. No merge.');
+              return;
+            }
+
+            const suiteIds = new Set(
+              expectedWorkflows
+                .map(name => latestByWorkflow.get(name).check_suite_id)
+                .filter(Boolean)
+            );
+            if (suiteIds.size !== expectedWorkflows.length) {
+              core.warning('The newest required workflow runs do not expose both check-suite IDs. No merge.');
+              return;
+            }
+
+            const checksDeadline = Date.now() + 10 * 60 * 1000;
+            let checksReady = false;
+
+            while (Date.now() < checksDeadline) {
+              const allChecks = await github.paginate(
+                github.rest.checks.listForRef,
+                { owner, repo, ref: headSha, per_page: 100 }
+              );
+              const workflowChecks = allChecks.filter(check =>
+                check.app?.slug === 'github-actions' &&
+                suiteIds.has(check.check_suite?.id)
+              );
+              const coveredSuites = new Set(workflowChecks.map(check => check.check_suite?.id));
+              const missingSuites = [...suiteIds].filter(id => !coveredSuites.has(id));
+
+              // Check-run names can repeat across re-runs. Retain only the most
+              // recent attempt for each job within the selected suites.
+              const latestByCheck = new Map();
+              for (const check of workflowChecks) {
+                const previous = latestByCheck.get(check.name);
+                const checkTime = check.started_at || check.completed_at || '';
+                const previousTime = previous ? (previous.started_at || previous.completed_at || '') : '';
+                if (
+                  !previous ||
+                  checkTime > previousTime ||
+                  (checkTime === previousTime && check.id > previous.id)
+                ) {
+                  latestByCheck.set(check.name, check);
+                }
+              }
+
+              const checks = [...latestByCheck.values()];
+              const pendingChecks = checks.filter(check => check.status !== 'completed');
+              const unsuccessfulChecks = checks.filter(check =>
+                check.status === 'completed' && !allowedCheckConclusions.has(check.conclusion)
+              );
+              const hasSuccessfulJobPerSuite = [...suiteIds].every(suiteId =>
+                checks.some(check => check.check_suite?.id === suiteId && check.conclusion === 'success')
+              );
+
+              const { data: combinedStatus } = await github.rest.repos.getCombinedStatusForRef({
+                owner, repo, ref: headSha
+              });
+              const failedStatuses = (combinedStatus.statuses || []).filter(status =>
+                status.state === 'failure' || status.state === 'error'
+              );
+              const pendingStatuses = (combinedStatus.statuses || []).filter(status =>
+                status.state !== 'success'
+              );
+
+              if (unsuccessfulChecks.length || failedStatuses.length) {
+                core.warning('A job check or commit status failed for the required exact-head suites. No merge.');
+                return;
+              }
+
+              if (
+                missingSuites.length ||
+                !checks.length ||
+                pendingChecks.length ||
+                !hasSuccessfulJobPerSuite ||
+                pendingStatuses.length
+              ) {
+                core.info('Waiting for all exact-head workflow job checks and commit statuses. Pending jobs: ' +
+                  pendingChecks.map(check => check.name).join(', ') + '.');
+                await sleep(15000);
+                continue;
+              }
+
+              checksReady = true;
+              break;
+            }
+
             if (!checksReady) {
-              core.warning(`Commit ${sha}: required checks are pending, missing, or unsuccessful. No PR will be merged.`);
+              core.warning('Exact-head workflow job checks did not all complete successfully within 10 minutes. No merge.');
+              return;
+            }
+
+            // Re-read the workflow runs after check evaluation so a newer retry
+            // cannot be hidden by a previously successful attempt.
+            const finalRuns = await getLatestRequiredRuns();
+            const finalSignature = expectedWorkflows
+              .map(name => {
+                const run = finalRuns.get(name);
+                return run ? [run.name, run.id, run.run_attempt || 1, run.conclusion].join(':') : 'missing:' + name;
+              })
+              .sort()
+              .join('|');
+            if (
+              finalSignature !== stableSignature ||
+              expectedWorkflows.some(name => {
+                const run = finalRuns.get(name);
+                return !run || run.status !== 'completed' || run.conclusion !== 'success' || run.head_sha !== headSha;
+              })
+            ) {
+              core.info('Required workflow attempts changed during check evaluation. A later workflow_run event will re-evaluate the PR.');
               return;
             }
 
             for (const candidate of eligiblePrs) {
-              try {
-                const { data: current } = await github.rest.pulls.get({
+              let current = (await github.rest.pulls.get({
+                owner, repo, pull_number: candidate.number
+              })).data;
+
+              if (
+                current.state !== 'open' ||
+                current.draft ||
+                current.head.sha !== headSha ||
+                current.base.ref !== defaultBranch ||
+                current.head.repo?.full_name !== owner + '/' + repo
+              ) {
+                core.info('PR #' + candidate.number + ' changed, became draft, or no longer targets ' + defaultBranch + '. Skipping.');
+                continue;
+              }
+
+              // GitHub can temporarily return null while computing mergeability.
+              const mergeabilityDeadline = Date.now() + 2 * 60 * 1000;
+              while (current.mergeable === null && Date.now() < mergeabilityDeadline) {
+                await sleep(5000);
+                current = (await github.rest.pulls.get({
                   owner, repo, pull_number: candidate.number
-                });
+                })).data;
+                if (current.state !== 'open' || current.head.sha !== headSha) break;
+              }
 
-                if (
-                  current.state !== 'open' ||
-                  current.draft ||
-                  current.head.sha !== sha ||
-                  current.base.ref !== repository.default_branch
-                ) {
-                  core.warning(`PR #${candidate.number}: PR changed before merge. Skipping.`);
-                  continue;
+              if (current.state !== 'open' || current.head.sha !== headSha) {
+                core.info('PR #' + candidate.number + ' changed while GitHub computed mergeability. Skipping.');
+                continue;
+              }
+
+              if (current.mergeable_state === 'behind') {
+                try {
+                  await bot.rest.pulls.updateBranch({
+                    owner, repo, pull_number: candidate.number, expected_head_sha: headSha
+                  });
+                  core.notice('Updated PR #' + candidate.number + ' with the latest base branch. Fresh exact-head CI and Security checks are required before merging.');
+                } catch (error) {
+                  core.warning('Could not safely update PR #' + candidate.number + ': ' + error.message);
                 }
+                continue;
+              }
 
-                // Passing sha makes GitHub reject the merge if the head changes after this check.
-                const { data: mergeResult } = await bot.rest.pulls.merge({
+              if (current.mergeable === null || !current.mergeable || current.mergeable_state === 'dirty') {
+                core.warning('PR #' + candidate.number + ' is not confirmed mergeable. No merge will be attempted.');
+                continue;
+              }
+
+              // The expected SHA makes GitHub reject the merge if the PR head
+              // moves between the final verification and the merge request.
+              try {
+                const result = await bot.rest.pulls.merge({
                   owner,
                   repo,
                   pull_number: candidate.number,
                   merge_method: 'merge',
-                  sha
+                  sha: headSha
                 });
-
-                if (mergeResult.merged) {
-                  core.notice(`MergeGuard merged PR #${candidate.number} as FunctionFox-star after successful CI and security checks.`);
+                if (result.data.merged) {
+                  core.notice('Merged PR #' + candidate.number + ' as FunctionFox-star after latest exact-head CI and Security checks passed.');
                 } else {
-                  core.warning(`PR #${candidate.number}: GitHub did not merge the PR: ${mergeResult.message || 'unknown response'}.`);
+                  core.warning('GitHub did not merge PR #' + candidate.number + ': ' + (result.data.message || 'unknown response') + '.');
                 }
               } catch (error) {
-                core.warning(`PR #${candidate.number}: merge attempt failed safely: ${error.message}`);
+                core.warning('PR #' + candidate.number + ' was not merged: ' + error.message);
               }
             }
