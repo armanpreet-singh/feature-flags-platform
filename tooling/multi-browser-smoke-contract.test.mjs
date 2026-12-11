@@ -128,6 +128,15 @@ test("the cross-browser approval-policy smoke is wired into the disposable app h
     "the policy smoke must await its completed server-action confirmation before leaving the page or checking persistence");
   assert.match(approvalPolicyRunner, /if \(accountsRegistered\) return/);
   assert.match(approvalPolicyRunner, /ensureOrganization/);
+  const policyOrganizationStart = approvalPolicyRunner.indexOf("async function ensureOrganization(pool, page) {");
+  const policyOrganizationEnd = approvalPolicyRunner.indexOf("async function activateOrganization(", policyOrganizationStart);
+  const policyOrganization = approvalPolicyRunner.slice(policyOrganizationStart, policyOrganizationEnd);
+  assert.ok(policyOrganizationStart >= 0 && policyOrganizationEnd > policyOrganizationStart);
+  assert.ok(policyOrganization.includes('fetch("/api/organizations", { credentials: "include" })'));
+  assert.ok(policyOrganization.includes("polling: 250"));
+  assert.ok(policyOrganization.includes("organizationHandle.jsonValue()"));
+  assert.ok(!policyOrganization.includes("Organization created. You are its owner."),
+    "the policy smoke must synchronize on the persisted organization, not transient notice text");
   assert.match(approvalPolicyRunner, /organizationCard\.locator\("\.organization-active"\)/);
   assert.match(approvalPolicyRunner, /if \(!\(await activeBadge\.isVisible\(\)\.catch\(\(\) => false\)\)\)/);
   assert.match(approvalPolicyRunner, /for \(const engine of engines\)/);
