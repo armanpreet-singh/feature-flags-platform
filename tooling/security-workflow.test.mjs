@@ -121,11 +121,20 @@ test('MergeGuard gates on the newest run per required workflow and waits for com
   assert.match(workflow, /previous\.created_at/);
   assert.match(workflow, /candidate\.run_attempt/);
   assert.match(workflow, /previous\.run_attempt/);
+  assert.match(workflow, /Number\.isNaN\(candidateTime\)/);
+  assert.match(workflow, /Number\.isNaN\(previousTime\)/);
   assert.match(workflow, /workflowDeadline/);
   assert.match(workflow, /checksDeadline/);
+  assert.match(workflow, /const getLatestCheckPerJobPerSuite = checks =>/);
+  assert.match(workflow, /const key = `\$\{check\.check_suite\?\.id\}:\$\{check\.name\}`;/);
+  assert.doesNotMatch(workflow, /latestByCheck\.get\(check\.name\)/);
+  assert.match(workflow, /stablePolls >= 2/);
   assert.match(workflow, /check_suite_id/);
   assert.match(workflow, /getCombinedStatusForRef/);
   assert.match(workflow, /current\.head\.sha !== headSha/);
+  assert.match(workflow, /current\.draft \|\|/);
+  assert.match(workflow, /current\.base\.ref !== defaultBranch/);
+  assert.match(workflow, /current\.head\.repo\?\.full_name !== owner \+ '\/' \+ repo/);
   assert.doesNotMatch(workflow, /requiredRuns\.every\(run => run\.status === 'completed'\)/,
     'a cancelled historical run must not veto a newer successful run for the same workflow and SHA');
 });
