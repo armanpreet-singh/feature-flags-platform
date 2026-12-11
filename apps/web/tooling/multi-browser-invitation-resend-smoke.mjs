@@ -292,7 +292,16 @@ async function verifyResendJourney(page, engineName) {
 
     // React must render the pending state only after the two same-task events
     // have already exercised the synchronous mutation guard.
-    await resendButton.waitFor({ state: "disabled", timeout: 5_000 });
+    await page.waitForFunction(
+      (email) => [...document.querySelectorAll("button[aria-label]")]
+        .some((button) =>
+          button.getAttribute("aria-label") === "Resend invitation for " + email &&
+          button instanceof HTMLButtonElement &&
+          button.disabled,
+        ),
+      activeEmail,
+      { timeout: 5_000 },
+    );
     assert.equal(await resendButton.isDisabled(), true);
     // A further click after the UI has disabled the control must also be inert.
     await resendButton.dispatchEvent("click");
