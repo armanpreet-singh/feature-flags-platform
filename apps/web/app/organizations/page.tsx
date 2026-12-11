@@ -7,10 +7,9 @@ import { OrganizationInvitationManager } from "@/components/organization-invitat
 import { OrganizationManager } from "@/components/organization-manager";
 import {
   auth,
-  listPendingOrganizationInvitations,
+  getPendingOrganizationInvitationManagerData,
   organizationInvitationResendEnabled,
 } from "@/lib/auth";
-import { resolveOrganizationInvitationPermissions } from "@/lib/organization-invitation-permissions.mjs";
 
 export const dynamic = "force-dynamic";
 
@@ -31,13 +30,13 @@ export default async function OrganizationsPage() {
     headers: requestHeaders,
   });
   const activeOrganizationId = session.session.activeOrganizationId ?? null;
+  let canCreateInvitations = false;
   let canListInvitations = false;
   let canCancelInvitations = false;
-  let canCreateInvitations = false;
   let hasMorePendingInvitations = false;
   let pendingInvitations: {
     id: string;
-    email: string;
+    email: string | null;
     role: string;
     expiresAt: string | null;
     expired: boolean;
@@ -45,37 +44,17 @@ export default async function OrganizationsPage() {
 
   if (activeOrganizationId) {
     try {
-      const [listPermission, cancelPermission] = await Promise.all([
-        auth.api.hasPermission({
-          headers: requestHeaders,
-          body: {
-            organizationId: activeOrganizationId,
-            permissions: { invitation: ["create"] },
-          },
-        }),
-        auth.api.hasPermission({
-          headers: requestHeaders,
-          body: {
-            organizationId: activeOrganizationId,
-            permissions: { invitation: ["cancel"] },
-          },
-        }),
-      ]);
-      // This app-owned bounded read can serve either role that manages
-      // invitations; Better Auth's list endpoint itself only allows
-      // invitation:create, so it is not used for this query.
-      canCreateInvitations = listPermission.success;
-      const invitationPermissions = resolveOrganizationInvitationPermissions({
-        canCreate: canCreateInvitations,
-        canCancel: cancelPermission.success,
-      });
-      canListInvitations = invitationPermissions.canList;
-      canCancelInvitations = invitationPermissions.canCancel;
+      const invitationManagerData = await getPendingOrganizationInvitationManagerData(
+        requestHeaders,
+        activeOrganizationId,
+      );
+      canCreateInvitations = invitationManagerData.canCreate;
+      canListInvitations = invitationManagerData.canList;
+      canCancelInvitations = invitationManagerData.canCancel;
 
       if (canListInvitations) {
-        const invitations = await listPendingOrganizationInvitations(activeOrganizationId);
-        hasMorePendingInvitations = invitations.length > 100;
-        pendingInvitations = invitations.slice(0, 100).map((invitation) => {
+        hasMorePendingInvitations = invitationManagerData.invitations.length > 100;
+        pendingInvitations = invitationManagerData.invitations.slice(0, 100).map((invitation) => {
           const expiry = new Date(invitation.expiresAt);
           const invalidExpiry = Number.isNaN(expiry.getTime());
           return {
@@ -91,9 +70,9 @@ export default async function OrganizationsPage() {
       // Keep the page usable when a stale membership or provider/database
       // error prevents a safe invitation-management decision.
       console.warn("Organization invitation permission or listing check failed.");
+      canCreateInvitations = false;
       canListInvitations = false;
       canCancelInvitations = false;
-      canCreateInvitations = false;
       hasMorePendingInvitations = false;
       pendingInvitations = [];
     }

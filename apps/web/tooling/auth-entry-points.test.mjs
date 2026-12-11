@@ -3,6 +3,11 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { resolveOrganizationInvitationPermissions } from "../lib/organization-invitation-permissions.mjs";
+import {
+  buildPendingOrganizationInvitationQuery,
+  createBetterAuthInvitationPermissionChecker,
+  createPendingOrganizationInvitationManagerService,
+} from "../lib/pending-organization-invitation-manager.mjs";
 
 import {
   emailAndPasswordConfiguration,
@@ -25,6 +30,8 @@ const verificationPageSource = await readFile(new URL("../app/email-verified/pag
 const verificationButtonSource = await readFile(new URL("../components/send-verification-email-button.tsx", import.meta.url), "utf8");
 const organizationsPageSource = await readFile(new URL("../app/organizations/page.tsx", import.meta.url), "utf8");
 const authConfigSource = await readFile(new URL("../lib/auth-config.ts", import.meta.url), "utf8");
+const invitationManagerServiceSource = await readFile(new URL("../lib/pending-organization-invitation-manager.mjs", import.meta.url), "utf8");
+const authExportSource = await readFile(new URL("../lib/auth.ts", import.meta.url), "utf8");
 const invitationManagerSource = await readFile(new URL("../components/organization-invitation-manager.tsx", import.meta.url), "utf8");
 const invitationManagerStateSource = await readFile(new URL("../lib/organization-invitation-manager-state.mjs", import.meta.url), "utf8");
 const invitationResendRouteSource = await readFile(new URL("../app/api/organizations/invitations/resend/route.ts", import.meta.url), "utf8");
@@ -205,33 +212,193 @@ test("password reset enforces the existing 12-to-128 character policy and confir
 });
 
 
-test("shows invitation management to create- or cancel-capable custom roles", () => {
+test("cancel-only custom roles retain list and cancel capability without email disclosure", () => {
   assert.deepEqual(
     resolveOrganizationInvitationPermissions({ canCreate: true, canCancel: false }),
-    { canList: true, canCancel: false },
+    { canCreate: true, canList: true, canCancel: false },
+  );
+  assert.deepEqual(
+    resolveOrganizationInvitationPermissions({ canCreate: true, canCancel: true }),
+    { canCreate: true, canList: true, canCancel: true },
   );
   assert.deepEqual(
     resolveOrganizationInvitationPermissions({ canCreate: false, canCancel: true }),
-    { canList: true, canCancel: true },
+    { canCreate: false, canList: true, canCancel: true },
   );
   assert.deepEqual(
     resolveOrganizationInvitationPermissions({ canCreate: false, canCancel: false }),
-    { canList: false, canCancel: false },
+    { canCreate: false, canList: false, canCancel: false },
   );
 });
 
-test("bounds pending invitation reads and separates list from cancellation permissions", () => {
-  assert.ok(organizationsPageSource.includes('permissions: { invitation: ["create"] }'));
-  assert.ok(organizationsPageSource.includes('permissions: { invitation: ["cancel"] }'));
-  assert.ok(organizationsPageSource.includes("listPendingOrganizationInvitations"));
-  assert.ok(organizationsPageSource.includes("hasMorePendingInvitations = invitations.length > 100"));
+test("the Better Auth adapter forwards headers, organization scope and exact permission", async () => {
+  const headers = new Headers({ cookie: "session=fixture" });
+  const calls = [];
+  const checkPermission = createBetterAuthInvitationPermissionChecker({
+    hasPermission: async (input) => {
+      calls.push(input);
+      return { success: input.body.permissions.invitation[0] === "create" };
+    },
+  });
+
+  assert.equal(await checkPermission(headers, "org-a", "create"), true);
+  assert.equal(await checkPermission(headers, "org-b", "cancel"), false);
+  for (const malformedResult of [undefined, null, {}, { success: 1 }, { success: "true" }]) {
+    const failClosedChecker = createBetterAuthInvitationPermissionChecker({
+      hasPermission: async () => malformedResult,
+    });
+    assert.equal(await failClosedChecker(headers, "org-a", "create"), false);
+  }
+  assert.equal(calls[0].headers, headers);
+  assert.deepEqual(calls[0].body, {
+    organizationId: "org-a",
+    permissions: { invitation: ["create"] },
+  });
+  assert.deepEqual(calls[1].body, {
+    organizationId: "org-b",
+    permissions: { invitation: ["cancel"] },
+  });
+});
+
+test("the SQL builder selects the email column only for create-capable managers", () => {
+  assert.equal(
+    buildPendingOrganizationInvitationQuery(true),
+    `SELECT "id", "email", "role", "expiresAt"
+     FROM auth.invitation
+     WHERE "organizationId" = $1 AND "status" = 'pending'
+     ORDER BY "createdAt" DESC, "id" DESC
+     LIMIT 101`,
+  );
+  assert.equal(
+    buildPendingOrganizationInvitationQuery(false),
+    `SELECT "id", NULL::text AS "email", "role", "expiresAt"
+     FROM auth.invitation
+     WHERE "organizationId" = $1 AND "status" = 'pending'
+     ORDER BY "createdAt" DESC, "id" DESC
+     LIMIT 101`,
+  );
+});
+
+test("the invitation manager separates permissions from redacted and email-bearing data reads", async () => {
+  const invitationRows = [{
+    id: "invitation-1",
+    email: "invitee@example.test",
+    role: "member",
+    expiresAt: new Date("2026-12-20T00:00:00.000Z"),
+  }];
+
+  async function createService({ organizationIdAllowed = "org-a", permissions, permissionError, queryError }) {
+    const calls = [];
+    const service = createPendingOrganizationInvitationManagerService({
+      hasPermission: async (_headers, requestedOrganizationId, permission) => {
+        calls.push(["permission", requestedOrganizationId, permission]);
+        if (permissionError) throw permissionError;
+        return requestedOrganizationId === organizationIdAllowed && permissions[permission] === true;
+      },
+      query: async (requestedOrganizationId, { includeEmail }) => {
+        calls.push(["query", requestedOrganizationId, includeEmail]);
+        if (queryError) throw queryError;
+        return invitationRows.map((row) => ({
+          ...row,
+          email: includeEmail ? row.email : null,
+        }));
+      },
+    });
+    return { service, calls };
+  }
+
+  const headers = new Headers({ cookie: "session=fixture" });
+  const owner = await createService({ permissions: { create: true, cancel: true } });
+  assert.deepEqual(await owner.service.getPermissions(headers, "org-a"), {
+    canCreate: true, canList: true, canCancel: true,
+  });
+  assert.equal(owner.calls.some((call) => call[0] === "query"), false);
+  const ownerData = await owner.service.getData(headers, "org-a");
+  assert.deepEqual(ownerData, {
+    canCreate: true, canList: true, canCancel: true, invitations: invitationRows,
+  });
+  assert.deepEqual(owner.calls.filter((call) => call[0] === "query"), [
+    ["query", "org-a", true],
+  ]);
+
+  const createOnly = await createService({ permissions: { create: true, cancel: false } });
+  const createOnlyData = await createOnly.service.getData(headers, "org-a");
+  assert.equal(createOnlyData.canCreate, true);
+  assert.equal(createOnlyData.canCancel, false);
+  assert.equal(createOnlyData.invitations[0].email, "invitee@example.test");
+
+  const cancelOnly = await createService({ permissions: { create: false, cancel: true } });
+  const cancelOnlyData = await cancelOnly.service.getData(headers, "org-a");
+  assert.deepEqual(cancelOnlyData, {
+    canCreate: false,
+    canList: true,
+    canCancel: true,
+    invitations: [{ ...invitationRows[0], email: null }],
+  });
+  assert.deepEqual(cancelOnly.calls.filter((call) => call[0] === "query"), [
+    ["query", "org-a", false],
+  ]);
+
+  const member = await createService({ permissions: { create: false, cancel: false } });
+  assert.deepEqual(await member.service.getData(headers, "org-a"), {
+    canCreate: false, canList: false, canCancel: false, invitations: [],
+  });
+  assert.equal(member.calls.some((call) => call[0] === "query"), false);
+
+  const crossOrganization = await createService({
+    organizationIdAllowed: "org-a",
+    permissions: { create: true, cancel: true },
+  });
+  assert.deepEqual(await crossOrganization.service.getData(headers, "org-b"), {
+    canCreate: false, canList: false, canCancel: false, invitations: [],
+  });
+  assert.equal(crossOrganization.calls.some((call) => call[0] === "query"), false);
+
+  const permissionFailure = await createService({
+    permissions: { create: true, cancel: true },
+    permissionError: new Error("permission service unavailable"),
+  });
+  await assert.rejects(permissionFailure.service.getData(headers, "org-a"), /permission service unavailable/);
+  assert.equal(permissionFailure.calls.some((call) => call[0] === "query"), false);
+
+  const queryFailure = await createService({
+    permissions: { create: true, cancel: false },
+    queryError: new Error("invitation query unavailable"),
+  });
+  await assert.rejects(queryFailure.service.getData(headers, "org-a"), /invitation query unavailable/);
+
+  const invalidOrganization = await createService({ permissions: { create: true, cancel: true } });
+  assert.deepEqual(await invalidOrganization.service.getData(headers, ""), {
+    canCreate: false, canList: false, canCancel: false, invitations: [],
+  });
+  assert.equal(invalidOrganization.calls.length, 0);
+});
+test("bounds invitation reads behind the server-side permission service", () => {
+  assert.ok(organizationsPageSource.includes("getPendingOrganizationInvitationManagerData"));
+  assert.ok(!organizationsPageSource.includes("listPendingOrganizationInvitations"));
+  assert.ok(!organizationsPageSource.includes("auth.api.hasPermission"));
+  assert.ok(authConfigSource.includes("createPendingOrganizationInvitationManagerService"));
+  assert.ok(authConfigSource.includes("getPendingOrganizationInvitationManagerData"));
+  assert.ok(authConfigSource.includes("buildPendingOrganizationInvitationQuery(includeEmail)"));
+  assert.ok(invitationManagerServiceSource.includes("export function buildPendingOrganizationInvitationQuery(includeEmail)"));
+  assert.ok(authConfigSource.includes("queryPendingOrganizationInvitations"));
+  assert.ok(authConfigSource.includes("query: queryPendingOrganizationInvitations"));
+  assert.ok(authConfigSource.includes("createBetterAuthInvitationPermissionChecker"));
+  assert.ok(invitationManagerServiceSource.includes("permissions: { invitation: [permission] }"));
+  assert.ok(!authConfigSource.includes('NULL::text AS "email"'));
+  assert.ok(!authConfigSource.includes("export async function queryPendingOrganizationInvitations"));
+  assert.ok(!authConfigSource.includes("export async function listPendingOrganizationInvitations"));
+  assert.ok(!authExportSource.includes("queryPendingOrganizationInvitations"));
+  assert.ok(!authExportSource.includes("listPendingOrganizationInvitations"));
+  assert.ok(authExportSource.includes("getPendingOrganizationInvitationPermissions"));
+  assert.ok(organizationsPageSource.includes("hasMorePendingInvitations = invitationManagerData.invitations.length > 100"));
   assert.ok(organizationsPageSource.includes("expired: !invalidExpiry && expiry.getTime() <= Date.now()"));
-  assert.ok(organizationsPageSource.includes("resolveOrganizationInvitationPermissions"));
   assert.ok(organizationsPageSource.includes('console.warn("Organization invitation permission or listing check failed.")'));
-  assert.ok(authConfigSource.includes("LIMIT 101"));
-  assert.ok(authConfigSource.includes('WHERE "organizationId" = $1 AND "status" = \'pending\''));
   assert.ok(organizationsPageSource.includes("canListInvitations ?"));
   assert.ok(organizationsPageSource.includes("canCancel={canCancelInvitations}"));
+  assert.ok(organizationsPageSource.includes("canResend={canCreateInvitations && organizationInvitationResendEnabled}"));
+  assert.ok(organizationsPageSource.includes("email: string | null;"));
+  assert.ok(invitationManagerSource.includes('invitation.email ?? "Recipient details hidden"'));
   assert.ok(organizationsPageSource.includes("hasMore={hasMorePendingInvitations}"));
   assert.ok(organizationsPageSource.includes("key={activeOrganizationId}"));
   assert.ok(invitationManagerSource.includes("authClient.organization.cancelInvitation"));
@@ -242,6 +409,7 @@ test("bounds pending invitation reads and separates list from cancellation permi
   assert.ok(invitationManagerSource.includes("Showing the newest 100 pending invitations"));
   assert.ok(invitationManagerSource.includes("You can view invitations, but your organization permissions do not allow cancellation"));
   assert.ok(invitationManagerSource.includes("invitation.expired"));
+  assert.ok(invitationManagerSource.includes('invitation.email ?? "hidden recipient"'));
   assert.ok(invitationManagerSource.includes('fetch("/api/organizations/invitations/resend"'));
   assert.ok(invitationManagerSource.includes("canResend && !invitation.expired"));
   const cancelStart = invitationManagerSource.indexOf("async function cancelInvitation");

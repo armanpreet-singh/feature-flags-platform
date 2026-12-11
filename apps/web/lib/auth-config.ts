@@ -24,6 +24,11 @@ import {
 import {
   createOrganizationInvitationResendStore,
 } from "./organization-invitation-resend-store.mjs";
+import {
+  buildPendingOrganizationInvitationQuery,
+  createBetterAuthInvitationPermissionChecker,
+  createPendingOrganizationInvitationManagerService,
+} from "./pending-organization-invitation-manager.mjs";
 
 const environment = loadBetterAuthEnvironment();
 const invitationResendIdempotencySecret = Buffer.from(
@@ -102,22 +107,19 @@ function getInvitationResendStore() {
 
 export interface PendingOrganizationInvitationRecord {
   id: string;
-  email: string;
+  email: string | null;
   role: string | null;
   expiresAt: Date;
 }
 
-// Better Auth 1.7.25's listInvitations endpoint has no pagination.
-// Keep this server-side query bounded before rows are materialized.
-export async function listPendingOrganizationInvitations(
+// Keep the raw email-bearing query private. The exported manager service below
+// verifies active-organization invitation:create permission before it can run.
+async function queryPendingOrganizationInvitations(
   organizationId: string,
+  { includeEmail }: { includeEmail: boolean },
 ): Promise<PendingOrganizationInvitationRecord[]> {
   const result = await pool.query<PendingOrganizationInvitationRecord>(
-    `SELECT "id", "email", "role", "expiresAt"
-     FROM auth.invitation
-     WHERE "organizationId" = $1 AND "status" = 'pending'
-     ORDER BY "createdAt" DESC, "id" DESC
-     LIMIT 101`,
+    buildPendingOrganizationInvitationQuery(includeEmail),
     [organizationId],
   );
   return result.rows;
@@ -715,3 +717,28 @@ export const auth = betterAuth({
     }),
   ],
 });
+
+const pendingOrganizationInvitationManagerService =
+  createPendingOrganizationInvitationManagerService({
+    hasPermission: createBetterAuthInvitationPermissionChecker({
+      hasPermission: (input) => auth.api.hasPermission(input),
+    }),
+    query: queryPendingOrganizationInvitations,
+  });
+
+// This exported entry point checks permissions before retrieving any invitation
+// rows. Permission-only callers can use the internal service's getPermissions()
+// without fetching recipient data.
+export async function getPendingOrganizationInvitationPermissions(
+  requestHeaders: Headers,
+  organizationId: string,
+) {
+  return pendingOrganizationInvitationManagerService.getPermissions(requestHeaders, organizationId);
+}
+
+export async function getPendingOrganizationInvitationManagerData(
+  requestHeaders: Headers,
+  organizationId: string,
+) {
+  return pendingOrganizationInvitationManagerService.getData(requestHeaders, organizationId);
+}
