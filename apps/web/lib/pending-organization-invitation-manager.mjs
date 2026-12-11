@@ -1,3 +1,5 @@
+import { resolveOrganizationInvitationPermissions } from "./organization-invitation-permissions.mjs";
+
 /**
  * @typedef {"create" | "cancel"} OrganizationInvitationPermission
  *
@@ -71,8 +73,7 @@ export function createPendingOrganizationInvitationManagerService({ hasPermissio
     ]);
     return {
       canCreate,
-      canList: canCreate || canCancel,
-      canCancel,
+      ...resolveOrganizationInvitationPermissions({ canCreate, canCancel }),
     };
   }
 
