@@ -4,9 +4,9 @@ import { request as httpRequest } from "node:http";
 import { Pool } from "pg";
 
 import { createAuthTokenVerifier } from "../../api/dist/auth/auth-token-verifier.js";
+import { PENDING_INVITATION_ADMIN_INDEX_REGCLASS } from "../lib/pending-invitation-admin-index.mjs";
 import { verifyAccountEmail } from "./email-verification-fixture.mjs";
 import { verifyOrganizationInvitationResendStore } from "./organization-invitation-resend-store.integration.mjs";
-import { PENDING_INVITATION_ADMIN_INDEX_REGCLASS } from "../lib/pending-invitation-admin-index.mjs";
 
 const authOrigin = new URL(process.env.BETTER_AUTH_URL ?? "");
 const baseUrl = new URL(process.env.AUTH_TEST_BASE_URL ?? authOrigin);
