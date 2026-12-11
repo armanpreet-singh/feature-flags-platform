@@ -293,7 +293,7 @@ test("bounds invitation reads behind the server-side permission service", () => 
   assert.ok(authConfigSource.includes("LIMIT 101"));
   assert.ok(authConfigSource.includes('WHERE "organizationId" = $1 AND "status" = \'pending\''));
   assert.ok(authConfigSource.includes("queryPendingOrganizationInvitations"));
-  assert.ok(authConfigSource.includes("Only"));
+  assert.ok(authConfigSource.includes("callers cannot execute the raw pending-invitation query directly"));
   assert.ok(organizationsPageSource.includes("hasMorePendingInvitations = invitationManagerData.invitations.length > 100"));
   assert.ok(organizationsPageSource.includes("expired: !invalidExpiry && expiry.getTime() <= Date.now()"));
   assert.ok(organizationsPageSource.includes('console.warn("Organization invitation permission or listing check failed.")'));
