@@ -12,7 +12,7 @@ import {
 
 export interface PendingOrganizationInvitation {
   readonly id: string;
-  readonly email: string;
+  readonly email: string | null;
   readonly role: string;
   readonly expiresAt: string | null;
   readonly expired: boolean;
@@ -221,7 +221,7 @@ export function OrganizationInvitationManager({
             return (
               <li className="organization-card" key={invitation.id}>
                 <div className="organization-card-copy">
-                  <h3>{invitation.email}</h3>
+                  <h3>{invitation.email ?? "Recipient details hidden"}</h3>
                   <p>Role: {invitation.role}</p>
                   <p>
                     Expires: {validExpiry !== null
@@ -236,7 +236,7 @@ export function OrganizationInvitationManager({
                 <div className="organization-invitation-actions">
                   {canResend && !invitation.expired && hasValidExpiry ? (
                     <button
-                      aria-label={`Resend invitation for ${invitation.email}`}
+                      aria-label={`Resend invitation for ${invitation.email ?? "hidden recipient"}`}
                       className="organization-switch"
                       disabled={mutationPending}
                       onClick={() => void resendInvitation(invitation.id)}
@@ -275,7 +275,7 @@ export function OrganizationInvitationManager({
                       </>
                     ) : (
                       <button
-                        aria-label={`Cancel invitation for ${invitation.email}`}
+                        aria-label={`Cancel invitation for ${invitation.email ?? "hidden recipient"}`}
                         className="organization-switch"
                         disabled={mutationPending}
                         onClick={() => setConfirmingInvitationId(invitation.id)}
