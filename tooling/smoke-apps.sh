@@ -54,19 +54,31 @@ NODE
 ) >"$API_LOG" 2>&1 &
 api_pid=$!
 if [[ "${APPROVAL_BROWSER_E2E:-false}" == "true" ]]; then
-  (cd apps/web && NODE_ENV=development NEXT_TELEMETRY_DISABLED=1 exec node node_modules/next/dist/bin/next dev \
-    --hostname 127.0.0.1 --port "$WEB_PORT") >"$WEB_LOG" 2>&1 &
+  # Use the supported wrapper so loopback stub gating and the actual bind host
+  # are derived from the same validated BETTER_AUTH_URL.
+  (cd apps/web && NODE_ENV=development NEXT_TELEMETRY_DISABLED=1 PORT="$WEB_PORT" \
+    exec node tooling/start-web.mjs dev) >"$WEB_LOG" 2>&1 &
 else
-  (cd apps/web && PORT="$WEB_PORT" exec node node_modules/next/dist/bin/next start \
-    --hostname 127.0.0.1 --port "$WEB_PORT") >"$WEB_LOG" 2>&1 &
+  (cd apps/web && PORT="$WEB_PORT" exec node tooling/start-web.mjs start) >"$WEB_LOG" 2>&1 &
 fi
 web_pid=$!
 
-cleanup() {
+finish() {
+  local exit_status=$?
+  trap - EXIT
+
+  if (( exit_status != 0 )); then
+    printf '\n=== Web application diagnostics (last 160 lines) ===\n' >&2
+    tail -n 160 "$WEB_LOG" >&2 || true
+    printf '\n=== API application diagnostics (last 160 lines) ===\n' >&2
+    tail -n 160 "$API_LOG" >&2 || true
+  fi
+
   kill "$api_pid" "$web_pid" 2>/dev/null || true
   wait "$api_pid" "$web_pid" 2>/dev/null || true
+  exit "$exit_status"
 }
-trap cleanup EXIT
+trap finish EXIT
 
 wait_for_http() {
   local url="$1"

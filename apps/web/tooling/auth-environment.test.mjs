@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { loadBetterAuthEnvironment } from "../lib/auth-environment.ts";
+import {
+  isOrganizationInvitationResendRouteEnabled,
+  loadBetterAuthEnvironment,
+} from "../lib/auth-environment.ts";
 
 const validEnvironment = {
   BETTER_AUTH_SECRET: "local-test-secret-with-at-least-32-characters",
@@ -16,6 +19,14 @@ test("accepts a valid local Better Auth configuration", () => {
   assert.equal(config.baseUrl, "http://127.0.0.1:3000");
   assert.equal(config.jwtAudience, "feature-flags-api");
   assert.equal(config.databaseUrl, validEnvironment.AUTH_DATABASE_URL);
+});
+
+test("normalizes a trailing slash to the canonical trusted origin", () => {
+  const config = loadBetterAuthEnvironment({
+    ...validEnvironment,
+    BETTER_AUTH_URL: "http://127.0.0.1:3000/",
+  });
+  assert.equal(config.baseUrl, "http://127.0.0.1:3000");
 });
 
 test("requires all provider configuration and never echoes values", () => {
@@ -100,13 +111,40 @@ test("accepts Resend delivery with a complete server-side configuration", () => 
   assert.equal(config.resendFromEmail, "Feature Flags <invites@example.test>");
 });
 
-test("rejects a partial Resend configuration without echoing secret values", () => {
+test("keeps initial Resend delivery configured while the invitation resend route stays gated", () => {
+  const productionResend = {
+    ...validEnvironment,
+    BETTER_AUTH_URL: "https://auth.example.test",
+    NODE_ENV: "production",
+    ORGANIZATION_INVITATION_EMAIL_MODE: "resend",
+    RESEND_API_KEY: "re_ci-only-secret",
+    RESEND_FROM_EMAIL: "Feature Flags <invites@example.test>",
+  };
+
+  const unconfirmed = loadBetterAuthEnvironment(productionResend);
+  assert.equal(unconfirmed.invitationEmailMode, "resend");
+  assert.equal(unconfirmed.invitationResendSingleInstanceConfirmed, false);
+  assert.equal(unconfirmed.invitationResendIngressRateLimitConfirmed, false);
+
+  const confirmed = loadBetterAuthEnvironment({
+    ...productionResend,
+    ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED: "true",
+    ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED: "true",
+    ORGANIZATION_INVITATION_RESEND_LIFETIME_POLICY_CONFIRMED: "true",
+  });
+  assert.equal(confirmed.invitationResendSingleInstanceConfirmed, true);
+  assert.equal(confirmed.invitationResendIngressRateLimitConfirmed, true);
+  assert.equal(confirmed.invitationResendLifetimePolicyConfirmed, true);
+  assert.equal(confirmed.invitationEmailMode, "resend");
+});
+
+
+test("rejects partial Resend configuration without echoing secret values", () => {
   assert.throws(
-    () =>
-      loadBetterAuthEnvironment({
-        ...validEnvironment,
-        RESEND_API_KEY: "do-not-echo-this-key",
-      }),
+    () => loadBetterAuthEnvironment({
+      ...validEnvironment,
+      RESEND_API_KEY: "do-not-echo-this-key",
+    }),
     (error) => {
       assert.match(error.message, /RESEND_FROM_EMAIL/);
       assert.equal(error.message.includes("do-not-echo-this-key"), false);
@@ -117,56 +155,217 @@ test("rejects a partial Resend configuration without echoing secret values", () 
 
 test("rejects an invalid Resend sender address", () => {
   assert.throws(
-    () =>
-      loadBetterAuthEnvironment({
-        ...validEnvironment,
-        RESEND_API_KEY: "re_ci-only-secret",
-        RESEND_FROM_EMAIL: "not-an-email",
-      }),
+    () => loadBetterAuthEnvironment({
+      ...validEnvironment,
+      RESEND_API_KEY: "re_ci-only-secret",
+      RESEND_FROM_EMAIL: "not-an-email",
+    }),
     /RESEND_FROM_EMAIL/,
   );
 });
 
-test("permits the stub delivery adapter in development and CI only", () => {
+test("permits stub delivery only in loopback development/test runtimes", () => {
   assert.equal(
     loadBetterAuthEnvironment({
       ...validEnvironment,
-      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
-    }).invitationEmailMode,
+      NODE_ENV: "development",
+            ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+    }, ["node", "/workspace/apps/web/node_modules/next/dist/bin/next", "dev", "--hostname", "127.0.0.1", "--port", "3000"]).invitationEmailMode,
     "stub",
   );
+  const loopbackStub = loadBetterAuthEnvironment({
+    ...validEnvironment,
+    BETTER_AUTH_URL: "http://127.0.0.1:3000",
+    NODE_ENV: "development",
+    FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
+    ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+  }, ["node", "/workspace/apps/web/node_modules/next/dist/bin/next", "dev", "--hostname", "127.0.0.1", "--port", "3000"]);
+  assert.equal(isOrganizationInvitationResendRouteEnabled(loopbackStub), true);
 
+  const workerLoopbackStub = loadBetterAuthEnvironment({
+    ...validEnvironment,
+    BETTER_AUTH_URL: "http://127.0.0.1:3000",
+    NODE_ENV: "development",
+    FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
+    ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+  }, ["node", "/workspace/apps/web/.next/server/app/api/auth/route.js"]);
   assert.equal(
-    loadBetterAuthEnvironment({
-      ...validEnvironment,
-      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
-      BETTER_AUTH_URL: "https://auth.example.test",
-      NODE_ENV: "production",
-      CI: "true",
-    }).invitationEmailMode,
-    "stub",
+    workerLoopbackStub.isLoopbackWebServerBinding,
+    true,
+    "Next route workers must inherit the wrapper's validated loopback marker when argv no longer carries --hostname",
   );
+  assert.equal(isOrganizationInvitationResendRouteEnabled(workerLoopbackStub), true);
 
   assert.throws(
-    () =>
-      loadBetterAuthEnvironment({
-        ...validEnvironment,
-        ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
-        BETTER_AUTH_URL: "https://auth.example.test",
-        NODE_ENV: "production",
-        CI: "false",
-      }),
+    () => loadBetterAuthEnvironment({
+      ...validEnvironment,
+      BETTER_AUTH_URL: "https://web.example.test",
+      NODE_ENV: "development",
+      FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
+      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+    }),
+    /ORGANIZATION_INVITATION_EMAIL_MODE/,
+    "Stub email mode must be rejected for a network-facing development origin",
+  );
+  assert.throws(
+    () => loadBetterAuthEnvironment({
+      ...validEnvironment,
+      NODE_ENV: "preview",
+      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+    }),
+    /ORGANIZATION_INVITATION_EMAIL_MODE/,
+    "Stub email mode must fail closed for unknown runtime modes",
+  );
+  const ipv6LoopbackStub = loadBetterAuthEnvironment({
+    ...validEnvironment,
+    BETTER_AUTH_URL: "http://[::1]:3000",
+    NODE_ENV: "development",
+    FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
+    ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+  }, ["node", "/workspace/apps/web/node_modules/next/dist/bin/next", "dev", "--hostname", "::1", "--port", "3000"]);
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled(ipv6LoopbackStub),
+    true,
+    "IPv6 loopback must be recognized as local stub development",
+  );
+
+  const spoofableProductionStub = {
+    ...validEnvironment,
+    BETTER_AUTH_URL: "https://auth.example.test",
+    NODE_ENV: "production",
+    CI: "true",
+    GITHUB_ACTIONS: "true",
+    GITHUB_RUN_ID: "123456",
+    GITHUB_WORKFLOW: "CI",
+    GITHUB_JOB: "verify",
+    RUNNER_NAME: "GitHub Actions 1",
+    FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
+    ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED: "true",
+    ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+  };
+  assert.throws(
+    () => loadBetterAuthEnvironment(spoofableProductionStub),
+    /ORGANIZATION_INVITATION_EMAIL_MODE/,
+    "Production stub delivery must remain disabled even when launcher-supplied CI flags are present",
+  );
+});
+
+test("rejects unknown invitation delivery modes", () => {
+  assert.throws(
+    () => loadBetterAuthEnvironment({
+      ...validEnvironment,
+      ORGANIZATION_INVITATION_EMAIL_MODE: "mailgun",
+    }),
     /ORGANIZATION_INVITATION_EMAIL_MODE/,
   );
 });
 
-test("rejects an unknown invitation delivery mode", () => {
+
+test("enables the resend route only in known safe runtime modes", () => {
+  const productionResend = {
+    ...validEnvironment,
+    BETTER_AUTH_URL: "https://auth.example.test",
+    NODE_ENV: "production",
+    ORGANIZATION_INVITATION_EMAIL_MODE: "resend",
+    RESEND_API_KEY: "re_ci-only-secret",
+    RESEND_FROM_EMAIL: "Feature Flags <invites@example.test>",
+    ORGANIZATION_INVITATION_RESEND_INGRESS_TOKEN: "8f3a1c6e9b2d4f70a5c8e1f304769b2d6c0f8a3e1d5b9c72e4a7d1f8053b6c92",
+  };
+  const parsed = loadBetterAuthEnvironment(productionResend);
+
+  assert.equal(isOrganizationInvitationResendRouteEnabled(parsed), false);
+  assert.equal(parsed.invitationResendLifetimePolicyConfirmed, false);
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled(loadBetterAuthEnvironment({
+      ...productionResend,
+      NODE_ENV: undefined,
+    })),
+    false,
+  );
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled(loadBetterAuthEnvironment({
+      ...productionResend,
+      NODE_ENV: "preview",
+      ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED: "true",
+      ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED: "true",
+    })),
+    false,
+  );
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled(loadBetterAuthEnvironment({
+      ...productionResend,
+      ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED: "true",
+      ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED: "true",
+    })),
+    false,
+    "Production resend must remain disabled until the lifetime policy is confirmed",
+  );
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled(loadBetterAuthEnvironment({
+      ...productionResend,
+      ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED: "true",
+      ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED: "true",
+      ORGANIZATION_INVITATION_RESEND_LIFETIME_POLICY_CONFIRMED: "true",
+    })),
+    true,
+  );
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled(loadBetterAuthEnvironment({
+      ...validEnvironment,
+      NODE_ENV: "development",
+      ORGANIZATION_INVITATION_EMAIL_MODE: "resend",
+      ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED: "true",
+      ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED: "true",
+      ORGANIZATION_INVITATION_RESEND_LIFETIME_POLICY_CONFIRMED: "true",
+      ORGANIZATION_INVITATION_RESEND_INGRESS_TOKEN: "8f3a1c6e9b2d4f70a5c8e1f304769b2d6c0f8a3e1d5b9c72e4a7d1f8053b6c92",
+      RESEND_API_KEY: "re_ci-only-secret",
+      RESEND_FROM_EMAIL: "Feature Flags <invites@example.test>",
+    })),
+    true,
+    "Development real resend requires all single-instance, ingress and lifetime confirmations plus the token",
+  );
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled(loadBetterAuthEnvironment({
+      ...validEnvironment,
+      NODE_ENV: "development",
+      ORGANIZATION_INVITATION_EMAIL_MODE: "resend",
+      ORGANIZATION_INVITATION_RESEND_SINGLE_INSTANCE_CONFIRMED: "true",
+      ORGANIZATION_INVITATION_RESEND_PREAUTH_RATE_LIMIT_CONFIRMED: "true",
+      ORGANIZATION_INVITATION_RESEND_LIFETIME_POLICY_CONFIRMED: "true",
+      RESEND_API_KEY: "re_ci-only-secret",
+      RESEND_FROM_EMAIL: "Feature Flags <invites@example.test>",
+    })),
+    false,
+    "Development real resend must remain disabled without the ingress secret",
+  );
+
+  assert.equal(
+    isOrganizationInvitationResendRouteEnabled(loadBetterAuthEnvironment({
+      ...validEnvironment,
+      BETTER_AUTH_URL: "http://127.0.0.1:3000",
+      NODE_ENV: "development",
+      FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
+      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+    }, ["node", "/workspace/apps/web/node_modules/next/dist/bin/next", "dev", "--hostname", "127.0.0.1", "--port", "3000"])),
+    true,
+    "Only loopback development stub mode enables invitation resend",
+  );
   assert.throws(
-    () =>
-      loadBetterAuthEnvironment({
-        ...validEnvironment,
-        ORGANIZATION_INVITATION_EMAIL_MODE: "mailgun",
-      }),
+    () => loadBetterAuthEnvironment({
+      ...validEnvironment,
+      BETTER_AUTH_URL: "https://auth.example.test",
+      NODE_ENV: "production",
+      CI: "true",
+      GITHUB_ACTIONS: "true",
+      GITHUB_RUN_ID: "123456",
+      GITHUB_WORKFLOW: "CI",
+      GITHUB_JOB: "verify",
+      RUNNER_NAME: "GitHub Actions 1",
+      FEATURE_FLAGS_WEB_START_WRAPPER_CONFIRMED: "true",
+      ORGANIZATION_INVITATION_RESEND_CI_STUB_CONFIRMED: "true",
+      ORGANIZATION_INVITATION_EMAIL_MODE: "stub",
+    }),
     /ORGANIZATION_INVITATION_EMAIL_MODE/,
+    "No production environment may enable the stub resend route",
   );
 });

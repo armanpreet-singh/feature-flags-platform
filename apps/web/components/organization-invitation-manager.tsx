@@ -3,6 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
+import {
+  abortInvitationResendOnUnmount,
+  mergePendingOrganizationInvitations,
+  releaseInvitationMutation,
+  tryAcquireInvitationMutation,
+} from "@/lib/organization-invitation-manager-state.mjs";
 
 export interface PendingOrganizationInvitation {
   readonly id: string;
@@ -25,49 +31,156 @@ const expiryFormatter = new Intl.DateTimeFormat("en-GB", {
 export function OrganizationInvitationManager({
   invitations: initialInvitations,
   canCancel,
+  canResend,
   hasMore,
 }: {
   readonly invitations: readonly PendingOrganizationInvitation[];
   readonly canCancel: boolean;
+  readonly canResend: boolean;
   readonly hasMore: boolean;
 }) {
   const [invitations, setInvitations] = useState([...initialInvitations]);
   const [confirmingInvitationId, setConfirmingInvitationId] = useState<string | null>(null);
   const [pendingInvitationId, setPendingInvitationId] = useState<string | null>(null);
+  const [pendingResendInvitationId, setPendingResendInvitationId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const locallyCancelledInvitationIds = useRef(new Set<string>());
+  const locallyResentInvitationExpiries = useRef(new Map<string, string>());
+  const activeInvitationMutationRef = useRef(false);
+  const mountedRef = useRef(false);
+  const activeResendControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    // A refresh may return a stale copy while a cancellation is settling.
-    // Never resurrect a row already removed successfully in this component.
-    setInvitations(
-      initialInvitations.filter(
-        (invitation) => !locallyCancelledInvitationIds.current.has(invitation.id),
-      ),
-    );
-  }, [initialInvitations]);
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      abortInvitationResendOnUnmount(activeResendControllerRef);
+    };
+  }, []);
+
+  useEffect(() => {
+    const merged = mergePendingOrganizationInvitations({
+      initialInvitations,
+      locallyCancelledInvitationIds: locallyCancelledInvitationIds.current,
+      locallyResentInvitationExpiries: locallyResentInvitationExpiries.current,
+      hasMore,
+    });
+    locallyResentInvitationExpiries.current = merged.locallyResentInvitationExpiries;
+    setInvitations(merged.invitations);
+  }, [initialInvitations, hasMore]);
 
   async function cancelInvitation(invitationId: string) {
+    if (!tryAcquireInvitationMutation(activeInvitationMutationRef)) return;
     setError(null);
     setNotice(null);
     setPendingInvitationId(invitationId);
 
     try {
       const result = await authClient.organization.cancelInvitation({ invitationId });
+      if (!mountedRef.current) return;
       if (result.error) {
         setError("We could not cancel this invitation. Refresh and try again.");
         return;
       }
 
       locallyCancelledInvitationIds.current.add(invitationId);
+      locallyResentInvitationExpiries.current.delete(invitationId);
       setInvitations((current) => current.filter((invitation) => invitation.id !== invitationId));
       setConfirmingInvitationId(null);
       setNotice("Invitation canceled.");
     } catch {
-      setError("We could not cancel this invitation. Check your connection and try again.");
+      if (mountedRef.current) {
+        setError("We could not cancel this invitation. Check your connection and try again.");
+      }
     } finally {
-      setPendingInvitationId(null);
+      releaseInvitationMutation(activeInvitationMutationRef);
+      if (mountedRef.current) {
+        setPendingInvitationId(null);
+      }
+    }
+  }
+
+  async function resendInvitation(invitationId: string) {
+    // Share a synchronous guard across cancel/resend; React state can lag a
+    // rapid interaction and must not permit competing lifecycle mutations.
+    if (!tryAcquireInvitationMutation(activeInvitationMutationRef)) return;
+
+    setError(null);
+    setNotice(null);
+    setConfirmingInvitationId(null);
+    setPendingResendInvitationId(invitationId);
+
+    const controller = new AbortController();
+    activeResendControllerRef.current = controller;
+    const timeoutId = setTimeout(() => controller.abort("timeout"), 90_000);
+    try {
+      const response = await fetch("/api/organizations/invitations/resend", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ invitationId }),
+        signal: controller.signal,
+      });
+      if (!mountedRef.current || controller.signal.aborted) {
+        if (mountedRef.current && controller.signal.reason !== "unmounted") {
+          setError("The resend could not be confirmed. Refresh the page to verify its status before retrying.");
+        }
+        return;
+      }
+
+      const payload = await response.json().catch(() => ({})) as {
+        expiresAt?: string;
+        resent?: boolean;
+        message?: string;
+      };
+      if (!mountedRef.current || controller.signal.aborted) {
+        if (mountedRef.current && controller.signal.reason !== "unmounted") {
+          setError("The resend could not be confirmed. Refresh the page to verify its status before retrying.");
+        }
+        return;
+      }
+
+      if (
+        !response.ok ||
+        typeof payload.expiresAt !== "string" ||
+        typeof payload.resent !== "boolean"
+      ) {
+        setError(payload.message ?? "We could not resend this invitation. Refresh and try again.");
+        return;
+      }
+      const expiresAt = payload.expiresAt;
+      const expiresAtDate = new Date(expiresAt);
+      if (Number.isNaN(expiresAtDate.getTime())) {
+        setError("The invitation response was invalid. Refresh and try again.");
+        return;
+      }
+
+      locallyResentInvitationExpiries.current.set(invitationId, expiresAt);
+      setInvitations((current) => current.map((invitation) =>
+        invitation.id === invitationId
+          ? { ...invitation, expiresAt, expired: false }
+          : invitation,
+      ));
+      setNotice(
+        payload.resent
+          ? "A new invitation email was sent. The expiry shown above is the current invitation expiry."
+          : "This invitation was resent recently. No additional email was sent.",
+      );
+    } catch {
+      if (mountedRef.current && controller.signal.reason !== "unmounted") {
+        setError(
+          "The resend could not be confirmed. Refresh the page to verify its status before retrying.",
+        );
+      }
+    } finally {
+      clearTimeout(timeoutId);
+      releaseInvitationMutation(activeInvitationMutationRef);
+      if (activeResendControllerRef.current === controller) {
+        activeResendControllerRef.current = null;
+      }
+      if (mountedRef.current && controller.signal.reason !== "unmounted") {
+        setPendingResendInvitationId(null);
+      }
     }
   }
 
@@ -96,6 +209,14 @@ export function OrganizationInvitationManager({
           {invitations.map((invitation) => {
             const confirming = confirmingInvitationId === invitation.id;
             const pending = pendingInvitationId === invitation.id;
+            const resending = pendingResendInvitationId === invitation.id;
+            const parsedExpiry = invitation.expiresAt ? new Date(invitation.expiresAt) : null;
+            const validExpiry =
+              parsedExpiry !== null && !Number.isNaN(parsedExpiry.getTime())
+                ? parsedExpiry
+                : null;
+            const hasValidExpiry = validExpiry !== null;
+            const mutationPending = pendingInvitationId !== null || pendingResendInvitationId !== null;
 
             return (
               <li className="organization-card" key={invitation.id}>
@@ -103,8 +224,8 @@ export function OrganizationInvitationManager({
                   <h3>{invitation.email}</h3>
                   <p>Role: {invitation.role}</p>
                   <p>
-                    Expires: {invitation.expiresAt
-                      ? expiryFormatter.format(new Date(invitation.expiresAt))
+                    Expires: {validExpiry !== null
+                      ? expiryFormatter.format(validExpiry)
                       : "Expiry unavailable"}
                   </p>
                   {invitation.expired ? (
@@ -112,38 +233,59 @@ export function OrganizationInvitationManager({
                   ) : null}
                 </div>
 
-                {canCancel ? (
-                  confirming ? (
-                    <div className="organization-invitation-actions">
-                      <button
-                        className="organization-switch"
-                        disabled={pendingInvitationId !== null}
-                        onClick={() => setConfirmingInvitationId(null)}
-                        type="button"
-                      >
-                        Keep invitation
-                      </button>
-                      <button
-                        className="organization-switch"
-                        disabled={pending}
-                        onClick={() => void cancelInvitation(invitation.id)}
-                        type="button"
-                      >
-                        {pending ? "Canceling…" : "Confirm cancellation"}
-                      </button>
-                    </div>
-                  ) : (
+                <div className="organization-invitation-actions">
+                  {canResend && !invitation.expired && hasValidExpiry ? (
                     <button
-                      aria-label={`Cancel invitation for ${invitation.email}`}
+                      aria-label={`Resend invitation for ${invitation.email}`}
                       className="organization-switch"
-                      disabled={pendingInvitationId !== null}
-                      onClick={() => setConfirmingInvitationId(invitation.id)}
+                      disabled={mutationPending}
+                      onClick={() => void resendInvitation(invitation.id)}
                       type="button"
                     >
-                      Cancel invitation
+                      {resending ? "Resending…" : "Resend invitation"}
                     </button>
-                  )
-                ) : null}
+                  ) : null}
+                  {canResend && invitation.expired ? (
+                    <p className="organization-help">Expired invitations cannot be resent. Create a new invitation instead.</p>
+                  ) : null}
+                  {canResend && !invitation.expired && !hasValidExpiry ? (
+                    <p className="organization-help">
+                      The expiry is unavailable, so this invitation cannot be resent yet. Refresh the page; create a new invitation if the expiry remains unavailable.
+                    </p>
+                  ) : null}
+                  {canCancel ? (
+                    confirming ? (
+                      <>
+                        <button
+                          className="organization-switch"
+                          disabled={mutationPending}
+                          onClick={() => setConfirmingInvitationId(null)}
+                          type="button"
+                        >
+                          Keep invitation
+                        </button>
+                        <button
+                          className="organization-switch"
+                          disabled={mutationPending}
+                          onClick={() => void cancelInvitation(invitation.id)}
+                          type="button"
+                        >
+                          {pending ? "Canceling…" : "Confirm cancellation"}
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        aria-label={`Cancel invitation for ${invitation.email}`}
+                        className="organization-switch"
+                        disabled={mutationPending}
+                        onClick={() => setConfirmingInvitationId(invitation.id)}
+                        type="button"
+                      >
+                        Cancel invitation
+                      </button>
+                    )
+                  ) : null}
+                </div>
               </li>
             );
           })}

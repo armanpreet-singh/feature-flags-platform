@@ -123,6 +123,72 @@ test("stub mode is deterministic and does not call the provider", async () => {
 });
 
 
+test("resend delivery failure preserves the existing pending invitation", async () => {
+  let request;
+  const sender = createOrganizationInvitationEmailSender({
+    configuration,
+    failureMode: "preserve",
+    fetchImplementation: async (url, init) => {
+      request = { url, init };
+      return new Response("private provider error", { status: 503 });
+    },
+  });
+
+  await assert.rejects(
+    () => sender({
+      ...invitation,
+      idempotencyKey: "organization-invitation-resend/test-generation",
+    }),
+    /pending invitation remains unchanged/i,
+  );
+  assert.equal(
+    request.init.headers["idempotency-key"],
+    "organization-invitation-resend/test-generation",
+  );
+  assert.equal(request.init.body.includes("private provider error"), false);
+});
+
+test("preserve-mode leaves the invitation unchanged when the provider request aborts", async () => {
+  const sender = createOrganizationInvitationEmailSender({
+    configuration,
+    failureMode: "preserve",
+    fetchImplementation: async () => {
+      throw new DOMException("The provider request timed out.", "TimeoutError");
+    },
+  });
+
+  await assert.rejects(
+    () => sender({
+      ...invitation,
+      idempotencyKey: "organization-invitation-resend/timeout-generation",
+    }),
+    /pending invitation remains unchanged/i,
+  );
+});
+
+test("repeated resend calls in one generation reuse the provider idempotency key", async () => {
+  const keys = [];
+  const sender = createOrganizationInvitationEmailSender({
+    configuration,
+    failureMode: "preserve",
+    fetchImplementation: async (_url, init) => {
+      keys.push(init.headers["idempotency-key"]);
+      return new Response(JSON.stringify({ id: "email_resend_test" }), { status: 200 });
+    },
+  });
+  const resendData = {
+    ...invitation,
+    idempotencyKey: "organization-invitation-resend/same-generation",
+  };
+
+  await sender(resendData);
+  await sender(resendData);
+  assert.deepEqual(keys, [
+    "organization-invitation-resend/same-generation",
+    "organization-invitation-resend/same-generation",
+  ]);
+});
+
 test("sends an email-verification link through Resend with a stable idempotency key", async () => {
   let request;
   const sender = createVerificationEmailSender({

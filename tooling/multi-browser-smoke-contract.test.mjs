@@ -47,9 +47,12 @@ test("the smoke runner keeps the deep Chromium journey and gates the new browser
 
 test("authenticated browser smoke enables the integrated Next.js development server", () => {
   const serverSelection = smokeRunner.indexOf('if [[ "${APPROVAL_BROWSER_E2E:-false}" == "true" ]]');
-  const devStart = smokeRunner.indexOf("next dev", serverSelection);
-  const productionStart = smokeRunner.indexOf("next start", serverSelection);
+  const devStart = smokeRunner.indexOf("node tooling/start-web.mjs dev", serverSelection);
+  const productionStart = smokeRunner.indexOf("node tooling/start-web.mjs start", serverSelection);
   assert.ok(serverSelection >= 0 && devStart > serverSelection && productionStart > devStart);
+  const normalizedSmokeRunner = smokeRunner.replaceAll(String.fromCharCode(92) + "\n", " ");
+  assert.match(normalizedSmokeRunner, /PORT="\$WEB_PORT"\s+exec node tooling\/start-web\.mjs dev/);
+  assert.match(normalizedSmokeRunner, /PORT="\$WEB_PORT" exec node tooling\/start-web\.mjs start/);
   const elseIndex = smokeRunner.indexOf("\nelse\n", serverSelection);
   assert.ok(elseIndex >= 0 && elseIndex < productionStart,
     "the auth integration and browser journeys must share the same hydrated app server mode");
@@ -156,6 +159,10 @@ test("the cross-browser approval lifecycle smoke is wired into the disposable ap
   const signInHelper = approvalLifecycleRunner.slice(signInStart, signInEnd);
   assert.ok(signInStart >= 0 && signInEnd > signInStart);
   assert.ok(signInHelper.includes("page.waitForFunction((address) =>"));
+  const signInHydration = signInHelper.indexOf('form.auth-form[data-hydrated="true"]');
+  const signInSubmit = signInHelper.indexOf('await page.locator(\'form button[type="submit"]\').click()');
+  assert.ok(signInHydration >= 0 && signInSubmit > signInHydration,
+    "the lifecycle smoke must wait for React auth-form hydration before submitting credentials");
   assert.ok(signInHelper.includes('window.location.pathname === "/profile" && body.includes(address)'));
   assert.ok(signInHelper.includes('const profileUrl = new URL("/profile", baseUrl).toString()'));
   assert.ok(signInHelper.includes('await page.goto(profileUrl, { waitUntil: "domcontentloaded" })'));
@@ -754,6 +761,8 @@ test("QA-021 verifies allowlisted operator access and safe operations status ren
   assert.match(operationsOperatorSetup, /wait_for_web_port_release "\$WEB_PORT"/);
   assert.match(operationsOperatorSetup, /PLATFORM_OPERATOR_USER_IDS="\$operator_id"/);
   assert.match(operationsOperatorSetup, /wait_for_http/);
+  assert.match(operationsOperatorSetup, /PORT="\$WEB_PORT" node tooling\/start-web\.mjs dev/);
+  assert.doesNotMatch(operationsOperatorSetup, /node_modules\/next\/dist\/bin\/next dev/);
   assert.match(operationsOperatorSetup, /multi-browser-operations-operator-smoke\.mjs/);
   assert.match(operationsOperatorFixture, /127\.0\.0\.1/);
   assert.match(operationsOperatorFixture, /\/api\/auth\/sign-up\/email/);

@@ -83,6 +83,11 @@ async function signIn(page, email) {
   const profileUrl = new URL("/profile", baseUrl).toString();
   await page.goto(new URL("/sign-in?callbackURL=%2Fprofile", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("networkidle");
+  // Server-rendered inputs can be visible before React attaches the submit handler.
+  await page.locator('form.auth-form[data-hydrated="true"]').waitFor({
+    state: "visible",
+    timeout: 15_000,
+  });
   await page.locator('input[name="email"]').waitFor({ state: "visible" });
   await page.locator('input[name="email"]').fill(email);
   await page.locator('input[name="password"]').fill(password);
