@@ -1,6 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
 
+import {
+  PENDING_INVITATION_ADMIN_INDEX_COLUMNS,
+  PENDING_INVITATION_ADMIN_INDEX_REGCLASS,
+} from "../lib/pending-invitation-admin-index.mjs";
+
 const connectionString =
   process.env.AUTH_DATABASE_URL_DIRECT ?? process.env.AUTH_DATABASE_URL;
 if (!connectionString) {
@@ -15,9 +20,8 @@ const invitationIndexMigration = await readFile(
   new URL("../migrations/0003_pending_invitation_admin_index.sql", import.meta.url),
   "utf8",
 );
-const invitationIndexName = "auth.invitation_org_status_created_id_idx";
-const expectedInvitationIndexColumns =
-  '("organizationId", status, "createdAt" DESC, id DESC)';
+const invitationIndexName = PENDING_INVITATION_ADMIN_INDEX_REGCLASS;
+const expectedInvitationIndexColumns = PENDING_INVITATION_ADMIN_INDEX_COLUMNS;
 
 const pool = new Pool({
   connectionString,

@@ -6,6 +6,7 @@ import { Pool } from "pg";
 import { createAuthTokenVerifier } from "../../api/dist/auth/auth-token-verifier.js";
 import { verifyAccountEmail } from "./email-verification-fixture.mjs";
 import { verifyOrganizationInvitationResendStore } from "./organization-invitation-resend-store.integration.mjs";
+import { PENDING_INVITATION_ADMIN_INDEX_REGCLASS } from "../lib/pending-invitation-admin-index.mjs";
 
 const authOrigin = new URL(process.env.BETTER_AUTH_URL ?? "");
 const baseUrl = new URL(process.env.AUTH_TEST_BASE_URL ?? authOrigin);
@@ -37,7 +38,6 @@ const profileFetch = (cookieHeader) =>
 const email = `auth-flow-${randomUUID()}@example.test`;
 const password = "ci-only-strong-password-006";
 const name = "Auth Flow Test";
-const invitationAdminIndexRegclass = "auth.invitation_org_status_created_id_idx";
 
 function postWithStalledBody(url, headers) {
   return new Promise((resolve, reject) => {
@@ -117,7 +117,7 @@ async function verifyOrganizationModel(userId, cookieHeader) {
     `SELECT pg_get_indexdef(indexrelid) AS indexdef, indisvalid
      FROM pg_index
      WHERE indexrelid = to_regclass($1)`,
-    [invitationAdminIndexRegclass],
+    [PENDING_INVITATION_ADMIN_INDEX_REGCLASS],
   );
   assert.equal(
     invitationAdminIndex.rowCount,
