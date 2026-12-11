@@ -90,9 +90,15 @@ jobs:
 
             const isNewerRun = (candidate, previous) => {
               if (!previous) return true;
-              const candidateTime = Date.parse(candidate.created_at || '') || 0;
-              const previousTime = Date.parse(previous.created_at || '') || 0;
-              if (candidateTime !== previousTime) return candidateTime > previousTime;
+              const candidateTime = Date.parse(candidate.created_at || '');
+              const previousTime = Date.parse(previous.created_at || '');
+              if (
+                !Number.isNaN(candidateTime) &&
+                !Number.isNaN(previousTime) &&
+                candidateTime !== previousTime
+              ) {
+                return candidateTime > previousTime;
+              }
               const candidateAttempt = candidate.run_attempt || 1;
               const previousAttempt = previous.run_attempt || 1;
               if (candidateAttempt !== previousAttempt) return candidateAttempt > previousAttempt;
@@ -170,7 +176,8 @@ jobs:
                 stableSignature = signature;
                 stablePolls = 0;
               }
-              if (stablePolls >= 1) {
+              // Require two unchanged observations after the first snapshot.
+              if (stablePolls >= 2) {
                 workflowsReady = true;
                 break;
               }
@@ -192,6 +199,24 @@ jobs:
               return;
             }
 
+            const getLatestCheckPerJobPerSuite = checks => {
+              const latestByCheck = new Map();
+              for (const check of checks) {
+                const key = `${check.check_suite?.id}:${check.name}`;
+                const previous = latestByCheck.get(key);
+                const checkTime = check.started_at || check.completed_at || '';
+                const previousTime = previous ? (previous.started_at || previous.completed_at || '') : '';
+                if (
+                  !previous ||
+                  checkTime > previousTime ||
+                  (checkTime === previousTime && check.id > previous.id)
+                ) {
+                  latestByCheck.set(key, check);
+                }
+              }
+              return [...latestByCheck.values()];
+            };
+
             const checksDeadline = Date.now() + 10 * 60 * 1000;
             let checksReady = false;
 
@@ -207,23 +232,9 @@ jobs:
               const coveredSuites = new Set(workflowChecks.map(check => check.check_suite?.id));
               const missingSuites = [...suiteIds].filter(id => !coveredSuites.has(id));
 
-              // Check-run names can repeat across re-runs. Retain only the most
-              // recent attempt for each job within the selected suites.
-              const latestByCheck = new Map();
-              for (const check of workflowChecks) {
-                const previous = latestByCheck.get(check.name);
-                const checkTime = check.started_at || check.completed_at || '';
-                const previousTime = previous ? (previous.started_at || previous.completed_at || '') : '';
-                if (
-                  !previous ||
-                  checkTime > previousTime ||
-                  (checkTime === previousTime && check.id > previous.id)
-                ) {
-                  latestByCheck.set(check.name, check);
-                }
-              }
-
-              const checks = [...latestByCheck.values()];
+              // Check-run names can repeat across workflows and re-runs. Retain
+              // the newest attempt separately for each job in each selected suite.
+              const checks = getLatestCheckPerJobPerSuite(workflowChecks);
               const pendingChecks = checks.filter(check => check.status !== 'completed');
               const unsuccessfulChecks = checks.filter(check =>
                 check.status === 'completed' && check.conclusion !== 'success'
@@ -316,8 +327,14 @@ jobs:
                 if (current.state !== 'open' || current.head.sha !== headSha) break;
               }
 
-              if (current.state !== 'open' || current.head.sha !== headSha) {
-                core.info('PR #' + candidate.number + ' changed while GitHub computed mergeability. Skipping.');
+              if (
+                current.state !== 'open' ||
+                current.draft ||
+                current.head.sha !== headSha ||
+                current.base.ref !== defaultBranch ||
+                current.head.repo?.full_name !== owner + '/' + repo
+              ) {
+                core.info('PR #' + candidate.number + ' changed eligibility while GitHub computed mergeability. Skipping.');
                 continue;
               }
 
