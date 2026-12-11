@@ -114,6 +114,11 @@ test('MergeGuard gates on the newest run per required workflow and waits for com
   const workflow = await readRepositoryFile('.github/workflows/mergeguard.yml');
 
   assert.match(workflow, /listWorkflowRunsForRepo/);
+  assert.match(workflow, /const SHA_REGEX =/);
+  assert.match(workflow, /WORKFLOW_TIMEOUT_MS = 30 \* 60 \* 1000/);
+  assert.match(workflow, /CHECKS_TIMEOUT_MS = 10 \* 60 \* 1000/);
+  assert.match(workflow, /MERGEABILITY_TIMEOUT_MS = 5 \* 60 \* 1000/);
+  assert.match(workflow, /const isNewerRun = \(candidate, previous\) =>/);
   assert.match(workflow, /run\.head_sha !== headSha/);
   assert.match(workflow, /run\.event !== 'pull_request'/);
   assert.match(workflow, /const latestByWorkflow = new Map\(\)/);
@@ -125,6 +130,9 @@ test('MergeGuard gates on the newest run per required workflow and waits for com
   assert.match(workflow, /Number\.isNaN\(previousTime\)/);
   assert.match(workflow, /workflowDeadline/);
   assert.match(workflow, /checksDeadline/);
+  assert.match(workflow, /getRequiredRunSignature/);
+  assert.match(workflow, /Waiting for GitHub to publish check-suite IDs/);
+  assert.match(workflow, /Latest exact-head workflow changed before check validation/);
   assert.match(workflow, /const getLatestCheckPerJobPerSuite = checks =>/);
   assert.match(workflow, /const key = `\$\{check\.check_suite\?\.id\}:\$\{check\.name\}`;/);
   assert.doesNotMatch(workflow, /latestByCheck\.get\(check\.name\)/);
@@ -135,6 +143,8 @@ test('MergeGuard gates on the newest run per required workflow and waits for com
   assert.match(workflow, /current\.draft \|\|/);
   assert.match(workflow, /current\.base\.ref !== defaultBranch/);
   assert.match(workflow, /current\.head\.repo\?\.full_name !== owner \+ '\/' \+ repo/);
+  assert.match(workflow, /mergeability is still unknown after 5 minutes/);
+  assert.match(workflow, /Latest required workflow attempt changed during check evaluation/);
   assert.doesNotMatch(workflow, /requiredRuns\.every\(run => run\.status === 'completed'\)/,
     'a cancelled historical run must not veto a newer successful run for the same workflow and SHA');
 });
