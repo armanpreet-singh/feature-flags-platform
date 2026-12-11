@@ -189,6 +189,7 @@ async function verifyResendJourney(page, engineName) {
   const expiredInvitation = await seedInvitation(expiredEmail, true);
 
   await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("networkidle");
   const activeCard = invitationCard(page, activeEmail);
   await activeCard.waitFor({ state: "visible", timeout: 60_000 });
   const resendButton = activeCard.getByRole("button", {
@@ -235,7 +236,22 @@ async function verifyResendJourney(page, engineName) {
       (response) => response.url() === resendUrl && response.request().method() === "POST",
       { timeout: 60_000 },
     );
-    await resendButton.click();
+    // Dispatch two events synchronously before React can commit the disabled
+    // state. The shared mutation ref must reject the second handler invocation.
+    await page.evaluate((email) => {
+      const button = [...document.querySelectorAll("button[aria-label]")]
+        .find((candidate) => candidate.getAttribute("aria-label") === "Resend invitation for " + email);
+      if (!(button instanceof HTMLButtonElement)) {
+        throw new Error("Resend button disappeared before the duplicate-click test");
+      }
+      const dispatchClick = () => button.dispatchEvent(new MouseEvent("click", {
+        bubbles: true,
+        cancelable: true,
+        view: window,
+      }));
+      dispatchClick();
+      dispatchClick();
+    }, activeEmail);
     const request = await firstRequestSeen;
     assert.equal(request.method(), "POST");
     assert.deepEqual(
@@ -252,9 +268,11 @@ async function verifyResendJourney(page, engineName) {
     );
     assert.equal(await resendButton.isDisabled(), true, engineName + " did not disable the resend control while pending");
 
-    // The first request stays in flight while we verify the disabled UI state.
-    await new Promise((resolve) => setTimeout(resolve, 25));
-    assert.equal(requestCount, 1, engineName + " issued more than one resend request");
+    assert.equal(
+      requestCount,
+      1,
+      engineName + " issued a duplicate resend request when two clicks arrived before the UI disabled the control",
+    );
 
     releaseFirstRequest();
     const response = await responsePromise;
@@ -351,14 +369,38 @@ async function cleanupQuery(description, sql, values) {
 }
 
 async function cleanupFixtures() {
-  if (invitationIds.length > 0) {
-    await cleanupQuery(
-      "invitations",
-      'DELETE FROM auth.invitation WHERE "id" = ANY($1::text[])',
-      [invitationIds],
-    );
+  // Resolve IDs from unique fixture values too, so a failure halfway through
+  // signup or organization provisioning does not leave disposable rows behind.
+  if (!ownerId) {
+    try {
+      const owner = await pool.query(
+        'SELECT "id" FROM auth."user" WHERE "email" = $1 LIMIT 1',
+        [ownerEmail],
+      );
+      ownerId = owner.rows[0]?.id ?? null;
+    } catch (error) {
+      console.error("QA-023 cleanup failed (resolve owner account):", error);
+      cleanupErrors.push("resolve owner account");
+    }
+  }
+  if (!organizationId) {
+    try {
+      const organization = await pool.query(
+        'SELECT "id" FROM auth.organization WHERE "slug" = $1 LIMIT 1',
+        [organizationSlug],
+      );
+      organizationId = organization.rows[0]?.id ?? null;
+    } catch (error) {
+      console.error("QA-023 cleanup failed (resolve organization):", error);
+      cleanupErrors.push("resolve organization");
+    }
   }
   if (organizationId) {
+    await cleanupQuery(
+      "invitations",
+      'DELETE FROM auth.invitation WHERE "organizationId" = $1',
+      [organizationId],
+    );
     await cleanupQuery(
       "organization memberships",
       'DELETE FROM auth.member WHERE "organizationId" = $1',
