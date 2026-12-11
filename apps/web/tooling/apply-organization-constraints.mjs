@@ -11,6 +11,13 @@ const migrations = await Promise.all([
   "0001_organization_membership_constraints.sql",
   "0002_organization_invitation_resend_outbox.sql",
 ].map((name) => readFile(new URL("../migrations/" + name, import.meta.url), "utf8")));
+const invitationIndexMigration = await readFile(
+  new URL("../migrations/0003_pending_invitation_admin_index.sql", import.meta.url),
+  "utf8",
+);
+const invitationIndexName = "auth.invitation_org_status_created_id_idx";
+const expectedInvitationIndexColumns =
+  '("organizationId", status, "createdAt" DESC, id DESC)';
 
 const pool = new Pool({
   connectionString,
@@ -18,18 +25,61 @@ const pool = new Pool({
   connectionTimeoutMillis: 5_000,
 });
 let client;
+let transactionOpen = false;
 let releaseError;
+
+function assertValidInvitationIndex(indexResult) {
+  const index = indexResult.rows[0];
+  if (
+    indexResult.rowCount !== 1 ||
+    index?.indisvalid !== true ||
+    !index.indexdef.includes(expectedInvitationIndexColumns)
+  ) {
+    throw new Error(
+      "The pending-invitation index is missing, invalid or has an unexpected definition. " +
+        "Inspect it; if invalid or incorrect, run " +
+        "`DROP INDEX CONCURRENTLY auth.invitation_org_status_created_id_idx` " +
+        "and rerun the organization-constraints command.",
+    );
+  }
+}
 
 try {
   client = await pool.connect();
   await client.query("BEGIN");
+  transactionOpen = true;
   for (const migration of migrations) {
     await client.query(migration);
   }
   await client.query("COMMIT");
-  console.log("Organization membership and invitation resend constraints are applied.");
+  transactionOpen = false;
+
+  // CREATE INDEX CONCURRENTLY must run after the constraint transaction commits.
+  const existingInvitationIndex = await client.query(
+    `SELECT pg_get_indexdef(indexrelid) AS indexdef, indisvalid
+     FROM pg_index
+     WHERE indexrelid = to_regclass($1)`,
+    [invitationIndexName],
+  );
+  if (existingInvitationIndex.rowCount === 0) {
+    await client.query(invitationIndexMigration);
+  } else {
+    assertValidInvitationIndex(existingInvitationIndex);
+  }
+
+  const verifiedInvitationIndex = await client.query(
+    `SELECT pg_get_indexdef(indexrelid) AS indexdef, indisvalid
+     FROM pg_index
+     WHERE indexrelid = to_regclass($1)`,
+    [invitationIndexName],
+  );
+  assertValidInvitationIndex(verifiedInvitationIndex);
+
+  console.log(
+    "Organization membership constraints, invitation resend outbox and pending-invitation index are applied.",
+  );
 } catch (error) {
-  if (client) {
+  if (client && transactionOpen) {
     try {
       await client.query("ROLLBACK");
     } catch (rollbackError) {

@@ -112,6 +112,29 @@ async function verifyOrganizationModel(userId, cookieHeader) {
     "Better Auth organization plugin did not create its canonical tables in the auth schema",
   );
 
+  const invitationAdminIndex = await pool.query(
+    `SELECT pg_get_indexdef(indexrelid) AS indexdef, indisvalid
+     FROM pg_index
+     WHERE indexrelid = to_regclass($1)`,
+    ["auth.invitation_org_status_created_id_idx"],
+  );
+  assert.equal(
+    invitationAdminIndex.rowCount,
+    1,
+    "Pending invitation administration requires its bounded-list composite index",
+  );
+  assert.equal(
+    invitationAdminIndex.rows[0].indisvalid,
+    true,
+    "Pending invitation administration index must be valid",
+  );
+  assert.ok(
+    invitationAdminIndex.rows[0].indexdef.includes(
+      '("organizationId", status, "createdAt" DESC, id DESC)',
+    ),
+    "Pending invitation administration index must match its organization/status/newest-first query",
+  );
+
   const duplicateDomainTables = await pool.query(`
     SELECT
       to_regclass('public.organization') AS organization_table,
