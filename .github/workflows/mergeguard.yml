@@ -36,12 +36,16 @@ jobs:
             const sourceRun = context.payload.workflow_run;
             const headSha = sourceRun.head_sha;
             const expectedWorkflows = ['CI', 'Security scanning'];
+            const SHA_REGEX = /^[0-9a-f]{40}$/i;
+            const WORKFLOW_TIMEOUT_MS = 30 * 60 * 1000;
+            const CHECKS_TIMEOUT_MS = 10 * 60 * 1000;
+            const MERGEABILITY_TIMEOUT_MS = 5 * 60 * 1000;
             const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
             if (
               sourceRun.event !== 'pull_request' ||
               !expectedWorkflows.includes(sourceRun.name) ||
-              !/^[0-9a-f]{40}$/i.test(headSha || '')
+              !SHA_REGEX.test(headSha || '')
             ) {
               core.info('Ignoring a workflow_run that is not a CI/Security pull-request run with a valid head SHA.');
               return;
@@ -102,6 +106,7 @@ jobs:
               const candidateAttempt = candidate.run_attempt || 1;
               const previousAttempt = previous.run_attempt || 1;
               if (candidateAttempt !== previousAttempt) return candidateAttempt > previousAttempt;
+              // GitHub run IDs are monotonically increasing; use ID as the final tiebreaker.
               return candidate.id > previous.id;
             };
 
@@ -124,7 +129,17 @@ jobs:
               return latestByWorkflow;
             };
 
-            const workflowDeadline = Date.now() + 30 * 60 * 1000;
+            const workflowDeadline = Date.now() + WORKFLOW_TIMEOUT_MS;
+            const getRequiredRunSignature = runsByWorkflow => expectedWorkflows
+              .map(name => {
+                const run = runsByWorkflow.get(name);
+                return run
+                  ? [run.name, run.id, run.run_attempt || 1, run.conclusion].join(':')
+                  : 'missing:' + name;
+              })
+              .sort()
+              .join('|');
+
             let latestByWorkflow = new Map();
             let stableSignature = '';
             let stablePolls = 0;
@@ -145,7 +160,8 @@ jobs:
 
               const latestRuns = expectedWorkflows.map(name => latestByWorkflow.get(name));
               // A newer failed/cancelled attempt deliberately vetoes an older success.
-              // Re-running the failed suite is required before this exact head can merge.
+              // Security: never merge on a stale green run after a newer run flags a regression.
+              // The PR author must re-run and pass the failed suite before this exact head can merge.
               const failed = latestRuns.filter(run =>
                 run.status === 'completed' && run.conclusion !== 'success'
               );
@@ -166,10 +182,7 @@ jobs:
                 continue;
               }
 
-              const signature = latestRuns
-                .map(run => [run.name, run.id, run.run_attempt || 1, run.conclusion].join(':'))
-                .sort()
-                .join('|');
+              const signature = getRequiredRunSignature(latestByWorkflow);
               if (signature === stableSignature) {
                 stablePolls += 1;
               } else {
@@ -186,16 +199,6 @@ jobs:
 
             if (!workflowsReady) {
               core.warning('The latest exact-head CI and Security runs did not reach a stable successful state within 30 minutes. No merge.');
-              return;
-            }
-
-            const suiteIds = new Set(
-              expectedWorkflows
-                .map(name => latestByWorkflow.get(name).check_suite_id)
-                .filter(Boolean)
-            );
-            if (suiteIds.size !== expectedWorkflows.length) {
-              core.warning('The newest required workflow runs do not expose both check-suite IDs. No merge.');
               return;
             }
 
@@ -217,10 +220,39 @@ jobs:
               return [...latestByCheck.values()];
             };
 
-            const checksDeadline = Date.now() + 10 * 60 * 1000;
+            const checksDeadline = Date.now() + CHECKS_TIMEOUT_MS;
             let checksReady = false;
 
             while (Date.now() < checksDeadline) {
+              // A completed workflow_run may briefly precede publication of its
+              // check_suite_id. Re-read the latest exact-head runs and wait boundedly.
+              const runsForChecks = await getLatestRequiredRuns();
+              const runsSignatureForChecks = getRequiredRunSignature(runsForChecks);
+              if (runsSignatureForChecks !== stableSignature) {
+                const changedWorkflow = expectedWorkflows.find(name => {
+                  const selected = latestByWorkflow.get(name);
+                  const currentRun = runsForChecks.get(name);
+                  return !selected || !currentRun ||
+                    selected.id !== currentRun.id ||
+                    (selected.run_attempt || 1) !== (currentRun.run_attempt || 1) ||
+                    selected.conclusion !== currentRun.conclusion;
+                }) || 'unknown';
+                core.info('Latest exact-head workflow changed before check validation (workflow: ' +
+                  changedWorkflow + '). A later workflow_run event will re-evaluate the PR.');
+                return;
+              }
+              latestByWorkflow = runsForChecks;
+              const suiteIds = new Set(
+                expectedWorkflows
+                  .map(name => latestByWorkflow.get(name)?.check_suite_id)
+                  .filter(Boolean)
+              );
+              if (suiteIds.size !== expectedWorkflows.length) {
+                core.info('Waiting for GitHub to publish check-suite IDs for the latest exact-head workflows.');
+                await sleep(15000);
+                continue;
+              }
+
               const allChecks = await github.paginate(
                 github.rest.checks.listForRef,
                 { owner, repo, ref: headSha, per_page: 100 }
@@ -283,21 +315,20 @@ jobs:
             // Re-read the workflow runs after check evaluation so a newer retry
             // cannot be hidden by a previously successful attempt.
             const finalRuns = await getLatestRequiredRuns();
-            const finalSignature = expectedWorkflows
-              .map(name => {
-                const run = finalRuns.get(name);
-                return run ? [run.name, run.id, run.run_attempt || 1, run.conclusion].join(':') : 'missing:' + name;
-              })
-              .sort()
-              .join('|');
-            if (
-              finalSignature !== stableSignature ||
-              expectedWorkflows.some(name => {
-                const run = finalRuns.get(name);
-                return !run || run.status !== 'completed' || run.conclusion !== 'success' || run.head_sha !== headSha;
-              })
-            ) {
-              core.info('Required workflow attempts changed during check evaluation. A later workflow_run event will re-evaluate the PR.');
+            const finalSignature = getRequiredRunSignature(finalRuns);
+            const changedWorkflow = expectedWorkflows.find(name => {
+              const selected = latestByWorkflow.get(name);
+              const run = finalRuns.get(name);
+              return !selected || !run ||
+                selected.id !== run.id ||
+                (selected.run_attempt || 1) !== (run.run_attempt || 1) ||
+                run.status !== 'completed' ||
+                run.conclusion !== 'success' ||
+                run.head_sha !== headSha;
+            });
+            if (finalSignature !== stableSignature || changedWorkflow) {
+              core.info('Latest required workflow attempt changed during check evaluation (workflow: ' +
+                (changedWorkflow || 'unknown') + '). A later workflow_run event will re-evaluate the PR.');
               return;
             }
 
@@ -318,7 +349,7 @@ jobs:
               }
 
               // GitHub can temporarily return null while computing mergeability.
-              const mergeabilityDeadline = Date.now() + 2 * 60 * 1000;
+              const mergeabilityDeadline = Date.now() + MERGEABILITY_TIMEOUT_MS;
               while (current.mergeable === null && Date.now() < mergeabilityDeadline) {
                 await sleep(5000);
                 current = (await github.rest.pulls.get({
@@ -338,12 +369,17 @@ jobs:
                 continue;
               }
 
+              if (current.mergeable === null) {
+                core.warning('PR #' + candidate.number + ' mergeability is still unknown after 5 minutes. No merge will be attempted.');
+                continue;
+              }
+
               if (current.mergeable_state === 'behind') {
                 try {
                   await bot.rest.pulls.updateBranch({
                     owner, repo, pull_number: candidate.number, expected_head_sha: headSha
                   });
-                  core.notice('Updated PR #' + candidate.number + ' with the latest base branch. Fresh exact-head CI and Security checks are required before merging.');
+                  core.notice('Updated PR #' + candidate.number + ' with the latest base branch. This run will not merge; a new workflow_run event will re-evaluate after CI and Security checks complete.');
                 } catch (error) {
                   core.warning('Could not safely update PR #' + candidate.number + ': ' + error.message);
                 }
