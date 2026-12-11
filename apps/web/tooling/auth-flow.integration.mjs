@@ -37,6 +37,7 @@ const profileFetch = (cookieHeader) =>
 const email = `auth-flow-${randomUUID()}@example.test`;
 const password = "ci-only-strong-password-006";
 const name = "Auth Flow Test";
+const invitationAdminIndexRegclass = "auth.invitation_org_status_created_id_idx";
 
 function postWithStalledBody(url, headers) {
   return new Promise((resolve, reject) => {
@@ -116,7 +117,7 @@ async function verifyOrganizationModel(userId, cookieHeader) {
     `SELECT pg_get_indexdef(indexrelid) AS indexdef, indisvalid
      FROM pg_index
      WHERE indexrelid = to_regclass($1)`,
-    ["auth.invitation_org_status_created_id_idx"],
+    [invitationAdminIndexRegclass],
   );
   assert.equal(
     invitationAdminIndex.rowCount,

@@ -66,7 +66,8 @@ try {
   await client.query("COMMIT");
   transactionOpen = false;
 
-  // CREATE INDEX CONCURRENTLY must run after the constraint transaction commits.
+  // CREATE INDEX CONCURRENTLY must run after the constraint transaction commits;
+  // PostgreSQL does not allow concurrent index builds inside a transaction block.
   const existingInvitationIndex = await client.query(
     `SELECT pg_get_indexdef(indexrelid) AS indexdef, indisvalid
      FROM pg_index
