@@ -837,7 +837,7 @@ test("QA-023 verifies safe organization invitation resend across Chromium, Firef
   assert.match(invitationResendRunner, /verifyAccountEmail/);
   assert.match(invitationResendRunner, /A new invitation email was sent\./);
   assert.match(invitationResendRunner, /Expired invitations cannot be resent/);
-  assert.match(invitationResendRunner, /issued more than one resend request/);
+  assert.match(invitationResendRunner, /issued a duplicate resend request when two clicks arrived/);
   assert.match(invitationResendRunner, /SELECT "status", "expiresAt" FROM auth\.invitation/);
 });
 
