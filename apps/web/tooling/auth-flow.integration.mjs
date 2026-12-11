@@ -123,15 +123,19 @@ async function verifyOrganizationModel(userId, cookieHeader) {
     1,
     "Pending invitation administration requires its bounded-list composite index",
   );
+  // The migration command awaits CREATE INDEX CONCURRENTLY, which PostgreSQL
+  // only returns from after a successful build has been marked valid.
   assert.equal(
     invitationAdminIndex.rows[0].indisvalid,
     true,
-    "Pending invitation administration index must be valid",
+    "Pending invitation administration index must be valid after migration completion",
   );
-  assert.ok(
-    invitationAdminIndex.rows[0].indexdef.includes(
-      '("organizationId", status, "createdAt" DESC, id DESC)',
-    ),
+  const invitationIndexColumns = invitationAdminIndex.rows[0].indexdef.match(
+    /\bON\s+auth\.invitation\s+USING\s+btree\s+(\([^)]*\))/i,
+  );
+  assert.equal(
+    invitationIndexColumns?.[1],
+    '("organizationId", status, "createdAt" DESC, id DESC)',
     "Pending invitation administration index must match its organization/status/newest-first query",
   );
 

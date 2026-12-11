@@ -29,16 +29,28 @@ let transactionOpen = false;
 let releaseError;
 
 function assertValidInvitationIndex(indexResult) {
-  const index = indexResult.rows[0];
-  if (
-    indexResult.rowCount !== 1 ||
-    index?.indisvalid !== true ||
-    !index.indexdef.includes(expectedInvitationIndexColumns)
-  ) {
+  if (indexResult.rowCount !== 1) {
     throw new Error(
-      "The pending-invitation index is missing, invalid or has an unexpected definition. " +
-        "Inspect it; if invalid or incorrect, run " +
-        "`DROP INDEX CONCURRENTLY auth.invitation_org_status_created_id_idx` " +
+      "The pending-invitation index is missing. Rerun the organization-constraints command.",
+    );
+  }
+
+  const index = indexResult.rows[0];
+  if (index.indisvalid !== true) {
+    throw new Error(
+      "The pending-invitation index is invalid, likely from a failed concurrent build. " +
+        "Run `DROP INDEX CONCURRENTLY auth.invitation_org_status_created_id_idx` " +
+        "and rerun the organization-constraints command.",
+    );
+  }
+
+  const columnsMatch = index.indexdef.match(
+    /\bON\s+auth\.invitation\s+USING\s+btree\s+(\([^)]*\))/i,
+  );
+  if (columnsMatch?.[1] !== expectedInvitationIndexColumns) {
+    throw new Error(
+      "The pending-invitation index has an unexpected definition. " +
+        "Run `DROP INDEX CONCURRENTLY auth.invitation_org_status_created_id_idx` " +
         "and rerun the organization-constraints command.",
     );
   }
@@ -62,6 +74,8 @@ try {
     [invitationIndexName],
   );
   if (existingInvitationIndex.rowCount === 0) {
+    // PostgreSQL marks a successful concurrent build valid before this command
+    // returns. A false indisvalid afterward therefore signals a failed build.
     await client.query(invitationIndexMigration);
   } else {
     assertValidInvitationIndex(existingInvitationIndex);
