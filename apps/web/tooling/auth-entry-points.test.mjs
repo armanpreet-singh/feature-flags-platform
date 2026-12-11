@@ -29,6 +29,7 @@ const verificationPageSource = await readFile(new URL("../app/email-verified/pag
 const verificationButtonSource = await readFile(new URL("../components/send-verification-email-button.tsx", import.meta.url), "utf8");
 const organizationsPageSource = await readFile(new URL("../app/organizations/page.tsx", import.meta.url), "utf8");
 const authConfigSource = await readFile(new URL("../lib/auth-config.ts", import.meta.url), "utf8");
+const invitationManagerServiceSource = await readFile(new URL("../lib/pending-organization-invitation-manager.mjs", import.meta.url), "utf8");
 const authExportSource = await readFile(new URL("../lib/auth.ts", import.meta.url), "utf8");
 const invitationManagerSource = await readFile(new URL("../components/organization-invitation-manager.tsx", import.meta.url), "utf8");
 const invitationManagerStateSource = await readFile(new URL("../lib/organization-invitation-manager-state.mjs", import.meta.url), "utf8");
@@ -351,7 +352,7 @@ test("bounds invitation reads behind the server-side permission service", () => 
   assert.ok(authConfigSource.includes("queryPendingOrganizationInvitations"));
   assert.ok(authConfigSource.includes("query: queryPendingOrganizationInvitations"));
   assert.ok(authConfigSource.includes("createBetterAuthInvitationPermissionChecker"));
-  assert.ok(authConfigSource.includes("permissions: { invitation: [permission] }"));
+  assert.ok(invitationManagerServiceSource.includes("permissions: { invitation: [permission] }"));
   assert.ok(authConfigSource.includes('NULL::text AS "email"'));
   assert.ok(!authConfigSource.includes("export async function queryPendingOrganizationInvitations"));
   assert.ok(!authConfigSource.includes("export async function listPendingOrganizationInvitations"));
