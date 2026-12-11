@@ -28,19 +28,16 @@ import { resolveOrganizationInvitationPermissions } from "./organization-invitat
  */
 export function createPendingOrganizationInvitationManagerService({ hasPermission, query }) {
   return async (requestHeaders, organizationId) => {
-    const [canCreate, canCancel] = await Promise.all([
-      hasPermission(requestHeaders, organizationId, "create"),
-      hasPermission(requestHeaders, organizationId, "cancel"),
-    ]);
+    const canCreate = await hasPermission(requestHeaders, organizationId, "create");
+    if (!canCreate) {
+      return { canList: false, canCancel: false, invitations: [] };
+    }
 
+    const canCancel = await hasPermission(requestHeaders, organizationId, "cancel");
     const permissions = resolveOrganizationInvitationPermissions({
       canCreate,
       canCancel,
     });
-
-    if (!permissions.canList) {
-      return { ...permissions, invitations: [] };
-    }
 
     return {
       ...permissions,
