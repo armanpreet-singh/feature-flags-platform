@@ -25,6 +25,7 @@ import {
   createOrganizationInvitationResendStore,
 } from "./organization-invitation-resend-store.mjs";
 import {
+  buildPendingOrganizationInvitationQuery,
   createBetterAuthInvitationPermissionChecker,
   createPendingOrganizationInvitationManagerService,
 } from "./pending-organization-invitation-manager.mjs";
@@ -117,14 +118,8 @@ async function queryPendingOrganizationInvitations(
   organizationId: string,
   { includeEmail }: { includeEmail: boolean },
 ): Promise<PendingOrganizationInvitationRecord[]> {
-  // Keep SQL projections static: cancel-only roles receive no recipient address.
-  const emailColumn = includeEmail ? '"email"' : 'NULL::text AS "email"';
   const result = await pool.query<PendingOrganizationInvitationRecord>(
-    `SELECT "id", ${emailColumn}, "role", "expiresAt"
-     FROM auth.invitation
-     WHERE "organizationId" = $1 AND "status" = 'pending'
-     ORDER BY "createdAt" DESC, "id" DESC
-     LIMIT 101`,
+    buildPendingOrganizationInvitationQuery(includeEmail),
     [organizationId],
   );
   return result.rows;
@@ -734,6 +729,13 @@ const pendingOrganizationInvitationManagerService =
 // This exported entry point checks permissions before retrieving any invitation
 // rows. Permission-only callers can use the internal service's getPermissions()
 // without fetching recipient data.
+export async function getPendingOrganizationInvitationPermissions(
+  requestHeaders: Headers,
+  organizationId: string,
+) {
+  return pendingOrganizationInvitationManagerService.getPermissions(requestHeaders, organizationId);
+}
+
 export async function getPendingOrganizationInvitationManagerData(
   requestHeaders: Headers,
   organizationId: string,

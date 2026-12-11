@@ -4,6 +4,7 @@ import "server-only";
 // CLI to load the same configuration for schema migration and validation.
 export {
   auth,
+  getPendingOrganizationInvitationPermissions,
   getPendingOrganizationInvitationManagerData,
   organizationInvitationResendEnabled,
   organizationInvitationResendIngressRequired,

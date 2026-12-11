@@ -4,6 +4,7 @@ import test from "node:test";
 
 import { resolveOrganizationInvitationPermissions } from "../lib/organization-invitation-permissions.mjs";
 import {
+  buildPendingOrganizationInvitationQuery,
   createBetterAuthInvitationPermissionChecker,
   createPendingOrganizationInvitationManagerService,
 } from "../lib/pending-organization-invitation-manager.mjs";
@@ -242,6 +243,12 @@ test("the Better Auth adapter forwards headers, organization scope and exact per
 
   assert.equal(await checkPermission(headers, "org-a", "create"), true);
   assert.equal(await checkPermission(headers, "org-b", "cancel"), false);
+  for (const malformedResult of [undefined, null, {}, { success: 1 }, { success: "true" }]) {
+    const failClosedChecker = createBetterAuthInvitationPermissionChecker({
+      hasPermission: async () => malformedResult,
+    });
+    assert.equal(await failClosedChecker(headers, "org-a", "create"), false);
+  }
   assert.equal(calls[0].headers, headers);
   assert.deepEqual(calls[0].body, {
     organizationId: "org-a",
@@ -251,6 +258,25 @@ test("the Better Auth adapter forwards headers, organization scope and exact per
     organizationId: "org-b",
     permissions: { invitation: ["cancel"] },
   });
+});
+
+test("the SQL builder selects the email column only for create-capable managers", () => {
+  assert.equal(
+    buildPendingOrganizationInvitationQuery(true),
+    `SELECT "id", "email", "role", "expiresAt"
+     FROM auth.invitation
+     WHERE "organizationId" = $1 AND "status" = 'pending'
+     ORDER BY "createdAt" DESC, "id" DESC
+     LIMIT 101`,
+  );
+  assert.equal(
+    buildPendingOrganizationInvitationQuery(false),
+    `SELECT "id", NULL::text AS "email", "role", "expiresAt"
+     FROM auth.invitation
+     WHERE "organizationId" = $1 AND "status" = 'pending'
+     ORDER BY "createdAt" DESC, "id" DESC
+     LIMIT 101`,
+  );
 });
 
 test("the invitation manager separates permissions from redacted and email-bearing data reads", async () => {
@@ -340,6 +366,12 @@ test("the invitation manager separates permissions from redacted and email-beari
     queryError: new Error("invitation query unavailable"),
   });
   await assert.rejects(queryFailure.service.getData(headers, "org-a"), /invitation query unavailable/);
+
+  const invalidOrganization = await createService({ permissions: { create: true, cancel: true } });
+  assert.deepEqual(await invalidOrganization.service.getData(headers, ""), {
+    canCreate: false, canList: false, canCancel: false, invitations: [],
+  });
+  assert.equal(invalidOrganization.calls.length, 0);
 });
 test("bounds invitation reads behind the server-side permission service", () => {
   assert.ok(organizationsPageSource.includes("getPendingOrganizationInvitationManagerData"));
@@ -347,17 +379,18 @@ test("bounds invitation reads behind the server-side permission service", () => 
   assert.ok(!organizationsPageSource.includes("auth.api.hasPermission"));
   assert.ok(authConfigSource.includes("createPendingOrganizationInvitationManagerService"));
   assert.ok(authConfigSource.includes("getPendingOrganizationInvitationManagerData"));
-  assert.ok(authConfigSource.includes("LIMIT 101"));
-  assert.ok(authConfigSource.includes('WHERE "organizationId" = $1 AND "status" = \'pending\''));
+  assert.ok(authConfigSource.includes("buildPendingOrganizationInvitationQuery(includeEmail)"));
+  assert.ok(invitationManagerServiceSource.includes("export function buildPendingOrganizationInvitationQuery(includeEmail)"));
   assert.ok(authConfigSource.includes("queryPendingOrganizationInvitations"));
   assert.ok(authConfigSource.includes("query: queryPendingOrganizationInvitations"));
   assert.ok(authConfigSource.includes("createBetterAuthInvitationPermissionChecker"));
   assert.ok(invitationManagerServiceSource.includes("permissions: { invitation: [permission] }"));
-  assert.ok(authConfigSource.includes('NULL::text AS "email"'));
+  assert.ok(!authConfigSource.includes('NULL::text AS "email"'));
   assert.ok(!authConfigSource.includes("export async function queryPendingOrganizationInvitations"));
   assert.ok(!authConfigSource.includes("export async function listPendingOrganizationInvitations"));
   assert.ok(!authExportSource.includes("queryPendingOrganizationInvitations"));
   assert.ok(!authExportSource.includes("listPendingOrganizationInvitations"));
+  assert.ok(authExportSource.includes("getPendingOrganizationInvitationPermissions"));
   assert.ok(organizationsPageSource.includes("hasMorePendingInvitations = invitationManagerData.invitations.length > 100"));
   assert.ok(organizationsPageSource.includes("expired: !invalidExpiry && expiry.getTime() <= Date.now()"));
   assert.ok(organizationsPageSource.includes('console.warn("Organization invitation permission or listing check failed.")'));

@@ -18,6 +18,18 @@ import { resolveOrganizationInvitationPermissions } from "./organization-invitat
  */
 
 /**
+ * Build the bounded pending-invitation projection. Only callers authorized
+ * for invitation:create may request the recipient email column.
+ *
+ * @param {boolean} includeEmail
+ * @returns {string}
+ */
+export function buildPendingOrganizationInvitationQuery(includeEmail) {
+  const emailColumn = includeEmail === true ? '\"email\"' : 'NULL::text AS \"email\"';
+  return `SELECT \"id\", ${emailColumn}, \"role\", \"expiresAt\"\n     FROM auth.invitation\n     WHERE \"organizationId\" = $1 AND \"status\" = 'pending'\n     ORDER BY \"createdAt\" DESC, \"id\" DESC\n     LIMIT 101`;
+}
+
+/**
  * Adapt Better Auth's hasPermission API to the service permission contract.
  * Keeping this adapter independently testable protects the organization and
  * permission mapping used by the email-bearing data-access boundary.
@@ -29,7 +41,7 @@ import { resolveOrganizationInvitationPermissions } from "./organization-invitat
  *       organizationId: string,
  *       permissions: { invitation: Array<OrganizationInvitationPermission> }
  *     }
- *   }) => Promise<{ success: boolean }>
+ *   }) => Promise<{ success?: boolean } | null | undefined>
  * }} dependencies
  * @returns {(requestHeaders: Headers, organizationId: string, permission: OrganizationInvitationPermission) => Promise<boolean>}
  */
@@ -42,7 +54,7 @@ export function createBetterAuthInvitationPermissionChecker({ hasPermission }) {
         permissions: { invitation: [permission] },
       },
     });
-    return result.success === true;
+    return result?.success === true;
   };
 }
 
@@ -67,14 +79,14 @@ export function createBetterAuthInvitationPermissionChecker({ hasPermission }) {
  */
 export function createPendingOrganizationInvitationManagerService({ hasPermission, query }) {
   async function getPermissions(requestHeaders, organizationId) {
+    if (typeof organizationId !== "string" || organizationId.trim().length === 0) {
+      return { canCreate: false, canList: false, canCancel: false };
+    }
     const [canCreate, canCancel] = await Promise.all([
       hasPermission(requestHeaders, organizationId, "create"),
       hasPermission(requestHeaders, organizationId, "cancel"),
     ]);
-    return {
-      canCreate,
-      ...resolveOrganizationInvitationPermissions({ canCreate, canCancel }),
-    };
+    return resolveOrganizationInvitationPermissions({ canCreate, canCancel });
   }
 
   async function getData(requestHeaders, organizationId) {
