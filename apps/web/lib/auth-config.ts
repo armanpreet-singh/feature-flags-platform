@@ -24,6 +24,7 @@ import {
 import {
   createOrganizationInvitationResendStore,
 } from "./organization-invitation-resend-store.mjs";
+import { createPendingOrganizationInvitationManagerService } from "./pending-organization-invitation-manager.mjs";
 
 const environment = loadBetterAuthEnvironment();
 const invitationResendIdempotencySecret = Buffer.from(
@@ -107,9 +108,9 @@ export interface PendingOrganizationInvitationRecord {
   expiresAt: Date;
 }
 
-// Better Auth 1.7.25's listInvitations endpoint has no pagination.
-// Keep this server-side query bounded before rows are materialized.
-export async function listPendingOrganizationInvitations(
+// Keep the raw email-bearing query private. The exported manager service below
+// verifies active-organization invitation:create permission before it can run.
+async function queryPendingOrganizationInvitations(
   organizationId: string,
 ): Promise<PendingOrganizationInvitationRecord[]> {
   const result = await pool.query<PendingOrganizationInvitationRecord>(
@@ -715,3 +716,27 @@ export const auth = betterAuth({
     }),
   ],
 });
+
+// Keep permission checks inside the email-bearing invitation data-access
+// boundary; callers cannot execute the raw pending-invitation query directly.
+const resolvePendingOrganizationInvitationManager =
+  createPendingOrganizationInvitationManagerService({
+    hasPermission: async (requestHeaders, organizationId, permission) => {
+      const result = await auth.api.hasPermission({
+        headers: requestHeaders,
+        body: {
+          organizationId,
+          permissions: { invitation: [permission] },
+        },
+      });
+      return result.success;
+    },
+    query: queryPendingOrganizationInvitations,
+  });
+
+export async function getPendingOrganizationInvitationManagerData(
+  requestHeaders: Headers,
+  organizationId: string,
+) {
+  return resolvePendingOrganizationInvitationManager(requestHeaders, organizationId);
+}
