@@ -5,6 +5,7 @@ import { Pool } from "pg";
 
 import { createAuthTokenVerifier } from "../../api/dist/auth/auth-token-verifier.js";
 import { verifyAccountEmail } from "./email-verification-fixture.mjs";
+import { verifyOrganizationInvitationResendStore } from "./organization-invitation-resend-store.integration.mjs";
 
 const authOrigin = new URL(process.env.BETTER_AUTH_URL ?? "");
 const baseUrl = new URL(process.env.AUTH_TEST_BASE_URL ?? authOrigin);
@@ -478,6 +479,22 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   );
   assert.equal(invitationBeforeResend.rowCount, 1);
 
+  await verifyOrganizationInvitationResendStore({
+    databaseUrl,
+    pool,
+    organizationId,
+    ownerUserId,
+    createInvitation: async (emailAddress) => {
+      const response = await postInvitationAction(
+        "organization/invite-member",
+        ownerCookie,
+        { email: emailAddress, role: "member", organizationId },
+      );
+      const created = await readJson(response, "Create durable resend-store fixture invitation");
+      return created.id;
+    },
+  });
+
   const crossOrganizationInvitationId = randomUUID();
   const crossOrganizationExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000);
   await pool.query(
@@ -612,7 +629,8 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
          FROM pg_stat_activity
          WHERE datname = current_database()
            AND wait_event_type = 'Lock'
-           AND query ILIKE '%FOR UPDATE OF invitation%'`,
+           AND query ILIKE '%FROM auth.invitation%'
+           AND query ILIKE '%FOR UPDATE%'`,
       );
       if (waiting.rows[0].count > 0) {
         lockWaitObserved = true;

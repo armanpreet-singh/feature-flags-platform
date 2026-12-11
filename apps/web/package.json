@@ -10,14 +10,16 @@
     "build": "next build",
     "start": "node ./tooling/start-web.mjs",
     "typecheck": "next typegen && tsc6 --noEmit",
-    "test:auth": "node --test ./tooling/auth-environment.test.mjs ./tooling/principal-mapping.test.mjs ./tooling/auth-entry-points.test.mjs ./tooling/organization-invitation-email.test.mjs ./tooling/organization-invitation-resend-limit.test.mjs ./tooling/organization-invitation-auth-budget.test.mjs ./tooling/organization-invitation-ingress.test.mjs ./tooling/organization-invitation-manager-state.test.mjs ./tooling/organization-invitation-resend-preflight.test.mjs ./tooling/organization-invitation-generation-capacity.test.mjs ./tooling/web-start-host.test.mjs ./tooling/password-reset-email.test.mjs ./tooling/auth-cli-environment.test.mjs ./tooling/organization-input.test.mjs ./tooling/feature-dashboard-input.test.mjs",
+    "test:auth": "node --test ./tooling/organization-invitation-resend-store.test.mjs ./tooling/auth-environment.test.mjs ./tooling/principal-mapping.test.mjs ./tooling/auth-entry-points.test.mjs ./tooling/organization-invitation-email.test.mjs ./tooling/organization-invitation-resend-limit.test.mjs ./tooling/organization-invitation-auth-budget.test.mjs ./tooling/organization-invitation-ingress.test.mjs ./tooling/organization-invitation-manager-state.test.mjs ./tooling/organization-invitation-resend-preflight.test.mjs ./tooling/organization-invitation-generation-capacity.test.mjs ./tooling/web-start-host.test.mjs ./tooling/password-reset-email.test.mjs ./tooling/auth-cli-environment.test.mjs ./tooling/organization-input.test.mjs ./tooling/feature-dashboard-input.test.mjs",
     "auth:migrate": "node ./tooling/auth-cli.mjs migrate",
     "auth:check-schema": "node ./tooling/auth-cli.mjs check schema",
     "auth:apply-organization-constraints": "node ./tooling/apply-organization-constraints.mjs",
     "test:analytics": "node --test ./tooling/analytics-input.test.mjs",
     "test:operations": "node --test ./tooling/operations-dashboard.test.mjs",
     "test:approvals": "node --test ./tooling/approval-dashboard.test.mjs",
-    "test:approval-browser": "node tooling/approval-dashboard.browser-e2e.mjs"
+    "test:approval-browser": "node tooling/approval-dashboard.browser-e2e.mjs",
+    "auth:resend-outbox:report": "node ./tooling/organization-invitation-resend-outbox-report.mjs",
+    "auth:resend-outbox:cleanup": "node ./tooling/cleanup-organization-invitation-resend-quotas.mjs"
   },
   "dependencies": {
     "better-auth": "1.7.25",
