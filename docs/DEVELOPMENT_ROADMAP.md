@@ -937,3 +937,11 @@ Only after the core platform is stable:
 - **Controls:** Authorized owners/admins can view pending invitations and cancel one through Better Auth's permission-checked `cancelInvitation` endpoint after explicit confirmation. Success removes the row; errors are surfaced without exposing provider details.
 - **Validation:** Disposable-PostgreSQL auth integration covers owner listing, member list/cancel denial, admin listing/cancellation, stale active membership recovery and page rendering without invitation data when active membership is missing. The integration restores the active organization in `finally` blocks. Source contracts guard the canonical permission check, bounded list, safe expiry handling and client cancellation.
 - **Boundaries:** No re-send support; it remains blocked until delivery success and failure compensation are safely enforced for re-send. No role editing, organization rename/delete, migration, dependency, live email send, provider secret, Neon/production database operation or deployment.
+
+
+## QA-023 — cross-browser organization invitation resend verification
+
+- **Status:** In progress on `test/qa-023-cross-browser-invitation-resend`, based directly on the verified post-ORG-010-safe-resend `main` baseline `2c7ed8628fcb170999163118db4b88aa7fcda185`; independent of the unmerged durable-outbox draft PR #160.
+- **Scope:** Add a dedicated Playwright journey for the existing pending-invitation resend control. Exercise the owner workflow in Chromium, Firefox and WebKit using a loopback web server, disposable PostgreSQL and the deterministic CI-only email stub.
+- **Acceptance:** A pending invitation is resent once; the browser submits only its invitation ID; the UI disables the action while the request is in flight; the returned expiry matches the persisted PostgreSQL expiry and survives a full page refresh; expired invitations display no resend action. The suite cleans up the disposable user, organization and invitation rows.
+- **Boundaries:** No runtime product behavior, database migration, dependency, live email, provider secret, Neon/production DB operation or deployment change. CI installs the existing pinned Playwright engines and invokes the new test only in its loopback authenticated smoke lane.

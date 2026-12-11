@@ -6,7 +6,7 @@ import test from "node:test";
 // scenario ordering. Runtime behavior is exercised by the browser smoke jobs;
 // update these guards alongside intentional smoke-runner refactors.
 
-const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers, operationsDashboardPage, authForm, operationsOperatorRunner, operationsOperatorFixture, operationsOperatorSetup, operationsMetricsRunner, emailVerificationFixture] = await Promise.all([
+const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers, operationsDashboardPage, authForm, operationsOperatorRunner, operationsOperatorFixture, operationsOperatorSetup, operationsMetricsRunner, emailVerificationFixture, invitationResendRunner] = await Promise.all([
   readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
   readFile(new URL("./smoke-apps.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-auth-smoke.mjs", import.meta.url), "utf8"),
@@ -25,6 +25,7 @@ const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPo
   readFile(new URL("./operations-operator-smoke-setup.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-operations-metrics-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/email-verification-fixture.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/tooling/multi-browser-invitation-resend-smoke.mjs", import.meta.url), "utf8"),
 ]);
 
 test("CI installs exact-pinned Playwright binaries for all supported engines", () => {
@@ -820,6 +821,24 @@ test("QA-022 verifies configured operations metrics rendering and server-only sc
   assert.match(operationsMetricsRunner, /OPS_DASHBOARD_API_METRICS_TOKEN/);
   assert.match(operationsMetricsRunner, /http_server_requests_total/);
   assert.match(operationsMetricsRunner, /browserRequests/);
+});
+
+test("QA-023 verifies safe organization invitation resend across Chromium, Firefox and WebKit", () => {
+  assert.match(workflow, /MULTI_BROWSER_INVITATION_RESEND_E2E: "true"/);
+  assert.match(workflow, /ORGANIZATION_INVITATION_EMAIL_MODE: "stub"/);
+  assert.match(smokeRunner, /MULTI_BROWSER_INVITATION_RESEND_E2E:-false/);
+  assert.match(smokeRunner, /multi-browser-invitation-resend-smoke\.mjs/);
+  assert.match(invitationResendRunner, /expectedPlaywrightVersion = "1\.65\.2"/);
+  for (const engine of ["Chromium", "Firefox", "WebKit"]) {
+    assert.ok(invitationResendRunner.includes('name: "' + engine + '", browserType:'));
+  }
+  assert.match(invitationResendRunner, /127\.0\.0\.1/);
+  assert.match(invitationResendRunner, /ORGANIZATION_INVITATION_EMAIL_MODE/);
+  assert.match(invitationResendRunner, /verifyAccountEmail/);
+  assert.match(invitationResendRunner, /A new invitation email was sent\./);
+  assert.match(invitationResendRunner, /Expired invitations cannot be resent/);
+  assert.match(invitationResendRunner, /issued more than one resend request/);
+  assert.match(invitationResendRunner, /SELECT "status", "expiresAt" FROM auth\.invitation/);
 });
 
 test("approval cancellation smoke waits for the client control to hydrate", () => {

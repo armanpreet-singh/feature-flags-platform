@@ -147,6 +147,10 @@ if [[ "${MULTI_BROWSER_PROJECT_FLAG_E2E:-false}" == "true" ]]; then
   npx --yes --package=playwright@1.65.2 -c 'PLAYWRIGHT_CLI="$(command -v playwright)" node apps/web/tooling/multi-browser-project-flag-lifecycle-smoke.mjs'
 fi
 
+if [[ "${MULTI_BROWSER_INVITATION_RESEND_E2E:-false}" == "true" ]]; then
+  npx --yes --package=playwright@1.65.2 -c 'PLAYWRIGHT_CLI="$(command -v playwright)" node apps/web/tooling/multi-browser-invitation-resend-smoke.mjs'
+fi
+
 if [[ "${MULTI_BROWSER_APPROVAL_DELEGATION_E2E:-false}" == "true" ]]; then
   npx --yes --package=playwright@1.65.2 -c 'PLAYWRIGHT_CLI="$(command -v playwright)" node apps/web/tooling/multi-browser-approval-delegation-lifecycle-smoke.mjs'
 fi

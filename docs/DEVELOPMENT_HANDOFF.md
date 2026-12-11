@@ -1277,3 +1277,12 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Controls:** Authorized managers can cancel a pending invitation through Better Auth `cancelInvitation` after a confirmation step. The component removes the canceled row, reports success/failure and does not display provider details.
 - **Validation:** Disposable-PostgreSQL auth integration proves owners and admins can list pending invitations, members cannot list or cancel them, and the page renders without invitation details when an active membership has become stale. It restores active-organization state in `finally` blocks. Source contracts cover canonical permission use, safe list/expiry handling and UI cancellation/state refresh. Exact-head CI, CodeQL, dependency audit and Robin review results are pending.
 - **Boundaries:** No re-send support; the existing creation sender's failure compensation is not assumed safe for re-send. No role editing, organization rename/delete, migration, dependency, live email send, provider secret, Neon/production database operation or deployment.
+
+
+## Current chunk — QA-023 cross-browser invitation resend verification
+
+- **Branch / baseline:** `test/qa-023-cross-browser-invitation-resend`, directly from `main` at `2c7ed8628fcb170999163118db4b88aa7fcda185`. This is a test-only follow-up to merged PR #159 and is not stacked on draft PR #160.
+- **Purpose:** Add browser-level coverage for the existing owner invitation-resend control, which previously had server/integration and component-state coverage but no dedicated three-engine resend journey.
+- **Checks:** Chromium, Firefox and WebKit run against loopback Next.js, disposable PostgreSQL and the loopback-only stub mail mode. The test verifies a resend request contains only the invitation ID, the UI prevents another request while the first is pending, provider acceptance extends expiry and the returned expiry matches PostgreSQL, a full refresh renders the saved expiry, and an expired invitation has no resend button.
+- **Cleanup:** The script removes its temporary invitation rows, organization membership, organization and owner account even when the browser journey fails.
+- **Validation:** Pending exact-head CI, Security/CodeQL and review. No production or development database migration, live email, provider-secret change or deployment.
