@@ -127,3 +127,11 @@ test('MergeGuard gates on the newest run per required workflow and waits for com
   assert.doesNotMatch(workflow, /requiredRuns\.every\(run => run\.status === 'completed'\)/,
     'a cancelled historical run must not veto a newer successful run for the same workflow and SHA');
 });
+
+test('MergeGuard requires every gate job to succeed and only merges a clean PR', async () => {
+  const workflow = await readRepositoryFile('.github/workflows/mergeguard.yml');
+
+  assert.match(workflow, /check\.conclusion !== 'success'/);
+  assert.match(workflow, /current\.mergeable_state !== 'clean'/);
+  assert.match(workflow, /newer failed\/cancelled attempt deliberately vetoes an older success/);
+});
