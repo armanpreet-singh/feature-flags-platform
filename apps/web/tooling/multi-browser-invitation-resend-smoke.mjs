@@ -218,29 +218,47 @@ async function verifyResendJourney(page, engineName) {
   );
 
   const resendUrl = new URL("/api/organizations/invitations/resend", baseUrl).toString();
-  let requestCount = 0;
-  let notifyFirstRequest;
-  const firstRequestSeen = new Promise((resolve) => { notifyFirstRequest = resolve; });
-  let releaseFirstRequest;
-  const firstRequestGate = new Promise((resolve) => { releaseFirstRequest = resolve; });
-  const routeHandler = async (route) => {
-    requestCount += 1;
-    if (requestCount === 1) {
-      notifyFirstRequest(route.request());
-      await firstRequestGate;
-    }
-    await route.continue();
-  };
+  const fetchProbeName = "__qa023InvitationResendProbe";
 
   try {
-    await page.route(resendUrl, routeHandler);
+    // Hold only the resend fetch in-page so the test can issue both click
+    // events in one task before allowing the real loopback API request through.
+    // This avoids Playwright Route lifecycle races while preserving the real
+    // HTTP handler, database writes and response assertions below.
+    await page.evaluate(({ endpoint, probeName }) => {
+      const originalFetch = window.fetch.bind(window);
+      let releaseGate;
+      const gate = new Promise((resolve) => { releaseGate = resolve; });
+      const probe = {
+        calls: [],
+        release: () => releaseGate(),
+        restore: () => {
+          window.fetch = originalFetch;
+          delete window[probeName];
+        },
+      };
+      window[probeName] = probe;
+      window.fetch = (input, init) => {
+        const rawUrl = input instanceof Request ? input.url : String(input);
+        const url = new URL(rawUrl, window.location.href).toString();
+        if (url !== endpoint) return originalFetch(input, init);
+        const request = input instanceof Request ? input : null;
+        probe.calls.push({
+          url,
+          method: String(init?.method ?? request?.method ?? "GET").toUpperCase(),
+          body: typeof init?.body === "string" ? init.body : null,
+        });
+        return gate.then(() => originalFetch(input, init));
+      };
+    }, { endpoint: resendUrl, probeName: fetchProbeName });
+
     const responsePromise = page.waitForResponse(
       (response) => response.url() === resendUrl && response.request().method() === "POST",
       { timeout: 60_000 },
     );
     // Dispatch two events synchronously before React can commit the disabled
     // state. The shared mutation ref must reject the second handler invocation.
-    await page.evaluate((email) => {
+    const dispatched = await page.evaluate(({ email, probeName }) => {
       const button = [...document.querySelectorAll("button[aria-label]")]
         .find((candidate) => candidate.getAttribute("aria-label") === "Resend invitation for " + email);
       if (!(button instanceof HTMLButtonElement)) {
@@ -253,35 +271,42 @@ async function verifyResendJourney(page, engineName) {
       }));
       dispatchClick();
       dispatchClick();
-    }, activeEmail);
-    const request = await firstRequestSeen;
+      return window[probeName].calls.slice();
+    }, { email: activeEmail, probeName: fetchProbeName });
+
+    assert.equal(
+      dispatched.length,
+      1,
+      engineName + " issued more than one resend fetch for two synchronous click events",
+    );
+    const request = dispatched[0];
+    assert.equal(request.method, "POST");
+    assert.deepEqual(
+      JSON.parse(request.body),
+      { invitationId: activeInvitation.id },
+      engineName + " resend request must contain only the invitation identifier",
+    );
+
     // React must render the pending state only after the two same-task events
     // have already exercised the synchronous mutation guard.
     await resendButton.waitFor({ state: "disabled", timeout: 5_000 });
     assert.equal(await resendButton.isDisabled(), true);
     // A further click after the UI has disabled the control must also be inert.
     await resendButton.dispatchEvent("click");
+    const pendingFetchCount = await page.evaluate(
+      (probeName) => window[probeName].calls.length,
+      fetchProbeName,
+    );
     assert.equal(
-      requestCount,
+      pendingFetchCount,
       1,
-      engineName + " issued a duplicate resend request when clicks arrived before or after the UI disabled the control",
-    );
-    assert.equal(request.method(), "POST");
-    assert.deepEqual(
-      request.postDataJSON(),
-      { invitationId: activeInvitation.id },
-      engineName + " resend request must contain only the invitation identifier",
+      engineName + " issued another resend fetch after the UI disabled the control",
     );
 
-    await page.waitForFunction(
-      (email) => [...document.querySelectorAll("button[aria-label]")]
-        .some((button) => button.getAttribute("aria-label") === "Resend invitation for " + email && button.disabled),
-      activeEmail,
-      { timeout: 15_000 },
+    await page.evaluate(
+      (probeName) => window[probeName].release(),
+      fetchProbeName,
     );
-    assert.equal(await resendButton.isDisabled(), true, engineName + " did not disable the resend control while pending");
-
-    releaseFirstRequest();
     const response = await responsePromise;
     assert.equal(response.status(), 200, engineName + " resend route failed");
     const payload = await response.json();
@@ -308,6 +333,10 @@ async function verifyResendJourney(page, engineName) {
       engineName + " returned an expiry that differs from PostgreSQL",
     );
 
+    await page.evaluate(
+      (probeName) => window[probeName].restore(),
+      fetchProbeName,
+    );
     await page.reload({ waitUntil: "domcontentloaded" });
     const refreshedCard = invitationCard(page, activeEmail);
     await refreshedCard.waitFor({ state: "visible", timeout: 30_000 });
@@ -327,8 +356,12 @@ async function verifyResendJourney(page, engineName) {
       engineName + " left the resend control disabled after the request completed",
     );
   } finally {
-    releaseFirstRequest();
-    await page.unroute(resendUrl, routeHandler).catch(() => {});
+    await page.evaluate((probeName) => {
+      const probe = window[probeName];
+      if (!probe) return;
+      probe.release();
+      probe.restore();
+    }, fetchProbeName).catch(() => {});
   }
 }
 
