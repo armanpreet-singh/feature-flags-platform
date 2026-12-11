@@ -30,12 +30,13 @@ export default async function OrganizationsPage() {
     headers: requestHeaders,
   });
   const activeOrganizationId = session.session.activeOrganizationId ?? null;
+  let canCreateInvitations = false;
   let canListInvitations = false;
   let canCancelInvitations = false;
   let hasMorePendingInvitations = false;
   let pendingInvitations: {
     id: string;
-    email: string;
+    email: string | null;
     role: string;
     expiresAt: string | null;
     expired: boolean;
@@ -47,6 +48,7 @@ export default async function OrganizationsPage() {
         requestHeaders,
         activeOrganizationId,
       );
+      canCreateInvitations = invitationManagerData.canCreate;
       canListInvitations = invitationManagerData.canList;
       canCancelInvitations = invitationManagerData.canCancel;
 
@@ -68,6 +70,7 @@ export default async function OrganizationsPage() {
       // Keep the page usable when a stale membership or provider/database
       // error prevents a safe invitation-management decision.
       console.warn("Organization invitation permission or listing check failed.");
+      canCreateInvitations = false;
       canListInvitations = false;
       canCancelInvitations = false;
       hasMorePendingInvitations = false;
@@ -102,7 +105,7 @@ export default async function OrganizationsPage() {
             key={activeOrganizationId}
             invitations={pendingInvitations}
             canCancel={canCancelInvitations}
-            canResend={canListInvitations && organizationInvitationResendEnabled}
+            canResend={canCreateInvitations && organizationInvitationResendEnabled}
             hasMore={hasMorePendingInvitations}
           />
         ) : null}
