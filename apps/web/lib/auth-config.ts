@@ -24,7 +24,10 @@ import {
 import {
   createOrganizationInvitationResendStore,
 } from "./organization-invitation-resend-store.mjs";
-import { createPendingOrganizationInvitationManagerService } from "./pending-organization-invitation-manager.mjs";
+import {
+  createBetterAuthInvitationPermissionChecker,
+  createPendingOrganizationInvitationManagerService,
+} from "./pending-organization-invitation-manager.mjs";
 
 const environment = loadBetterAuthEnvironment();
 const invitationResendIdempotencySecret = Buffer.from(
@@ -103,7 +106,7 @@ function getInvitationResendStore() {
 
 export interface PendingOrganizationInvitationRecord {
   id: string;
-  email: string;
+  email: string | null;
   role: string | null;
   expiresAt: Date;
 }
@@ -112,9 +115,12 @@ export interface PendingOrganizationInvitationRecord {
 // verifies active-organization invitation:create permission before it can run.
 async function queryPendingOrganizationInvitations(
   organizationId: string,
+  { includeEmail }: { includeEmail: boolean },
 ): Promise<PendingOrganizationInvitationRecord[]> {
+  // Keep SQL projections static: cancel-only roles receive no recipient address.
+  const emailColumn = includeEmail ? '"email"' : 'NULL::text AS "email"';
   const result = await pool.query<PendingOrganizationInvitationRecord>(
-    `SELECT "id", "email", "role", "expiresAt"
+    `SELECT "id", ${emailColumn}, "role", "expiresAt"
      FROM auth.invitation
      WHERE "organizationId" = $1 AND "status" = 'pending'
      ORDER BY "createdAt" DESC, "id" DESC
@@ -717,26 +723,20 @@ export const auth = betterAuth({
   ],
 });
 
-// Keep permission checks inside the email-bearing invitation data-access
-// boundary; callers cannot execute the raw pending-invitation query directly.
-const resolvePendingOrganizationInvitationManager =
+const pendingOrganizationInvitationManagerService =
   createPendingOrganizationInvitationManagerService({
-    hasPermission: async (requestHeaders, organizationId, permission) => {
-      const result = await auth.api.hasPermission({
-        headers: requestHeaders,
-        body: {
-          organizationId,
-          permissions: { invitation: [permission] },
-        },
-      });
-      return result.success;
-    },
+    hasPermission: createBetterAuthInvitationPermissionChecker({
+      hasPermission: (input) => auth.api.hasPermission(input),
+    }),
     query: queryPendingOrganizationInvitations,
   });
 
+// This exported entry point checks permissions before retrieving any invitation
+// rows. Permission-only callers can use the internal service's getPermissions()
+// without fetching recipient data.
 export async function getPendingOrganizationInvitationManagerData(
   requestHeaders: Headers,
   organizationId: string,
 ) {
-  return resolvePendingOrganizationInvitationManager(requestHeaders, organizationId);
+  return pendingOrganizationInvitationManagerService.getData(requestHeaders, organizationId);
 }
