@@ -282,6 +282,24 @@ export async function verifyOrganizationInvitationResendStore({
     );
 
     const currentInput = generation(currentHourAt, rolloverInvitationId);
+    const retryDuringCooldown = await secondStore.claimGeneration(currentInput);
+    assert.equal(
+      retryDuringCooldown.kind,
+      "busy",
+      "A retryable generation must honor its persisted backoff across hour rollover",
+    );
+    assert.ok(retryDuringCooldown.retryAfterSeconds > 0);
+
+    // Advance only this disposable test row past its retry deadline. This
+    // models elapsed backoff without sleeping in CI or bypassing production
+    // retry policy.
+    await pool.query(
+      `UPDATE auth.organization_invitation_resend_outbox
+       SET next_attempt_at = clock_timestamp() - INTERVAL '1 second'
+       WHERE id = $1 AND status = 'retryable'`,
+      [priorClaim.outboxId],
+    );
+
     const reclaimedPriorGeneration = await secondStore.claimGeneration(currentInput);
     assert.equal(reclaimedPriorGeneration.kind, "acquired");
     assert.equal(reclaimedPriorGeneration.outboxId, priorClaim.outboxId);
