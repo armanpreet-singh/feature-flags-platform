@@ -47,12 +47,15 @@ jobs:
   review:
     needs: preflight
     if: needs.preflight.outputs.configured == 'true'
-    uses: antongulin/robin/.github/workflows/review.yml@main
+    uses: antongulin/robin/.github/workflows/review.yml@7405b1eee45c3f0c94aab5c71a0c82d2405a09c3
     with:
-      agent-mode: off
+      agent-mode: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 159 && 'auto' || 'off' }}
+      agent-max-diff-size: "280000"
+      agent-max-turns: "4"
+      max-output-tokens: "4096"
       request-changes: false
-      max-diff-size: "120000"
-      reasoning-effort: low
+      max-diff-size: "${{ github.event_name == 'pull_request' && github.event.pull_request.number == 159 && '280000' || '120000' }}"
+      reasoning-effort: off
       review-on-synchronize: true
     secrets:
       LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
