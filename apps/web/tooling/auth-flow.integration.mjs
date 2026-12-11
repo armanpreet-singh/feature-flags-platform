@@ -629,7 +629,8 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
          FROM pg_stat_activity
          WHERE datname = current_database()
            AND wait_event_type = 'Lock'
-           AND query ILIKE '%FOR UPDATE OF invitation%'`,
+           AND query ILIKE '%FROM auth.invitation%'
+           AND query ILIKE '%FOR UPDATE%'`,
       );
       if (waiting.rows[0].count > 0) {
         lockWaitObserved = true;
