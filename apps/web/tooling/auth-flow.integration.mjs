@@ -797,8 +797,9 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
   assert.equal(longExpiryRepeatData.resent, false);
   assert.equal(longExpiryRepeatData.expiresAt, longExpiryData.expiresAt);
 
-  // Concurrent requests serialize on the invitation row: at most one reaches
-  // the sender in this hour, and the other returns the generation receipt.
+  // Concurrent requests contend on the durable outbox lease. The first
+  // request sends; the other either observes its completed receipt (200) or
+  // receives a bounded retry response (503) while the provider lease is active.
   const concurrentEmail = "concurrent-resend-" + randomUUID() + "@example.test";
   const concurrentCreate = await postInvitationAction(
     "organization/invite-member",
@@ -810,16 +811,49 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
     resendInvitationAction(ownerCookie, concurrentInvitation.id),
     resendInvitationAction(ownerCookie, concurrentInvitation.id),
   ]);
-  assert.deepEqual(concurrentResends.map((response) => response.status), [200, 200]);
-  const concurrentPayloads = await Promise.all(concurrentResends.map((response) => response.json()));
-  assert.deepEqual(
-    concurrentPayloads.map((payload) => payload.resent).sort(),
-    [false, true],
-    "Concurrent resend attempts must send only one provider message",
+  const concurrentStatuses = concurrentResends
+    .map((response) => response.status)
+    .sort((left, right) => left - right);
+  assert.ok(
+    JSON.stringify(concurrentStatuses) === JSON.stringify([200, 200]) ||
+      JSON.stringify(concurrentStatuses) === JSON.stringify([200, 503]),
+    "Concurrent resend must complete with an idempotent receipt or bounded active-lease response",
+  );
+
+  const successfulConcurrentResponses = concurrentResends.filter((response) => response.status === 200);
+  const busyConcurrentResponses = concurrentResends.filter((response) => response.status === 503);
+  assert.equal(successfulConcurrentResponses.length, concurrentStatuses[0] === 200 ? 2 : 1);
+  assert.ok(busyConcurrentResponses.length <= 1);
+
+  const successfulConcurrentPayloads = await Promise.all(
+    successfulConcurrentResponses.map((response) => response.json()),
   );
   assert.equal(
-    concurrentPayloads[0].expiresAt,
-    concurrentPayloads[1].expiresAt,
+    successfulConcurrentPayloads.filter((payload) => payload.resent).length,
+    1,
+    "Concurrent resend attempts must accept at most one provider send",
+  );
+  const firstAcceptedPayload = successfulConcurrentPayloads.find((payload) => payload.resent);
+  assert.ok(firstAcceptedPayload, "One concurrent request must complete the provider send");
+
+  let duplicateConcurrentPayload = successfulConcurrentPayloads.find((payload) => !payload.resent);
+  if (busyConcurrentResponses.length === 1) {
+    const retryAfter = Number(busyConcurrentResponses[0].headers.get("retry-after"));
+    assert.ok(
+      Number.isInteger(retryAfter) && retryAfter >= 1 && retryAfter <= 60,
+      "An active outbox lease must return a bounded Retry-After value",
+    );
+    const duplicateRetry = await resendInvitationAction(ownerCookie, concurrentInvitation.id);
+    assert.equal(duplicateRetry.status, 200, "Retry after the active lease completes must return its receipt");
+    duplicateConcurrentPayload = await duplicateRetry.json();
+    assert.equal(duplicateConcurrentPayload.resent, false);
+  }
+
+  assert.ok(duplicateConcurrentPayload, "The duplicate resend must return or obtain an idempotent receipt");
+  assert.equal(duplicateConcurrentPayload.resent, false);
+  assert.equal(
+    duplicateConcurrentPayload.expiresAt,
+    firstAcceptedPayload.expiresAt,
     "Concurrent resend attempts must converge on the same stored expiry",
   );
 
