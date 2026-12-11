@@ -228,9 +228,12 @@ async function verifyResendJourney(page, engineName) {
     await page.evaluate(({ endpoint, probeName }) => {
       const originalFetch = window.fetch.bind(window);
       let releaseGate;
+      let resolveCompletion;
       const gate = new Promise((resolve) => { releaseGate = resolve; });
+      const completion = new Promise((resolve) => { resolveCompletion = resolve; });
       const probe = {
         calls: [],
+        completion,
         release: () => releaseGate(),
         restore: () => {
           window.fetch = originalFetch;
@@ -248,14 +251,14 @@ async function verifyResendJourney(page, engineName) {
           method: String(init?.method ?? request?.method ?? "GET").toUpperCase(),
           body: typeof init?.body === "string" ? init.body : null,
         });
-        return gate.then(() => originalFetch(input, init));
+        return gate.then(async () => {
+          const response = await originalFetch(input, init);
+          const body = await response.clone().json().catch(() => null);
+          resolveCompletion({ status: response.status, body });
+          return response;
+        });
       };
     }, { endpoint: resendUrl, probeName: fetchProbeName });
-
-    const responsePromise = page.waitForResponse(
-      (response) => response.url() === resendUrl && response.request().method() === "POST",
-      { timeout: 60_000 },
-    );
     // Dispatch two events synchronously before React can commit the disabled
     // state. The shared mutation ref must reject the second handler invocation.
     const dispatched = await page.evaluate(({ email, probeName }) => {
@@ -307,9 +310,12 @@ async function verifyResendJourney(page, engineName) {
       (probeName) => window[probeName].release(),
       fetchProbeName,
     );
-    const response = await responsePromise;
-    assert.equal(response.status(), 200, engineName + " resend route failed");
-    const payload = await response.json();
+    const completedRequest = await page.evaluate(
+      async (probeName) => await window[probeName].completion,
+      fetchProbeName,
+    );
+    assert.equal(completedRequest.status, 200, engineName + " resend route failed");
+    const payload = completedRequest.body;
     assert.equal(payload.resent, true, engineName + " did not confirm a new stub delivery");
     assert.equal(typeof payload.expiresAt, "string", engineName + " omitted the persisted invitation expiry");
 
