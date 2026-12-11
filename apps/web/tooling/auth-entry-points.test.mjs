@@ -26,6 +26,7 @@ const verificationPageSource = await readFile(new URL("../app/email-verified/pag
 const verificationButtonSource = await readFile(new URL("../components/send-verification-email-button.tsx", import.meta.url), "utf8");
 const organizationsPageSource = await readFile(new URL("../app/organizations/page.tsx", import.meta.url), "utf8");
 const authConfigSource = await readFile(new URL("../lib/auth-config.ts", import.meta.url), "utf8");
+const authExportSource = await readFile(new URL("../lib/auth.ts", import.meta.url), "utf8");
 const invitationManagerSource = await readFile(new URL("../components/organization-invitation-manager.tsx", import.meta.url), "utf8");
 const invitationManagerStateSource = await readFile(new URL("../lib/organization-invitation-manager-state.mjs", import.meta.url), "utf8");
 const invitationResendRouteSource = await readFile(new URL("../app/api/organizations/invitations/resend/route.ts", import.meta.url), "utf8");
@@ -233,7 +234,7 @@ test("the invitation manager checks permissions before querying email-bearing ro
     expiresAt: new Date("2026-12-20T00:00:00.000Z"),
   }];
 
-  async function runCase({ organizationId = "org-a", permissions, permissionError }) {
+  async function runCase({ organizationId = "org-a", permissions, permissionError, queryError }) {
     const calls = [];
     const service = createPendingOrganizationInvitationManagerService({
       hasPermission: async (_headers, requestedOrganizationId, permission) => {
@@ -243,6 +244,7 @@ test("the invitation manager checks permissions before querying email-bearing ro
       },
       query: async (requestedOrganizationId) => {
         calls.push(["query", requestedOrganizationId]);
+        if (queryError) throw queryError;
         return invitationRows;
       },
     });
@@ -282,6 +284,12 @@ test("the invitation manager checks permissions before querying email-bearing ro
     runCase({ permissions: { create: true, cancel: true }, permissionError: failure }),
     /permission service unavailable/,
   );
+
+  const queryFailure = new Error("invitation query unavailable");
+  await assert.rejects(
+    runCase({ permissions: { create: true, cancel: false }, queryError: queryFailure }),
+    /invitation query unavailable/,
+  );
 });
 
 test("bounds invitation reads behind the server-side permission service", () => {
@@ -293,7 +301,12 @@ test("bounds invitation reads behind the server-side permission service", () => 
   assert.ok(authConfigSource.includes("LIMIT 101"));
   assert.ok(authConfigSource.includes('WHERE "organizationId" = $1 AND "status" = \'pending\''));
   assert.ok(authConfigSource.includes("queryPendingOrganizationInvitations"));
-  assert.ok(authConfigSource.includes("callers cannot execute the raw pending-invitation query directly"));
+  assert.ok(authConfigSource.includes("query: queryPendingOrganizationInvitations"));
+  assert.ok(authConfigSource.includes("permissions: { invitation: [permission] }"));
+  assert.ok(!authConfigSource.includes("export async function queryPendingOrganizationInvitations"));
+  assert.ok(!authConfigSource.includes("export async function listPendingOrganizationInvitations"));
+  assert.ok(!authExportSource.includes("queryPendingOrganizationInvitations"));
+  assert.ok(!authExportSource.includes("listPendingOrganizationInvitations"));
   assert.ok(organizationsPageSource.includes("hasMorePendingInvitations = invitationManagerData.invitations.length > 100"));
   assert.ok(organizationsPageSource.includes("expired: !invalidExpiry && expiry.getTime() <= Date.now()"));
   assert.ok(organizationsPageSource.includes('console.warn("Organization invitation permission or listing check failed.")'));
