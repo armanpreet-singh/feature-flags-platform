@@ -101,6 +101,7 @@ try {
   if (client && transactionOpen) {
     try {
       await client.query("ROLLBACK");
+      transactionOpen = false;
     } catch (rollbackError) {
       releaseError = rollbackError instanceof Error
         ? rollbackError
