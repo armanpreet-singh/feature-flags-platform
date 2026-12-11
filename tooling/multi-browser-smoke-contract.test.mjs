@@ -129,7 +129,7 @@ test("the cross-browser approval-policy smoke is wired into the disposable app h
   assert.match(approvalPolicyRunner, /if \(accountsRegistered\) return/);
   assert.match(approvalPolicyRunner, /ensureOrganization/);
   const policyOrganizationStart = approvalPolicyRunner.indexOf("async function ensureOrganization(pool, page) {");
-  const policyOrganizationEnd = approvalPolicyRunner.indexOf("async function activateOrganization(", policyOrganizationStart);
+  const policyOrganizationEnd = approvalPolicyRunner.indexOf("async function runEngine(", policyOrganizationStart);
   const policyOrganization = approvalPolicyRunner.slice(policyOrganizationStart, policyOrganizationEnd);
   assert.ok(policyOrganizationStart >= 0 && policyOrganizationEnd > policyOrganizationStart);
   assert.ok(policyOrganization.includes('fetch("/api/organizations", { credentials: "include" })'));
