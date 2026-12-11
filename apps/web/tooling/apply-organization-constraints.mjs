@@ -17,17 +17,31 @@ const pool = new Pool({
   max: 1,
   connectionTimeoutMillis: 5_000,
 });
+let client;
+let releaseError;
 
 try {
-  await pool.query("BEGIN");
+  client = await pool.connect();
+  await client.query("BEGIN");
   for (const migration of migrations) {
-    await pool.query(migration);
+    await client.query(migration);
   }
-  await pool.query("COMMIT");
+  await client.query("COMMIT");
   console.log("Organization membership and invitation resend constraints are applied.");
 } catch (error) {
-  await pool.query("ROLLBACK").catch(() => undefined);
+  if (client) {
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackError) {
+      releaseError = rollbackError instanceof Error
+        ? rollbackError
+        : new Error("Organization constraint migration rollback failed.");
+    }
+  }
   throw error;
 } finally {
+  if (client) {
+    client.release(releaseError);
+  }
   await pool.end();
 }

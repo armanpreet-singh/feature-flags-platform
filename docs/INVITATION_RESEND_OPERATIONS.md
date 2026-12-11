@@ -59,7 +59,7 @@ The invitation status trigger marks active sends `cancelled` or provider-accepte
 
 ## Quotas, retention and limitations
 
-Request and provider quotas are stored by SHA-256 subject hash, quota kind and fixed UTC-hour bucket. Current limits are 60 authenticated request probes and 10 provider attempts per user per hour. Fixed windows can allow nearly twice the nominal limit around an hour boundary. Old quota buckets are deleted only by the explicit cleanup command, intended for a scheduled operational task; it deletes at most 10,000 rows per invocation. The health report only aggregates the active hour.
+Request and provider quotas are stored by HMAC-SHA-256 subject hash, quota kind and fixed UTC-hour bucket. All web instances must use the same `BETTER_AUTH_SECRET`; a mixed-secret rollout splits the active-hour counters into different hashes. Coordinate secret rotation so active quotas do not silently reset across instances. Current limits are 60 authenticated request probes and 10 provider attempts per user per hour. Fixed windows can allow nearly twice the nominal limit around an hour boundary. Old quota buckets are deleted only by the explicit cleanup command, intended for a scheduled operational task; it deletes at most 10,000 rows per invocation. The health report only aggregates the active hour.
 
 Outbox rows are retained with the invitation and cascade-delete when the invitation is deleted. This preserves lifecycle audit while the invitation exists; deleting an invitation removes its outbox rows. Do not delete pending invitations to clean up outbox state.
 

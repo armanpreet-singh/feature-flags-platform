@@ -669,7 +669,14 @@ export function createOrganizationInvitationResendStore(pool, options = {}) {
         `SELECT
            status,
            COUNT(*)::integer AS count,
-           EXTRACT(EPOCH FROM (clock_timestamp() - MIN(created_at)))::integer AS oldest_age_seconds,
+           EXTRACT(EPOCH FROM (
+             clock_timestamp() - MIN(
+               CASE
+                 WHEN status = 'provider_accepted' THEN provider_accepted_at
+                 ELSE created_at
+               END
+             )
+           ))::integer AS oldest_age_seconds,
            COUNT(*) FILTER (
              WHERE status = 'sending' AND lease_expires_at <= clock_timestamp()
            )::integer AS expired_lease_count,
