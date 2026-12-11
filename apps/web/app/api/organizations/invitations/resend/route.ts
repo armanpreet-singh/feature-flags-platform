@@ -1,0 +1,270 @@
+import {
+  OrganizationInvitationResendError,
+  organizationInvitationResendEnabled,
+  organizationInvitationResendIngressRequired,
+  organizationInvitationResendPublicOrigin,
+  resendPendingOrganizationInvitation,
+} from "@/lib/auth";
+import { organizationInvitationResendIngressToken } from "@/lib/auth-config";
+import { evaluateOrganizationInvitationResendPreflight } from "@/lib/organization-invitation-resend-preflight.mjs";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const privateHeaders = { "Cache-Control": "private, no-store" };
+
+const MAX_REQUEST_BODY_BYTES = 1_024;
+const MAX_REQUEST_BODY_READ_MS = 5_000;
+
+type ParsedRequestBody =
+  | { readonly kind: "ok"; readonly value: unknown }
+  | { readonly kind: "too_large" }
+  | { readonly kind: "timeout" }
+  | { readonly kind: "invalid" };
+
+class RequestBodyReadTimeoutError extends Error {
+  constructor() {
+    super("Invitation request body read timed out.");
+    this.name = "RequestBodyReadTimeoutError";
+  }
+}
+
+async function readBoundedJson(request: Request): Promise<ParsedRequestBody> {
+  const declaredLength = request.headers.get("content-length");
+  if (declaredLength && /^\d+$/.test(declaredLength) &&
+      Number(declaredLength) > MAX_REQUEST_BODY_BYTES) {
+    return { kind: "too_large" };
+  }
+  if (!request.body) return { kind: "invalid" };
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  let readTimeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const readDeadline = new Promise<never>((_, reject) => {
+      readTimeout = setTimeout(
+        () => reject(new RequestBodyReadTimeoutError()),
+        MAX_REQUEST_BODY_READ_MS,
+      );
+    });
+    // The deadline may fire just after the read loop finishes but before the
+    // finally block clears the timer. Handle that late rejection explicitly.
+    void readDeadline.catch(() => undefined);
+    while (true) {
+      const pendingRead = reader.read();
+      // The read may reject after the deadline wins. Attach a handler now so
+      // cancellation cannot produce a late unhandled rejection.
+      void pendingRead.catch(() => undefined);
+      const { done, value } = await Promise.race([pendingRead, readDeadline]);
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_REQUEST_BODY_BYTES) {
+        // Cancellation of an HTTP request stream can wait for the client to
+        // finish sending; never await it on the response path.
+        void reader.cancel().catch(() => undefined);
+        return { kind: "too_large" };
+      }
+      chunks.push(value);
+    }
+  } catch (error) {
+    // Abort the incoming body without waiting for the remote sender to close
+    // the stream. The timeout response must not depend on reader.cancel().
+    void reader.cancel().catch(() => undefined);
+    return error instanceof RequestBodyReadTimeoutError
+      ? { kind: "timeout" }
+      : { kind: "invalid" };
+  } finally {
+    if (readTimeout !== undefined) {
+      clearTimeout(readTimeout);
+    }
+    try {
+      reader.releaseLock();
+    } catch {
+      // A timeout/size cancellation may already have released the stream lock.
+    }
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  try {
+    const source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return { kind: "ok", value: JSON.parse(source) as unknown };
+  } catch {
+    return { kind: "invalid" };
+  }
+}
+
+function parseInvitationId(value: unknown): string | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return null;
+  }
+  const record = value as Record<string, unknown>;
+  if (Object.keys(record).length !== 1 || typeof record.invitationId !== "string") {
+    return null;
+  }
+  const invitationId = record.invitationId;
+  return invitationId.length >= 1 && invitationId.length <= 128 &&
+    invitationId.trim() === invitationId
+    ? invitationId
+    : null;
+}
+
+function unreachableResendErrorCode(code: never): Response {
+  void code;
+  return Response.json(
+    { message: "The invitation could not be resent." },
+    { status: 503, headers: privateHeaders },
+  );
+}
+
+function resendErrorResponse(error: OrganizationInvitationResendError): Response {
+  switch (error.code) {
+    case "unauthenticated":
+      return Response.json(
+        { message: "Sign in before resending an invitation." },
+        { status: 401, headers: privateHeaders },
+      );
+    case "not_authorized":
+    case "no_active_organization":
+      return Response.json(
+        { message: "Your active organization role cannot resend invitations." },
+        { status: 403, headers: privateHeaders },
+      );
+    case "auth_unavailable":
+    case "delivery_disabled":
+      return Response.json(
+        { message: "Invitation management is temporarily unavailable." },
+        { status: 503, headers: privateHeaders },
+      );
+    case "resend_capacity":
+      return Response.json(
+        { message: "Invitation resend is temporarily at capacity. Try again later." },
+        {
+          status: 503,
+          headers: {
+            ...privateHeaders,
+            "Retry-After": String(error.retryAfterSeconds ?? 5),
+          },
+        },
+      );
+    case "delivery_accepted_unreconciled":
+      return Response.json(
+        { message: "The invitation email provider accepted the resend, but its updated expiry could not be confirmed. Refresh before retrying." },
+        { status: 503, headers: privateHeaders },
+      );
+    case "delivery_accepted_not_pending":
+      return Response.json(
+        { message: "The invitation is no longer pending. The email provider may already have accepted this resend; refresh the invitation list before taking further action." },
+        { status: 409, headers: privateHeaders },
+      );
+    case "rate_limited":
+      return Response.json(
+        { message: "You have reached this service instance's hourly invitation resend attempt limit. Try again later." },
+        {
+          status: 429,
+          headers: {
+            ...privateHeaders,
+            "Retry-After": String(error.retryAfterSeconds ?? 3_600),
+          },
+        },
+      );
+    case "not_found":
+      return Response.json(
+        { message: "The invitation could not be found in the active organization." },
+        { status: 404, headers: privateHeaders },
+      );
+    case "expired":
+      return Response.json(
+        { message: "Expired invitations cannot be resent. Create a new invitation instead." },
+        { status: 409, headers: privateHeaders },
+      );
+    case "not_pending":
+      return Response.json(
+        { message: "Only pending invitations can be resent." },
+        { status: 409, headers: privateHeaders },
+      );
+    case "delivery_failed":
+      return Response.json(
+        { message: "Invitation email delivery failed. The existing invitation remains unchanged." },
+        { status: 502, headers: privateHeaders },
+      );
+  }
+
+  return unreachableResendErrorCode(error.code);
+}
+
+export async function POST(request: Request): Promise<Response> {
+  // Disabled mode returns before reading ingress/origin/body details.
+  const preflight = evaluateOrganizationInvitationResendPreflight({
+    enabled: organizationInvitationResendEnabled,
+    ingressRequired: organizationInvitationResendIngressRequired,
+    expectedIngressToken: organizationInvitationResendIngressToken,
+    suppliedIngressToken: request.headers.get("x-organization-invitation-resend-ingress"),
+    expectedOrigin: organizationInvitationResendPublicOrigin,
+    originHeader: request.headers.get("origin"),
+    contentType: request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase(),
+  });
+  if (!preflight.allowed) {
+    const message = preflight.kind === "disabled"
+      ? "Invitation management is temporarily unavailable."
+      : preflight.kind === "content_type"
+        ? "The invitation request must use application/json."
+        : "This invitation request is not allowed.";
+    return Response.json(
+      { message },
+      { status: preflight.status, headers: privateHeaders },
+    );
+  }
+
+  const parsedBody = await readBoundedJson(request);
+  if (parsedBody.kind === "too_large") {
+    return Response.json(
+      { message: "The invitation request is too large." },
+      { status: 413, headers: privateHeaders },
+    );
+  }
+  if (parsedBody.kind === "timeout") {
+    return Response.json(
+      { message: "The invitation request body was not received in time." },
+      { status: 408, headers: privateHeaders },
+    );
+  }
+  if (parsedBody.kind !== "ok") {
+    return Response.json(
+      { message: "A valid invitation identifier is required." },
+      { status: 400, headers: privateHeaders },
+    );
+  }
+  const invitationId = parseInvitationId(parsedBody.value);
+  if (!invitationId) {
+    return Response.json(
+      { message: "A valid invitation identifier is required." },
+      { status: 400, headers: privateHeaders },
+    );
+  }
+
+  try {
+    const result = await resendPendingOrganizationInvitation(request.headers, invitationId);
+    return Response.json(
+      { expiresAt: result.expiresAt.toISOString(), resent: result.resent },
+      { headers: privateHeaders },
+    );
+  } catch (error) {
+    if (error instanceof OrganizationInvitationResendError) {
+      return resendErrorResponse(error);
+    }
+    console.warn("Organization invitation resend failed.", {
+      errorName: error instanceof Error ? error.name : "unknown",
+    });
+    return Response.json(
+      { message: "The invitation could not be resent. Refresh and try again." },
+      { status: 503, headers: privateHeaders },
+    );
+  }
+}

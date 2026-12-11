@@ -26,6 +26,8 @@ const verificationButtonSource = await readFile(new URL("../components/send-veri
 const organizationsPageSource = await readFile(new URL("../app/organizations/page.tsx", import.meta.url), "utf8");
 const authConfigSource = await readFile(new URL("../lib/auth-config.ts", import.meta.url), "utf8");
 const invitationManagerSource = await readFile(new URL("../components/organization-invitation-manager.tsx", import.meta.url), "utf8");
+const invitationManagerStateSource = await readFile(new URL("../lib/organization-invitation-manager-state.mjs", import.meta.url), "utf8");
+const invitationResendRouteSource = await readFile(new URL("../app/api/organizations/invitations/resend/route.ts", import.meta.url), "utf8");
 
 test("enables email/password auth with an explicit password policy", () => {
   assert.deepEqual(emailAndPasswordConfiguration, {
@@ -240,4 +242,83 @@ test("bounds pending invitation reads and separates list from cancellation permi
   assert.ok(invitationManagerSource.includes("Showing the newest 100 pending invitations"));
   assert.ok(invitationManagerSource.includes("You can view invitations, but your organization permissions do not allow cancellation"));
   assert.ok(invitationManagerSource.includes("invitation.expired"));
+  assert.ok(invitationManagerSource.includes('fetch("/api/organizations/invitations/resend"'));
+  assert.ok(invitationManagerSource.includes("canResend && !invitation.expired"));
+  const cancelStart = invitationManagerSource.indexOf("async function cancelInvitation");
+  const resendStart = invitationManagerSource.indexOf("async function resendInvitation");
+  assert.ok(cancelStart >= 0 && resendStart > cancelStart);
+  assert.match(invitationManagerSource, /abortInvitationResendOnUnmount\(activeResendControllerRef\)/);
+  assert.match(invitationManagerSource, /mountedRef\.current = false/);
+  assert.match(invitationManagerSource, /if \(!mountedRef\.current\) return/);
+  assert.match(invitationManagerStateSource, /function mergePendingOrganizationInvitations/);
+  assert.match(invitationManagerStateSource, /function tryAcquireInvitationMutation/);
+  assert.match(invitationManagerStateSource, /function releaseInvitationMutation/);
+  assert.match(invitationManagerStateSource, /function abortInvitationResendOnUnmount/);
+  assert.match(invitationManagerSource, /mergePendingOrganizationInvitations\(/);
+  assert.match(invitationManagerSource, /if \(!mountedRef\.current \|\| controller\.signal\.aborted\)/);
+  const cancelMutationLock = invitationManagerSource.indexOf(
+    "tryAcquireInvitationMutation(activeInvitationMutationRef)",
+    cancelStart,
+  );
+  const cancelRequest = invitationManagerSource.indexOf(
+    "authClient.organization.cancelInvitation",
+    cancelStart,
+  );
+  const resendMutationLock = invitationManagerSource.indexOf(
+    "tryAcquireInvitationMutation(activeInvitationMutationRef)",
+    resendStart,
+  );
+  const resendRequest = invitationManagerSource.indexOf(
+    'fetch("/api/organizations/invitations/resend"',
+    resendStart,
+  );
+  assert.ok(cancelMutationLock >= 0 && cancelMutationLock < cancelRequest);
+  assert.ok(resendMutationLock >= 0 && resendMutationLock < resendRequest);
+  assert.match(invitationManagerSource, /releaseInvitationMutation\(activeInvitationMutationRef\)/);
+
+  assert.match(invitationManagerSource, /controller\.signal\.aborted/);
+  assert.match(invitationManagerSource, /controller\.signal\.reason !== "unmounted"/);
+  assert.match(invitationManagerSource, /controller\.abort\("timeout"\)/);
+  assert.ok(
+    invitationManagerSource.indexOf("response.json()") <
+      invitationManagerSource.indexOf("clearTimeout(timeoutId)"),
+    "The resend deadline must remain active while parsing the response body",
+  );
+});
+
+
+test("runs resend preflight before reading request bodies or calling the resend service", () => {
+  const postStart = invitationResendRouteSource.indexOf("export async function POST");
+  const preflightCall = invitationResendRouteSource.indexOf(
+    "evaluateOrganizationInvitationResendPreflight({",
+    postStart,
+  );
+  const bodyRead = invitationResendRouteSource.indexOf(
+    "readBoundedJson(request)",
+    postStart,
+  );
+  const serviceCall = invitationResendRouteSource.indexOf(
+    "resendPendingOrganizationInvitation(",
+    postStart,
+  );
+
+  assert.ok(postStart >= 0);
+  assert.ok(preflightCall > postStart);
+  assert.ok(bodyRead > preflightCall);
+  assert.ok(serviceCall > bodyRead);
+  assert.ok(invitationResendRouteSource.includes("organizationInvitationResendIngressToken"));
+  assert.ok(invitationResendRouteSource.includes("enabled: organizationInvitationResendEnabled"));
+  assert.ok(
+    invitationResendRouteSource.includes('request.headers.get("x-organization-invitation-resend-ingress")'),
+  );
+  assert.ok(
+    invitationResendRouteSource.includes('expectedOrigin: organizationInvitationResendPublicOrigin'),
+  );
+  assert.ok(
+    invitationResendRouteSource.includes("contentType: request.headers.get"),
+  );
+  assert.match(invitationResendRouteSource, /status: 429/);
+  assert.match(invitationResendRouteSource, /"Retry-After"/);
+  assert.match(invitationResendRouteSource, /void reader\.cancel\(\)\.catch/);
+  assert.doesNotMatch(invitationResendRouteSource, /await reader\.cancel\(\)/);
 });

@@ -60,8 +60,7 @@ start_operations_web_server() {
         NEXT_TELEMETRY_DISABLED=1 \
         PLATFORM_OPERATOR_USER_IDS="$operator_id" \
         OPS_DASHBOARD_API_METRICS_TOKEN="$OPS_DASHBOARD_API_METRICS_TOKEN" \
-        node node_modules/next/dist/bin/next dev \
-        --hostname 127.0.0.1 --port "$WEB_PORT"
+        PORT="$WEB_PORT" node tooling/start-web.mjs dev
     ) >"$WEB_LOG" 2>&1 &
   else
     (
@@ -70,8 +69,7 @@ start_operations_web_server() {
         NODE_ENV=development \
         NEXT_TELEMETRY_DISABLED=1 \
         PLATFORM_OPERATOR_USER_IDS="$operator_id" \
-        node node_modules/next/dist/bin/next dev \
-        --hostname 127.0.0.1 --port "$WEB_PORT"
+        PORT="$WEB_PORT" node tooling/start-web.mjs dev
     ) >"$WEB_LOG" 2>&1 &
   fi
 
