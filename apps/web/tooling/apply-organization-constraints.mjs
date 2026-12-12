@@ -36,7 +36,7 @@ if (normalizeSql(invitationIndexMigration) !== normalizeSql(expectedIndexStateme
 // A namespaced text hash creates a stable 64-bit advisory-lock key without
 // reserving a magic integer that could collide with another subsystem's lock.
 const advisoryLockName =
-  "feature-flags-platform:concurrent-index:" + PENDING_INVITATION_ADMIN_INDEX_REGCLASS;
+  "feature-flags-platform:organization-constraints-apply";
 const pool = new Pool({
   connectionString,
   max: 1,
@@ -51,16 +51,13 @@ let releaseError;
 
 try {
   client = await pool.connect();
-  await client.query("BEGIN");
-  transactionOpen = true;
-  for (const migration of migrations) {
-    await client.query(migration);
-  }
-  await client.query("COMMIT");
-  transactionOpen = false;
 
-  // Serialize all invocations of this apply script across processes. The
-  // session lock is held through catalog inspection, repair, build and verify.
+  // Serialize the entire apply sequence, including the transactional migrations.
+  // Acquiring the lock only before the concurrent index DDL still allows a
+  // second invocation's migration transaction to overlap CREATE INDEX
+  // CONCURRENTLY; PostgreSQL can deadlock those operations on auth.invitation.
+  // The session lock therefore starts before BEGIN and remains held through
+  // catalog inspection, repair, build and final verification.
   await client.query("SET statement_timeout = '10min'");
   statementTimeoutSet = true;
   await client.query(
@@ -68,6 +65,14 @@ try {
     [advisoryLockName],
   );
   advisoryLockAcquired = true;
+
+  await client.query("BEGIN");
+  transactionOpen = true;
+  for (const migration of migrations) {
+    await client.query(migration);
+  }
+  await client.query("COMMIT");
+  transactionOpen = false;
 
   // CREATE/DROP INDEX CONCURRENTLY must run after the constraint transaction
   // commits; PostgreSQL prohibits concurrent index DDL inside transaction blocks.
