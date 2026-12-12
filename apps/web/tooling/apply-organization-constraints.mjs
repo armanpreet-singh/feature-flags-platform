@@ -2,9 +2,12 @@ import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
 
 import {
+  assertValidPendingInvitationAdminIndex,
+  PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY,
   PENDING_INVITATION_ADMIN_INDEX_COLUMNS,
+  PENDING_INVITATION_ADMIN_INDEX_NAME,
   PENDING_INVITATION_ADMIN_INDEX_REGCLASS,
-} from "../lib/pending-invitation-admin-index.mjs";
+} from "./pending-invitation-admin-index.mjs";
 
 const connectionString =
   process.env.AUTH_DATABASE_URL_DIRECT ?? process.env.AUTH_DATABASE_URL;
@@ -20,9 +23,15 @@ const invitationIndexMigration = await readFile(
   new URL("../migrations/0003_pending_invitation_admin_index.sql", import.meta.url),
   "utf8",
 );
-const invitationIndexName = PENDING_INVITATION_ADMIN_INDEX_REGCLASS;
-const expectedInvitationIndexColumns = PENDING_INVITATION_ADMIN_INDEX_COLUMNS;
+const expectedIndexStatement =
+  `CREATE INDEX CONCURRENTLY IF NOT EXISTS ${PENDING_INVITATION_ADMIN_INDEX_NAME}\n  ON auth.invitation ${PENDING_INVITATION_ADMIN_INDEX_COLUMNS};`;
+if (!invitationIndexMigration.includes(expectedIndexStatement)) {
+  throw new Error(
+    "The pending-invitation index migration does not match its shared tooling definition.",
+  );
+}
 
+const advisoryLockKey = "87342163009";
 const pool = new Pool({
   connectionString,
   max: 1,
@@ -30,35 +39,8 @@ const pool = new Pool({
 });
 let client;
 let transactionOpen = false;
+let advisoryLockAcquired = false;
 let releaseError;
-
-function assertValidInvitationIndex(indexResult) {
-  if (indexResult.rowCount !== 1) {
-    throw new Error(
-      "The pending-invitation index is missing. Rerun the organization-constraints command.",
-    );
-  }
-
-  const index = indexResult.rows[0];
-  if (index.indisvalid !== true) {
-    throw new Error(
-      "The pending-invitation index is invalid, likely from a failed concurrent build. " +
-        "Run `DROP INDEX CONCURRENTLY auth.invitation_org_status_created_id_idx` " +
-        "and rerun the organization-constraints command.",
-    );
-  }
-
-  const columnsMatch = index.indexdef.match(
-    /\bON\s+auth\.invitation\s+USING\s+btree\s+(\([^)]*\))/i,
-  );
-  if (columnsMatch?.[1] !== expectedInvitationIndexColumns) {
-    throw new Error(
-      "The pending-invitation index has an unexpected definition. " +
-        "Run `DROP INDEX CONCURRENTLY auth.invitation_org_status_created_id_idx` " +
-        "and rerun the organization-constraints command.",
-    );
-  }
-}
 
 try {
   client = await pool.connect();
@@ -70,29 +52,53 @@ try {
   await client.query("COMMIT");
   transactionOpen = false;
 
-  // CREATE INDEX CONCURRENTLY must run after the constraint transaction commits;
-  // PostgreSQL does not allow concurrent index builds inside a transaction block.
-  const existingInvitationIndex = await client.query(
-    `SELECT pg_get_indexdef(indexrelid) AS indexdef, indisvalid
-     FROM pg_index
-     WHERE indexrelid = to_regclass($1)`,
-    [invitationIndexName],
+  // Serialize all invocations of this apply script across processes. The
+  // session lock is held through catalog inspection, repair, build and verify.
+  await client.query("SET statement_timeout = '10min'");
+  await client.query("SELECT pg_advisory_lock($1::bigint)", [advisoryLockKey]);
+  advisoryLockAcquired = true;
+
+  // CREATE/DROP INDEX CONCURRENTLY must run after the constraint transaction
+  // commits; PostgreSQL prohibits concurrent index DDL inside transaction blocks.
+  // A bounded lock wait prevents a long-running invitation-table transaction
+  // from holding deployment indefinitely.
+  await client.query("SET lock_timeout = '15s'");
+
+  let existingInvitationIndex = await client.query(
+    PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY,
+    [PENDING_INVITATION_ADMIN_INDEX_REGCLASS],
   );
-  if (existingInvitationIndex.rowCount === 0) {
-    // PostgreSQL marks a successful concurrent build valid before this command
-    // returns. A false indisvalid afterward therefore signals a failed build.
-    await client.query(invitationIndexMigration);
+
+  if (existingInvitationIndex.rowCount === 1 &&
+      existingInvitationIndex.rows[0].indisvalid !== true) {
+    // A failed concurrent build leaves an invalid catalog entry. With our
+    // advisory lock held, no other invocation of this script can still be
+    // building it, so remove the invalid artifact and rebuild in this run.
+    console.warn(
+      `Repairing invalid pending-invitation index ${PENDING_INVITATION_ADMIN_INDEX_REGCLASS}.`,
+    );
+    await client.query(
+      `DROP INDEX CONCURRENTLY IF EXISTS ${PENDING_INVITATION_ADMIN_INDEX_REGCLASS}`,
+    );
+    existingInvitationIndex = await client.query(
+      PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY,
+      [PENDING_INVITATION_ADMIN_INDEX_REGCLASS],
+    );
+  }
+
+  if (existingInvitationIndex.rowCount === 1) {
+    // A valid but unexpected index is not dropped automatically: it may be an
+    // operator-managed object, so fail with precise catalog validation instead.
+    assertValidPendingInvitationAdminIndex(existingInvitationIndex);
   } else {
-    assertValidInvitationIndex(existingInvitationIndex);
+    await client.query(invitationIndexMigration);
   }
 
   const verifiedInvitationIndex = await client.query(
-    `SELECT pg_get_indexdef(indexrelid) AS indexdef, indisvalid
-     FROM pg_index
-     WHERE indexrelid = to_regclass($1)`,
-    [invitationIndexName],
+    PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY,
+    [PENDING_INVITATION_ADMIN_INDEX_REGCLASS],
   );
-  assertValidInvitationIndex(verifiedInvitationIndex);
+  assertValidPendingInvitationAdminIndex(verifiedInvitationIndex);
 
   console.log(
     "Organization membership constraints, invitation resend outbox and pending-invitation index are applied.",
@@ -110,6 +116,26 @@ try {
   }
   throw error;
 } finally {
+  if (client && advisoryLockAcquired) {
+    try {
+      await client.query("RESET lock_timeout");
+      await client.query("RESET statement_timeout");
+    } catch (resetError) {
+      releaseError = resetError instanceof Error
+        ? resetError
+        : new Error("Could not reset organization index DDL timeouts.");
+    }
+    try {
+      await client.query(
+        "SELECT pg_advisory_unlock($1::bigint) AS unlocked",
+        [advisoryLockKey],
+      );
+    } catch (unlockError) {
+      releaseError = unlockError instanceof Error
+        ? unlockError
+        : new Error("Could not release organization index apply lock.");
+    }
+  }
   if (client) {
     client.release(releaseError);
   }
