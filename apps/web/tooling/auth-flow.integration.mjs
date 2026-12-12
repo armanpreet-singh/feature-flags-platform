@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { request as httpRequest } from "node:http";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { Pool } from "pg";
 
 import { createAuthTokenVerifier } from "../../api/dist/auth/auth-token-verifier.js";
@@ -25,6 +26,8 @@ assert.ok(authOrigin.origin && ["http:", "https:"].includes(authOrigin.protocol)
 assert.ok(baseUrl.origin && ["http:", "https:"].includes(baseUrl.protocol), "AUTH_TEST_BASE_URL must be an absolute HTTP(S) origin");
 assert.ok(databaseUrl, "AUTH_DATABASE_URL must be set");
 assert.ok(audience, "AUTH_JWT_AUDIENCE must be set");
+
+const execFileAsync = promisify(execFile);
 
 const pool = new Pool({
   connectionString: databaseUrl,
@@ -123,6 +126,21 @@ function runOrganizationConstraintApply() {
   });
 }
 
+async function runOrganizationConstraintApplyAsync() {
+  const scriptPath = fileURLToPath(
+    new URL("./apply-organization-constraints.mjs", import.meta.url),
+  );
+  return execFileAsync(process.execPath, [scriptPath], {
+    env: {
+      ...process.env,
+      AUTH_DATABASE_URL: databaseUrl,
+      AUTH_DATABASE_URL_DIRECT: databaseUrl,
+    },
+    encoding: "utf8",
+    timeout: 120_000,
+  });
+}
+
 async function verifyPendingInvitationIndexRecovery(userId, organizationId) {
   const invitationIds = [randomUUID(), randomUUID()];
   const invitationEmails = [
@@ -141,9 +159,22 @@ async function verifyPendingInvitationIndexRecovery(userId, organizationId) {
   );
 
   try {
-    // Exercise the already-valid and idempotent branches before fault injection.
+    // Exercise the already-valid/idempotent branch and prove concurrent apply
+    // invocations serialize around the absent-index check and concurrent build.
     runOrganizationConstraintApply();
     runOrganizationConstraintApply();
+    await pool.query(
+      `DROP INDEX CONCURRENTLY IF EXISTS ${PENDING_INVITATION_ADMIN_INDEX_REGCLASS}`,
+    );
+    await Promise.all([
+      runOrganizationConstraintApplyAsync(),
+      runOrganizationConstraintApplyAsync(),
+    ]);
+    const concurrentApplyIndex = await pool.query(
+      PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY,
+      [PENDING_INVITATION_ADMIN_INDEX_REGCLASS],
+    );
+    assertValidPendingInvitationAdminIndex(concurrentApplyIndex);
 
     await pool.query(
       `DROP INDEX CONCURRENTLY IF EXISTS ${PENDING_INVITATION_ADMIN_INDEX_REGCLASS}`,
