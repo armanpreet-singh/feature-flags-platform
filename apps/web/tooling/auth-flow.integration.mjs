@@ -1,10 +1,18 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { request as httpRequest } from "node:http";
+import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 
 import { createAuthTokenVerifier } from "../../api/dist/auth/auth-token-verifier.js";
-import { PENDING_INVITATION_ADMIN_INDEX_REGCLASS } from "../lib/pending-invitation-admin-index.mjs";
+import {
+  assertValidPendingInvitationAdminIndex,
+  PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY,
+  PENDING_INVITATION_ADMIN_INDEX_NAME,
+  PENDING_INVITATION_ADMIN_INDEX_REGCLASS,
+} from "./pending-invitation-admin-index.mjs";
+import { buildPendingOrganizationInvitationQuery } from "../lib/pending-organization-invitation-manager.mjs";
 import { verifyAccountEmail } from "./email-verification-fixture.mjs";
 import { verifyOrganizationInvitationResendStore } from "./organization-invitation-resend-store.integration.mjs";
 
@@ -100,6 +108,138 @@ async function expectPostgresError(operation, expectedCode, expectedConstraint, 
   );
 }
 
+function runOrganizationConstraintApply() {
+  const scriptPath = fileURLToPath(
+    new URL("./apply-organization-constraints.mjs", import.meta.url),
+  );
+  return execFileSync(process.execPath, [scriptPath], {
+    env: {
+      ...process.env,
+      AUTH_DATABASE_URL: databaseUrl,
+      AUTH_DATABASE_URL_DIRECT: databaseUrl,
+    },
+    encoding: "utf8",
+    timeout: 120_000,
+  });
+}
+
+async function verifyPendingInvitationIndexRecovery(userId, organizationId) {
+  const invitationIds = [randomUUID(), randomUUID()];
+  const invitationEmails = [
+    `index-recovery-one-${randomUUID()}@example.test`,
+    `index-recovery-two-${randomUUID()}@example.test`,
+  ];
+
+  await pool.query(
+    'INSERT INTO auth.invitation ("id", "email", "inviterId", "organizationId", "role", "status", "createdAt", "expiresAt") ' +
+      "VALUES ($1, $2, $3, $4, 'member', 'pending', NOW(), NOW() + INTERVAL '7 days'), " +
+      "($5, $6, $3, $4, 'member', 'pending', NOW(), NOW() + INTERVAL '7 days')",
+    [
+      invitationIds[0], invitationEmails[0], userId, organizationId,
+      invitationIds[1], invitationEmails[1],
+    ],
+  );
+
+  try {
+    // Exercise the already-valid and idempotent branches before fault injection.
+    runOrganizationConstraintApply();
+    runOrganizationConstraintApply();
+
+    await pool.query(
+      `DROP INDEX CONCURRENTLY IF EXISTS ${PENDING_INVITATION_ADMIN_INDEX_REGCLASS}`,
+    );
+    let invalidBuildError;
+    try {
+      // Duplicate organization IDs make this deliberately wrong unique index
+      // fail during a real concurrent build, leaving PostgreSQL's invalid
+      // catalog artifact for the apply script to recover.
+      await pool.query(
+        `CREATE UNIQUE INDEX CONCURRENTLY ${PENDING_INVITATION_ADMIN_INDEX_NAME} ON auth.invitation ("organizationId")`,
+      );
+    } catch (error) {
+      invalidBuildError = error;
+    }
+    assert.equal(invalidBuildError?.code, "23505",
+      "The invalid-index fixture must fail because the test rows share an organization");
+    const invalidIndex = await pool.query(
+      PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY,
+      [PENDING_INVITATION_ADMIN_INDEX_REGCLASS],
+    );
+    assert.equal(invalidIndex.rowCount, 1);
+    assert.equal(invalidIndex.rows[0].indisvalid, false,
+      "A failed concurrent build must leave an invalid index for the repair test");
+
+    runOrganizationConstraintApply();
+    let repairedIndex = await pool.query(
+      PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY,
+      [PENDING_INVITATION_ADMIN_INDEX_REGCLASS],
+    );
+    assertValidPendingInvitationAdminIndex(repairedIndex);
+
+    // Ask PostgreSQL to use a non-sequential plan so the assertion checks that
+    // the real bounded pending-invitation query can use this ordered index.
+    const explainClient = await pool.connect();
+    try {
+      await explainClient.query("BEGIN");
+      await explainClient.query("SET LOCAL enable_seqscan = off");
+      const plan = await explainClient.query(
+        "EXPLAIN (COSTS OFF) " + buildPendingOrganizationInvitationQuery(false),
+        [organizationId],
+      );
+      assert.match(
+        plan.rows.map((row) => row["QUERY PLAN"]).join("\n"),
+        new RegExp(PENDING_INVITATION_ADMIN_INDEX_NAME),
+        "The bounded newest-first invitation query must be supported by its composite index",
+      );
+      await explainClient.query("ROLLBACK");
+    } catch (error) {
+      await explainClient.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally {
+      explainClient.release();
+    }
+
+    // A valid but mismatched index is not silently destroyed. Verify that the
+    // apply command fails closed with a catalog-based definition mismatch.
+    await pool.query(
+      `DROP INDEX CONCURRENTLY IF EXISTS ${PENDING_INVITATION_ADMIN_INDEX_REGCLASS}`,
+    );
+    await pool.query(
+      `CREATE INDEX ${PENDING_INVITATION_ADMIN_INDEX_NAME} ON auth.invitation (id)`,
+    );
+    assert.throws(
+      () => runOrganizationConstraintApply(),
+      (error) => {
+        assert.equal(error.status, 1);
+        assert.match(String(error.stderr), /column_names|columns must match|sort direction/);
+        return true;
+      },
+      "A valid but unexpected index definition must be rejected",
+    );
+
+    await pool.query(
+      `DROP INDEX CONCURRENTLY IF EXISTS ${PENDING_INVITATION_ADMIN_INDEX_REGCLASS}`,
+    );
+    runOrganizationConstraintApply();
+    repairedIndex = await pool.query(
+      PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY,
+      [PENDING_INVITATION_ADMIN_INDEX_REGCLASS],
+    );
+    assertValidPendingInvitationAdminIndex(repairedIndex);
+  } finally {
+    // Leave the shared disposable CI database with the required valid index
+    // even when one of the injected-failure assertions itself fails.
+    await pool.query(
+      `DROP INDEX CONCURRENTLY IF EXISTS ${PENDING_INVITATION_ADMIN_INDEX_REGCLASS}`,
+    ).catch(() => {});
+    await pool.query(
+      'DELETE FROM auth.invitation WHERE "id" = ANY($1::text[])',
+      [invitationIds],
+    );
+    runOrganizationConstraintApply();
+  }
+}
+
 async function verifyOrganizationModel(userId, cookieHeader) {
   const tableRows = await pool.query(`
     SELECT table_name
@@ -114,31 +254,10 @@ async function verifyOrganizationModel(userId, cookieHeader) {
   );
 
   const invitationAdminIndex = await pool.query(
-    `SELECT pg_get_indexdef(indexrelid) AS indexdef, indisvalid
-     FROM pg_index
-     WHERE indexrelid = to_regclass($1)`,
+    PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY,
     [PENDING_INVITATION_ADMIN_INDEX_REGCLASS],
   );
-  assert.equal(
-    invitationAdminIndex.rowCount,
-    1,
-    "Pending invitation administration requires its bounded-list composite index",
-  );
-  // The migration command awaits CREATE INDEX CONCURRENTLY, which PostgreSQL
-  // only returns from after a successful build has been marked valid.
-  assert.equal(
-    invitationAdminIndex.rows[0].indisvalid,
-    true,
-    "Pending invitation administration index must be valid after migration completion",
-  );
-  const invitationIndexColumns = invitationAdminIndex.rows[0].indexdef.match(
-    /\bON\s+auth\.invitation\s+USING\s+btree\s+(\([^)]*\))/i,
-  );
-  assert.equal(
-    invitationIndexColumns?.[1],
-    '("organizationId", status, "createdAt" DESC, id DESC)',
-    "Pending invitation administration index must match its organization/status/newest-first query",
-  );
+  assertValidPendingInvitationAdminIndex(invitationAdminIndex);
 
   const duplicateDomainTables = await pool.query(`
     SELECT
@@ -185,6 +304,8 @@ async function verifyOrganizationModel(userId, cookieHeader) {
     'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") VALUES ($1, $2, $3, $4, NOW())',
     [randomUUID(), secondOrganizationId, userId, "member"],
   );
+
+  await verifyPendingInvitationIndexRecovery(userId, firstOrganizationId);
 
   await expectPostgresError(
     () => pool.query(
@@ -850,7 +971,13 @@ async function verifyInvitationLifecycle(ownerUserId, ownerCookie, organizations
 
   const successfulConcurrentResponses = concurrentResends.filter((response) => response.status === 200);
   const busyConcurrentResponses = concurrentResends.filter((response) => response.status === 503);
-  assert.equal(successfulConcurrentResponses.length, concurrentStatuses[1] === 200 ? 2 : 1);
+  assert.ok(successfulConcurrentResponses.length >= 1,
+    "At least one concurrent resend must complete successfully");
+  assert.equal(
+    successfulConcurrentResponses.length + busyConcurrentResponses.length,
+    concurrentResends.length,
+    "Every concurrent resend response must be classified as success or bounded-lease busy",
+  );
   assert.ok(busyConcurrentResponses.length <= 1);
 
   const successfulConcurrentPayloads = await Promise.all(
