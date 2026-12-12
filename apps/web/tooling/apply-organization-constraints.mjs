@@ -25,13 +25,18 @@ const invitationIndexMigration = await readFile(
 );
 const expectedIndexStatement =
   `CREATE INDEX CONCURRENTLY IF NOT EXISTS ${PENDING_INVITATION_ADMIN_INDEX_NAME}\n  ON auth.invitation ${PENDING_INVITATION_ADMIN_INDEX_COLUMNS};`;
-if (!invitationIndexMigration.includes(expectedIndexStatement)) {
+const normalizeSql = (sql) =>
+  sql.replace(/--[^\\r\\n]*/g, "").replace(/\\s+/g, " ").trim();
+if (normalizeSql(invitationIndexMigration) !== normalizeSql(expectedIndexStatement)) {
   throw new Error(
-    "The pending-invitation index migration does not match its shared tooling definition.",
+    "The pending-invitation index migration does not match its exact shared tooling definition.",
   );
 }
 
-const advisoryLockKey = "87342163009";
+// A namespaced text hash creates a stable 64-bit advisory-lock key without
+// reserving a magic integer that could collide with another subsystem's lock.
+const advisoryLockName =
+  "feature-flags-platform:concurrent-index:" + PENDING_INVITATION_ADMIN_INDEX_REGCLASS;
 const pool = new Pool({
   connectionString,
   max: 1,
@@ -40,6 +45,8 @@ const pool = new Pool({
 let client;
 let transactionOpen = false;
 let advisoryLockAcquired = false;
+let statementTimeoutSet = false;
+let lockTimeoutSet = false;
 let releaseError;
 
 try {
@@ -55,7 +62,11 @@ try {
   // Serialize all invocations of this apply script across processes. The
   // session lock is held through catalog inspection, repair, build and verify.
   await client.query("SET statement_timeout = '10min'");
-  await client.query("SELECT pg_advisory_lock($1::bigint)", [advisoryLockKey]);
+  statementTimeoutSet = true;
+  await client.query(
+    "SELECT pg_advisory_lock(hashtextextended($1, 0))",
+    [advisoryLockName],
+  );
   advisoryLockAcquired = true;
 
   // CREATE/DROP INDEX CONCURRENTLY must run after the constraint transaction
@@ -63,6 +74,7 @@ try {
   // A bounded lock wait prevents a long-running invitation-table transaction
   // from holding deployment indefinitely.
   await client.query("SET lock_timeout = '15s'");
+  lockTimeoutSet = true;
 
   let existingInvitationIndex = await client.query(
     PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY,
@@ -116,19 +128,24 @@ try {
   }
   throw error;
 } finally {
-  if (client && advisoryLockAcquired) {
+  // The connection belongs exclusively to this one-shot script and the
+  // pool is closed below, but reset changed session settings on every exit
+  // path before releasing the session-level advisory lock.
+  if (client && (lockTimeoutSet || statementTimeoutSet)) {
     try {
-      await client.query("RESET lock_timeout");
-      await client.query("RESET statement_timeout");
+      if (lockTimeoutSet) await client.query("RESET lock_timeout");
+      if (statementTimeoutSet) await client.query("RESET statement_timeout");
     } catch (resetError) {
       releaseError = resetError instanceof Error
         ? resetError
         : new Error("Could not reset organization index DDL timeouts.");
     }
+  }
+  if (client && advisoryLockAcquired) {
     try {
       await client.query(
-        "SELECT pg_advisory_unlock($1::bigint) AS unlocked",
-        [advisoryLockKey],
+        "SELECT pg_advisory_unlock(hashtextextended($1, 0)) AS unlocked",
+        [advisoryLockName],
       );
     } catch (unlockError) {
       releaseError = unlockError instanceof Error
