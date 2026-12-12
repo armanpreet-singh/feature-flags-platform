@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
+import { setTimeout as delay } from "node:timers/promises";
 
 import {
   assertValidPendingInvitationAdminIndex,
@@ -53,18 +54,28 @@ try {
   client = await pool.connect();
 
   // Serialize the entire apply sequence, including the transactional migrations.
-  // Acquiring the lock only before the concurrent index DDL still allows a
-  // second invocation's migration transaction to overlap CREATE INDEX
-  // CONCURRENTLY; PostgreSQL can deadlock those operations on auth.invitation.
-  // The session lock therefore starts before BEGIN and remains held through
-  // catalog inspection, repair, build and final verification.
+  // Poll with pg_try_advisory_lock instead of blocking in pg_advisory_lock:
+  // a session blocked inside a lock-wait statement can retain an active
+  // transaction snapshot, which makes CREATE INDEX CONCURRENTLY wait for it
+  // and can deadlock the lock holder against that waiter.
+  // Each try-lock query returns immediately; the session lock is held through
+  // the migrations, catalog inspection, repair, build and final verification.
   await client.query("SET statement_timeout = '10min'");
   statementTimeoutSet = true;
-  await client.query(
-    "SELECT pg_advisory_lock(hashtextextended($1, 0))",
-    [advisoryLockName],
-  );
-  advisoryLockAcquired = true;
+  const advisoryLockDeadline = Date.now() + 10 * 60 * 1000;
+  while (!advisoryLockAcquired) {
+    const lockAttempt = await client.query(
+      "SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS acquired",
+      [advisoryLockName],
+    );
+    advisoryLockAcquired = lockAttempt.rows[0]?.acquired === true;
+    if (!advisoryLockAcquired) {
+      if (Date.now() >= advisoryLockDeadline) {
+        throw new Error("Timed out waiting for the organization constraints apply lock.");
+      }
+      await delay(100);
+    }
+  }
 
   await client.query("BEGIN");
   transactionOpen = true;
