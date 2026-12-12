@@ -249,18 +249,21 @@ async function ensureOrganization(pool, page) {
   await page.locator('input[autocomplete="organization"]').fill(organizationName);
   await page.locator('input[autocomplete="off"]').fill(organizationSlug);
   await page.locator(".organization-create form button[type=\"submit\"]").click();
-  await page.waitForFunction(
-    (expected) => (document.body?.innerText ?? "").includes(expected),
-    "Organization created. You are its owner.",
-    { timeout: 60_000 },
+  // The create handler calls router.refresh() before publishing its transient
+  // status notice. Synchronize on the authenticated API's persisted membership
+  // instead of presentation text that can be replaced by the refresh.
+  const organizationHandle = await page.waitForFunction(
+    async (expectedName) => {
+      const response = await fetch("/api/organizations", { credentials: "include" });
+      if (!response.ok) return false;
+      const organizations = await response.json();
+      return organizations.find((item) => item.name === expectedName)?.id ?? false;
+    },
+    organizationName,
+    { timeout: 60_000, polling: 250 },
   );
-
-  organizationId = await page.evaluate(async (expectedName) => {
-    const response = await fetch("/api/organizations", { credentials: "include" });
-    if (!response.ok) return null;
-    const organizations = await response.json();
-    return organizations.find((item) => item.name === expectedName)?.id ?? null;
-  }, organizationName);
+  organizationId = await organizationHandle.jsonValue();
+  await organizationHandle.dispose();
   assert.equal(typeof organizationId, "string", "Owner-created organization was not returned");
 
   await pool.query(
