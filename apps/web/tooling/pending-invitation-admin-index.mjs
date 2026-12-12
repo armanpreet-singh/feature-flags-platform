@@ -25,13 +25,21 @@ export const PENDING_INVITATION_ADMIN_INDEX_DESCENDING = [
 // versions and can omit important properties such as predicates or opclasses.
 export const PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY = `
   SELECT
+    -- indisvalid: CREATE INDEX CONCURRENTLY completed successfully; the planner may use it.
     i.indisvalid,
+    -- indisready: INSERT/UPDATE operations maintain the index.
     i.indisready,
+    -- The bounded-list access path is a non-unique lookup index.
     i.indisunique,
+    -- A predicate would turn this into a partial index and change its coverage.
     (i.indpred IS NULL) AS has_no_predicate,
+    -- Expressions are not part of the expected plain-column access path.
     (i.indexprs IS NULL) AS has_no_expressions,
+    -- All four columns are key columns; there must be no INCLUDE columns.
     (i.indnatts = i.indnkeyatts AND i.indnkeyatts = 4) AS has_no_included_columns,
+    -- The order and DESC flags below are validated against the real query.
     am.amname AS access_method,
+    -- indkey preserves key-attribute order; compare it with the query's equality/order columns.
     ARRAY(
       SELECT attribute.attname::text
       FROM unnest(i.indkey::smallint[]) WITH ORDINALITY AS key(attnum, ordinal)
@@ -39,11 +47,13 @@ export const PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY = `
         ON attribute.attrelid = i.indrelid AND attribute.attnum = key.attnum
       ORDER BY key.ordinal
     ) AS column_names,
+    -- indoption bit 0 is INDOPTION_DESC; NULLS FIRST is not needed by this query.
     ARRAY(
       SELECT ((option_value::integer & 1) = 1)
       FROM unnest(i.indoption::smallint[]) WITH ORDINALITY AS options(option_value, ordinal)
       ORDER BY ordinal
     ) AS descending,
+    -- Every indexed attribute must use its access method's default operator class.
     NOT EXISTS (
       SELECT 1
       FROM unnest(i.indclass::oid[]) AS classes(class_oid)
