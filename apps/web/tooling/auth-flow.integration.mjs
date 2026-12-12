@@ -179,6 +179,17 @@ async function verifyPendingInvitationIndexRecovery(userId, organizationId) {
     await pool.query(
       `DROP INDEX CONCURRENTLY IF EXISTS ${PENDING_INVITATION_ADMIN_INDEX_REGCLASS}`,
     );
+    // The unique-index fault injection depends on two rows sharing this
+    // organizationId; assert the fixture precondition before attempting DDL.
+    const duplicateOrganizationInvitations = await pool.query(
+      'SELECT COUNT(*)::integer AS count FROM auth.invitation WHERE "organizationId" = $1 AND "id" = ANY($2::text[])',
+      [organizationId, invitationIds],
+    );
+    assert.equal(
+      duplicateOrganizationInvitations.rows[0].count,
+      2,
+      "The failed UNIQUE INDEX CONCURRENTLY fixture requires two invitations in the same organization",
+    );
     let invalidBuildError;
     try {
       // Duplicate organization IDs make this deliberately wrong unique index
