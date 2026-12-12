@@ -86,7 +86,6 @@ export function assertValidPendingInvitationAdminIndex(indexResult) {
   assert.equal(index.has_no_predicate, true, "Pending-invitation index must not be partial.");
   assert.equal(index.has_no_expressions, true, "Pending-invitation index must use plain columns.");
   assert.equal(index.has_no_included_columns, true, "Pending-invitation index must not have included columns.");
-  assert.equal(index.has_expected_key_column_count, true, "Pending-invitation index must have exactly four key columns.");
   assert.equal(index.access_method, "btree", "Pending-invitation index must use B-tree.");
 
   assert.deepEqual(
@@ -94,6 +93,7 @@ export function assertValidPendingInvitationAdminIndex(indexResult) {
     PENDING_INVITATION_ADMIN_INDEX_COLUMN_NAMES,
     "Pending-invitation index columns must match the bounded newest-first query.",
   );
+  assert.equal(index.has_expected_key_column_count, true, "Pending-invitation index must have exactly four key columns.");
   assert.deepEqual(
     index.descending,
     PENDING_INVITATION_ADMIN_INDEX_DESCENDING,
