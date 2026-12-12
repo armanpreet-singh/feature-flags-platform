@@ -46,7 +46,7 @@ export const PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY = `
     ) AS descending,
     NOT EXISTS (
       SELECT 1
-      FROM unnest(i.indclass::oid[]) AS class_oid
+      FROM unnest(i.indclass::oid[]) AS classes(class_oid)
       JOIN pg_opclass AS opclass ON opclass.oid = class_oid
       WHERE opclass.opcdefault IS NOT TRUE OR opclass.opcmethod <> am.oid
     ) AS has_default_operator_classes
