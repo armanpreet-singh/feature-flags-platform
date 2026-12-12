@@ -6,13 +6,13 @@ import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 
 import { createAuthTokenVerifier } from "../../api/dist/auth/auth-token-verifier.js";
+import { buildPendingOrganizationInvitationQuery } from "../lib/pending-organization-invitation-manager.mjs";
 import {
   assertValidPendingInvitationAdminIndex,
   PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY,
   PENDING_INVITATION_ADMIN_INDEX_NAME,
   PENDING_INVITATION_ADMIN_INDEX_REGCLASS,
 } from "./pending-invitation-admin-index.mjs";
-import { buildPendingOrganizationInvitationQuery } from "../lib/pending-organization-invitation-manager.mjs";
 import { verifyAccountEmail } from "./email-verification-fixture.mjs";
 import { verifyOrganizationInvitationResendStore } from "./organization-invitation-resend-store.integration.mjs";
 
