@@ -26,7 +26,7 @@ const invitationIndexMigration = await readFile(
 const expectedIndexStatement =
   `CREATE INDEX CONCURRENTLY IF NOT EXISTS ${PENDING_INVITATION_ADMIN_INDEX_NAME}\n  ON auth.invitation ${PENDING_INVITATION_ADMIN_INDEX_COLUMNS};`;
 const normalizeSql = (sql) =>
-  sql.replace(/--[^\\r\\n]*/g, "").replace(/\\s+/g, " ").trim();
+  sql.replace(/--[^\r\n]*/g, "").replace(/\s+/g, " ").trim();
 if (normalizeSql(invitationIndexMigration) !== normalizeSql(expectedIndexStatement)) {
   throw new Error(
     "The pending-invitation index migration does not match its exact shared tooling definition.",
