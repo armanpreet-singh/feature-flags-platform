@@ -35,8 +35,10 @@ export const PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY = `
     (i.indpred IS NULL) AS has_no_predicate,
     -- Expressions are not part of the expected plain-column access path.
     (i.indexprs IS NULL) AS has_no_expressions,
-    -- All four columns are key columns; there must be no INCLUDE columns.
-    (i.indnatts = i.indnkeyatts AND i.indnkeyatts = 4) AS has_no_included_columns,
+    -- INCLUDE columns increase indnatts beyond indnkeyatts; none are expected.
+    (i.indnatts = i.indnkeyatts) AS has_no_included_columns,
+    -- The four query columns must all be key attributes, not included payload columns.
+    (i.indnkeyatts = 4) AS has_expected_key_column_count,
     -- The order and DESC flags below are validated against the real query.
     am.amname AS access_method,
     -- indkey preserves key-attribute order; compare it with the query's equality/order columns.
@@ -84,6 +86,7 @@ export function assertValidPendingInvitationAdminIndex(indexResult) {
   assert.equal(index.has_no_predicate, true, "Pending-invitation index must not be partial.");
   assert.equal(index.has_no_expressions, true, "Pending-invitation index must use plain columns.");
   assert.equal(index.has_no_included_columns, true, "Pending-invitation index must not have included columns.");
+  assert.equal(index.has_expected_key_column_count, true, "Pending-invitation index must have exactly four key columns.");
   assert.equal(index.access_method, "btree", "Pending-invitation index must use B-tree.");
 
   assert.deepEqual(
