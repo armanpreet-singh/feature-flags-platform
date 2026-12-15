@@ -897,13 +897,25 @@ test("AUTH-010 requires verified email before all disposable browser sign-ins", 
 
 test("QA-024 verifies invitation cancellation confirmation and persistence across all browser engines", () => {
   assert.match(workflow, /QA_024_DISPOSABLE_DATABASE_ACK: "true"/);
+  assert.ok(workflow.includes('test "${QA_024_DISPOSABLE_DATABASE_ACK:-}" = "true"'));
+  assert.ok(smokeRunner.includes("QA-024 cancellation browser smoke requires QA_024_DISPOSABLE_DATABASE_ACK=true."));
+  assert.ok(
+    smokeRunner.indexOf("QA-024 cancellation browser smoke requires") <
+      smokeRunner.indexOf("(cd apps/api"),
+    "the disposable-database acknowledgement must fail before the smoke apps start",
+  );
   assert.match(invitationResendRunner, /QA_024_DISPOSABLE_DATABASE_ACK/);
-  assert.match(invitationResendRunner, /async function verifyCancellationJourney\(page, engineName\)/);
+  assert.ok(invitationResendRunner.includes("async function keepInvitation(page, email, engineName)"));
+  assert.ok(invitationResendRunner.includes('await confirmButton.waitFor({ state: "hidden", timeout: 10_000 });'));
+  assert.ok(invitationResendRunner.includes("async function performCancellation(page, email, engineName)"));
+  assert.ok(invitationResendRunner.includes("async function verifyDatabaseState(cancelFixture, keepFixture, engineName)"));
+  assert.ok(invitationResendRunner.includes("async function verifyCancellationJourney(page, engineName)"));
   assert.match(invitationResendRunner, /name: "Keep invitation"/);
   assert.match(invitationResendRunner, /name: "Confirm cancellation"/);
   assert.match(invitationResendRunner, /Invitation canceled\./);
-  assert.match(invitationResendRunner, /assert\.equal\(canceled\.rows\[0\]\.status, "canceled"/);
-  assert.match(invitationResendRunner, /assert\.equal\(kept\.rows\[0\]\.status, "pending"/);
+  assert.ok(invitationResendRunner.includes('canceled.rows[0].status,\n    "canceled"'));
+  assert.ok(invitationResendRunner.includes('kept.rows[0].status,\n    "pending"'));
+  assert.ok(invitationResendRunner.includes("await verifyDatabaseState(cancelFixture, keepFixture, engineName)"));
   assert.match(invitationResendRunner, /await verifyCancellationJourney\(page, engineName\)/);
   assert.match(invitationResendRunner, /Cross-browser organization invitation resend and cancellation smoke passed/);
 });
