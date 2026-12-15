@@ -181,6 +181,8 @@ async function activateOrganization(page, expectedName) {
   }
 
   await activeBadge.waitFor({ state: "visible", timeout: 60_000 });
+  // setActive triggers router.refresh(); let its RSC navigation settle before the next full navigation.
+  await page.waitForLoadState("networkidle");
 }
 
 async function waitForOwnerPolicy(pool, expectedPolicy) {
