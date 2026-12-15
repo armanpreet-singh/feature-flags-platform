@@ -1,4 +1,4 @@
-| Overall status | ORG-009/010, QA-023 and the PR #164 documentation close-out are merged. Main CI and Security passed after PR #164. Older open PRs #153/#154/#157 remain stale/diverged and are not safe merge candidates as-is. GAP-006 policy was approved on 2026-12-15; enforcement is pending manual repository-settings application and fresh read-back. GAP-013 is resolved for development only. Production remains BLOCKED with 12 open release gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | ORG-009/010, QA-023, DOCS-002 and GAP-006 policy decision documentation are merged. GAP-006 enforcement is pending manual repository-settings application and fresh ruleset read-back. QA-024 browser cancellation coverage is the current implementation chunk. Older open PRs #153/#154/#157 remain stale/diverged. Production remains BLOCKED with 12 open gates. |
 > **Source of truth:** this document plus the actual repository state on GitHub. Read this file first when resuming work.
 
 Last updated: 2026-12-15
@@ -11,7 +11,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at PR #164 documentation close-out merge `f7ed78feafa7c2071b0225697c9cd8770b3c597b`. ORG-009 permission/index hardening (#162/#163), ORG-010 safe resend/outbox (#159/#160), QA-023 browser verification (#161), and docs close-out (#164) are merged. Post-merge main CI [#48960173827](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48960173827) and Security [#48960174126](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48960174126) passed. |
+| Branch inspected | `main` at PR #165 merge `d3a9e4f9f4e25262b6a00b71613c7e31f0441e59`. GAP-006 policy is recorded and approved; live enforcement remains pending manual repository-settings application. PR #165 exact-head CI/Security and merge are complete. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -24,7 +24,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | ORG-009/010 and QA-023 are merged; PR #164 closed the documentation work and is the current `main` head. The older open branches #153, #154 and #157 are divergent/stale snapshots and must not be merged without a fresh comparison/rebase. GAP-006 policy was approved on 2026-12-15 and is documented in PR #165; live enforcement still awaits manual repository-settings application and read-back. DEPLOY-006 remains BLOCKED with all 12 production gates open. |
+| Current phase | ORG-009/010 and QA-023 are merged; PR #164 documented close-out and PR #165 recorded the approved GAP-006 policy. The current implementation chunk is QA-024, extending three-engine browser coverage to test invitation cancellation confirmation and persisted state. GAP-006 enforcement still awaits manual repository-settings application/read-back; production remains BLOCKED with 12 open gates. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -53,9 +53,9 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | ORG-009 invitation administration and permission/index hardening (PRs #152, #162, #163), ORG-010 safe resend and durable outbox (PRs #159, #160), QA-023 three-engine resend verification (PR #161), and DOCS close-out (PR #164). Main head: `f7ed78feafa7c2071b0225697c9cd8770b3c597b`; post-merge CI [#48960173827](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48960173827) and Security [#48960174126](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48960174126) passed. |
-| Current chunk | GAP-006 policy was approved on 2026-12-15 and is recorded in documentation PR #165. The approved target is one independent approval, approval of the most recent reviewable push, and required contexts `Verify workspace and local infrastructure config`, `Audit workspace dependencies` and `CodeQL JavaScript and TypeScript`; Code Owner review remains disabled pending ownership. A fresh read-back still shows the old settings, and this integration has no ruleset-write action, so no enforcement change has been made. Apply and verify through repository settings before marking GAP-006 complete. Do not merge stale PR branches #153/#154/#157 without re-evaluating them against current `main`. Production remains BLOCKED until all 12 DEPLOY-006 gates have timestamped evidence and human go/no-go approval. |
-| Main head | `f7ed78feafa7c2071b0225697c9cd8770b3c597b` (PR #164 merge). |
+| Last completed development chunk | GAP-006 policy decision documentation (PR #165 merged as `d3a9e4f9f4e25262b6a00b71613c7e31f0441e59`), following ORG-009/010 and QA-023. PR #165 checks must be recorded from exact-head run history. |
+| Current chunk | QA-024 — extend the loopback invitation browser smoke with cancellation confirmation, Keep/Confirm behavior, persisted `canceled` state, and full-refresh absence checks in Chromium, Firefox and WebKit. Implementation is under review in PR #166. Production and live provider configuration remain out of scope. |
+| Main head | `d3a9e4f9f4e25262b6a00b71613c7e31f0441e59` (PR #165 merge). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — `FEATURE_FLAGS_API_URL` is configured server-side to the development API origin; Render deploy `dep-dcbaioou01pc73fou4j0` is live and the new instance reached `Ready`. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
@@ -1302,3 +1302,11 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Current verified enforcement:** A fresh ruleset read-back on 2026-12-15 still shows **0** required approvals, last-push approval disabled, and only `Verify workspace and local infrastructure config` required. The approved policy is therefore **not yet enforced**.
 - **Application boundary:** The connected GitHub integration supports ruleset reads but exposes no ruleset-write action. No live repository setting was changed. Apply the policy in [Protect main repository settings](https://github.com/armanpreet-singh/feature-flags-platform/rules/27913437), then perform a fresh ruleset read-back and record the resulting values before treating GAP-006 as complete.
 - **Release boundary:** DEPLOY-006 remains **BLOCKED** with all 12 production gates open; this policy decision does not authorize production provisioning, migration or release.
+
+
+## Current chunk — QA-024 cross-browser invitation cancellation lifecycle (PR #166)
+
+- Extend the QA-023 loopback smoke to prove the invitation manager's two-step cancellation UI in Chromium, Firefox and WebKit.
+- Verify `Keep invitation` leaves the invitation pending; `Confirm cancellation` updates the persisted Better Auth invitation status to `canceled`; canceled rows remain absent after refresh; an unrelated pending row remains visible/actionable.
+- The runner requires `QA_024_DISPOSABLE_DATABASE_ACK=true` in addition to QA-023's existing guard, and retains loopback-only PostgreSQL/web origins, exact-pinned Playwright and stub email.
+- PR #166 CI/Security/review status: pending exact-head execution. Do not call QA-024 complete until the final head passes.

@@ -22,6 +22,11 @@ assert.equal(
   "true",
   "QA-023 requires an explicit acknowledgement that DATABASE_URL is disposable",
 );
+assert.equal(
+  process.env.QA_024_DISPOSABLE_DATABASE_ACK,
+  "true",
+  "QA-024 requires an explicit acknowledgement that DATABASE_URL is disposable",
+);
 const databaseUrlObject = new URL(databaseUrl);
 assert.ok(
   ["postgres:", "postgresql:"].includes(databaseUrlObject.protocol),
@@ -439,6 +444,126 @@ async function verifyResendJourney(page, engineName) {
   }
 }
 
+
+
+async function keepInvitation(page, email) {
+  const card = invitationCard(page, email);
+  await card.waitFor({ state: "visible", timeout: 30_000 });
+  const cancelButton = card.getByRole("button", {
+    name: "Cancel invitation for " + email,
+    exact: true,
+  });
+  await cancelButton.waitFor({ state: "visible", timeout: 30_000 });
+
+  await cancelButton.click();
+  const keepButton = card.getByRole("button", { name: "Keep invitation", exact: true });
+  const confirmButton = card.getByRole("button", { name: "Confirm cancellation", exact: true });
+  await keepButton.waitFor({ state: "visible", timeout: 10_000 });
+  await confirmButton.waitFor({ state: "visible", timeout: 10_000 });
+  await keepButton.click();
+  await confirmButton.waitFor({ state: "hidden", timeout: 10_000 });
+  await cancelButton.waitFor({ state: "visible", timeout: 10_000 });
+}
+
+async function getInvitationStatus(invitationId) {
+  return pool.query(
+    'SELECT "status" FROM auth.invitation WHERE "id" = $1',
+    [invitationId],
+  );
+}
+
+async function verifyInvitationPending(fixture, engineName) {
+  const result = await getInvitationStatus(fixture.id);
+  assert.equal(result.rowCount, 1, engineName + " deleted the invitation after Keep invitation was selected");
+  assert.equal(
+    result.rows[0].status,
+    "pending",
+    engineName + " changed invitation state when Keep invitation was selected",
+  );
+}
+
+async function performCancellation(page, email) {
+  const card = invitationCard(page, email);
+  await card.getByRole("button", {
+    name: "Cancel invitation for " + email,
+    exact: true,
+  }).click();
+  const confirmButton = card.getByRole("button", {
+    name: "Confirm cancellation",
+    exact: true,
+  });
+  await confirmButton.waitFor({ state: "visible", timeout: 10_000 });
+  await confirmButton.click();
+  await page.getByRole("status").filter({ hasText: "Invitation canceled." })
+    .waitFor({ state: "visible", timeout: 30_000 });
+  await card.waitFor({ state: "detached", timeout: 30_000 });
+}
+
+async function verifyDatabaseState(cancelFixture, keepFixture, engineName) {
+  const [canceled, kept] = await Promise.all([
+    getInvitationStatus(cancelFixture.id),
+    getInvitationStatus(keepFixture.id),
+  ]);
+  assert.equal(canceled.rowCount, 1, engineName + " deleted rather than canceled the invitation");
+  assert.equal(
+    canceled.rows[0].status,
+    "canceled",
+    engineName + " did not persist canceled invitation state",
+  );
+  assert.equal(kept.rowCount, 1);
+  assert.equal(
+    kept.rows[0].status,
+    "pending",
+    engineName + " changed the unrelated pending invitation",
+  );
+}
+
+async function verifyCancellationRefresh(page, cancelEmail, keepEmail, engineName) {
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const keptCard = invitationCard(page, keepEmail);
+  await keptCard.waitFor({ state: "visible", timeout: 30_000 });
+  assert.equal(
+    await invitationCard(page, cancelEmail).count(),
+    0,
+    engineName + " rendered a canceled invitation again after a full refresh",
+  );
+  assert.equal(
+    await keptCard.getByRole("button", {
+      name: "Cancel invitation for " + keepEmail,
+      exact: true,
+    }).count(),
+    1,
+    engineName + " did not preserve the unrelated pending invitation action",
+  );
+}
+
+async function verifyCancellationJourney(page, engineName) {
+  const cancelEmail =
+    "qa-invitation-cancel-" + engineName.toLowerCase() + "-" + suffix + "@example.test";
+  const keepEmail =
+    "qa-invitation-keep-" + engineName.toLowerCase() + "-" + suffix + "@example.test";
+  const cancelFixture = await seedInvitation(cancelEmail, false);
+  const keepFixture = await seedInvitation(keepEmail, false);
+
+  await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("networkidle");
+
+  await keepInvitation(page, cancelEmail);
+  const keptAfterDismissalCard = invitationCard(page, cancelEmail);
+  await keptAfterDismissalCard.waitFor({ state: "visible", timeout: 10_000 });
+  assert.equal(
+    await page.getByRole("status").filter({ hasText: "Invitation canceled." }).isVisible(),
+    false,
+    engineName + " showed cancellation success after Keep invitation was selected",
+  );
+  await verifyInvitationPending(cancelFixture, engineName);
+
+  await performCancellation(page, cancelEmail);
+  await invitationCard(page, keepEmail).waitFor({ state: "visible", timeout: 10_000 });
+  await verifyDatabaseState(cancelFixture, keepFixture, engineName);
+  await verifyCancellationRefresh(page, cancelEmail, keepEmail, engineName);
+}
+
 async function runEngine(engineName, browserType) {
   const browser = await browserType.launch({ headless: true });
   const pageErrors = [];
@@ -470,10 +595,11 @@ async function runEngine(engineName, browserType) {
     await ensureOrganization(page);
     await activateOrganization(page);
     await verifyResendJourney(page, engineName);
+    await verifyCancellationJourney(page, engineName);
 
     assert.deepEqual(pageErrors, [], engineName + " uncaught browser errors: " + pageErrors.join("; "));
     assert.deepEqual(requestFailures, [], engineName + " failed browser requests: " + requestFailures.join("; "));
-    console.log(engineName + ": invitation resend UI, duplicate-request suppression, expiry persistence and expired-invitation denial passed");
+    console.log(engineName + ": invitation resend and cancellation UI, duplicate-request suppression, persistence and expired-invitation denial passed");
     await context.close();
   } finally {
     await browser.close();
@@ -597,4 +723,4 @@ if (cleanupErrors.length > 0 && !primaryError) {
 }
 if (primaryError) throw primaryError;
 
-console.log("Cross-browser organization invitation resend smoke passed in Chromium, Firefox and WebKit.");
+console.log("Cross-browser organization invitation resend and cancellation smoke passed in Chromium, Firefox and WebKit.");
