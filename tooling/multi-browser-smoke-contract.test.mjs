@@ -1002,3 +1002,16 @@ test("QA-024 verifies invitation cancellation confirmation and persistence acros
   assert.match(invitationResendRunner, /kept\.rows\[0\]\.status,\s*"pending"/);
   assert.match(invitationResendRunner, /Cross-browser organization invitation resend and cancellation smoke passed/);
 });
+
+test("the quorum journey waits for organization refresh before its next browser navigation", () => {
+  const activationStart = approvalQuorumRunner.indexOf("async function activateOrganization(page) {");
+  const activationEnd = approvalQuorumRunner.indexOf("\\nasync function waitForPolicy", activationStart);
+  const activation = approvalQuorumRunner.slice(activationStart, activationEnd);
+  const activeBadge = activation.indexOf('await activeBadge.waitFor({ state: "visible"');
+  const networkIdle = activation.indexOf('await page.waitForLoadState("networkidle")');
+  assert.ok(
+    activationStart >= 0 && activationEnd > activationStart &&
+      activeBadge >= 0 && networkIdle > activeBadge,
+    "the quorum runner must let the active-organization RSC refresh settle before navigating again",
+  );
+});
