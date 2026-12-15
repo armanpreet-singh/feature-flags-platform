@@ -299,6 +299,7 @@ jobs:
           AUTH_DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags"
           DATABASE_URL: "postgresql://feature_flags:ci-only@127.0.0.1:5432/feature_flags?schema=public"
           QA_023_DISPOSABLE_DATABASE_ACK: "true"
+          QA_024_DISPOSABLE_DATABASE_ACK: "true"
           AUTH_JWT_ISSUER: "http://127.0.0.1:4317"
           AUTH_JWT_AUDIENCE: "feature-flags-api"
           AUTH_JWKS_URL: "http://127.0.0.1:4317/api/auth/jwks"
