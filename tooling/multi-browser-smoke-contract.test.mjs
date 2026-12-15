@@ -896,8 +896,27 @@ test("AUTH-010 requires verified email before all disposable browser sign-ins", 
 
 
 test("QA-024 verifies invitation cancellation confirmation and persistence across all browser engines", () => {
-  assert.match(workflow, /QA_024_DISPOSABLE_DATABASE_ACK: "true"/);
-  assert.ok(workflow.includes('test "${QA_024_DISPOSABLE_DATABASE_ACK:-}" = "true"'));
+  const smokeStepStart = workflow.indexOf(
+    "- name: Smoke test API and authenticated approval dashboard in Chromium",
+  );
+  const smokeStepEnd = workflow.indexOf("\\n      - name:", smokeStepStart + 1);
+  assert.ok(smokeStepStart >= 0 && smokeStepEnd > smokeStepStart);
+  const invitationSmokeStep = workflow.slice(smokeStepStart, smokeStepEnd);
+  assert.match(invitationSmokeStep, /QA_023_DISPOSABLE_DATABASE_ACK: "true"/);
+  assert.match(invitationSmokeStep, /QA_024_DISPOSABLE_DATABASE_ACK: "true"/);
+
+  const acknowledgementStepStart = workflow.indexOf(
+    "- name: Verify invitation browser tests acknowledge disposable PostgreSQL",
+  );
+  const acknowledgementStepEnd = workflow.indexOf("\\n      - name:", acknowledgementStepStart + 1);
+  assert.ok(acknowledgementStepStart >= 0 && acknowledgementStepEnd > acknowledgementStepStart);
+  const acknowledgementStep = workflow.slice(acknowledgementStepStart, acknowledgementStepEnd);
+  assert.match(acknowledgementStep, /QA_023_DISPOSABLE_DATABASE_ACK:\\-\\}/);
+  assert.match(acknowledgementStep, /QA_024_DISPOSABLE_DATABASE_ACK:\\-\\}/);
+  assert.match(acknowledgementStep, /QA_023_DISPOSABLE_DATABASE_ACK=true is required for disposable PostgreSQL/);
+  assert.match(acknowledgementStep, /QA_024_DISPOSABLE_DATABASE_ACK=true is required for disposable PostgreSQL/);
+  assert.ok(acknowledgementStepEnd < smokeStepStart);
+
   assert.ok(smokeRunner.includes("QA-024 cancellation browser smoke requires QA_024_DISPOSABLE_DATABASE_ACK=true."));
   const acknowledgementGuard = smokeRunner.indexOf(
     "QA-024 cancellation browser smoke requires QA_024_DISPOSABLE_DATABASE_ACK=true.",
@@ -907,18 +926,52 @@ test("QA-024 verifies invitation cancellation confirmation and persistence acros
     acknowledgementGuard >= 0 && smokePreflight > acknowledgementGuard,
     "the disposable-database acknowledgement must fail before smoke preflight or app startup",
   );
+
   assert.match(invitationResendRunner, /QA_024_DISPOSABLE_DATABASE_ACK/);
-  assert.ok(invitationResendRunner.includes("async function keepInvitation(page, email)"));
-  assert.ok(invitationResendRunner.includes('await confirmButton.waitFor({ state: "hidden", timeout: 10_000 });'));
-  assert.ok(invitationResendRunner.includes("async function performCancellation(page, email)"));
-  assert.ok(invitationResendRunner.includes("async function verifyDatabaseState(cancelFixture, keepFixture, engineName)"));
-  assert.ok(invitationResendRunner.includes("async function verifyCancellationJourney(page, engineName)"));
+  assert.match(invitationResendRunner, /async function keepInvitation\\(page, email\\)/);
+  assert.match(
+    invitationResendRunner,
+    /confirmButton\\.waitFor\\(\\{\\s*state:\\s*"hidden",\\s*timeout:\\s*10_000\\s*\\}\\)/,
+  );
+  assert.match(invitationResendRunner, /async function getInvitationStatus\\(invitationId\\)/);
+  assert.match(invitationResendRunner, /async function performCancellation\\(page, email\\)/);
+  assert.match(
+    invitationResendRunner,
+    /confirmButton\\.waitFor\\(\\{\\s*state:\\s*"visible",\\s*timeout:\\s*10_000\\s*\\}\\)/,
+  );
+  assert.match(invitationResendRunner, /async function verifyDatabaseState\\(cancelFixture, keepFixture, engineName\\)/);
+
+  const journeyStart = invitationResendRunner.indexOf(
+    "async function verifyCancellationJourney(page, engineName)",
+  );
+  const journeyEnd = invitationResendRunner.indexOf("\\nasync function runEngine", journeyStart);
+  assert.ok(journeyStart >= 0 && journeyEnd > journeyStart);
+  const journey = invitationResendRunner.slice(journeyStart, journeyEnd);
+  const keepIndex = journey.indexOf("await keepInvitation(page, cancelEmail)");
+  const pendingCheckIndex = journey.indexOf("await verifyInvitationPending(cancelFixture, engineName)");
+  const cancelIndex = journey.indexOf("await performCancellation(page, cancelEmail)");
+  const databaseCheckIndex = journey.indexOf(
+    "await verifyDatabaseState(cancelFixture, keepFixture, engineName)",
+  );
+  const refreshCheckIndex = journey.indexOf(
+    "await verifyCancellationRefresh(page, cancelEmail, keepEmail, engineName)",
+  );
+  assert.ok(
+    keepIndex >= 0 &&
+      pendingCheckIndex > keepIndex &&
+      cancelIndex > pendingCheckIndex &&
+      databaseCheckIndex > cancelIndex &&
+      refreshCheckIndex > databaseCheckIndex,
+    "the scenario must verify Keep before cancellation, then DB state, then refresh persistence",
+  );
+  assert.match(journey, /keptAfterDismissalCard\\.waitFor/);
+  assert.match(journey, /Invitation canceled\\./);
+  assert.match(journey, /invitationCard\\(page, keepEmail\\)\\.waitFor/);
+
   assert.match(invitationResendRunner, /name: "Keep invitation"/);
   assert.match(invitationResendRunner, /name: "Confirm cancellation"/);
-  assert.match(invitationResendRunner, /Invitation canceled\./);
-  assert.ok(invitationResendRunner.includes('canceled.rows[0].status,\n    "canceled"'));
-  assert.ok(invitationResendRunner.includes('kept.rows[0].status,\n    "pending"'));
-  assert.ok(invitationResendRunner.includes("await verifyDatabaseState(cancelFixture, keepFixture, engineName)"));
-  assert.match(invitationResendRunner, /await verifyCancellationJourney\(page, engineName\)/);
+  assert.match(invitationResendRunner, /Invitation canceled\\./);
+  assert.match(invitationResendRunner, /canceled\\.rows\\[0\\]\\.status,\\s*"canceled"/);
+  assert.match(invitationResendRunner, /kept\\.rows\\[0\\]\\.status,\\s*"pending"/);
   assert.match(invitationResendRunner, /Cross-browser organization invitation resend and cancellation smoke passed/);
 });
