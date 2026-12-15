@@ -12,6 +12,17 @@ API_AUTH_JWT_ISSUER="${AUTH_JWT_ISSUER:-http://127.0.0.1:3000}"
 OPERATIONS_OPERATOR_TEST_EMAIL="${OPERATIONS_OPERATOR_TEST_EMAIL:-qa-operations-operator@example.test}"
 OPERATIONS_OPERATOR_TEST_PASSWORD="${OPERATIONS_OPERATOR_TEST_PASSWORD:-Operations-E2E-Password-123!}"
 
+if [[ "${MULTI_BROWSER_INVITATION_RESEND_E2E:-false}" == "true" ]]; then
+  if [[ "${QA_023_DISPOSABLE_DATABASE_ACK:-}" != "true" ]]; then
+    echo "QA-023 invitation browser smoke requires QA_023_DISPOSABLE_DATABASE_ACK=true." >&2
+    exit 1
+  fi
+  if [[ "${QA_024_DISPOSABLE_DATABASE_ACK:-}" != "true" ]]; then
+    echo "QA-024 cancellation browser smoke requires QA_024_DISPOSABLE_DATABASE_ACK=true." >&2
+    exit 1
+  fi
+fi
+
 node --input-type=module <<'NODE'
 import assert from "node:assert/strict";
 
