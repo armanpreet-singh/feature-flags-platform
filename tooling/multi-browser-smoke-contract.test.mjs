@@ -905,9 +905,9 @@ test("QA-024 verifies invitation cancellation confirmation and persistence acros
     "the disposable-database acknowledgement must fail before the smoke apps start",
   );
   assert.match(invitationResendRunner, /QA_024_DISPOSABLE_DATABASE_ACK/);
-  assert.ok(invitationResendRunner.includes("async function keepInvitation(page, email, engineName)"));
+  assert.ok(invitationResendRunner.includes("async function keepInvitation(page, email)"));
   assert.ok(invitationResendRunner.includes('await confirmButton.waitFor({ state: "hidden", timeout: 10_000 });'));
-  assert.ok(invitationResendRunner.includes("async function performCancellation(page, email, engineName)"));
+  assert.ok(invitationResendRunner.includes("async function performCancellation(page, email)"));
   assert.ok(invitationResendRunner.includes("async function verifyDatabaseState(cancelFixture, keepFixture, engineName)"));
   assert.ok(invitationResendRunner.includes("async function verifyCancellationJourney(page, engineName)"));
   assert.match(invitationResendRunner, /name: "Keep invitation"/);
