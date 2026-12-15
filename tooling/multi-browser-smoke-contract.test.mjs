@@ -894,3 +894,16 @@ test("AUTH-010 requires verified email before all disposable browser sign-ins", 
   assert.match(operationsOperatorFixture, /BETTER_AUTH_SECRET/);
 });
 
+
+test("QA-024 verifies invitation cancellation confirmation and persistence across all browser engines", () => {
+  assert.match(workflow, /QA_024_DISPOSABLE_DATABASE_ACK: "true"/);
+  assert.match(invitationResendRunner, /QA_024_DISPOSABLE_DATABASE_ACK/);
+  assert.match(invitationResendRunner, /async function verifyCancellationJourney\(page, engineName\)/);
+  assert.match(invitationResendRunner, /name: "Keep invitation"/);
+  assert.match(invitationResendRunner, /name: "Confirm cancellation"/);
+  assert.match(invitationResendRunner, /Invitation canceled\./);
+  assert.match(invitationResendRunner, /assert\.equal\(canceled\.rows\[0\]\.status, "canceled"/);
+  assert.match(invitationResendRunner, /assert\.equal\(kept\.rows\[0\]\.status, "pending"/);
+  assert.match(invitationResendRunner, /await verifyCancellationJourney\(page, engineName\)/);
+  assert.match(invitationResendRunner, /Cross-browser organization invitation resend and cancellation smoke passed/);
+});
