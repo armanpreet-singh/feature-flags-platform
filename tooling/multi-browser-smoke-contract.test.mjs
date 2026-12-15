@@ -6,7 +6,7 @@ import test from "node:test";
 // scenario ordering. Runtime behavior is exercised by the browser smoke jobs;
 // update these guards alongside intentional smoke-runner refactors.
 
-const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers, operationsDashboardPage, authForm, operationsOperatorRunner, operationsOperatorFixture, operationsOperatorSetup, operationsMetricsRunner, emailVerificationFixture, invitationResendRunner] = await Promise.all([
+const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers, operationsDashboardPage, authForm, operationsOperatorRunner, operationsOperatorFixture, operationsOperatorSetup, operationsMetricsRunner, emailVerificationFixture, invitationResendRunner, organizationManager] = await Promise.all([
   readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
   readFile(new URL("./smoke-apps.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-auth-smoke.mjs", import.meta.url), "utf8"),
@@ -26,6 +26,7 @@ const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPo
   readFile(new URL("../apps/web/tooling/multi-browser-operations-metrics-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/email-verification-fixture.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-invitation-resend-smoke.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/components/organization-manager.tsx", import.meta.url), "utf8"),
 ]);
 
 test("CI installs exact-pinned Playwright binaries for all supported engines", () => {
@@ -212,6 +213,11 @@ test("the cross-browser approval lifecycle smoke is wired into the disposable ap
   assert.ok(approvalLifecycleRunner.includes("async function signOut(page, email)"));
   assert.ok(approvalLifecycleRunner.includes("await signOut(page, ownerEmail);"));
   assert.ok(approvalLifecycleRunner.includes("await signOut(page, adminEmail);"));
+  assert.ok(organizationManager.includes("const [selectedOrganizationId, setSelectedOrganizationId] = useState(activeOrganizationId);"));
+  assert.ok(organizationManager.includes("setSelectedOrganizationId(organizationId);"));
+  assert.ok(approvalLifecycleRunner.includes('fetch("/api/auth/get-session", { credentials: "include" })'));
+  assert.ok(approvalLifecycleRunner.includes("activeSessionOrganizationId"));
+  assert.ok(approvalLifecycleRunner.includes("Organization switch must persist the active organization on the authenticated session"));
   assert.ok(approvalLifecycleRunner.includes("page.getByRole(\"button\", {"));
   assert.ok(approvalLifecycleRunner.includes("assert.equal(rejectionRequest.decided_by, null)"));
   assert.ok(approvalLifecycleRunner.includes("assert.equal(rejectionRequest.decided_at, null)"));
