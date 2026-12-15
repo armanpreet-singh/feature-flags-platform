@@ -445,90 +445,108 @@ async function verifyResendJourney(page, engineName) {
 }
 
 
-async function verifyCancellationJourney(page, engineName) {
-  const cancelEmail = "qa-invitation-cancel-" + engineName.toLowerCase() + "-" + suffix + "@example.test";
-  const keepEmail = "qa-invitation-keep-" + engineName.toLowerCase() + "-" + suffix + "@example.test";
-  const cancelFixture = await seedInvitation(cancelEmail, false);
-  const keepFixture = await seedInvitation(keepEmail, false);
 
-  await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("networkidle");
-
-  const cancelCard = invitationCard(page, cancelEmail);
-  await cancelCard.waitFor({ state: "visible", timeout: 30_000 });
-  const cancelButton = cancelCard.getByRole("button", {
-    name: "Cancel invitation for " + cancelEmail,
+async function keepInvitation(page, email, engineName) {
+  const card = invitationCard(page, email);
+  await card.waitFor({ state: "visible", timeout: 30_000 });
+  const cancelButton = card.getByRole("button", {
+    name: "Cancel invitation for " + email,
     exact: true,
   });
   await cancelButton.waitFor({ state: "visible", timeout: 30_000 });
 
-  // The first step only opens a confirmation state. Choosing Keep must leave
-  // the server-side invitation pending and restore the original action.
   await cancelButton.click();
-  const keepButton = cancelCard.getByRole("button", { name: "Keep invitation", exact: true });
-  const confirmButton = cancelCard.getByRole("button", { name: "Confirm cancellation", exact: true });
+  const keepButton = card.getByRole("button", { name: "Keep invitation", exact: true });
+  const confirmButton = card.getByRole("button", { name: "Confirm cancellation", exact: true });
   await keepButton.waitFor({ state: "visible", timeout: 10_000 });
   await confirmButton.waitFor({ state: "visible", timeout: 10_000 });
   await keepButton.click();
-  assert.equal(
-    await cancelCard.getByRole("button", { name: "Confirm cancellation", exact: true }).count(),
-    0,
-    engineName + " kept the invitation but left its destructive confirmation visible",
-  );
-  await cancelCard.getByRole("button", {
-    name: "Cancel invitation for " + cancelEmail,
-    exact: true,
-  }).waitFor({ state: "visible", timeout: 10_000 });
+  await confirmButton.waitFor({ state: "hidden", timeout: 10_000 });
+  await cancelButton.waitFor({ state: "visible", timeout: 10_000 });
+}
 
-  const keptAfterDismissal = await pool.query(
+async function verifyInvitationPending(fixture, engineName) {
+  const result = await pool.query(
     'SELECT "status" FROM auth.invitation WHERE "id" = $1',
-    [cancelFixture.id],
+    [fixture.id],
   );
-  assert.equal(keptAfterDismissal.rowCount, 1);
+  assert.equal(result.rowCount, 1, engineName + " deleted the invitation after Keep invitation was selected");
   assert.equal(
-    keptAfterDismissal.rows[0].status,
+    result.rows[0].status,
     "pending",
     engineName + " changed invitation state when Keep invitation was selected",
   );
+}
 
-  // Confirm the second step and verify both the rendered result and persisted
-  // Better Auth invitation state. The independent keep-fixture remains pending.
-  await cancelCard.getByRole("button", {
-    name: "Cancel invitation for " + cancelEmail,
+async function performCancellation(page, email, engineName) {
+  const card = invitationCard(page, email);
+  await card.getByRole("button", {
+    name: "Cancel invitation for " + email,
     exact: true,
   }).click();
-  await cancelCard.getByRole("button", {
+  await card.getByRole("button", {
     name: "Confirm cancellation",
     exact: true,
   }).click();
   await page.getByRole("status").filter({ hasText: "Invitation canceled." })
     .waitFor({ state: "visible", timeout: 30_000 });
-  await cancelCard.waitFor({ state: "detached", timeout: 30_000 });
+  await card.waitFor({ state: "detached", timeout: 30_000 });
+}
 
+async function verifyDatabaseState(cancelFixture, keepFixture, engineName) {
   const [canceled, kept] = await Promise.all([
     pool.query('SELECT "status" FROM auth.invitation WHERE "id" = $1', [cancelFixture.id]),
     pool.query('SELECT "status" FROM auth.invitation WHERE "id" = $1', [keepFixture.id]),
   ]);
   assert.equal(canceled.rowCount, 1, engineName + " deleted rather than canceled the invitation");
-  assert.equal(canceled.rows[0].status, "canceled", engineName + " did not persist canceled invitation state");
+  assert.equal(
+    canceled.rows[0].status,
+    "canceled",
+    engineName + " did not persist canceled invitation state",
+  );
   assert.equal(kept.rowCount, 1);
-  assert.equal(kept.rows[0].status, "pending", engineName + " changed the unrelated pending invitation");
+  assert.equal(
+    kept.rows[0].status,
+    "pending",
+    engineName + " changed the unrelated pending invitation",
+  );
+}
 
+async function verifyCancellationRefresh(page, cancelEmail, keepEmail, engineName) {
   await page.reload({ waitUntil: "domcontentloaded" });
-  await invitationCard(page, keepEmail).waitFor({ state: "visible", timeout: 30_000 });
+  const keptCard = invitationCard(page, keepEmail);
+  await keptCard.waitFor({ state: "visible", timeout: 30_000 });
   assert.equal(
     await invitationCard(page, cancelEmail).count(),
     0,
     engineName + " rendered a canceled invitation again after a full refresh",
   );
   assert.equal(
-    await invitationCard(page, keepEmail).getByRole("button", {
+    await keptCard.getByRole("button", {
       name: "Cancel invitation for " + keepEmail,
       exact: true,
     }).count(),
     1,
     engineName + " did not preserve the unrelated pending invitation action",
   );
+}
+
+async function verifyCancellationJourney(page, engineName) {
+  const cancelEmail =
+    "qa-invitation-cancel-" + engineName.toLowerCase() + "-" + suffix + "@example.test";
+  const keepEmail =
+    "qa-invitation-keep-" + engineName.toLowerCase() + "-" + suffix + "@example.test";
+  const cancelFixture = await seedInvitation(cancelEmail, false);
+  const keepFixture = await seedInvitation(keepEmail, false);
+
+  await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("networkidle");
+
+  await keepInvitation(page, cancelEmail, engineName);
+  await verifyInvitationPending(cancelFixture, engineName);
+  await performCancellation(page, cancelEmail, engineName);
+  await verifyDatabaseState(cancelFixture, keepFixture, engineName);
+  await verifyCancellationRefresh(page, cancelEmail, keepEmail, engineName);
 }
 
 async function runEngine(engineName, browserType) {
