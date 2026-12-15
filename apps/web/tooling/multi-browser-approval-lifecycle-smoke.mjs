@@ -149,8 +149,25 @@ async function activateOrganization(page) {
     const switchButton = organizationCard.locator(".organization-switch");
     await switchButton.waitFor({ state: "visible", timeout: 60_000 });
     await switchButton.click();
+    await page.locator(".organization-create .auth-notice[role=status]")
+      .filter({ hasText: "Active organization updated." })
+      .waitFor({ state: "visible", timeout: 15_000 });
   }
-  await activeBadge.waitFor({ state: "visible", timeout: 60_000 });
+
+  const activeSessionOrganizationId = await page.evaluate(async () => {
+    const response = await fetch("/api/auth/get-session", { credentials: "include" });
+    if (!response.ok) return null;
+    const session = await response.json();
+    return session?.session?.activeOrganizationId ?? null;
+  });
+  assert.equal(
+    activeSessionOrganizationId,
+    organizationId,
+    "Organization switch must persist the active organization on the authenticated session",
+  );
+  await activeBadge.waitFor({ state: "visible", timeout: 15_000 });
+  // setActive triggers router.refresh(); wait for that RSC response to settle.
+  await page.waitForLoadState("networkidle");
 }
 
 async function ensureAccounts(pool, page) {

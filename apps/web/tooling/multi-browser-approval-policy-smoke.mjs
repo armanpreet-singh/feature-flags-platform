@@ -181,6 +181,8 @@ async function activateOrganization(page, expectedName) {
   }
 
   await activeBadge.waitFor({ state: "visible", timeout: 60_000 });
+  // setActive triggers router.refresh(); let its RSC navigation settle before the next full navigation.
+  await page.waitForLoadState("networkidle");
 }
 
 async function waitForOwnerPolicy(pool, expectedPolicy) {
@@ -249,21 +251,20 @@ async function ensureOrganization(pool, page) {
   await page.locator('input[autocomplete="organization"]').fill(organizationName);
   await page.locator('input[autocomplete="off"]').fill(organizationSlug);
   await page.locator(".organization-create form button[type=\"submit\"]").click();
-  // The create handler calls router.refresh() before publishing its transient
-  // status notice. Synchronize on the authenticated API's persisted membership
-  // instead of presentation text that can be replaced by the refresh.
-  const organizationHandle = await page.waitForFunction(
-    async (expectedName) => {
-      const response = await fetch("/api/organizations", { credentials: "include" });
-      if (!response.ok) return false;
-      const organizations = await response.json();
-      return organizations.find((item) => item.name === expectedName)?.id ?? false;
-    },
-    organizationName,
-    { timeout: 60_000, polling: 250 },
+  // Wait for the UI's explicit success notice before reading the canonical
+  // server-side organization list. This matches the established lifecycle
+  // smoke and avoids treating an intermediate fetch result as the final ID.
+  await page.waitForFunction(
+    (notice) => (document.body?.textContent ?? "").includes(notice),
+    "Organization created. You are its owner.",
+    { timeout: 60_000 },
   );
-  organizationId = await organizationHandle.jsonValue();
-  await organizationHandle.dispose();
+  organizationId = await page.evaluate(async (expectedName) => {
+    const response = await fetch("/api/organizations", { credentials: "include" });
+    if (!response.ok) return null;
+    const organizations = await response.json();
+    return organizations.find((item) => item.name === expectedName)?.id ?? null;
+  }, organizationName);
   assert.equal(typeof organizationId, "string", "Owner-created organization was not returned");
 
   await pool.query(
