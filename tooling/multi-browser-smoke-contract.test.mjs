@@ -899,10 +899,13 @@ test("QA-024 verifies invitation cancellation confirmation and persistence acros
   assert.match(workflow, /QA_024_DISPOSABLE_DATABASE_ACK: "true"/);
   assert.ok(workflow.includes('test "${QA_024_DISPOSABLE_DATABASE_ACK:-}" = "true"'));
   assert.ok(smokeRunner.includes("QA-024 cancellation browser smoke requires QA_024_DISPOSABLE_DATABASE_ACK=true."));
+  const acknowledgementGuard = smokeRunner.indexOf(
+    "QA-024 cancellation browser smoke requires QA_024_DISPOSABLE_DATABASE_ACK=true.",
+  );
+  const smokePreflight = smokeRunner.indexOf("node --input-type=module <<'NODE'");
   assert.ok(
-    smokeRunner.indexOf("QA-024 cancellation browser smoke requires") <
-      smokeRunner.indexOf("(cd apps/api"),
-    "the disposable-database acknowledgement must fail before the smoke apps start",
+    acknowledgementGuard >= 0 && smokePreflight > acknowledgementGuard,
+    "the disposable-database acknowledgement must fail before smoke preflight or app startup",
   );
   assert.match(invitationResendRunner, /QA_024_DISPOSABLE_DATABASE_ACK/);
   assert.ok(invitationResendRunner.includes("async function keepInvitation(page, email)"));
