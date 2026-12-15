@@ -146,6 +146,8 @@ async function activateOrganization(page) {
     await switchButton.click();
   }
   await activeBadge.waitFor({ state: "visible", timeout: 60_000 });
+  // Let the organization page's RSC work finish before the dashboard navigation.
+  await page.waitForLoadState("networkidle");
 }
 
 async function runEngine(name, browserType) {
