@@ -44,7 +44,7 @@ export const PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY = `
     -- indkey preserves key-attribute order; compare it with the query's equality/order columns.
     ARRAY(
       SELECT attribute.attname::text
-      FROM unnest(i.indkey::smallint[]) WITH ORDINALITY AS key(attnum, ordinal)
+      FROM unnest(i.indkey) WITH ORDINALITY AS key(attnum, ordinal)
       LEFT JOIN pg_attribute AS attribute
         ON attribute.attrelid = i.indrelid AND attribute.attnum = key.attnum
       ORDER BY key.ordinal
@@ -52,13 +52,13 @@ export const PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY = `
     -- indoption bit 0 is INDOPTION_DESC; NULLS FIRST is not needed by this query.
     ARRAY(
       SELECT ((option_value::integer & 1) = 1)
-      FROM unnest(i.indoption::smallint[]) WITH ORDINALITY AS options(option_value, ordinal)
+      FROM unnest(i.indoption) WITH ORDINALITY AS options(option_value, ordinal)
       ORDER BY ordinal
     ) AS descending,
     -- Every indexed attribute must use its access method's default operator class.
     NOT EXISTS (
       SELECT 1
-      FROM unnest(i.indclass::oid[]) AS classes(class_oid)
+      FROM unnest(i.indclass) AS classes(class_oid)
       JOIN pg_opclass AS opclass ON opclass.oid = class_oid
       WHERE opclass.opcdefault IS NOT TRUE OR opclass.opcmethod <> am.oid
     ) AS has_default_operator_classes
