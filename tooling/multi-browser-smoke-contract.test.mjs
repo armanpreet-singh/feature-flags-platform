@@ -1015,3 +1015,16 @@ test("the quorum journey waits for organization refresh before its next browser 
     "the quorum runner must let the active-organization RSC refresh settle before navigating again",
   );
 });
+
+test("the project and flag lifecycle waits for organization page navigation to settle", () => {
+  const activationStart = projectFlagLifecycleRunner.indexOf("async function activateOrganization(page) {");
+  const activationEnd = projectFlagLifecycleRunner.indexOf("async function runEngine", activationStart + 1);
+  const activation = projectFlagLifecycleRunner.slice(activationStart, activationEnd);
+  const activeBadge = activation.indexOf('await activeBadge.waitFor({ state: "visible"');
+  const networkIdle = activation.indexOf('await page.waitForLoadState("networkidle")');
+  assert.ok(
+    activationStart >= 0 && activationEnd > activationStart &&
+      activeBadge >= 0 && networkIdle > activeBadge,
+    "the project/flag runner must settle the organization page before dashboard navigation",
+  );
+});
