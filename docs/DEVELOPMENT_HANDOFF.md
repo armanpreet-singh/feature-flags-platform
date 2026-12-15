@@ -1,4 +1,4 @@
-
+| Overall status | ORG-009/010, QA-023 and the PR #164 documentation close-out are merged. Main CI and Security passed after PR #164. Older open PRs #153/#154/#157 remain stale/diverged and are not safe merge candidates as-is. GAP-006 policy was approved on 2026-12-15; enforcement is pending manual repository-settings application and fresh read-back. GAP-013 is resolved for development only. Production remains BLOCKED with 12 open release gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 > **Source of truth:** this document plus the actual repository state on GitHub. Read this file first when resuming work.
 
 Last updated: 2026-12-15
@@ -1253,7 +1253,7 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Change:** Reconciled roadmap, handoff and known-issues status with QA-022 / PR #145 and its verified CI/security/review evidence.
 - **Boundary:** Documentation only. Production remains BLOCKED with all 12 production gates open.
 
-## Current chunk — GAP-006 Protect main ruleset read-back
+## Completed read-only chunk — GAP-006 Protect main ruleset read-back (PR #147)
 
 - **Baseline:** `main` at DOCS-002 merge `358cd4559edd2bb29e4e0f117940562351faf34a`.
 - **Verified ruleset:** Repository ruleset `Protect main` (ID `27913437`) is active for the default branch. It blocks branch deletion and non-fast-forward updates, requires pull requests, requires review-thread resolution, dismisses stale reviews, permits only merge commits, and strictly requires CI context `Verify workspace and local infrastructure config`. The PR rule enables extra approval for unattributed changes. No bypass actors are configured and the authenticated user cannot bypass the ruleset.
