@@ -465,11 +465,15 @@ async function keepInvitation(page, email) {
   await cancelButton.waitFor({ state: "visible", timeout: 10_000 });
 }
 
-async function verifyInvitationPending(fixture, engineName) {
-  const result = await pool.query(
+async function getInvitationStatus(invitationId) {
+  return pool.query(
     'SELECT "status" FROM auth.invitation WHERE "id" = $1',
-    [fixture.id],
+    [invitationId],
   );
+}
+
+async function verifyInvitationPending(fixture, engineName) {
+  const result = await getInvitationStatus(fixture.id);
   assert.equal(result.rowCount, 1, engineName + " deleted the invitation after Keep invitation was selected");
   assert.equal(
     result.rows[0].status,
@@ -484,10 +488,12 @@ async function performCancellation(page, email) {
     name: "Cancel invitation for " + email,
     exact: true,
   }).click();
-  await card.getByRole("button", {
+  const confirmButton = card.getByRole("button", {
     name: "Confirm cancellation",
     exact: true,
-  }).click();
+  });
+  await confirmButton.waitFor({ state: "visible", timeout: 10_000 });
+  await confirmButton.click();
   await page.getByRole("status").filter({ hasText: "Invitation canceled." })
     .waitFor({ state: "visible", timeout: 30_000 });
   await card.waitFor({ state: "detached", timeout: 30_000 });
@@ -495,8 +501,8 @@ async function performCancellation(page, email) {
 
 async function verifyDatabaseState(cancelFixture, keepFixture, engineName) {
   const [canceled, kept] = await Promise.all([
-    pool.query('SELECT "status" FROM auth.invitation WHERE "id" = $1', [cancelFixture.id]),
-    pool.query('SELECT "status" FROM auth.invitation WHERE "id" = $1', [keepFixture.id]),
+    getInvitationStatus(cancelFixture.id),
+    getInvitationStatus(keepFixture.id),
   ]);
   assert.equal(canceled.rowCount, 1, engineName + " deleted rather than canceled the invitation");
   assert.equal(
@@ -543,8 +549,17 @@ async function verifyCancellationJourney(page, engineName) {
   await page.waitForLoadState("networkidle");
 
   await keepInvitation(page, cancelEmail);
+  const keptAfterDismissalCard = invitationCard(page, cancelEmail);
+  await keptAfterDismissalCard.waitFor({ state: "visible", timeout: 10_000 });
+  assert.equal(
+    await page.getByRole("status").filter({ hasText: "Invitation canceled." }).isVisible(),
+    false,
+    engineName + " showed cancellation success after Keep invitation was selected",
+  );
   await verifyInvitationPending(cancelFixture, engineName);
+
   await performCancellation(page, cancelEmail);
+  await invitationCard(page, keepEmail).waitFor({ state: "visible", timeout: 10_000 });
   await verifyDatabaseState(cancelFixture, keepFixture, engineName);
   await verifyCancellationRefresh(page, cancelEmail, keepEmail, engineName);
 }
