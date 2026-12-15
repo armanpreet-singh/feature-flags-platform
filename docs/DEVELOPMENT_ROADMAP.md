@@ -8,7 +8,7 @@
 
 
 Last updated: 2026-12-15
-Status: ORG-009 invitation administration and index hardening are complete in merged PRs #152, #162 and #163; ORG-010 safe resend/durable outbox is complete in merged PRs #159 and #160; QA-023 cross-browser resend verification is complete in merged PR #161. The final ORG-009 index merge is `86693723ee66900a0f6599ba5bbcfd92ff3d2f80`. Post-merge main CI [#48953211057](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48953211057) and Security [#48953211053](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48953211053) passed. Robin provider failures did not produce review text for the latest implementation PRs; PR #163 has 0 unresolved inline threads. The GAP-006 ruleset policy was approved on 2026-12-15; enforcement is pending manual repository-settings application and verified read-back. Production release readiness remains BLOCKED with 12 open gates.
+Status: ORG-009 invitation administration and index hardening are complete in merged PRs #152, #162 and #163; ORG-010 safe resend/durable outbox is complete in merged PRs #159 and #160; QA-023 cross-browser resend verification is complete in merged PR #161. Documentation close-out PR #164 is merged as `f7ed78feafa7c2071b0225697c9cd8770b3c597b`; post-merge main CI [#48960173827](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48960173827) and Security [#48960174126](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48960174126) passed. The repository administrator approved GAP-006's stronger ruleset policy on 2026-12-15; enforcement remains pending manual repository-settings application and fresh read-back. Production remains BLOCKED with all 12 gates open.
 
 ## Delivery rules
 
