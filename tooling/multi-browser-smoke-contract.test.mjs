@@ -1005,7 +1005,7 @@ test("QA-024 verifies invitation cancellation confirmation and persistence acros
 
 test("the quorum journey waits for organization refresh before its next browser navigation", () => {
   const activationStart = approvalQuorumRunner.indexOf("async function activateOrganization(page) {");
-  const activationEnd = approvalQuorumRunner.indexOf("\\nasync function waitForPolicy", activationStart);
+  const activationEnd = approvalQuorumRunner.indexOf("async function waitForPolicy", activationStart + 1);
   const activation = approvalQuorumRunner.slice(activationStart, activationEnd);
   const activeBadge = activation.indexOf('await activeBadge.waitFor({ state: "visible"');
   const networkIdle = activation.indexOf('await page.waitForLoadState("networkidle")');
