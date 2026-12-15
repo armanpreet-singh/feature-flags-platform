@@ -166,6 +166,8 @@ async function activateOrganization(page) {
     "Organization switch must persist the active organization on the authenticated session",
   );
   await activeBadge.waitFor({ state: "visible", timeout: 15_000 });
+  // setActive triggers router.refresh(); wait for that RSC response to settle.
+  await page.waitForLoadState("networkidle");
 }
 
 async function ensureAccounts(pool, page) {
