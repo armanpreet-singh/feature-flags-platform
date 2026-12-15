@@ -1028,3 +1028,16 @@ test("the project and flag lifecycle waits for organization page navigation to s
     "the project/flag runner must settle the organization page before dashboard navigation",
   );
 });
+
+test("the invitation resend journey settles organization refresh before navigating to invitation cards", () => {
+  const activationStart = invitationResendRunner.indexOf("async function activateOrganization(page) {");
+  const activationEnd = invitationResendRunner.indexOf("async function seedInvitation", activationStart + 1);
+  const activation = invitationResendRunner.slice(activationStart, activationEnd);
+  const activeBadge = activation.indexOf('await active.waitFor({ state: "visible"');
+  const networkIdle = activation.indexOf('await page.waitForLoadState("networkidle")');
+  assert.ok(
+    activationStart >= 0 && activationEnd > activationStart &&
+      activeBadge >= 0 && networkIdle > activeBadge,
+    "the invitation runner must settle the active-organization RSC refresh before reloading organizations",
+  );
+});
