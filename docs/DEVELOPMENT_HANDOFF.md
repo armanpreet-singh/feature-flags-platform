@@ -1,7 +1,7 @@
 
 > **Source of truth:** this document plus the actual repository state on GitHub. Read this file first when resuming work.
 
-Last updated: 2026-12-12
+Last updated: 2026-12-15
 Project: Feature Flags & Experimentation Platform  
 Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpreet-singh/feature-flags-platform)
 
@@ -1293,6 +1293,12 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - PR #161 merge `6d151bd1ee9514a8ee93ec3ad17b16fc47c27ea9`: exact-head CI [#48782803425](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48782803425) and Security [#48782803216](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48782803216) passed. Robin review workflow failed to complete; all 15 inline review threads are resolved.
 - Test-only scope; no runtime behavior, migration, live email, provider secret, production DB operation or deployment.
 
-## Next owner decision — GAP-006 main ruleset approval policy
+## GAP-006 approved policy — pending GitHub repository-settings application
 
-Obtain an explicit decision on whether to require one independent approval, Code Owner/last-push review and the Security scanning status check. No ruleset change is authorized by the completed read-back. Keep DEPLOY-006 production status **BLOCKED** until each of its 12 gates has timestamped evidence and a human go/no-go approval.
+- **Policy decision:** The repository administrator approved the stronger `Protect main` policy on 2026-12-15.
+- **Required changes:** Set required approving reviews to **1**; require approval of the most recent reviewable push; retain `Verify workspace and local infrastructure config` and add `Audit workspace dependencies` plus `CodeQL JavaScript and TypeScript` as required status checks.
+- **Code-owner review:** Keep disabled until valid `CODEOWNERS` ownership is established.
+- **Preserve existing protections:** stale-review dismissal, review-thread resolution, extra approval for unattributed changes, strict status-check enforcement, pull-request-only updates, deletion/non-fast-forward blocks, merge-only method and no bypass actors.
+- **Current verified enforcement:** A fresh ruleset read-back on 2026-12-15 still shows **0** required approvals, last-push approval disabled, and only `Verify workspace and local infrastructure config` required. The approved policy is therefore **not yet enforced**.
+- **Application boundary:** The connected GitHub integration supports ruleset reads but exposes no ruleset-write action. No live repository setting was changed. Apply the policy in [Protect main repository settings](https://github.com/armanpreet-singh/feature-flags-platform/rules/27913437), then perform a fresh ruleset read-back and record the resulting values before treating GAP-006 as complete.
+- **Release boundary:** DEPLOY-006 remains **BLOCKED** with all 12 production gates open; this policy decision does not authorize production provisioning, migration or release.
