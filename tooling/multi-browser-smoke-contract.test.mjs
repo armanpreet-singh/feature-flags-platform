@@ -218,6 +218,12 @@ test("the cross-browser approval lifecycle smoke is wired into the disposable ap
   assert.ok(approvalLifecycleRunner.includes('fetch("/api/auth/get-session", { credentials: "include" })'));
   assert.ok(approvalLifecycleRunner.includes("activeSessionOrganizationId"));
   assert.ok(approvalLifecycleRunner.includes("Organization switch must persist the active organization on the authenticated session"));
+  const lifecycleActivationEnd = approvalLifecycleRunner.indexOf("\\n}\\n\\nasync function ensureAccounts", approvalLifecycleRunner.indexOf("async function activateOrganization"));
+  const lifecycleActivation = approvalLifecycleRunner.slice(approvalLifecycleRunner.indexOf("async function activateOrganization"), lifecycleActivationEnd);
+  assert.ok(lifecycleActivation.includes('await page.waitForLoadState("networkidle")'));
+  const policyActivationEnd = approvalPolicyRunner.indexOf("\\n}\\n\\nasync function waitForOwnerPolicy", approvalPolicyRunner.indexOf("async function activateOrganization"));
+  const policyActivation = approvalPolicyRunner.slice(approvalPolicyRunner.indexOf("async function activateOrganization"), policyActivationEnd);
+  assert.ok(policyActivation.includes('await page.waitForLoadState("networkidle")'));
   assert.ok(approvalLifecycleRunner.includes("page.getByRole(\"button\", {"));
   assert.ok(approvalLifecycleRunner.includes("assert.equal(rejectionRequest.decided_by, null)"));
   assert.ok(approvalLifecycleRunner.includes("assert.equal(rejectionRequest.decided_at, null)"));
