@@ -978,4 +978,4 @@ test("QA-024 verifies invitation cancellation confirmation and persistence acros
   assert.match(invitationResendRunner, /canceled\.rows\[0\]\.status,\s*"canceled"/);
   assert.match(invitationResendRunner, /kept\.rows\[0\]\.status,\s*"pending"/);
   assert.match(invitationResendRunner, /Cross-browser organization invitation resend and cancellation smoke passed/);
-});;
+}});
