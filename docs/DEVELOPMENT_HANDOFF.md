@@ -1,7 +1,7 @@
-
+| Overall status | ORG-009/010, QA-023 and the PR #164 documentation close-out are merged. Main CI and Security passed after PR #164. Older open PRs #153/#154/#157 remain stale/diverged and are not safe merge candidates as-is. GAP-006 policy was approved on 2026-12-15; enforcement is pending manual repository-settings application and fresh read-back. GAP-013 is resolved for development only. Production remains BLOCKED with 12 open release gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 > **Source of truth:** this document plus the actual repository state on GitHub. Read this file first when resuming work.
 
-Last updated: 2026-12-12
+Last updated: 2026-12-15
 Project: Feature Flags & Experimentation Platform  
 Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpreet-singh/feature-flags-platform)
 
@@ -11,7 +11,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 |---|---|
 | Project name | Feature Flags & Experimentation Platform |
 | Repository | `armanpreet-singh/feature-flags-platform` (public) |
-| Branch inspected | `main` at ORG-009 index merge `86693723ee66900a0f6599ba5bbcfd92ff3d2f80`. ORG-009 permission/index hardening (#162/#163), ORG-010 safe resend/outbox (#159/#160), and QA-023 cross-browser resend verification (#161) are merged. Post-merge main CI [#48953211057](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48953211057) and Security [#48953211053](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48953211053) passed. |
+| Branch inspected | `main` at PR #164 documentation close-out merge `f7ed78feafa7c2071b0225697c9cd8770b3c597b`. ORG-009 permission/index hardening (#162/#163), ORG-010 safe resend/outbox (#159/#160), QA-023 browser verification (#161), and docs close-out (#164) are merged. Post-merge main CI [#48960173827](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48960173827) and Security [#48960174126](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48960174126) passed. |
 | Branch head before FOUND-002 | `47eb57869f4dae1b3563325e9c246dd7499351a2` |
 | FOUND-002 lockfile + verification commit | `bf874ab7f24d395d1cc26581231ac030a91f5734` |
 | Branch head before FOUND-004 | `df0e675a37f718991bf97a75ab6e6237670a5f95` |
@@ -24,7 +24,7 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | Branch head before FOUND-006 | `7095c0627e94f736b11aaacefc50473b27ebd66e` |
 | FOUND-006 persistent CI workflow commit | `d45868513c133a653dd830f0be6d3c0e8dc78b19` |
 | Branch protection | `main` is governed by the repository `Protect main` ruleset. |
-| Current phase | ORG-009 and ORG-010 invitation administration/resend implementation plus QA-023 cross-browser resend verification are merged. PR #163 is the current `main` head; post-merge CI and Security passed. The older open branches #153, #154 and #157 are divergent/stale snapshots; do not merge them without a fresh comparison/rebase. GAP-006 still needs an owner decision on stronger main ruleset approvals/security checks. DEPLOY-006 remains BLOCKED with all 12 production gates open. |
+| Current phase | ORG-009/010 and QA-023 are merged; PR #164 closed the documentation work and is the current `main` head. The older open branches #153, #154 and #157 are divergent/stale snapshots and must not be merged without a fresh comparison/rebase. GAP-006 policy was approved on 2026-12-15 and is documented in PR #165; live enforcement still awaits manual repository-settings application and read-back. DEPLOY-006 remains BLOCKED with all 12 production gates open. |
 | FOUND-007 implementation PR | [PR #1](https://github.com/armanpreet-singh/feature-flags-platform/pull/1) merged by squash into `main`; implementation commits include `273c33e1fe1d8ac95440653e542996e93559c07b`, lockfile generation, CI update `25055006b162bbf46800424923d9ab4433266e20` and smoke fix `029f052b9bce79fa15f3e5f42d8cdc3745b60b9e` |
 | FOUND-007 squash merge commit | `878d514d09167e108382d0b8a618e764cf724fdb` |
 | AUTH-001 assessment PR #2 squash merge commit | `83f5fb1d2a80ab920d9b60ca6e03cfdcd04b62b3` |
@@ -53,13 +53,13 @@ Repository: [armanpreet-singh/feature-flags-platform](https://github.com/armanpr
 | AUTH-006 code PR | [PR #10](https://github.com/armanpreet-singh/feature-flags-platform/pull/10) — squash-merged |
 | AUTH-006 code squash merge commit | `509412c651b3d63caa6af5806e08c121ce637158` |
 | AUTH-006 final PR CI | [Run #44559838199](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/44559838199) — passed every workflow step |
-| Last completed development chunk | ORG-009 invitation administration and permission/index hardening (PRs #152, #162, #163), ORG-010 safe resend and durable outbox (PRs #159, #160), and QA-023 three-engine resend verification (PR #161). Main head: `86693723ee66900a0f6599ba5bbcfd92ff3d2f80`; post-merge CI [#48953211057](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48953211057) and Security [#48953211053](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48953211053) passed. |
-| Current chunk | Next is an explicit owner decision on GAP-006: whether `main` should require one independent approval, Code Owner/last-push review and Security scanning as a required check. No repository policy has been changed. Do not revive or merge stale PR branches #153/#154/#157 without re-evaluating them against current `main`. Production remains BLOCKED until all 12 DEPLOY-006 gates have timestamped evidence and human go/no-go approval. |
-| Main head | `86693723ee66900a0f6599ba5bbcfd92ff3d2f80` (PR #163 merge). |
+| Last completed development chunk | ORG-009 invitation administration and permission/index hardening (PRs #152, #162, #163), ORG-010 safe resend and durable outbox (PRs #159, #160), QA-023 three-engine resend verification (PR #161), and DOCS close-out (PR #164). Main head: `f7ed78feafa7c2071b0225697c9cd8770b3c597b`; post-merge CI [#48960173827](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48960173827) and Security [#48960174126](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48960174126) passed. |
+| Current chunk | GAP-006 policy was approved on 2026-12-15 and is recorded in documentation PR #165. The approved target is one independent approval, approval of the most recent reviewable push, and required contexts `Verify workspace and local infrastructure config`, `Audit workspace dependencies` and `CodeQL JavaScript and TypeScript`; Code Owner review remains disabled pending ownership. A fresh read-back still shows the old settings, and this integration has no ruleset-write action, so no enforcement change has been made. Apply and verify through repository settings before marking GAP-006 complete. Do not merge stale PR branches #153/#154/#157 without re-evaluating them against current `main`. Production remains BLOCKED until all 12 DEPLOY-006 gates have timestamped evidence and human go/no-go approval. |
+| Main head | `f7ed78feafa7c2071b0225697c9cd8770b3c597b` (PR #164 merge). |
 | Render web | [feature-flags-web-dev-qskg](https://feature-flags-web-dev-qskg.onrender.com) — `FEATURE_FLAGS_API_URL` is configured server-side to the development API origin; Render deploy `dep-dcbaioou01pc73fou4j0` is live and the new instance reached `Ready`. |
 | Render API | [feature-flags-api-dev-qskg](https://feature-flags-api-dev-qskg.onrender.com) — last confirmed live from PR #30 merge; EVAL-001 through EVAL-005 are not deployed. |
 | Neon dev bootstrap | Better Auth migrations/constraints and all three Prisma product migrations applied to branch `main` on 2026-11-21 by the API Render deploy; no production DB migrated. |
-| Overall status | ORG-009 and ORG-010 implementation, QA-023 browser coverage, and PRs #159–#163 relevant to invitation resend/admin are merged. Current main CI and Security passed after PR #163. Older open PRs #153/#154/#157 are stale/diverged and are not safe merge candidates as-is. GAP-006 policy choice remains with the owner. GAP-013 is resolved for development only. Production remains BLOCKED with 12 open release gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
+| Overall status | ORG-009/010, QA-023 and the PR #164 documentation close-out are merged. Main CI and Security passed after PR #164. Older open PRs #153/#154/#157 remain stale/diverged and are not safe merge candidates as-is. GAP-006 policy was approved on 2026-12-15; enforcement is pending manual repository-settings application and fresh read-back. GAP-013 is resolved for development only. Production remains BLOCKED with 12 open release gates; no production release, backup/restore proof, active production monitoring or independent security assessment is evidenced. |
 
 The repository's GitHub view exposes committed state only. It does not provide access to a local developer working tree, so local uncommitted changes cannot be assessed from this inspection.
 
@@ -1253,7 +1253,7 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - **Change:** Reconciled roadmap, handoff and known-issues status with QA-022 / PR #145 and its verified CI/security/review evidence.
 - **Boundary:** Documentation only. Production remains BLOCKED with all 12 production gates open.
 
-## Current chunk — GAP-006 Protect main ruleset read-back
+## Completed read-only chunk — GAP-006 Protect main ruleset read-back (PR #147)
 
 - **Baseline:** `main` at DOCS-002 merge `358cd4559edd2bb29e4e0f117940562351faf34a`.
 - **Verified ruleset:** Repository ruleset `Protect main` (ID `27913437`) is active for the default branch. It blocks branch deletion and non-fast-forward updates, requires pull requests, requires review-thread resolution, dismisses stale reviews, permits only merge commits, and strictly requires CI context `Verify workspace and local infrastructure config`. The PR rule enables extra approval for unattributed changes. No bypass actors are configured and the authenticated user cannot bypass the ruleset.
@@ -1293,6 +1293,12 @@ The workflow creates a non-empty, bot-authored documentation commit and dispatch
 - PR #161 merge `6d151bd1ee9514a8ee93ec3ad17b16fc47c27ea9`: exact-head CI [#48782803425](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48782803425) and Security [#48782803216](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48782803216) passed. Robin review workflow failed to complete; all 15 inline review threads are resolved.
 - Test-only scope; no runtime behavior, migration, live email, provider secret, production DB operation or deployment.
 
-## Next owner decision — GAP-006 main ruleset approval policy
+## GAP-006 approved policy — pending GitHub repository-settings application
 
-Obtain an explicit decision on whether to require one independent approval, Code Owner/last-push review and the Security scanning status check. No ruleset change is authorized by the completed read-back. Keep DEPLOY-006 production status **BLOCKED** until each of its 12 gates has timestamped evidence and a human go/no-go approval.
+- **Policy decision:** The repository administrator approved the stronger `Protect main` policy on 2026-12-15.
+- **Required changes:** Set required approving reviews to **1**; require approval of the most recent reviewable push; retain `Verify workspace and local infrastructure config` and add `Audit workspace dependencies` plus `CodeQL JavaScript and TypeScript` as required status checks.
+- **Code-owner review:** Keep disabled until valid `CODEOWNERS` ownership is established.
+- **Preserve existing protections:** stale-review dismissal, review-thread resolution, extra approval for unattributed changes, strict status-check enforcement, pull-request-only updates, deletion/non-fast-forward blocks, merge-only method and no bypass actors.
+- **Current verified enforcement:** A fresh ruleset read-back on 2026-12-15 still shows **0** required approvals, last-push approval disabled, and only `Verify workspace and local infrastructure config` required. The approved policy is therefore **not yet enforced**.
+- **Application boundary:** The connected GitHub integration supports ruleset reads but exposes no ruleset-write action. No live repository setting was changed. Apply the policy in [Protect main repository settings](https://github.com/armanpreet-singh/feature-flags-platform/rules/27913437), then perform a fresh ruleset read-back and record the resulting values before treating GAP-006 as complete.
+- **Release boundary:** DEPLOY-006 remains **BLOCKED** with all 12 production gates open; this policy decision does not authorize production provisioning, migration or release.

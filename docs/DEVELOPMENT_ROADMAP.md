@@ -7,8 +7,8 @@
 - **Last recorded development migration:** On 2026-11-21, the Render API deployment applied the then-existing Better Auth schema/constraints and three then-existing Prisma product migrations to Neon development branch `main`; Prisma Client generation and the schema check succeeded. The repository now contains additional Prisma migrations added after that date. Their current application state on Neon is not established by this inspection. CI remains isolated on disposable PostgreSQL; no production database was migrated.
 
 
-Last updated: 2026-12-12
-Status: ORG-009 invitation administration and index hardening are complete in merged PRs #152, #162 and #163; ORG-010 safe resend/durable outbox is complete in merged PRs #159 and #160; QA-023 cross-browser resend verification is complete in merged PR #161. The final ORG-009 index merge is `86693723ee66900a0f6599ba5bbcfd92ff3d2f80`. Post-merge main CI [#48953211057](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48953211057) and Security [#48953211053](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48953211053) passed. Robin provider failures did not produce review text for the latest implementation PRs; PR #163 has 0 unresolved inline threads. The next owner decision is whether to strengthen GAP-006 main ruleset review/security requirements. Production release readiness remains BLOCKED with 12 open gates.
+Last updated: 2026-12-15
+Status: ORG-009 invitation administration and index hardening are complete in merged PRs #152, #162 and #163; ORG-010 safe resend/durable outbox is complete in merged PRs #159 and #160; QA-023 cross-browser resend verification is complete in merged PR #161. Documentation close-out PR #164 is merged as `f7ed78feafa7c2071b0225697c9cd8770b3c597b`; post-merge main CI [#48960173827](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48960173827) and Security [#48960174126](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48960174126) passed. The repository administrator approved GAP-006's stronger ruleset policy on 2026-12-15; enforcement remains pending manual repository-settings application and fresh read-back. Production remains BLOCKED with all 12 gates open.
 
 ## Delivery rules
 
@@ -952,6 +952,12 @@ Only after the core platform is stable:
 - **Validation:** PR #161 merged as `6d151bd1ee9514a8ee93ec3ad17b16fc47c27ea9`. Exact-head CI [#48782803425](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48782803425) and Security [#48782803216](https://github.com/armanpreet-singh/feature-flags-platform/actions/runs/48782803216) passed. The Robin workflow did not complete successfully; all 15 inline review threads are resolved.
 - **Boundaries:** Test-only change. No runtime behavior, migration, live email, provider secret, production database operation or deployment.
 
-## Current next decision — GAP-006 main ruleset approval policy
+## GAP-006 owner-approved ruleset policy — enforcement pending
 
-The ruleset read-back is complete, but an owner decision is still required on whether to require at least one independent approving review, Code Owner/last-push review and Security scanning as a required check. Do not alter repository enforcement until that policy decision is explicit. DEPLOY-006 remains **BLOCKED** with all 12 production gates open.
+- **Policy decision:** The repository administrator approved the stronger `Protect main` policy on 2026-12-15.
+- **Required changes:** Set required approving reviews to **1**; require approval of the most recent reviewable push; retain `Verify workspace and local infrastructure config` and add `Audit workspace dependencies` plus `CodeQL JavaScript and TypeScript` as required status checks.
+- **Code-owner review:** Keep disabled until valid `CODEOWNERS` ownership is established.
+- **Preserve existing protections:** stale-review dismissal, review-thread resolution, extra approval for unattributed changes, strict status-check enforcement, pull-request-only updates, deletion/non-fast-forward blocks, merge-only method and no bypass actors.
+- **Current verified enforcement:** A fresh ruleset read-back on 2026-12-15 still shows **0** required approvals, last-push approval disabled, and only `Verify workspace and local infrastructure config` required. The approved policy is therefore **not yet enforced**.
+- **Application boundary:** The connected GitHub integration supports ruleset reads but exposes no ruleset-write action. No live repository setting was changed. Apply the policy in [Protect main repository settings](https://github.com/armanpreet-singh/feature-flags-platform/rules/27913437), then perform a fresh ruleset read-back and record the resulting values before treating GAP-006 as complete.
+- **Release boundary:** DEPLOY-006 remains **BLOCKED** with all 12 production gates open; this policy decision does not authorize production provisioning, migration or release.
