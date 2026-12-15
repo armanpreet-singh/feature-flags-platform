@@ -66,8 +66,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "${QA_023_DISPOSABLE_DATABASE_ACK:-}" = "true"
-          test "${QA_024_DISPOSABLE_DATABASE_ACK:-}" = "true"
+          if [[ "${QA_023_DISPOSABLE_DATABASE_ACK:-}" != "true" ]]; then
+            echo "QA_023_DISPOSABLE_DATABASE_ACK=true is required for disposable PostgreSQL invitation smoke tests." >&2
+            exit 1
+          fi
+          if [[ "${QA_024_DISPOSABLE_DATABASE_ACK:-}" != "true" ]]; then
+            echo "QA_024_DISPOSABLE_DATABASE_ACK=true is required for disposable PostgreSQL invitation cancellation smoke tests." >&2
+            exit 1
+          fi
 
       - name: Install dependencies from the committed lockfile
         run: pnpm install --frozen-lockfile --ignore-scripts
@@ -329,6 +335,8 @@ jobs:
           AUTH_TEST_BASE_URL: "http://127.0.0.1:4317"
           ORGANIZATION_INVITATION_EMAIL_MODE: "stub"
           PLATFORM_OPERATOR_USER_IDS: "invalid operator id"
+          QA_023_DISPOSABLE_DATABASE_ACK: "true"
+          QA_024_DISPOSABLE_DATABASE_ACK: "true"
         run: pnpm smoke
 
       - name: Build API container image
