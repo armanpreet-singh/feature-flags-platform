@@ -28,6 +28,8 @@ export function OrganizationManager({
 }: OrganizationManagerProps) {
   const router = useRouter();
   const [name, setName] = useState("");
+  // Mirror a successful session switch immediately; server-rendered props can lag the auth response.
+  const [selectedOrganizationId, setSelectedOrganizationId] = useState(activeOrganizationId);
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
   const [pending, setPending] = useState(false);
@@ -47,6 +49,7 @@ export function OrganizationManager({
         return;
       }
 
+      setSelectedOrganizationId(organizationId);
       setNotice("Active organization updated.");
       router.refresh();
     } catch {
@@ -78,6 +81,7 @@ export function OrganizationManager({
       const activeResult = await authClient.organization.setActive({
         organizationId: payload.id,
       });
+      if (!activeResult.error) setSelectedOrganizationId(payload.id);
       setName("");
       setSlug("");
       setSlugEdited(false);
@@ -112,7 +116,7 @@ export function OrganizationManager({
         ) : (
           <ul>
             {organizations.map((organization) => {
-              const active = organization.id === activeOrganizationId;
+              const active = organization.id === selectedOrganizationId;
               return (
                 <li className="organization-card" key={organization.id}>
                   <div className="organization-card-copy">
