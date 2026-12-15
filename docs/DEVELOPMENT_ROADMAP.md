@@ -961,3 +961,11 @@ Only after the core platform is stable:
 - **Current verified enforcement:** A fresh ruleset read-back on 2026-12-15 still shows **0** required approvals, last-push approval disabled, and only `Verify workspace and local infrastructure config` required. The approved policy is therefore **not yet enforced**.
 - **Application boundary:** The connected GitHub integration supports ruleset reads but exposes no ruleset-write action. No live repository setting was changed. Apply the policy in [Protect main repository settings](https://github.com/armanpreet-singh/feature-flags-platform/rules/27913437), then perform a fresh ruleset read-back and record the resulting values before treating GAP-006 as complete.
 - **Release boundary:** DEPLOY-006 remains **BLOCKED** with all 12 production gates open; this policy decision does not authorize production provisioning, migration or release.
+
+
+## QA-024 implementation — cross-browser pending-invitation cancellation lifecycle
+
+- **Scope:** Extend the existing loopback-only invitation browser journey to Chromium, Firefox and WebKit. Verify the two-step cancellation flow, prove `Keep invitation` leaves the database row pending, prove `Confirm cancellation` persists Better Auth status `canceled`, and confirm canceled rows stay absent after a full refresh while an unrelated pending invitation remains visible and actionable.
+- **Safety:** Require a separate QA-024 disposable-database acknowledgement in addition to the existing QA-023 gate. The harness continues to require loopback PostgreSQL, loopback web origin and deterministic stub email; fixture cleanup removes all test invitations, memberships, organization and identity.
+- **Validation:** PR #166 is open for review. Exact-head CI, Security and browser-engine results must pass before marking this chunk complete.
+- **Boundaries:** Test/CI/documentation only. No invitation runtime behavior, permissions, schema/migration, dependency, live email, provider secret, Neon/production database operation or deployment changes.
