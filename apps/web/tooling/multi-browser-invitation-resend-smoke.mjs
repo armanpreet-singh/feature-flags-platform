@@ -446,7 +446,7 @@ async function verifyResendJourney(page, engineName) {
 
 
 
-async function keepInvitation(page, email, engineName) {
+async function keepInvitation(page, email) {
   const card = invitationCard(page, email);
   await card.waitFor({ state: "visible", timeout: 30_000 });
   const cancelButton = card.getByRole("button", {
@@ -478,7 +478,7 @@ async function verifyInvitationPending(fixture, engineName) {
   );
 }
 
-async function performCancellation(page, email, engineName) {
+async function performCancellation(page, email) {
   const card = invitationCard(page, email);
   await card.getByRole("button", {
     name: "Cancel invitation for " + email,
@@ -542,9 +542,9 @@ async function verifyCancellationJourney(page, engineName) {
   await page.goto(new URL("/organizations", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("networkidle");
 
-  await keepInvitation(page, cancelEmail, engineName);
+  await keepInvitation(page, cancelEmail);
   await verifyInvitationPending(cancelFixture, engineName);
-  await performCancellation(page, cancelEmail, engineName);
+  await performCancellation(page, cancelEmail);
   await verifyDatabaseState(cancelFixture, keepFixture, engineName);
   await verifyCancellationRefresh(page, cancelEmail, keepEmail, engineName);
 }
