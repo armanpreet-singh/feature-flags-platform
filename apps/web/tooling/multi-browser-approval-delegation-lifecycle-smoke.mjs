@@ -178,6 +178,8 @@ async function activateOrganization(page) {
     });
   }
   await activeBadge.waitFor({ state: "visible", timeout: 60_000 });
+  // setActive triggers router.refresh(); settle the RSC navigation before the policy journey navigates again.
+  await page.waitForLoadState("networkidle");
 }
 
 async function waitForPolicy(pool) {
