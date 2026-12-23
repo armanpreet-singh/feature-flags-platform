@@ -41,25 +41,25 @@ export const PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY = `
     (i.indnkeyatts = 4) AS has_expected_key_column_count,
     -- The order and DESC flags below are validated against the real query.
     am.amname AS access_method,
-    -- indkey preserves key-attribute order; compare it with the query's equality/order columns.
+    -- indkey is int2vector; split its text form to preserve every key attribute and its order.
     ARRAY(
       SELECT attribute.attname::text
-      FROM unnest(i.indkey::smallint[]) WITH ORDINALITY AS key(attnum, ordinal)
+      FROM unnest(string_to_array(btrim(i.indkey::text), ' ')) WITH ORDINALITY AS key(attnum, ordinal)
       LEFT JOIN pg_attribute AS attribute
-        ON attribute.attrelid = i.indrelid AND attribute.attnum = key.attnum
+        ON attribute.attrelid = i.indrelid AND attribute.attnum = key.attnum::smallint
       ORDER BY key.ordinal
     ) AS column_names,
-    -- indoption bit 0 is INDOPTION_DESC; NULLS FIRST is not needed by this query.
+    -- indoption is int2vector; split it so DESC flags are checked for every key attribute.
     ARRAY(
       SELECT ((option_value::integer & 1) = 1)
-      FROM unnest(i.indoption::smallint[]) WITH ORDINALITY AS options(option_value, ordinal)
+      FROM unnest(string_to_array(btrim(i.indoption::text), ' ')) WITH ORDINALITY AS options(option_value, ordinal)
       ORDER BY ordinal
     ) AS descending,
-    -- Every indexed attribute must use its access method's default operator class.
+    -- indclass is oidvector; split it to validate the operator class for every key attribute.
     NOT EXISTS (
       SELECT 1
-      FROM unnest(i.indclass::oid[]) AS classes(class_oid)
-      JOIN pg_opclass AS opclass ON opclass.oid = class_oid
+      FROM unnest(string_to_array(btrim(i.indclass::text), ' ')) AS classes(class_oid)
+      JOIN pg_opclass AS opclass ON opclass.oid = class_oid::oid
       WHERE opclass.opcdefault IS NOT TRUE OR opclass.opcmethod <> am.oid
     ) AS has_default_operator_classes
   FROM pg_index AS i
