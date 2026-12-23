@@ -41,24 +41,24 @@ export const PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY = `
     (i.indnkeyatts = 4) AS has_expected_key_column_count,
     -- The order and DESC flags below are validated against the real query.
     am.amname AS access_method,
-    -- indkey is int2vector; split its text form to preserve every key attribute and its order.
+    -- indkey is int2vector; split its padded text form on whitespace to preserve every key attribute and its order.
     ARRAY(
       SELECT attribute.attname::text
-      FROM unnest(string_to_array(btrim(i.indkey::text), ' ')) WITH ORDINALITY AS key(attnum, ordinal)
+      FROM regexp_split_to_table(btrim(i.indkey::text), '[[:space:]]+') WITH ORDINALITY AS key(attnum, ordinal)
       LEFT JOIN pg_attribute AS attribute
         ON attribute.attrelid = i.indrelid AND attribute.attnum = key.attnum::smallint
       ORDER BY key.ordinal
     ) AS column_names,
-    -- indoption is int2vector; split it so DESC flags are checked for every key attribute.
+    -- indoption is int2vector; split its padded text form on whitespace so DESC flags are checked for every key attribute.
     ARRAY(
       SELECT ((option_value::integer & 1) = 1)
-      FROM unnest(string_to_array(btrim(i.indoption::text), ' ')) WITH ORDINALITY AS options(option_value, ordinal)
+      FROM regexp_split_to_table(btrim(i.indoption::text), '[[:space:]]+') WITH ORDINALITY AS options(option_value, ordinal)
       ORDER BY ordinal
     ) AS descending,
-    -- indclass is oidvector; split it to validate the operator class for every key attribute.
+    -- indclass is oidvector; split its padded text form on whitespace to validate every key attribute.
     NOT EXISTS (
       SELECT 1
-      FROM unnest(string_to_array(btrim(i.indclass::text), ' ')) AS classes(class_oid)
+      FROM regexp_split_to_table(btrim(i.indclass::text), '[[:space:]]+') AS classes(class_oid)
       JOIN pg_opclass AS opclass ON opclass.oid = class_oid::oid
       WHERE opclass.opcdefault IS NOT TRUE OR opclass.opcmethod <> am.oid
     ) AS has_default_operator_classes
