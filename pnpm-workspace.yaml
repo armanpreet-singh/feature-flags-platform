@@ -8,6 +8,7 @@ allowBuilds:
   'prisma@7.10.1': true
 
 overrides:
+  "mysql2": "3.25.0"
   "foreground-child>cross-spawn": "7.1.2"
   "@prisma/config>effect": "3.22.1"
   "@nestjs/cli>minimatch": "11.0.8"
