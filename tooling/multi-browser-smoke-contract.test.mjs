@@ -6,7 +6,7 @@ import test from "node:test";
 // scenario ordering. Runtime behavior is exercised by the browser smoke jobs;
 // update these guards alongside intentional smoke-runner refactors.
 
-const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers, operationsDashboardPage, authForm, operationsOperatorRunner, operationsOperatorFixture, operationsOperatorSetup, operationsMetricsRunner, emailVerificationFixture, invitationResendRunner, organizationManager] = await Promise.all([
+const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers, operationsDashboardPage, authForm, operationsOperatorRunner, operationsOperatorFixture, operationsOperatorSetup, operationsMetricsRunner, emailVerificationFixture, invitationResendRunner, organizationManager, pendingInvitationIndex] = await Promise.all([
   readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
   readFile(new URL("./smoke-apps.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-auth-smoke.mjs", import.meta.url), "utf8"),
@@ -27,6 +27,7 @@ const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPo
   readFile(new URL("../apps/web/tooling/email-verification-fixture.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-invitation-resend-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/components/organization-manager.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/tooling/pending-invitation-admin-index.mjs", import.meta.url), "utf8"),
 ]);
 
 test("CI installs exact-pinned Playwright binaries for all supported engines", () => {
@@ -496,6 +497,15 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
   assert.match(approvalDelegationRunner, /continuing with remaining engines/);
   assert.match(approvalDelegationRunner, /Cross-browser approval delegation smoke failed in/);
   assert.match(approvalDelegationRunner, /async function activateOrganization\(page\)[\s\S]*?await page\.waitForLoadState\("networkidle"\)[\s\S]*?switchButton\.click\(\)[\s\S]*?Active organization updated\./, "organization switching must wait for hydration and the client-side success notice");
+  const delegationActivationStart = approvalDelegationRunner.indexOf("async function activateOrganization(page) {");
+  const delegationActivationEnd = approvalDelegationRunner.indexOf("async function waitForPolicy(pool)", delegationActivationStart);
+  const delegationActivation = approvalDelegationRunner.slice(delegationActivationStart, delegationActivationEnd);
+  const activeOrganizationReady = delegationActivation.indexOf('await activeBadge.waitFor({ state: "visible"');
+  const refreshSettled = delegationActivation.indexOf('await page.waitForLoadState("networkidle");', activeOrganizationReady);
+  assert.ok(delegationActivationStart >= 0 && delegationActivationEnd > delegationActivationStart &&
+    activeOrganizationReady >= 0 && refreshSettled > activeOrganizationReady,
+  "the delegation runner must settle the active-organization RSC refresh before navigating to approval policy");
+
   assert.match(approvalDelegationRunner, /function findDelegationCard\(page, direction, status\)/);
   assert.match(approvalDelegationRunner, /findDelegationCard\(page, "Outgoing delegation", "Pending acceptance"\)/);
   assert.match(approvalDelegationRunner, /findDelegationCard\(page, "Incoming delegation", "Pending acceptance"\)/);
@@ -1040,4 +1050,12 @@ test("the invitation resend journey settles organization refresh before navigati
       activeBadge >= 0 && networkIdle > activeBadge,
     "the invitation runner must settle the active-organization RSC refresh before reloading organizations",
   );
+});
+
+test("pending-invitation catalog validation expands all PostgreSQL index vector attributes", () => {
+  assert.ok(pendingInvitationIndex.includes("string_to_array(btrim(i.indkey::text), ' ')"));
+  assert.ok(pendingInvitationIndex.includes("string_to_array(btrim(i.indoption::text), ' ')"));
+  assert.ok(pendingInvitationIndex.includes("string_to_array(btrim(i.indclass::text), ' ')"));
+  assert.ok(pendingInvitationIndex.includes("attribute.attnum = key.attnum::smallint"));
+  assert.ok(pendingInvitationIndex.includes("opclass.oid = class_oid::oid"));
 });
