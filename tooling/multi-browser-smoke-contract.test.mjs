@@ -504,7 +504,10 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
   const refreshSettled = delegationActivation.indexOf('await page.waitForLoadState("networkidle");', activeOrganizationReady);
   assert.ok(delegationActivationStart >= 0 && delegationActivationEnd > delegationActivationStart &&
     activeOrganizationReady >= 0 && refreshSettled > activeOrganizationReady,
-  "the delegation runner must settle the active-organization RSC refresh before navigating to approval policy");
+  "the delegation runner must settle the active-organization RSC refresh before navigating to approval policy");  assert.ok(delegationActivation.includes("page.waitForResponse("));
+  assert.ok(delegationActivation.includes("url.searchParams.has(\"_rsc\")"));
+  assert.ok(delegationActivation.includes("activeSessionOrganizationId"));
+  assert.ok(delegationActivation.includes("activeSessionOrganizationId,\n    organizationId"));
 
   assert.match(approvalDelegationRunner, /function findDelegationCard\(page, direction, status\)/);
   assert.match(approvalDelegationRunner, /findDelegationCard\(page, "Outgoing delegation", "Pending acceptance"\)/);
@@ -1053,9 +1056,9 @@ test("the invitation resend journey settles organization refresh before navigati
 });
 
 test("pending-invitation catalog validation expands all PostgreSQL index vector attributes", () => {
-  assert.ok(pendingInvitationIndex.includes("string_to_array(btrim(i.indkey::text), ' ')"));
-  assert.ok(pendingInvitationIndex.includes("string_to_array(btrim(i.indoption::text), ' ')"));
-  assert.ok(pendingInvitationIndex.includes("string_to_array(btrim(i.indclass::text), ' ')"));
+  assert.ok(pendingInvitationIndex.includes("regexp_split_to_table(btrim(i.indkey::text), '[[:space:]]+')"));
+  assert.ok(pendingInvitationIndex.includes("regexp_split_to_table(btrim(i.indoption::text), '[[:space:]]+')"));
+  assert.ok(pendingInvitationIndex.includes("regexp_split_to_table(btrim(i.indclass::text), '[[:space:]]+')"));
   assert.ok(pendingInvitationIndex.includes("attribute.attnum = key.attnum::smallint"));
   assert.ok(pendingInvitationIndex.includes("opclass.oid = class_oid::oid"));
 });
