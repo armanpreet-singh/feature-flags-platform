@@ -169,6 +169,15 @@ async function activateOrganization(page) {
   await card.waitFor({ state: "visible", timeout: 60_000 });
   const activeBadge = card.locator(".organization-active");
   if (!(await activeBadge.isVisible().catch(() => false))) {
+    const organizationRefresh = page.waitForResponse(
+      (response) => {
+        const url = new URL(response.url());
+        return response.request().method() === "GET" &&
+          url.pathname === "/organizations" &&
+          url.searchParams.has("_rsc");
+      },
+      { timeout: 30_000 },
+    );
     const switchButton = card.locator(".organization-switch");
     await switchButton.waitFor({ state: "visible", timeout: 60_000 });
     await switchButton.click();
@@ -176,9 +185,22 @@ async function activateOrganization(page) {
       state: "visible",
       timeout: 30_000,
     });
+    // The notice renders before router.refresh() is guaranteed to start.
+    // Observe its RSC response rather than a possibly premature network-idle gap.
+    await organizationRefresh;
   }
   await activeBadge.waitFor({ state: "visible", timeout: 60_000 });
-  // setActive triggers router.refresh(); settle the RSC navigation before the policy journey navigates again.
+  const activeSessionOrganizationId = await page.evaluate(async () => {
+    const response = await fetch("/api/auth/get-session", { credentials: "include" });
+    if (!response.ok) return null;
+    const session = await response.json();
+    return session?.session?.activeOrganizationId ?? null;
+  });
+  assert.equal(
+    activeSessionOrganizationId,
+    organizationId,
+    "Organization switch must persist the active organization on the authenticated session",
+  );
   await page.waitForLoadState("networkidle");
 }
 
