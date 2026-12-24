@@ -186,6 +186,8 @@ async function activateOrganization(page) {
     await card.locator(".organization-switch").click();
   }
   await active.waitFor({ state: "visible", timeout: 60_000 });
+  // setActive triggers router.refresh(); settle the RSC navigation before the resend journey navigates again.
+  await page.waitForLoadState("networkidle");
 }
 
 async function seedInvitation(email, expired) {

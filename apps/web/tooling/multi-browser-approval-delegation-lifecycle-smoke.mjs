@@ -5,6 +5,8 @@ import { realpath, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
 import { verifyAccountEmail } from "./email-verification-fixture.mjs";
+import { waitForActiveOrganizationSession, waitForOrganizationRouteRefresh } from "./multi-browser-organization-smoke-helpers.mjs";
+import { classifyRscStreamFailure } from "./multi-browser-rsc-stream-diagnostics.mjs";
 
 const expectedPlaywrightVersion = "1.65.2";
 const baseUrl = new URL(process.env.MULTI_BROWSER_BASE_URL ?? "http://127.0.0.1:4317");
@@ -59,6 +61,12 @@ function configureEngineFixture() {
   cleanupErrors.length = 0;
 }
 
+const rscFallbackPaths = new Set([
+  "/profile",
+  "/organizations",
+  "/dashboard/approvals",
+]);
+
 function knownWebKitDiagnostic(message) {
   const prefix = "/" + baseUrl.host + "/";
   const suffixText = " due to access control checks.";
@@ -69,6 +77,23 @@ function knownWebKitDiagnostic(message) {
     resource.startsWith("organizations?_rsc=") ||
     resource.startsWith("dashboard/approvals?_rsc=") ||
     resource.startsWith("dashboard/approvals?");
+}
+
+function knownRscFallbackPath(requestUrl) {
+  let url;
+  try {
+    url = new URL(requestUrl);
+  } catch {
+    return null;
+  }
+  if (
+    url.origin !== baseUrl.origin ||
+    !url.searchParams.has("_rsc") ||
+    !rscFallbackPaths.has(url.pathname)
+  ) {
+    return null;
+  }
+  return url.pathname;
 }
 
 async function register(page, name, email) {
@@ -168,16 +193,26 @@ async function activateOrganization(page) {
   });
   await card.waitFor({ state: "visible", timeout: 60_000 });
   const activeBadge = card.locator(".organization-active");
+  let organizationRefresh = null;
   if (!(await activeBadge.isVisible().catch(() => false))) {
     const switchButton = card.locator(".organization-switch");
     await switchButton.waitFor({ state: "visible", timeout: 60_000 });
+    // Register the origin- and route-scoped response before the click so the
+    // refresh cannot race the listener. The helper also accepts a full-document
+    // fallback if Next.js abandons the RSC stream.
+    organizationRefresh = waitForOrganizationRouteRefresh(page, baseUrl);
     await switchButton.click();
     await page.getByText("Active organization updated.", { exact: true }).waitFor({
       state: "visible",
       timeout: 30_000,
     });
+    const refreshResponse = await organizationRefresh;
+    assert.ok(refreshResponse.ok(), "Organization route refresh must complete successfully");
   }
   await activeBadge.waitFor({ state: "visible", timeout: 60_000 });
+  // The browser UI and canonical session are independent signals: both must
+  // confirm the selected tenant before this scenario advances.
+  await waitForActiveOrganizationSession(page, organizationId);
 }
 
 async function waitForPolicy(pool) {
@@ -293,6 +328,10 @@ async function runEngine(name, browserType) {
   const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5_000 });
   const pageErrors = [];
   const ignoredDiagnostics = [];
+  const failedRscRequests = [];
+  const successfulDocumentResponses = [];
+  const rscStreamFailures = [];
+  const rscRequestStarts = new Map();
   let primaryError = null;
   let resourceCleanupError = null;
 
@@ -302,8 +341,61 @@ async function runEngine(name, browserType) {
     page.on("pageerror", (error) => {
       if (name === "WebKit" && knownWebKitDiagnostic(error.message)) {
         ignoredDiagnostics.push(error.message);
+      } else if (
+        (name === "WebKit" && error.name === "TypeError" && error.message === "Load failed") ||
+        (name === "Firefox" && error.message === "Error in input stream")
+      ) {
+        // The current page URL can already have changed when a streamed RSC
+        // request errors. Keep the exception timestamp and in-flight request
+        // context; the final classifier will match it to the nearest failed
+        // same-origin RSC request instead of blaming the page URL.
+        rscStreamFailures.push({
+          message: error.message,
+          pagePath: new URL(page.url()).pathname,
+          at: Date.now(),
+          inFlightRscRequests: Array.from(rscRequestStarts.values()),
+        });
       } else {
         pageErrors.push(error.message);
+      }
+    });
+    page.on("request", (request) => {
+      if (!["Firefox", "WebKit"].includes(name)) return;
+      const pathname = knownRscFallbackPath(request.url());
+      if (pathname) rscRequestStarts.set(request, { pathname, startedAt: Date.now() });
+    });
+    page.on("requestfinished", (request) => {
+      rscRequestStarts.delete(request);
+    });
+    page.on("requestfailed", (request) => {
+      if (!["Firefox", "WebKit"].includes(name)) return;
+      const started = rscRequestStarts.get(request);
+      const pathname = started?.pathname ?? knownRscFallbackPath(request.url());
+      if (pathname) {
+        failedRscRequests.push({
+          pathname,
+          startedAt: started?.startedAt ?? null,
+          failedAt: Date.now(),
+        });
+      }
+      rscRequestStarts.delete(request);
+    });
+    page.on("response", (response) => {
+      if (
+        !["Firefox", "WebKit"].includes(name) ||
+        !response.ok() ||
+        !response.request().isNavigationRequest() ||
+        response.request().resourceType() !== "document"
+      ) {
+        return;
+      }
+      const url = new URL(response.url());
+      if (url.origin === baseUrl.origin && rscFallbackPaths.has(url.pathname)) {
+        successfulDocumentResponses.push({
+          pathname: url.pathname,
+          at: Date.now(),
+          status: response.status(),
+        });
       }
     });
 
@@ -513,11 +605,38 @@ async function runEngine(name, browserType) {
     await assertAudit(pool, replacementGrant.id, "approval.delegation.revoked", ownerId);
     console.log(name + ": lazy expiry persisted and audited; replacement slot was reusable and safely released");
 
+    for (const failure of rscStreamFailures) {
+      const classification = classifyRscStreamFailure({
+        failure,
+        failedRscRequests,
+        successfulDocumentResponses,
+      });
+      if (classification.kind === "same-route-fallback") {
+        ignoredDiagnostics.push(
+          name + " RSC stream on " + classification.requestPath +
+          " failed and recovered through its same-route document fallback (" + failure.message + ")",
+        );
+      } else if (classification.kind === "superseded-navigation") {
+        ignoredDiagnostics.push(
+          name + " RSC stream on " + classification.requestPath +
+          " was superseded by successful document navigation to " +
+          classification.navigationPath + " (" + failure.message + ")",
+        );
+      } else {
+        pageErrors.push(
+          "Unrecovered " + name + " RSC stream failure (" + failure.message +
+          ", page at error " + failure.pagePath +
+          ", correlated request " + (classification.requestPath ?? "none") +
+          ", delta " + (classification.correlationDeltaMs ?? "n/a") + "ms" +
+          ", " + classification.reason + ")",
+        );
+      }
+    }
     assert.deepEqual(pageErrors, [], name + " browser errors: " + pageErrors.join("; "));
 
     if (ignoredDiagnostics.length > 0) {
       console.log(name + ": ignored " + ignoredDiagnostics.length +
-        " narrowly scoped Next.js development-server diagnostic(s)");
+        " narrowly scoped, recovered Next.js development-server diagnostic(s)");
     }
     console.log(name + ": request, delegate acceptance, owner revocation and audit lifecycle passed");
   } catch (error) {

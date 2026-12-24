@@ -41,25 +41,28 @@ export const PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY = `
     (i.indnkeyatts = 4) AS has_expected_key_column_count,
     -- The order and DESC flags below are validated against the real query.
     am.amname AS access_method,
-    -- indkey preserves key-attribute order; compare it with the query's equality/order columns.
+    -- Expand indkey as its catalog vector and preserve key order explicitly.
     ARRAY(
       SELECT attribute.attname::text
-      FROM unnest(i.indkey::smallint[]) WITH ORDINALITY AS key(attnum, ordinal)
+      FROM unnest(i.indkey) WITH ORDINALITY AS key(attnum, ordinal)
+      -- Preserve every indkey position. Expression/system slots have no
+      -- pg_attribute row and must remain visible as NULL instead of vanishing
+      -- from the ordered catalog projection; indexprs rejects them explicitly.
       LEFT JOIN pg_attribute AS attribute
         ON attribute.attrelid = i.indrelid AND attribute.attnum = key.attnum
       ORDER BY key.ordinal
     ) AS column_names,
-    -- indoption bit 0 is INDOPTION_DESC; NULLS FIRST is not needed by this query.
+    -- Expand indoption as its catalog vector so DESC flags align with the ordered key attributes.
     ARRAY(
       SELECT ((option_value::integer & 1) = 1)
-      FROM unnest(i.indoption::smallint[]) WITH ORDINALITY AS options(option_value, ordinal)
+      FROM unnest(i.indoption) WITH ORDINALITY AS options(option_value, ordinal)
       ORDER BY ordinal
     ) AS descending,
-    -- Every indexed attribute must use its access method's default operator class.
+    -- Expand indclass as its catalog vector to validate every key's operator class.
     NOT EXISTS (
       SELECT 1
-      FROM unnest(i.indclass::oid[]) AS classes(class_oid)
-      JOIN pg_opclass AS opclass ON opclass.oid = class_oid
+      FROM unnest(i.indclass) WITH ORDINALITY AS classes(class_oid, ordinal)
+      JOIN pg_opclass AS opclass ON opclass.oid = classes.class_oid
       WHERE opclass.opcdefault IS NOT TRUE OR opclass.opcmethod <> am.oid
     ) AS has_default_operator_classes
   FROM pg_index AS i

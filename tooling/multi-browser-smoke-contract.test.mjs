@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { classifyRscStreamFailure } from "../apps/web/tooling/multi-browser-rsc-stream-diagnostics.mjs";
 
 // These are deliberately structural CI contracts for workflow wiring and smoke
 // scenario ordering. Runtime behavior is exercised by the browser smoke jobs;
 // update these guards alongside intentional smoke-runner refactors.
 
-const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers, operationsDashboardPage, authForm, operationsOperatorRunner, operationsOperatorFixture, operationsOperatorSetup, operationsMetricsRunner, emailVerificationFixture, invitationResendRunner] = await Promise.all([
+const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPolicyRunner, approvalLifecycleRunner, projectFlagLifecycleRunner, approvalDelegationRunner, approvalQuorumRunner, dashboardForms, approvalTestHelpers, operationsDashboardPage, authForm, operationsOperatorRunner, operationsOperatorFixture, operationsOperatorSetup, operationsMetricsRunner, emailVerificationFixture, invitationResendRunner, organizationManager, pendingInvitationIndex, organizationSmokeHelpers] = await Promise.all([
   readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
   readFile(new URL("./smoke-apps.sh", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-auth-smoke.mjs", import.meta.url), "utf8"),
@@ -26,6 +27,9 @@ const [workflow, smokeRunner, browserRunner, approvalDashboardRunner, approvalPo
   readFile(new URL("../apps/web/tooling/multi-browser-operations-metrics-smoke.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/email-verification-fixture.mjs", import.meta.url), "utf8"),
   readFile(new URL("../apps/web/tooling/multi-browser-invitation-resend-smoke.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/components/organization-manager.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/tooling/pending-invitation-admin-index.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../apps/web/tooling/multi-browser-organization-smoke-helpers.mjs", import.meta.url), "utf8"),
 ]);
 
 test("CI installs exact-pinned Playwright binaries for all supported engines", () => {
@@ -132,11 +136,16 @@ test("the cross-browser approval-policy smoke is wired into the disposable app h
   const policyOrganizationEnd = approvalPolicyRunner.indexOf("async function runEngine(", policyOrganizationStart);
   const policyOrganization = approvalPolicyRunner.slice(policyOrganizationStart, policyOrganizationEnd);
   assert.ok(policyOrganizationStart >= 0 && policyOrganizationEnd > policyOrganizationStart);
-  assert.ok(policyOrganization.includes('fetch("/api/organizations", { credentials: "include" })'));
-  assert.ok(policyOrganization.includes("polling: 250"));
-  assert.ok(policyOrganization.includes("organizationHandle.jsonValue()"));
-  assert.ok(!policyOrganization.includes("Organization created. You are its owner."),
-    "the policy smoke must synchronize on the persisted organization, not transient notice text");
+  assert.match(policyOrganization, /page\.waitForFunction\(\s*async \(expectedName\) =>/);
+  assert.match(policyOrganization, /organizations\.find\(\(item\) => item\?\.name === expectedName\)/);
+  assert.match(policyOrganization, /typeof organization\?\.id !== "string" \|\| organization\.id\.trim\(\)\.length === 0/);
+  assert.match(policyOrganization, /return \{ id: organization\.id, name: organization\.name \}/);
+  assert.match(policyOrganization, /persistedOrganization\.name, organizationName/);
+  assert.match(policyOrganization, /organizationId\.trim\(\)\.length > 0/);
+  assert.match(policyOrganization, /polling: 250/);
+  assert.match(policyOrganization, /persistedOrganizationHandle\.jsonValue\(\)/);
+  assert.ok(!policyOrganization.includes("page.evaluate"),
+    "the persisted organization ID must come from the retrying API wait, not a separate one-shot fetch");
   assert.match(approvalPolicyRunner, /organizationCard\.locator\("\.organization-active"\)/);
   assert.match(approvalPolicyRunner, /if \(!\(await activeBadge\.isVisible\(\)\.catch\(\(\) => false\)\)\)/);
   assert.match(approvalPolicyRunner, /for \(const engine of engines\)/);
@@ -201,6 +210,29 @@ test("the cross-browser approval lifecycle smoke is wired into the disposable ap
   assert.ok(approvalLifecycleRunner.includes("async function signOut(page, email)"));
   assert.ok(approvalLifecycleRunner.includes("await signOut(page, ownerEmail);"));
   assert.ok(approvalLifecycleRunner.includes("await signOut(page, adminEmail);"));
+  assert.ok(organizationManager.includes('from "@/lib/organization-selection-state.mjs"'),
+    "the organization manager must wire the tested selection state reducer");
+  assert.ok(organizationManager.includes("organizationSelectionReducer"));
+  assert.ok(organizationManager.includes("dispatchOrganizationSelection"));
+  assert.match(organizationSmokeHelpers, /page\.waitForResponse\(/);
+  assert.match(organizationSmokeHelpers, /url\.searchParams\.has\("_rsc"\)/);
+  assert.match(organizationSmokeHelpers, /request\.resourceType\(\) === "document"/);
+  assert.match(organizationSmokeHelpers, /waitForFunction\([\s\S]*?polling: 250/);
+  assert.match(organizationSmokeHelpers, /api\/auth\/get-session/);
+  assert.match(approvalLifecycleRunner, /waitForActiveOrganizationSession\(page, organizationId\)/);
+  assert.match(approvalPolicyRunner, /waitForActiveOrganizationSession\(page, organizationId\)/);
+  const lifecycleActivationStart = approvalLifecycleRunner.indexOf("async function activateOrganization");
+  const lifecycleActivationEnd = approvalLifecycleRunner.indexOf("\nasync function ensureAccounts", lifecycleActivationStart);
+  const lifecycleActivation = approvalLifecycleRunner.slice(lifecycleActivationStart, lifecycleActivationEnd);
+  assert.ok(lifecycleActivationStart >= 0 && lifecycleActivationEnd > lifecycleActivationStart);
+  assert.ok(lifecycleActivation.includes("waitForOrganizationRouteRefresh(page, baseUrl)"));
+  assert.ok(!lifecycleActivation.includes('waitForLoadState("networkidle")'));
+  const policyActivationStart = approvalPolicyRunner.indexOf("async function activateOrganization");
+  const policyActivationEnd = approvalPolicyRunner.indexOf("\nasync function waitForOwnerPolicy", policyActivationStart);
+  const policyActivation = approvalPolicyRunner.slice(policyActivationStart, policyActivationEnd);
+  assert.ok(policyActivationStart >= 0 && policyActivationEnd > policyActivationStart);
+  assert.ok(policyActivation.includes("waitForOrganizationRouteRefresh(page, baseUrl)"));
+  assert.ok(!policyActivation.includes('waitForLoadState("networkidle")'));
   assert.ok(approvalLifecycleRunner.includes("page.getByRole(\"button\", {"));
   assert.ok(approvalLifecycleRunner.includes("assert.equal(rejectionRequest.decided_by, null)"));
   assert.ok(approvalLifecycleRunner.includes("assert.equal(rejectionRequest.decided_at, null)"));
@@ -473,6 +505,28 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
   assert.match(approvalDelegationRunner, /continuing with remaining engines/);
   assert.match(approvalDelegationRunner, /Cross-browser approval delegation smoke failed in/);
   assert.match(approvalDelegationRunner, /async function activateOrganization\(page\)[\s\S]*?await page\.waitForLoadState\("networkidle"\)[\s\S]*?switchButton\.click\(\)[\s\S]*?Active organization updated\./, "organization switching must wait for hydration and the client-side success notice");
+  const delegationActivationStart = approvalDelegationRunner.indexOf("async function activateOrganization(page) {");
+  const delegationActivationEnd = approvalDelegationRunner.indexOf("async function waitForPolicy(pool)", delegationActivationStart);
+  const delegationActivation = approvalDelegationRunner.slice(delegationActivationStart, delegationActivationEnd);
+  const activeOrganizationReady = delegationActivation.indexOf('await activeBadge.waitFor({ state: "visible"');
+  const refreshRegistered = delegationActivation.indexOf("waitForOrganizationRouteRefresh(page, baseUrl)");
+  const refreshSettled = delegationActivation.indexOf("const refreshResponse = await organizationRefresh;");
+  const refreshValidated = delegationActivation.indexOf("assert.ok(refreshResponse.ok()");
+  const sessionConfirmed = delegationActivation.indexOf("await waitForActiveOrganizationSession(page, organizationId)");
+  assert.ok(
+    delegationActivationStart >= 0 && delegationActivationEnd > delegationActivationStart &&
+      refreshRegistered >= 0 && refreshSettled > refreshRegistered &&
+      refreshValidated > refreshSettled && activeOrganizationReady > refreshValidated &&
+      sessionConfirmed > activeOrganizationReady,
+    "the delegation runner must validate the organization route refresh and canonical session before navigating to approval policy",
+  );
+  assert.ok(approvalDelegationRunner.includes("waitForOrganizationRouteRefresh"));
+  assert.ok(approvalDelegationRunner.includes("waitForActiveOrganizationSession"));
+  assert.ok(organizationSmokeHelpers.includes("export function waitForOrganizationRouteRefresh"));
+  assert.ok(organizationSmokeHelpers.includes("export async function waitForActiveOrganizationSession"));
+  assert.ok(!delegationActivation.slice(activeOrganizationReady).includes('waitForLoadState("networkidle")'),
+    "the delegation runner must not use a later network-idle gap as a proxy for persisted active-organization state");
+
   assert.match(approvalDelegationRunner, /function findDelegationCard\(page, direction, status\)/);
   assert.match(approvalDelegationRunner, /findDelegationCard\(page, "Outgoing delegation", "Pending acceptance"\)/);
   assert.match(approvalDelegationRunner, /findDelegationCard\(page, "Incoming delegation", "Pending acceptance"\)/);
@@ -978,4 +1032,127 @@ test("QA-024 verifies invitation cancellation confirmation and persistence acros
   assert.match(invitationResendRunner, /canceled\.rows\[0\]\.status,\s*"canceled"/);
   assert.match(invitationResendRunner, /kept\.rows\[0\]\.status,\s*"pending"/);
   assert.match(invitationResendRunner, /Cross-browser organization invitation resend and cancellation smoke passed/);
+});
+
+test("the quorum journey waits for organization refresh before its next browser navigation", () => {
+  const activationStart = approvalQuorumRunner.indexOf("async function activateOrganization(page) {");
+  const activationEnd = approvalQuorumRunner.indexOf("async function waitForPolicy", activationStart + 1);
+  const activation = approvalQuorumRunner.slice(activationStart, activationEnd);
+  const activeBadge = activation.indexOf('await activeBadge.waitFor({ state: "visible"');
+  const networkIdle = activation.indexOf('await page.waitForLoadState("networkidle")');
+  assert.ok(
+    activationStart >= 0 && activationEnd > activationStart &&
+      activeBadge >= 0 && networkIdle > activeBadge,
+    "the quorum runner must let the active-organization RSC refresh settle before navigating again",
+  );
+});
+
+test("the project and flag lifecycle waits for organization page navigation to settle", () => {
+  const activationStart = projectFlagLifecycleRunner.indexOf("async function activateOrganization(page) {");
+  const activationEnd = projectFlagLifecycleRunner.indexOf("async function runEngine", activationStart + 1);
+  const activation = projectFlagLifecycleRunner.slice(activationStart, activationEnd);
+  const activeBadge = activation.indexOf('await activeBadge.waitFor({ state: "visible"');
+  const networkIdle = activation.indexOf('await page.waitForLoadState("networkidle")');
+  assert.ok(
+    activationStart >= 0 && activationEnd > activationStart &&
+      activeBadge >= 0 && networkIdle > activeBadge,
+    "the project/flag runner must settle the organization page before dashboard navigation",
+  );
+});
+
+test("the invitation resend journey settles organization refresh before navigating to invitation cards", () => {
+  const activationStart = invitationResendRunner.indexOf("async function activateOrganization(page) {");
+  const activationEnd = invitationResendRunner.indexOf("async function seedInvitation", activationStart + 1);
+  const activation = invitationResendRunner.slice(activationStart, activationEnd);
+  const activeBadge = activation.indexOf('await active.waitFor({ state: "visible"');
+  const networkIdle = activation.indexOf('await page.waitForLoadState("networkidle")');
+  assert.ok(
+    activationStart >= 0 && activationEnd > activationStart &&
+      activeBadge >= 0 && networkIdle > activeBadge,
+    "the invitation runner must settle the active-organization RSC refresh before reloading organizations",
+  );
+});
+
+test("pending-invitation catalog validation expands PostgreSQL index vectors in key order", () => {
+  assert.ok(pendingInvitationIndex.includes("FROM unnest(i.indkey) WITH ORDINALITY AS key(attnum, ordinal)"));
+  assert.ok(pendingInvitationIndex.includes("FROM unnest(i.indoption) WITH ORDINALITY AS options(option_value, ordinal)"));
+  assert.ok(pendingInvitationIndex.includes("FROM unnest(i.indclass) WITH ORDINALITY AS classes(class_oid, ordinal)"));
+  assert.ok(pendingInvitationIndex.includes("LEFT JOIN pg_attribute AS attribute"));
+  assert.ok(pendingInvitationIndex.includes("attribute.attnum = key.attnum"));
+  assert.ok(pendingInvitationIndex.includes("ORDER BY key.ordinal"));
+  assert.ok(pendingInvitationIndex.includes("(i.indexprs IS NULL) AS has_no_expressions"));
+  assert.ok(pendingInvitationIndex.includes("opclass.oid = classes.class_oid"));
+  assert.ok(!pendingInvitationIndex.includes("regexp_split_to_table"));
+});
+
+test("approval lifecycle smoke correlates WebKit and Firefox RSC errors with real request recovery", () => {
+  assert.ok(approvalLifecycleRunner.includes("classifyRscStreamFailure"));
+  assert.ok(approvalLifecycleRunner.includes("function knownRscFallbackPath(requestUrl)"));
+  assert.ok(approvalLifecycleRunner.includes('url.searchParams.has("_rsc")'));
+  assert.ok(approvalLifecycleRunner.includes('page.on("request"'));
+  assert.ok(approvalLifecycleRunner.includes('page.on("requestfailed"'));
+  assert.ok(approvalLifecycleRunner.includes('page.on("requestfinished"'));
+  assert.ok(approvalLifecycleRunner.includes('page.on("response"'));
+  assert.ok(approvalLifecycleRunner.includes("successfulDocumentResponses"));
+  assert.ok(approvalLifecycleRunner.includes("failedRscRequests"));
+  assert.ok(approvalLifecycleRunner.includes('error.message === "Load failed"'));
+  assert.ok(approvalLifecycleRunner.includes('error.message === "Error in input stream"'));
+  assert.ok(approvalLifecycleRunner.includes("Unrecovered"));
+  assert.ok(!approvalLifecycleRunner.includes("pageErrors.push(error.message);\n    });"),
+    "the lifecycle smoke must classify known stream failures before treating them as fatal");
+});
+
+test("approval delegation smoke correlates RSC failures with exact requests and safe navigation recovery", () => {
+  assert.ok(approvalDelegationRunner.includes("classifyRscStreamFailure"));
+  assert.ok(approvalDelegationRunner.includes("waitForOrganizationRouteRefresh(page, baseUrl)"));
+  assert.ok(approvalDelegationRunner.includes("waitForActiveOrganizationSession(page, organizationId)"));
+  assert.ok(approvalDelegationRunner.includes('page.on("request"'));
+  assert.ok(approvalDelegationRunner.includes('page.on("requestfailed"'));
+  assert.ok(approvalDelegationRunner.includes('page.on("requestfinished"'));
+  assert.ok(approvalDelegationRunner.includes('page.on("response"'));
+  assert.ok(approvalDelegationRunner.includes("rscRequestStarts"));
+  assert.ok(approvalDelegationRunner.includes("failedAt: Date.now()"));
+  assert.ok(approvalDelegationRunner.includes("successfulDocumentResponses"));
+  assert.ok(approvalDelegationRunner.includes('error.message === "Load failed"'));
+  assert.ok(approvalDelegationRunner.includes('error.message === "Error in input stream"'));
+  assert.ok(approvalDelegationRunner.includes('name === "Firefox"'));
+  assert.ok(!approvalDelegationRunner.includes('Math.abs(request.at - failure.at) <= 15_000'));
+  assert.ok(!approvalDelegationRunner.includes('await page.waitForLoadState("networkidle");\n}\n\nasync function waitForPolicy'),
+    "organization activation must use explicit route/session signals, not networkidle");
+});
+
+test("RSC failure classification accepts only a correlated same-route fallback or a superseding app navigation", () => {
+  const failure = { at: 10_000 };
+  const failedRscRequests = [{ pathname: "/organizations", failedAt: 10_100 }];
+  const sameRoute = classifyRscStreamFailure({
+    failure,
+    failedRscRequests,
+    successfulDocumentResponses: [{ pathname: "/organizations", at: 10_500 }],
+  });
+  assert.equal(sameRoute.kind, "same-route-fallback");
+
+  const superseded = classifyRscStreamFailure({
+    failure,
+    failedRscRequests,
+    successfulDocumentResponses: [{ pathname: "/dashboard/approvals", at: 10_700 }],
+  });
+  assert.equal(superseded.kind, "superseded-navigation");
+  assert.equal(superseded.requestPath, "/organizations");
+  assert.equal(superseded.navigationPath, "/dashboard/approvals");
+
+  const unrelatedFailure = classifyRscStreamFailure({
+    failure,
+    failedRscRequests: [{ pathname: "/profile", failedAt: 16_000 }],
+    successfulDocumentResponses: [{ pathname: "/dashboard/approvals", at: 16_500 }],
+  });
+  assert.equal(unrelatedFailure.kind, "unrecovered");
+  assert.match(unrelatedFailure.reason, /no failed same-origin RSC request/);
+
+  const staleDocument = classifyRscStreamFailure({
+    failure,
+    failedRscRequests,
+    successfulDocumentResponses: [{ pathname: "/organizations", at: 9_900 }],
+  });
+  assert.equal(staleDocument.kind, "unrecovered");
+  assert.match(staleDocument.reason, /no successful document navigation/);
 });

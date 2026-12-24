@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useReducer, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { authClient } from "@/lib/auth-client";
 import { slugifyOrganizationName } from "@/lib/organization-input.mjs";
+import { organizationSelectionReducer } from "@/lib/organization-selection-state.mjs";
 
 interface OrganizationSummary {
   readonly id: string;
@@ -28,6 +29,18 @@ export function OrganizationManager({
 }: OrganizationManagerProps) {
   const router = useRouter();
   const [name, setName] = useState("");
+  const [selectionState, dispatchOrganizationSelection] = useReducer(
+    organizationSelectionReducer,
+    { selectedOrganizationId: activeOrganizationId },
+  );
+  // Reconcile local selection whenever the server reports a new active tenant.
+  useEffect(() => {
+    dispatchOrganizationSelection({
+      type: "server-organization-changed",
+      organizationId: activeOrganizationId,
+    });
+  }, [activeOrganizationId]);
+  const selectedOrganizationId = selectionState.selectedOrganizationId;
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
   const [pending, setPending] = useState(false);
@@ -42,6 +55,11 @@ export function OrganizationManager({
 
     try {
       const result = await authClient.organization.setActive({ organizationId });
+      dispatchOrganizationSelection({
+        type: "activation-completed",
+        organizationId,
+        succeeded: !result.error,
+      });
       if (result.error) {
         setError("We could not switch organizations. Refresh and try again.");
         return;
@@ -78,6 +96,11 @@ export function OrganizationManager({
       const activeResult = await authClient.organization.setActive({
         organizationId: payload.id,
       });
+      dispatchOrganizationSelection({
+        type: "activation-completed",
+        organizationId: payload.id,
+        succeeded: !activeResult.error,
+      });
       setName("");
       setSlug("");
       setSlugEdited(false);
@@ -112,7 +135,7 @@ export function OrganizationManager({
         ) : (
           <ul>
             {organizations.map((organization) => {
-              const active = organization.id === activeOrganizationId;
+              const active = organization.id === selectedOrganizationId;
               return (
                 <li className="organization-card" key={organization.id}>
                   <div className="organization-card-copy">
