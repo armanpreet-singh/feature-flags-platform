@@ -190,7 +190,7 @@ async function activateOrganization(page, expectedName) {
   await activeBadge.waitFor({ state: "visible", timeout: 60_000 });
   if (organizationRefresh) {
     const refreshResponse = await organizationRefresh;
-    assert.ok(refreshResponse.ok(), name + " organization route refresh must succeed");
+    assert.ok(refreshResponse.ok(), expectedName + " organization route refresh must succeed");
   }
   await waitForActiveOrganizationSession(page, organizationId);
 }
