@@ -59,6 +59,12 @@ function configureEngineFixture() {
   cleanupErrors.length = 0;
 }
 
+const webKitRscFallbackPaths = new Set([
+  "/profile",
+  "/organizations",
+  "/dashboard/approvals",
+]);
+
 function knownWebKitDiagnostic(message) {
   const prefix = "/" + baseUrl.host + "/";
   const suffixText = " due to access control checks.";
@@ -69,6 +75,23 @@ function knownWebKitDiagnostic(message) {
     resource.startsWith("organizations?_rsc=") ||
     resource.startsWith("dashboard/approvals?_rsc=") ||
     resource.startsWith("dashboard/approvals?");
+}
+
+function knownWebKitRscFallbackPath(requestUrl) {
+  let url;
+  try {
+    url = new URL(requestUrl);
+  } catch {
+    return null;
+  }
+  if (
+    url.origin !== baseUrl.origin ||
+    !url.searchParams.has("_rsc") ||
+    !webKitRscFallbackPaths.has(url.pathname)
+  ) {
+    return null;
+  }
+  return url.pathname;
 }
 
 async function register(page, name, email) {
@@ -317,6 +340,9 @@ async function runEngine(name, browserType) {
   const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5_000 });
   const pageErrors = [];
   const ignoredDiagnostics = [];
+  const failedRscRequests = [];
+  const successfulDocumentResponses = [];
+  const webkitLoadFailures = [];
   let primaryError = null;
   let resourceCleanupError = null;
 
@@ -326,8 +352,42 @@ async function runEngine(name, browserType) {
     page.on("pageerror", (error) => {
       if (name === "WebKit" && knownWebKitDiagnostic(error.message)) {
         ignoredDiagnostics.push(error.message);
+      } else if (
+        name === "WebKit" &&
+        error.name === "TypeError" &&
+        error.message === "Load failed"
+      ) {
+        webkitLoadFailures.push({
+          pathname: new URL(page.url()).pathname,
+          at: Date.now(),
+        });
       } else {
         pageErrors.push(error.message);
+      }
+    });
+    page.on("requestfailed", (request) => {
+      if (name !== "WebKit") return;
+      const pathname = knownWebKitRscFallbackPath(request.url());
+      if (pathname) {
+        failedRscRequests.push({ pathname, at: Date.now() });
+      }
+    });
+    page.on("response", (response) => {
+      if (
+        name !== "WebKit" ||
+        !response.ok() ||
+        !response.request().isNavigationRequest() ||
+        response.request().resourceType() !== "document"
+      ) {
+        return;
+      }
+      const url = new URL(response.url());
+      if (url.origin === baseUrl.origin && webKitRscFallbackPaths.has(url.pathname)) {
+        successfulDocumentResponses.push({
+          pathname: url.pathname,
+          at: Date.now(),
+          status: response.status(),
+        });
       }
     });
 
@@ -537,11 +597,30 @@ async function runEngine(name, browserType) {
     await assertAudit(pool, replacementGrant.id, "approval.delegation.revoked", ownerId);
     console.log(name + ": lazy expiry persisted and audited; replacement slot was reusable and safely released");
 
+    for (const failure of webkitLoadFailures) {
+      const failedRscRequest = failedRscRequests.some((request) =>
+        request.pathname === failure.pathname && request.at <= failure.at
+      );
+      const recoveredDocumentNavigation = successfulDocumentResponses.some((response) =>
+        response.pathname === failure.pathname && response.at >= failure.at
+      );
+      if (failedRscRequest && recoveredDocumentNavigation) {
+        ignoredDiagnostics.push(
+          "WebKit RSC fetch on " + failure.pathname + " failed and recovered through a successful document navigation",
+        );
+      } else {
+        pageErrors.push(
+          "Unrecovered WebKit Load failed on " + failure.pathname +
+          " (failed RSC request: " + failedRscRequest +
+          ", successful document fallback: " + recoveredDocumentNavigation + ")",
+        );
+      }
+    }
     assert.deepEqual(pageErrors, [], name + " browser errors: " + pageErrors.join("; "));
 
     if (ignoredDiagnostics.length > 0) {
       console.log(name + ": ignored " + ignoredDiagnostics.length +
-        " narrowly scoped Next.js development-server diagnostic(s)");
+        " narrowly scoped, recovered Next.js development-server diagnostic(s)");
     }
     console.log(name + ": request, delegate acceptance, owner revocation and audit lifecycle passed");
   } catch (error) {
