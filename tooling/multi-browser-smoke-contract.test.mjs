@@ -1055,10 +1055,21 @@ test("the invitation resend journey settles organization refresh before navigati
   );
 });
 
-test("pending-invitation catalog validation expands all PostgreSQL index vector attributes", () => {
-  assert.ok(pendingInvitationIndex.includes("regexp_split_to_table(btrim(i.indkey::text), '[[:space:]]+')"));
-  assert.ok(pendingInvitationIndex.includes("regexp_split_to_table(btrim(i.indoption::text), '[[:space:]]+')"));
-  assert.ok(pendingInvitationIndex.includes("regexp_split_to_table(btrim(i.indclass::text), '[[:space:]]+')"));
-  assert.ok(pendingInvitationIndex.includes("attribute.attnum = key.attnum::smallint"));
-  assert.ok(pendingInvitationIndex.includes("opclass.oid = class_oid::oid"));
+test("pending-invitation catalog validation expands PostgreSQL index vectors in key order", () => {
+  assert.ok(pendingInvitationIndex.includes("FROM unnest(i.indkey) WITH ORDINALITY AS key(attnum, ordinal)"));
+  assert.ok(pendingInvitationIndex.includes("FROM unnest(i.indoption) WITH ORDINALITY AS options(option_value, ordinal)"));
+  assert.ok(pendingInvitationIndex.includes("FROM unnest(i.indclass) WITH ORDINALITY AS classes(class_oid, ordinal)"));
+  assert.ok(pendingInvitationIndex.includes("attribute.attnum = key.attnum"));
+  assert.ok(pendingInvitationIndex.includes("opclass.oid = classes.class_oid"));
+  assert.ok(!pendingInvitationIndex.includes("regexp_split_to_table"));
+});
+
+test("approval delegation smoke ignores only WebKit RSC failures with a successful same-route fallback", () => {
+  assert.ok(approvalDelegationRunner.includes("function knownWebKitRscFallbackPath(requestUrl)"));
+  assert.ok(approvalDelegationRunner.includes('url.searchParams.has("_rsc")'));
+  assert.ok(approvalDelegationRunner.includes('page.on("requestfailed"'));
+  assert.ok(approvalDelegationRunner.includes('page.on("response"'));
+  assert.ok(approvalDelegationRunner.includes("successfulDocumentResponses"));
+  assert.ok(approvalDelegationRunner.includes("recoveredDocumentNavigation"));
+  assert.ok(approvalDelegationRunner.includes('error.message === "Load failed"'));
 });
