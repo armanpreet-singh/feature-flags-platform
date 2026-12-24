@@ -45,7 +45,10 @@ export const PENDING_INVITATION_ADMIN_INDEX_CATALOG_QUERY = `
     ARRAY(
       SELECT attribute.attname::text
       FROM unnest(i.indkey) WITH ORDINALITY AS key(attnum, ordinal)
-      JOIN pg_attribute AS attribute
+      -- Preserve every indkey position. Expression/system slots have no
+      -- pg_attribute row and must remain visible as NULL instead of vanishing
+      -- from the ordered catalog projection; indexprs rejects them explicitly.
+      LEFT JOIN pg_attribute AS attribute
         ON attribute.attrelid = i.indrelid AND attribute.attnum = key.attnum
       ORDER BY key.ordinal
     ) AS column_names,
