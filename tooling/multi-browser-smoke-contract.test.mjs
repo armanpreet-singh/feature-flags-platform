@@ -1077,7 +1077,10 @@ test("pending-invitation catalog validation expands PostgreSQL index vectors in 
   assert.ok(pendingInvitationIndex.includes("FROM unnest(i.indkey) WITH ORDINALITY AS key(attnum, ordinal)"));
   assert.ok(pendingInvitationIndex.includes("FROM unnest(i.indoption) WITH ORDINALITY AS options(option_value, ordinal)"));
   assert.ok(pendingInvitationIndex.includes("FROM unnest(i.indclass) WITH ORDINALITY AS classes(class_oid, ordinal)"));
+  assert.ok(pendingInvitationIndex.includes("LEFT JOIN pg_attribute AS attribute"));
   assert.ok(pendingInvitationIndex.includes("attribute.attnum = key.attnum"));
+  assert.ok(pendingInvitationIndex.includes("ORDER BY key.ordinal"));
+  assert.ok(pendingInvitationIndex.includes("(i.indexprs IS NULL) AS has_no_expressions"));
   assert.ok(pendingInvitationIndex.includes("opclass.oid = classes.class_oid"));
   assert.ok(!pendingInvitationIndex.includes("regexp_split_to_table"));
 });
