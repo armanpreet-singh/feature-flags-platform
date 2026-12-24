@@ -136,7 +136,7 @@ test("the cross-browser approval-policy smoke is wired into the disposable app h
   const policyOrganization = approvalPolicyRunner.slice(policyOrganizationStart, policyOrganizationEnd);
   assert.ok(policyOrganizationStart >= 0 && policyOrganizationEnd > policyOrganizationStart);
   assert.match(policyOrganization, /page\.waitForFunction\(\s*async \(expectedName\) =>/);
-  assert.match(policyOrganization, /organization\.name === expectedName/);
+  assert.match(policyOrganization, /organizations\.find\(\(item\) => item\?\.name === expectedName\)/);
   assert.match(policyOrganization, /typeof organization\?\.id === "string"/);
   assert.match(policyOrganization, /organizationId\.trim\(\)\.length > 0/);
   assert.match(policyOrganization, /polling: 250/);
