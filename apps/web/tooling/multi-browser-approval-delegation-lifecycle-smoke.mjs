@@ -59,7 +59,7 @@ function configureEngineFixture() {
   cleanupErrors.length = 0;
 }
 
-const webKitRscFallbackPaths = new Set([
+const rscFallbackPaths = new Set([
   "/profile",
   "/organizations",
   "/dashboard/approvals",
@@ -77,7 +77,7 @@ function knownWebKitDiagnostic(message) {
     resource.startsWith("dashboard/approvals?");
 }
 
-function knownWebKitRscFallbackPath(requestUrl) {
+function knownRscFallbackPath(requestUrl) {
   let url;
   try {
     url = new URL(requestUrl);
@@ -87,7 +87,7 @@ function knownWebKitRscFallbackPath(requestUrl) {
   if (
     url.origin !== baseUrl.origin ||
     !url.searchParams.has("_rsc") ||
-    !webKitRscFallbackPaths.has(url.pathname)
+    !rscFallbackPaths.has(url.pathname)
   ) {
     return null;
   }
@@ -342,7 +342,7 @@ async function runEngine(name, browserType) {
   const ignoredDiagnostics = [];
   const failedRscRequests = [];
   const successfulDocumentResponses = [];
-  const webkitLoadFailures = [];
+  const rscStreamFailures = [];
   let primaryError = null;
   let resourceCleanupError = null;
 
@@ -353,12 +353,15 @@ async function runEngine(name, browserType) {
       if (name === "WebKit" && knownWebKitDiagnostic(error.message)) {
         ignoredDiagnostics.push(error.message);
       } else if (
-        name === "WebKit" &&
-        error.name === "TypeError" &&
-        error.message === "Load failed"
+        (name === "WebKit" && error.name === "TypeError" && error.message === "Load failed") ||
+        (name === "Firefox" && error.message === "Error in input stream")
       ) {
-        webkitLoadFailures.push({
-          pathname: new URL(page.url()).pathname,
+        // Next.js can abort an in-flight RSC stream while falling back to a
+        // document navigation. Do not suppress this browser error unless the
+        // failed RSC request and successful same-route fallback are both seen.
+        rscStreamFailures.push({
+          message: error.message,
+          pagePath: new URL(page.url()).pathname,
           at: Date.now(),
         });
       } else {
@@ -366,15 +369,15 @@ async function runEngine(name, browserType) {
       }
     });
     page.on("requestfailed", (request) => {
-      if (name !== "WebKit") return;
-      const pathname = knownWebKitRscFallbackPath(request.url());
+      if (!["Firefox", "WebKit"].includes(name)) return;
+      const pathname = knownRscFallbackPath(request.url());
       if (pathname) {
         failedRscRequests.push({ pathname, at: Date.now() });
       }
     });
     page.on("response", (response) => {
       if (
-        name !== "WebKit" ||
+        !["Firefox", "WebKit"].includes(name) ||
         !response.ok() ||
         !response.request().isNavigationRequest() ||
         response.request().resourceType() !== "document"
@@ -382,7 +385,7 @@ async function runEngine(name, browserType) {
         return;
       }
       const url = new URL(response.url());
-      if (url.origin === baseUrl.origin && webKitRscFallbackPaths.has(url.pathname)) {
+      if (url.origin === baseUrl.origin && rscFallbackPaths.has(url.pathname)) {
         successfulDocumentResponses.push({
           pathname: url.pathname,
           at: Date.now(),
@@ -597,22 +600,28 @@ async function runEngine(name, browserType) {
     await assertAudit(pool, replacementGrant.id, "approval.delegation.revoked", ownerId);
     console.log(name + ": lazy expiry persisted and audited; replacement slot was reusable and safely released");
 
-    for (const failure of webkitLoadFailures) {
-      const failedRscRequest = failedRscRequests.some((request) =>
-        request.pathname === failure.pathname && request.at <= failure.at
+    for (const failure of rscStreamFailures) {
+      const failedRequests = failedRscRequests.filter((request) =>
+        Math.abs(request.at - failure.at) <= 15_000
       );
-      const recoveredDocumentNavigation = successfulDocumentResponses.some((response) =>
-        response.pathname === failure.pathname && response.at >= failure.at
+      const recoveredRequest = failedRequests.find((request) =>
+        successfulDocumentResponses.some((response) =>
+          response.pathname === request.pathname &&
+          response.at >= failure.at &&
+          response.at - failure.at <= 30_000
+        )
       );
-      if (failedRscRequest && recoveredDocumentNavigation) {
+      if (recoveredRequest) {
         ignoredDiagnostics.push(
-          "WebKit RSC fetch on " + failure.pathname + " failed and recovered through a successful document navigation",
+          name + " RSC stream on " + recoveredRequest.pathname +
+          " failed and recovered through a successful document navigation (" + failure.message + ")",
         );
       } else {
         pageErrors.push(
-          "Unrecovered WebKit Load failed on " + failure.pathname +
-          " (failed RSC request: " + failedRscRequest +
-          ", successful document fallback: " + recoveredDocumentNavigation + ")",
+          "Unrecovered " + name + " RSC stream failure (" + failure.message +
+          ", page " + failure.pagePath +
+          ", failed RSC requests " + failedRequests.map((request) => request.pathname).join(",") +
+          ", no successful same-route document fallback)",
         );
       }
     }
