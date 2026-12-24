@@ -1070,6 +1070,23 @@ test("pending-invitation catalog validation expands PostgreSQL index vectors in 
   assert.ok(!pendingInvitationIndex.includes("regexp_split_to_table"));
 });
 
+test("approval lifecycle smoke correlates WebKit and Firefox RSC errors with real request recovery", () => {
+  assert.ok(approvalLifecycleRunner.includes("classifyRscStreamFailure"));
+  assert.ok(approvalLifecycleRunner.includes("function knownRscFallbackPath(requestUrl)"));
+  assert.ok(approvalLifecycleRunner.includes('url.searchParams.has("_rsc")'));
+  assert.ok(approvalLifecycleRunner.includes('page.on("request"'));
+  assert.ok(approvalLifecycleRunner.includes('page.on("requestfailed"'));
+  assert.ok(approvalLifecycleRunner.includes('page.on("requestfinished"'));
+  assert.ok(approvalLifecycleRunner.includes('page.on("response"'));
+  assert.ok(approvalLifecycleRunner.includes("successfulDocumentResponses"));
+  assert.ok(approvalLifecycleRunner.includes("failedRscRequests"));
+  assert.ok(approvalLifecycleRunner.includes('error.message === "Load failed"'));
+  assert.ok(approvalLifecycleRunner.includes('error.message === "Error in input stream"'));
+  assert.ok(approvalLifecycleRunner.includes("Unrecovered"));
+  assert.ok(!approvalLifecycleRunner.includes("pageErrors.push(error.message);\n    });"),
+    "the lifecycle smoke must classify known stream failures before treating them as fatal");
+});
+
 test("approval delegation smoke correlates RSC failures with exact requests and safe navigation recovery", () => {
   assert.ok(approvalDelegationRunner.includes("classifyRscStreamFailure"));
   assert.ok(approvalDelegationRunner.includes("waitForOrganizationRouteRefresh(page, baseUrl)"));
