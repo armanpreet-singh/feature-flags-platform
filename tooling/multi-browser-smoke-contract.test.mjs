@@ -138,7 +138,9 @@ test("the cross-browser approval-policy smoke is wired into the disposable app h
   assert.ok(policyOrganizationStart >= 0 && policyOrganizationEnd > policyOrganizationStart);
   assert.match(policyOrganization, /page\.waitForFunction\(\s*async \(expectedName\) =>/);
   assert.match(policyOrganization, /organizations\.find\(\(item\) => item\?\.name === expectedName\)/);
-  assert.match(policyOrganization, /typeof organization\?\.id === "string"/);
+  assert.match(policyOrganization, /typeof organization\?\.id !== "string" \|\| organization\.id\.trim\(\)\.length === 0/);
+  assert.match(policyOrganization, /return \{ id: organization\.id, name: organization\.name \}/);
+  assert.match(policyOrganization, /persistedOrganization\.name, organizationName/);
   assert.match(policyOrganization, /organizationId\.trim\(\)\.length > 0/);
   assert.match(policyOrganization, /polling: 250/);
   assert.match(policyOrganization, /persistedOrganizationHandle\.jsonValue\(\)/);
@@ -507,13 +509,23 @@ test("the cross-browser approval delegation lifecycle smoke is wired into the di
   const delegationActivationEnd = approvalDelegationRunner.indexOf("async function waitForPolicy(pool)", delegationActivationStart);
   const delegationActivation = approvalDelegationRunner.slice(delegationActivationStart, delegationActivationEnd);
   const activeOrganizationReady = delegationActivation.indexOf('await activeBadge.waitFor({ state: "visible"');
-  const refreshSettled = delegationActivation.indexOf('await page.waitForLoadState("networkidle");', activeOrganizationReady);
-  assert.ok(delegationActivationStart >= 0 && delegationActivationEnd > delegationActivationStart &&
-    activeOrganizationReady >= 0 && refreshSettled > activeOrganizationReady,
-  "the delegation runner must settle the active-organization RSC refresh before navigating to approval policy");  assert.ok(delegationActivation.includes("page.waitForResponse("));
-  assert.ok(delegationActivation.includes("url.searchParams.has(\"_rsc\")"));
-  assert.ok(delegationActivation.includes("activeSessionOrganizationId"));
-  assert.ok(delegationActivation.includes("activeSessionOrganizationId,\n    organizationId"));
+  const refreshRegistered = delegationActivation.indexOf("waitForOrganizationRouteRefresh(page, baseUrl)");
+  const refreshSettled = delegationActivation.indexOf("const refreshResponse = await organizationRefresh;");
+  const refreshValidated = delegationActivation.indexOf("assert.ok(refreshResponse.ok()");
+  const sessionConfirmed = delegationActivation.indexOf("await waitForActiveOrganizationSession(page, organizationId)");
+  assert.ok(
+    delegationActivationStart >= 0 && delegationActivationEnd > delegationActivationStart &&
+      refreshRegistered >= 0 && refreshSettled > refreshRegistered &&
+      refreshValidated > refreshSettled && activeOrganizationReady > refreshValidated &&
+      sessionConfirmed > activeOrganizationReady,
+    "the delegation runner must validate the organization route refresh and canonical session before navigating to approval policy",
+  );
+  assert.ok(approvalDelegationRunner.includes("waitForOrganizationRouteRefresh"));
+  assert.ok(approvalDelegationRunner.includes("waitForActiveOrganizationSession"));
+  assert.ok(organizationSmokeHelpers.includes("export function waitForOrganizationRouteRefresh"));
+  assert.ok(organizationSmokeHelpers.includes("export async function waitForActiveOrganizationSession"));
+  assert.ok(!delegationActivation.slice(activeOrganizationReady).includes('waitForLoadState("networkidle")'),
+    "the delegation runner must not use a later network-idle gap as a proxy for persisted active-organization state");
 
   assert.match(approvalDelegationRunner, /function findDelegationCard\(page, direction, status\)/);
   assert.match(approvalDelegationRunner, /findDelegationCard\(page, "Outgoing delegation", "Pending acceptance"\)/);
