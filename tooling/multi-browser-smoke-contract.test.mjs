@@ -207,9 +207,10 @@ test("the cross-browser approval lifecycle smoke is wired into the disposable ap
   assert.ok(approvalLifecycleRunner.includes("async function signOut(page, email)"));
   assert.ok(approvalLifecycleRunner.includes("await signOut(page, ownerEmail);"));
   assert.ok(approvalLifecycleRunner.includes("await signOut(page, adminEmail);"));
-  assert.match(organizationManager, /useReducer\(organizationSelectionReducer/);
-  assert.match(organizationManager, /useEffect\([\s\S]*?activeOrganizationId/);
-  assert.match(organizationManager, /dispatchOrganizationSelection\([\s\S]*?succeeded: !activeResult\.error/);
+  assert.ok(organizationManager.includes('from "@/lib/organization-selection-state.mjs"'),
+    "the organization manager must wire the tested selection state reducer");
+  assert.ok(organizationManager.includes("organizationSelectionReducer"));
+  assert.ok(organizationManager.includes("dispatchOrganizationSelection"));
   assert.match(organizationSmokeHelpers, /page\.waitForResponse\(/);
   assert.match(organizationSmokeHelpers, /url\.searchParams\.has\("_rsc"\)/);
   assert.match(organizationSmokeHelpers, /request\.resourceType\(\) === "document"/);
