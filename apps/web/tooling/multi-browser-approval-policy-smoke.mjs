@@ -5,6 +5,10 @@ import { realpath, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
 import { verifyAccountEmail } from "./email-verification-fixture.mjs";
+import {
+  waitForActiveOrganizationSession,
+  waitForOrganizationRouteRefresh,
+} from "./multi-browser-organization-smoke-helpers.mjs";
 
 const expectedPlaywrightVersion = "1.65.2";
 const baseUrl = new URL(process.env.MULTI_BROWSER_BASE_URL ?? "http://127.0.0.1:4317");
@@ -174,15 +178,21 @@ async function activateOrganization(page, expectedName) {
   // Creating an organization selects it for its owner. Fresh sessions may
   // have no active organization, so switch only when this exact card is not active.
   const activeBadge = organizationCard.locator(".organization-active");
+  let organizationRefresh = null;
   if (!(await activeBadge.isVisible().catch(() => false))) {
     const switchButton = organizationCard.locator(".organization-switch");
     await switchButton.waitFor({ state: "visible", timeout: 60_000 });
+    // Register before clicking so the route refresh cannot race the listener.
+    organizationRefresh = waitForOrganizationRouteRefresh(page, baseUrl);
     await switchButton.click();
   }
 
   await activeBadge.waitFor({ state: "visible", timeout: 60_000 });
-  // setActive triggers router.refresh(); let its RSC navigation settle before the next full navigation.
-  await page.waitForLoadState("networkidle");
+  if (organizationRefresh) {
+    const refreshResponse = await organizationRefresh;
+    assert.ok(refreshResponse.ok(), name + " organization route refresh must succeed");
+  }
+  await waitForActiveOrganizationSession(page, organizationId);
 }
 
 async function waitForOwnerPolicy(pool, expectedPolicy) {
@@ -251,21 +261,32 @@ async function ensureOrganization(pool, page) {
   await page.locator('input[autocomplete="organization"]').fill(organizationName);
   await page.locator('input[autocomplete="off"]').fill(organizationSlug);
   await page.locator(".organization-create form button[type=\"submit\"]").click();
-  // Wait for the UI's explicit success notice before reading the canonical
-  // server-side organization list. This matches the established lifecycle
-  // smoke and avoids treating an intermediate fetch result as the final ID.
-  await page.waitForFunction(
-    (notice) => (document.body?.textContent ?? "").includes(notice),
-    "Organization created. You are its owner.",
-    { timeout: 60_000 },
+  // Poll the canonical organization API until the newly created tenant is
+  // persisted. The returned record also proves the ID belongs to this name.
+  const persistedOrganizationHandle = await page.waitForFunction(
+    async (expectedName) => {
+      try {
+        const response = await fetch("/api/organizations", { credentials: "include" });
+        if (!response.ok) return false;
+        const organizations = await response.json();
+        const organization = organizations.find((item) => item?.name === expectedName);
+        if (typeof organization?.id !== "string" || organization.id.trim().length === 0) {
+          return false;
+        }
+        return { id: organization.id, name: organization.name };
+      } catch {
+        return false;
+      }
+    },
+    organizationName,
+    { timeout: 60_000, polling: 250 },
   );
-  organizationId = await page.evaluate(async (expectedName) => {
-    const response = await fetch("/api/organizations", { credentials: "include" });
-    if (!response.ok) return null;
-    const organizations = await response.json();
-    return organizations.find((item) => item.name === expectedName)?.id ?? null;
-  }, organizationName);
-  assert.equal(typeof organizationId, "string", "Owner-created organization was not returned");
+  const persistedOrganization = await persistedOrganizationHandle.jsonValue();
+  assert.equal(persistedOrganization.name, organizationName,
+    "the persisted organization response must match the requested name");
+  organizationId = persistedOrganization.id;
+  assert.ok(typeof organizationId === "string" && organizationId.trim().length > 0,
+    "Owner-created organization must have a non-empty persisted ID");
 
   await pool.query(
     'INSERT INTO auth.member ("id", "organizationId", "userId", "role", "createdAt") ' +
