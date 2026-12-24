@@ -5,6 +5,10 @@ import { realpath, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
 import { verifyAccountEmail } from "./email-verification-fixture.mjs";
+import {
+  waitForActiveOrganizationSession,
+  waitForOrganizationRouteRefresh,
+} from "./multi-browser-organization-smoke-helpers.mjs";
 
 import {
   waitForPolicyFormHydration,
@@ -145,29 +149,20 @@ async function activateOrganization(page) {
   });
   await organizationCard.waitFor({ state: "visible", timeout: 60_000 });
   const activeBadge = organizationCard.locator(".organization-active");
+  let organizationRefresh = null;
   if (!(await activeBadge.isVisible().catch(() => false))) {
     const switchButton = organizationCard.locator(".organization-switch");
     await switchButton.waitFor({ state: "visible", timeout: 60_000 });
+    organizationRefresh = waitForOrganizationRouteRefresh(page, baseUrl);
     await switchButton.click();
-    await page.locator(".organization-create .auth-notice[role=status]")
-      .filter({ hasText: "Active organization updated." })
-      .waitFor({ state: "visible", timeout: 15_000 });
   }
 
-  const activeSessionOrganizationId = await page.evaluate(async () => {
-    const response = await fetch("/api/auth/get-session", { credentials: "include" });
-    if (!response.ok) return null;
-    const session = await response.json();
-    return session?.session?.activeOrganizationId ?? null;
-  });
-  assert.equal(
-    activeSessionOrganizationId,
-    organizationId,
-    "Organization switch must persist the active organization on the authenticated session",
-  );
-  await activeBadge.waitFor({ state: "visible", timeout: 15_000 });
-  // setActive triggers router.refresh(); wait for that RSC response to settle.
-  await page.waitForLoadState("networkidle");
+  await activeBadge.waitFor({ state: "visible", timeout: 60_000 });
+  if (organizationRefresh) {
+    const refreshResponse = await organizationRefresh;
+    assert.ok(refreshResponse.ok(), "Organization route refresh must succeed");
+  }
+  await waitForActiveOrganizationSession(page, organizationId);
 }
 
 async function ensureAccounts(pool, page) {
