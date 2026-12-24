@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { classifyRscStreamFailure } from "../apps/web/tooling/multi-browser-rsc-stream-diagnostics.mjs";
 
 // These are deliberately structural CI contracts for workflow wiring and smoke
 // scenario ordering. Runtime behavior is exercised by the browser smoke jobs;
@@ -1069,17 +1070,57 @@ test("pending-invitation catalog validation expands PostgreSQL index vectors in 
   assert.ok(!pendingInvitationIndex.includes("regexp_split_to_table"));
 });
 
-test("approval delegation smoke ignores only WebKit RSC failures with a successful same-route fallback", () => {
-  assert.ok(approvalDelegationRunner.includes("function knownRscFallbackPath(requestUrl)"));
-  assert.ok(approvalDelegationRunner.includes('url.searchParams.has("_rsc")'));
+test("approval delegation smoke correlates RSC failures with exact requests and safe navigation recovery", () => {
+  assert.ok(approvalDelegationRunner.includes("classifyRscStreamFailure"));
+  assert.ok(approvalDelegationRunner.includes("waitForOrganizationRouteRefresh(page, baseUrl)"));
+  assert.ok(approvalDelegationRunner.includes("waitForActiveOrganizationSession(page, organizationId)"));
+  assert.ok(approvalDelegationRunner.includes('page.on("request"'));
   assert.ok(approvalDelegationRunner.includes('page.on("requestfailed"'));
+  assert.ok(approvalDelegationRunner.includes('page.on("requestfinished"'));
   assert.ok(approvalDelegationRunner.includes('page.on("response"'));
+  assert.ok(approvalDelegationRunner.includes("rscRequestStarts"));
+  assert.ok(approvalDelegationRunner.includes("failedAt: Date.now()"));
   assert.ok(approvalDelegationRunner.includes("successfulDocumentResponses"));
-  assert.ok(approvalDelegationRunner.includes("failedRscRequests"));
-  assert.ok(approvalDelegationRunner.includes("Math.abs(request.at - failure.at) <= 15_000"));
-  assert.ok(approvalDelegationRunner.includes("response.at - failure.at <= 30_000"));
   assert.ok(approvalDelegationRunner.includes('error.message === "Load failed"'));
   assert.ok(approvalDelegationRunner.includes('error.message === "Error in input stream"'));
   assert.ok(approvalDelegationRunner.includes('name === "Firefox"'));
-  assert.ok(approvalDelegationRunner.includes("no successful same-route document fallback"));
+  assert.ok(!approvalDelegationRunner.includes('Math.abs(request.at - failure.at) <= 15_000'));
+  assert.ok(!approvalDelegationRunner.includes('await page.waitForLoadState("networkidle");\n}\n\nasync function waitForPolicy'),
+    "organization activation must use explicit route/session signals, not networkidle");
+});
+
+test("RSC failure classification accepts only a correlated same-route fallback or a superseding app navigation", () => {
+  const failure = { at: 10_000 };
+  const failedRscRequests = [{ pathname: "/organizations", failedAt: 10_100 }];
+  const sameRoute = classifyRscStreamFailure({
+    failure,
+    failedRscRequests,
+    successfulDocumentResponses: [{ pathname: "/organizations", at: 10_500 }],
+  });
+  assert.equal(sameRoute.kind, "same-route-fallback");
+
+  const superseded = classifyRscStreamFailure({
+    failure,
+    failedRscRequests,
+    successfulDocumentResponses: [{ pathname: "/dashboard/approvals", at: 10_700 }],
+  });
+  assert.equal(superseded.kind, "superseded-navigation");
+  assert.equal(superseded.requestPath, "/organizations");
+  assert.equal(superseded.navigationPath, "/dashboard/approvals");
+
+  const unrelatedFailure = classifyRscStreamFailure({
+    failure,
+    failedRscRequests: [{ pathname: "/profile", failedAt: 16_000 }],
+    successfulDocumentResponses: [{ pathname: "/dashboard/approvals", at: 16_500 }],
+  });
+  assert.equal(unrelatedFailure.kind, "unrecovered");
+  assert.match(unrelatedFailure.reason, /no failed same-origin RSC request/);
+
+  const staleDocument = classifyRscStreamFailure({
+    failure,
+    failedRscRequests,
+    successfulDocumentResponses: [{ pathname: "/organizations", at: 9_900 }],
+  });
+  assert.equal(staleDocument.kind, "unrecovered");
+  assert.match(staleDocument.reason, /no successful document navigation/);
 });
