@@ -1065,11 +1065,16 @@ test("pending-invitation catalog validation expands PostgreSQL index vectors in 
 });
 
 test("approval delegation smoke ignores only WebKit RSC failures with a successful same-route fallback", () => {
-  assert.ok(approvalDelegationRunner.includes("function knownWebKitRscFallbackPath(requestUrl)"));
+  assert.ok(approvalDelegationRunner.includes("function knownRscFallbackPath(requestUrl)"));
   assert.ok(approvalDelegationRunner.includes('url.searchParams.has("_rsc")'));
   assert.ok(approvalDelegationRunner.includes('page.on("requestfailed"'));
   assert.ok(approvalDelegationRunner.includes('page.on("response"'));
   assert.ok(approvalDelegationRunner.includes("successfulDocumentResponses"));
-  assert.ok(approvalDelegationRunner.includes("recoveredDocumentNavigation"));
+  assert.ok(approvalDelegationRunner.includes("failedRscRequests"));
+  assert.ok(approvalDelegationRunner.includes("Math.abs(request.at - failure.at) <= 15_000"));
+  assert.ok(approvalDelegationRunner.includes("response.at - failure.at <= 30_000"));
   assert.ok(approvalDelegationRunner.includes('error.message === "Load failed"'));
+  assert.ok(approvalDelegationRunner.includes('error.message === "Error in input stream"'));
+  assert.ok(approvalDelegationRunner.includes('name === "Firefox"'));
+  assert.ok(approvalDelegationRunner.includes("no successful same-route document fallback"));
 });
