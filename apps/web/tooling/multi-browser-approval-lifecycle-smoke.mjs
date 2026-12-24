@@ -15,6 +15,7 @@ import {
   waitForPolicyFormValues,
   waitForPolicySaveResult,
 } from "./approval-test-helpers.mjs";
+import { classifyRscStreamFailure } from "./multi-browser-rsc-stream-diagnostics.mjs";
 
 const expectedPlaywrightVersion = "1.65.2";
 const baseUrl = new URL(process.env.MULTI_BROWSER_BASE_URL ?? "http://127.0.0.1:4317");
@@ -337,11 +338,40 @@ async function assertNoDecisions(pool, requestId) {
   assert.equal(result.rows[0].count, 0, "A requester-cancelled request must not contain an approval decision");
 }
 
+
+const rscFallbackPaths = new Set([
+  "/profile",
+  "/organizations",
+  "/dashboard",
+  "/dashboard/approvals",
+]);
+
+function knownRscFallbackPath(requestUrl) {
+  let url;
+  try {
+    url = new URL(requestUrl);
+  } catch {
+    return null;
+  }
+  if (
+    url.origin !== baseUrl.origin ||
+    !url.searchParams.has("_rsc") ||
+    !rscFallbackPaths.has(url.pathname)
+  ) {
+    return null;
+  }
+  return url.pathname;
+}
+
 async function runEngine(name, browserType) {
   const browser = await browserType.launch({ headless: true });
   const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5_000 });
   const pageErrors = [];
   const ignoredDiagnostics = [];
+  const failedRscRequests = [];
+  const successfulDocumentResponses = [];
+  const rscStreamFailures = [];
+  const rscRequestStarts = new Map();
 
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -349,8 +379,59 @@ async function runEngine(name, browserType) {
     page.on("pageerror", (error) => {
       if (name === "WebKit" && knownWebKitDiagnostic(error.message)) {
         ignoredDiagnostics.push(error.message);
+      } else if (
+        (name === "WebKit" && error.name === "TypeError" && error.message === "Load failed") ||
+        (name === "Firefox" && error.message === "Error in input stream")
+      ) {
+        // Next.js may abort an RSC fetch while it falls back to a document
+        // navigation. Defer classification until the request and navigation
+        // events establish whether this was recovered or truly lost.
+        rscStreamFailures.push({
+          message: error.message,
+          pagePath: new URL(page.url()).pathname,
+          at: Date.now(),
+        });
       } else {
         pageErrors.push(error.message);
+      }
+    });
+    page.on("request", (request) => {
+      if (!["Firefox", "WebKit"].includes(name)) return;
+      const pathname = knownRscFallbackPath(request.url());
+      if (pathname) rscRequestStarts.set(request, { pathname, startedAt: Date.now() });
+    });
+    page.on("requestfinished", (request) => {
+      rscRequestStarts.delete(request);
+    });
+    page.on("requestfailed", (request) => {
+      if (!["Firefox", "WebKit"].includes(name)) return;
+      const started = rscRequestStarts.get(request);
+      const pathname = started?.pathname ?? knownRscFallbackPath(request.url());
+      if (pathname) {
+        failedRscRequests.push({
+          pathname,
+          startedAt: started?.startedAt ?? null,
+          failedAt: Date.now(),
+        });
+      }
+      rscRequestStarts.delete(request);
+    });
+    page.on("response", (response) => {
+      if (
+        !["Firefox", "WebKit"].includes(name) ||
+        !response.ok() ||
+        !response.request().isNavigationRequest() ||
+        response.request().resourceType() !== "document"
+      ) {
+        return;
+      }
+      const url = new URL(response.url());
+      if (url.origin === baseUrl.origin && rscFallbackPaths.has(url.pathname)) {
+        successfulDocumentResponses.push({
+          pathname: url.pathname,
+          at: Date.now(),
+          status: response.status(),
+        });
       }
     });
 
@@ -533,6 +614,26 @@ async function runEngine(name, browserType) {
     );
 
 
+    for (const failure of rscStreamFailures) {
+      const classification = classifyRscStreamFailure({
+        failure,
+        failedRscRequests,
+        successfulDocumentResponses,
+      });
+      if (classification.kind === "same-route-fallback") {
+        ignoredDiagnostics.push(
+          `${name} RSC stream on ${classification.requestPath} recovered through its same-route document fallback (${failure.message})`,
+        );
+      } else if (classification.kind === "superseded-navigation") {
+        ignoredDiagnostics.push(
+          `${name} RSC stream on ${classification.requestPath} was superseded by successful document navigation to ${classification.navigationPath} (${failure.message})`,
+        );
+      } else {
+        pageErrors.push(
+          `Unrecovered ${name} RSC stream failure (${failure.message}, page at error ${failure.pagePath}, correlated request ${classification.requestPath ?? "none"}, delta ${classification.correlationDeltaMs ?? "n/a"}ms, ${classification.reason})`,
+        );
+      }
+    }
     assert.deepEqual(pageErrors, [], `${name} browser errors: ${pageErrors.join("; ")}`);
     if (ignoredDiagnostics.length > 0) {
       console.log(`${name}: ignored ${ignoredDiagnostics.length} narrowly scoped Next.js development-server diagnostic(s)`);
