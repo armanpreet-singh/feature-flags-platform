@@ -5,6 +5,8 @@ import { realpath, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
 import { verifyAccountEmail } from "./email-verification-fixture.mjs";
+import { waitForActiveOrganizationSession, waitForOrganizationRouteRefresh } from "./multi-browser-organization-smoke-helpers.mjs";
+import { classifyRscStreamFailure } from "./multi-browser-rsc-stream-diagnostics.mjs";
 
 const expectedPlaywrightVersion = "1.65.2";
 const baseUrl = new URL(process.env.MULTI_BROWSER_BASE_URL ?? "http://127.0.0.1:4317");
@@ -191,40 +193,26 @@ async function activateOrganization(page) {
   });
   await card.waitFor({ state: "visible", timeout: 60_000 });
   const activeBadge = card.locator(".organization-active");
+  let organizationRefresh = null;
   if (!(await activeBadge.isVisible().catch(() => false))) {
-    const organizationRefresh = page.waitForResponse(
-      (response) => {
-        const url = new URL(response.url());
-        return response.request().method() === "GET" &&
-          url.pathname === "/organizations" &&
-          url.searchParams.has("_rsc");
-      },
-      { timeout: 30_000 },
-    );
     const switchButton = card.locator(".organization-switch");
     await switchButton.waitFor({ state: "visible", timeout: 60_000 });
+    // Register the origin- and route-scoped response before the click so the
+    // refresh cannot race the listener. The helper also accepts a full-document
+    // fallback if Next.js abandons the RSC stream.
+    organizationRefresh = waitForOrganizationRouteRefresh(page, baseUrl);
     await switchButton.click();
     await page.getByText("Active organization updated.", { exact: true }).waitFor({
       state: "visible",
       timeout: 30_000,
     });
-    // The notice renders before router.refresh() is guaranteed to start.
-    // Observe its RSC response rather than a possibly premature network-idle gap.
-    await organizationRefresh;
+    const refreshResponse = await organizationRefresh;
+    assert.ok(refreshResponse.ok(), "Organization route refresh must complete successfully");
   }
   await activeBadge.waitFor({ state: "visible", timeout: 60_000 });
-  const activeSessionOrganizationId = await page.evaluate(async () => {
-    const response = await fetch("/api/auth/get-session", { credentials: "include" });
-    if (!response.ok) return null;
-    const session = await response.json();
-    return session?.session?.activeOrganizationId ?? null;
-  });
-  assert.equal(
-    activeSessionOrganizationId,
-    organizationId,
-    "Organization switch must persist the active organization on the authenticated session",
-  );
-  await page.waitForLoadState("networkidle");
+  // The browser UI and canonical session are independent signals: both must
+  // confirm the selected tenant before this scenario advances.
+  await waitForActiveOrganizationSession(page, organizationId);
 }
 
 async function waitForPolicy(pool) {
@@ -343,6 +331,7 @@ async function runEngine(name, browserType) {
   const failedRscRequests = [];
   const successfulDocumentResponses = [];
   const rscStreamFailures = [];
+  const rscRequestStarts = new Map();
   let primaryError = null;
   let resourceCleanupError = null;
 
@@ -356,24 +345,40 @@ async function runEngine(name, browserType) {
         (name === "WebKit" && error.name === "TypeError" && error.message === "Load failed") ||
         (name === "Firefox" && error.message === "Error in input stream")
       ) {
-        // Next.js can abort an in-flight RSC stream while falling back to a
-        // document navigation. Do not suppress this browser error unless the
-        // failed RSC request and successful same-route fallback are both seen.
+        // The current page URL can already have changed when a streamed RSC
+        // request errors. Keep the exception timestamp and in-flight request
+        // context; the final classifier will match it to the nearest failed
+        // same-origin RSC request instead of blaming the page URL.
         rscStreamFailures.push({
           message: error.message,
           pagePath: new URL(page.url()).pathname,
           at: Date.now(),
+          inFlightRscRequests: Array.from(rscRequestStarts.values()),
         });
       } else {
         pageErrors.push(error.message);
       }
     });
-    page.on("requestfailed", (request) => {
+    page.on("request", (request) => {
       if (!["Firefox", "WebKit"].includes(name)) return;
       const pathname = knownRscFallbackPath(request.url());
+      if (pathname) rscRequestStarts.set(request, { pathname, startedAt: Date.now() });
+    });
+    page.on("requestfinished", (request) => {
+      rscRequestStarts.delete(request);
+    });
+    page.on("requestfailed", (request) => {
+      if (!["Firefox", "WebKit"].includes(name)) return;
+      const started = rscRequestStarts.get(request);
+      const pathname = started?.pathname ?? knownRscFallbackPath(request.url());
       if (pathname) {
-        failedRscRequests.push({ pathname, at: Date.now() });
+        failedRscRequests.push({
+          pathname,
+          startedAt: started?.startedAt ?? null,
+          failedAt: Date.now(),
+        });
       }
+      rscRequestStarts.delete(request);
     });
     page.on("response", (response) => {
       if (
@@ -601,27 +606,29 @@ async function runEngine(name, browserType) {
     console.log(name + ": lazy expiry persisted and audited; replacement slot was reusable and safely released");
 
     for (const failure of rscStreamFailures) {
-      const failedRequests = failedRscRequests.filter((request) =>
-        Math.abs(request.at - failure.at) <= 15_000
-      );
-      const recoveredRequest = failedRequests.find((request) =>
-        successfulDocumentResponses.some((response) =>
-          response.pathname === request.pathname &&
-          response.at >= failure.at &&
-          response.at - failure.at <= 30_000
-        )
-      );
-      if (recoveredRequest) {
+      const classification = classifyRscStreamFailure({
+        failure,
+        failedRscRequests,
+        successfulDocumentResponses,
+      });
+      if (classification.kind === "same-route-fallback") {
         ignoredDiagnostics.push(
-          name + " RSC stream on " + recoveredRequest.pathname +
-          " failed and recovered through a successful document navigation (" + failure.message + ")",
+          name + " RSC stream on " + classification.requestPath +
+          " failed and recovered through its same-route document fallback (" + failure.message + ")",
+        );
+      } else if (classification.kind === "superseded-navigation") {
+        ignoredDiagnostics.push(
+          name + " RSC stream on " + classification.requestPath +
+          " was superseded by successful document navigation to " +
+          classification.navigationPath + " (" + failure.message + ")",
         );
       } else {
         pageErrors.push(
           "Unrecovered " + name + " RSC stream failure (" + failure.message +
-          ", page " + failure.pagePath +
-          ", failed RSC requests " + failedRequests.map((request) => request.pathname).join(",") +
-          ", no successful same-route document fallback)",
+          ", page at error " + failure.pagePath +
+          ", correlated request " + (classification.requestPath ?? "none") +
+          ", delta " + (classification.correlationDeltaMs ?? "n/a") + "ms" +
+          ", " + classification.reason + ")",
         );
       }
     }
