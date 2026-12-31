@@ -47,7 +47,7 @@ jobs:
   review:
     needs: preflight
     if: needs.preflight.outputs.configured == 'true'
-    uses: antongulin/robin/.github/workflows/review.yml@7405b1eee45c3f0c94aab5c71a0c82d2405a09c3
+    uses: antongulin/robin/.github/workflows/review.yml@7be5038bed145369cc748be28f6f52cd71bb6e22
     with:
       agent-mode: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 159 && 'auto' || 'off' }}
       agent-max-diff-size: "280000"
